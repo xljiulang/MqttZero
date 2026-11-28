@@ -112,6 +112,22 @@ development-host baselines.
 Use `-Quick` only for a single throughput trend sample. It is not a valid p99 or
 capacity result.
 
+The WSL campaign runner fixes CPU affinity so subsequent development campaigns
+use the same topology:
+
+```powershell
+./run-wsl-dev.ps1 -Mode throughput -Qos 1 -Subscribers 100 -Payload 8192 `
+  -Repetitions 3 -StartPort 22100
+```
+
+Broker processes use `BROKER_CPU_SET=0-3`; subscriber, publisher and QoE dump
+client processes use `CLIENT_CPU_SET=4-7`. The lower-level Linux runner still
+accepts custom values or empty values to disable `taskset`, but the WSL campaign
+runner rejects a different topology to keep local A/B campaigns comparable.
+Calibration selected this split because its three-round medians were higher and
+both brokers remained below 10% run-to-run dispersion, while the five-round
+unpinned topology reached 16.59% MQTTZero dispersion.
+
 Use `-DryRun` to inspect the selected host and matrix without contacting the
 server. Use `-SmokeMessages` to run a single-cell smoke on both brokers.
 

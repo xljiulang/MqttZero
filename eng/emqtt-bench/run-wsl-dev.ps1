@@ -20,10 +20,21 @@ $hostId = 'wsl-local-8vcpu'
 $wslRoot = '/home/laojiu/mqttzero-dev'
 $dotnetRoot = '/home/laojiu/.dotnet'
 $emqttBin = '/home/laojiu/.local/share/emqtt-bench/0.6.4/bin/emqtt_bench'
+$brokerCpuSet = '0-3'
+$clientCpuSet = '4-7'
 $Mode = $Mode.Trim()
 $Qos = $Qos.Trim()
 $Subscribers = $Subscribers.Trim()
 $Payload = $Payload.Trim()
+
+if (-not [string]::IsNullOrEmpty($env:BROKER_CPU_SET) -and $env:BROKER_CPU_SET -ne $brokerCpuSet)
+{
+    throw "WSL campaigns require BROKER_CPU_SET=$brokerCpuSet."
+}
+if (-not [string]::IsNullOrEmpty($env:CLIENT_CPU_SET) -and $env:CLIENT_CPU_SET -ne $clientCpuSet)
+{
+    throw "WSL campaigns require CLIENT_CPU_SET=$clientCpuSet."
+}
 
 if ($Qos -notmatch '^[0-9,]+$')
 {
@@ -59,6 +70,8 @@ if ($DryRun)
     "startPort=$StartPort"
     "campaign=$Campaign"
     "quick=$($Quick.IsPresent)"
+    "brokerCpuSet=$brokerCpuSet"
+    "clientCpuSet=$clientCpuSet"
     exit 0
 }
 
@@ -188,7 +201,18 @@ try
     )
     $forwardedLines = foreach ($name in $forwardedNames)
     {
-        $value = [Environment]::GetEnvironmentVariable($name)
+        $value = if ($name -eq 'BROKER_CPU_SET')
+        {
+            $brokerCpuSet
+        }
+        elseif ($name -eq 'CLIENT_CPU_SET')
+        {
+            $clientCpuSet
+        }
+        else
+        {
+            [Environment]::GetEnvironmentVariable($name)
+        }
         if ($Quick -and $name -eq 'QOE_FLUSH_SECONDS')
         {
             $value = '1'

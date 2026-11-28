@@ -309,7 +309,7 @@ git commit -m "bench: add local wsl campaign runner"
 - `CLIENT_CPU_SET` optional Linux CPU list.
 - Empty value means no `taskset`.
 
-- [ ] **Step 1: 先写参数校验**
+- [x] **Step 1: 先写参数校验**
 
 `run-cell.sh` 在启动进程前验证：
 
@@ -322,7 +322,7 @@ if [[ -n "${BROKER_CPU_SET:-}" || -n "${CLIENT_CPU_SET:-}" ]]; then
 fi
 ```
 
-- [ ] **Step 2: 为 Broker 和客户端建立命令前缀**
+- [x] **Step 2: 为 Broker 和客户端建立命令前缀**
 
 ```bash
 broker_prefix=()

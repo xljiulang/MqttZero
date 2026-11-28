@@ -35,6 +35,22 @@ outbound_batch_messages=${OUTBOUND_BATCH_MESSAGES:-}
 outbound_batch_duration_us=${OUTBOUND_BATCH_DURATION_US:-}
 event_loop_shards=${EVENT_LOOP_SHARDS:-}
 io_queue_count=${IO_QUEUE_COUNT:-}
+broker_cpu_set=${BROKER_CPU_SET:-}
+client_cpu_set=${CLIENT_CPU_SET:-}
+broker_prefix=()
+client_prefix=()
+if [[ -n "$broker_cpu_set" || -n "$client_cpu_set" ]]; then
+    if ! command -v taskset >/dev/null 2>&1; then
+        echo "taskset is required for CPU affinity" >&2
+        exit 2
+    fi
+fi
+if [[ -n "$broker_cpu_set" ]]; then
+    broker_prefix=(taskset -c "$broker_cpu_set")
+fi
+if [[ -n "$client_cpu_set" ]]; then
+    client_prefix=(taskset -c "$client_cpu_set")
+fi
 run_id=$(date +%Y%m%d-%H%M%S-%N)
 topic="bench/${broker}/${qos}/${subscribers}/${payload}/${run_id}"
 
@@ -287,7 +303,7 @@ run_publisher() {
         measurement_publisher_start_ns=$publisher_start_ns
     fi
 
-    "$emqtt_bin" pub \
+    "${client_prefix[@]}" "$emqtt_bin" pub \
         -h 127.0.0.1 \
         -p "$port" \
         -V 5 \
@@ -364,6 +380,8 @@ if [[ "$broker" == "mqttzero" ]]; then
 fi
 
 if [[ "${PRINT_BROKER_ARGS:-0}" == "1" ]]; then
+    echo "brokerCpuSet=$broker_cpu_set"
+    echo "clientCpuSet=$client_cpu_set"
     printf '%s\n' "${broker_arguments[@]}"
     exit 0
 fi
@@ -421,10 +439,10 @@ PY
 
 cd "$runtime_dir"
 if [[ -x ./MqttZero.BrokerBenchmarks ]]; then
-    ./MqttZero.BrokerBenchmarks "${broker_arguments[@]}" \
+    "${broker_prefix[@]}" ./MqttZero.BrokerBenchmarks "${broker_arguments[@]}" \
         >"$broker_log" 2>&1 &
 else
-    dotnet ./MqttZero.BrokerBenchmarks.dll "${broker_arguments[@]}" \
+    "${broker_prefix[@]}" dotnet ./MqttZero.BrokerBenchmarks.dll "${broker_arguments[@]}" \
         >"$broker_log" 2>&1 &
 fi
 broker_pid=$!
@@ -433,7 +451,7 @@ wait_for_ready
 broker_ready_ns=$(date +%s%N)
 
 subscriber_start_ns=$(date +%s%N)
-"$emqtt_bin" sub \
+"${client_prefix[@]}" "$emqtt_bin" sub \
     -h 127.0.0.1 \
     -p "$port" \
     -V 5 \
@@ -501,7 +519,7 @@ subscriber_pid=""
 stop_sampler "$subscriber_sampler_pid"
 subscriber_sampler_pid=""
 
-"$emqtt_bin" sub \
+"${client_prefix[@]}" "$emqtt_bin" sub \
     -t dump \
     -Q dump \
     --qoelog "$qoe_log" \
