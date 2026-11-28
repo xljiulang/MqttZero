@@ -1176,6 +1176,7 @@ public sealed partial class MqttZeroBroker
     {
         if (!_messageStore.IsEnabled)
         {
+            _fanoutDiagnostics.RecordMessageStoreFastPath();
             return;
         }
 
@@ -1274,6 +1275,7 @@ public sealed partial class MqttZeroBroker
     {
         if (!_messageStore.IsEnabled)
         {
+            _fanoutDiagnostics.RecordMessageStoreFastPath();
             return;
         }
 

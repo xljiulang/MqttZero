@@ -1011,37 +1011,52 @@ public sealed partial class MqttZeroBroker
             nameof(ProcessAcknowledgementCoreAsync),
             _fanoutDiagnostics);
         _fanoutDiagnostics.RecordAcknowledgement();
-        switch (acknowledgement.PacketType)
+        bool diagnosticsEnabled = _fanoutDiagnostics.Enabled;
+        long started = diagnosticsEnabled
+            ? System.Diagnostics.Stopwatch.GetTimestamp()
+            : 0;
+        try
         {
-            case MqttPacketType.PubAck:
-                await ProcessOutboundPubAckAsync(
-                    session,
-                    connection,
-                    acknowledgement.PacketIdentifier,
-                    cancellationToken).ConfigureAwait(false);
-                break;
-            case MqttPacketType.PubRec:
-                await ProcessOutboundPubRecAsync(
-                    session,
-                    connection,
-                    acknowledgement.PacketIdentifier,
-                    acknowledgement.ReasonCode,
-                    cancellationToken).ConfigureAwait(false);
-                break;
-            case MqttPacketType.PubRel:
-                await ProcessInboundPubRelAsync(
-                    session,
-                    connection,
-                    acknowledgement.PacketIdentifier,
-                    cancellationToken).ConfigureAwait(false);
-                break;
-            case MqttPacketType.PubComp:
-                await ProcessOutboundPubCompAsync(
-                    session,
-                    connection,
-                    acknowledgement.PacketIdentifier,
-                    cancellationToken).ConfigureAwait(false);
-                break;
+            switch (acknowledgement.PacketType)
+            {
+                case MqttPacketType.PubAck:
+                    await ProcessOutboundPubAckAsync(
+                        session,
+                        connection,
+                        acknowledgement.PacketIdentifier,
+                        cancellationToken).ConfigureAwait(false);
+                    break;
+                case MqttPacketType.PubRec:
+                    await ProcessOutboundPubRecAsync(
+                        session,
+                        connection,
+                        acknowledgement.PacketIdentifier,
+                        acknowledgement.ReasonCode,
+                        cancellationToken).ConfigureAwait(false);
+                    break;
+                case MqttPacketType.PubRel:
+                    await ProcessInboundPubRelAsync(
+                        session,
+                        connection,
+                        acknowledgement.PacketIdentifier,
+                        cancellationToken).ConfigureAwait(false);
+                    break;
+                case MqttPacketType.PubComp:
+                    await ProcessOutboundPubCompAsync(
+                        session,
+                        connection,
+                        acknowledgement.PacketIdentifier,
+                        cancellationToken).ConfigureAwait(false);
+                    break;
+            }
+        }
+        finally
+        {
+            if (diagnosticsEnabled)
+            {
+                _fanoutDiagnostics.RecordAcknowledgementCoreTiming(
+                    System.Diagnostics.Stopwatch.GetTimestamp() - started);
+            }
         }
     }
 

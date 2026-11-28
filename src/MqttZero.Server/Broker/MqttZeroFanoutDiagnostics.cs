@@ -8,6 +8,8 @@ internal sealed class MqttZeroFanoutDiagnostics
     public const string AppContextSwitchName = "MqttZero.FanoutDiagnostics";
 
     private readonly bool _enabled;
+    private long _acknowledgementBatchCount;
+    private long _acknowledgementViewCount;
     private long _deliveryCount;
     private long _egressDrainCount;
     private long _egressEmptyDataDrainCount;
@@ -58,16 +60,20 @@ internal sealed class MqttZeroFanoutDiagnostics
     private long _controlFrameDirectCount;
     private long _controlFrameQueuedCount;
     private long _maxAckWorkQueueTicks;
+    private int _maxAcknowledgementBatchSize;
+    private long _maxAcknowledgementCoreTicks;
     private long _maxControlWriteTicks;
     private long _qosZeroDeferredCount;
     private long _qosZeroDirectCount;
     private long _totalAckWorkQueueTicks;
+    private long _totalAcknowledgementCoreTicks;
     private long _totalControlWriteTicks;
     private int _currentEgressFlushPendingCount;
     private long _currentEncodedBytesAwaitingFlush;
     private int _maxEgressFlushPendingCount;
     private long _maxEncodedBytesAwaitingFlush;
     private int _maxInflightQueueDepth;
+    private long _messageStoreFastPathCount;
 
     /// <summary>
     /// 初始化 MqttZeroFanoutDiagnostics 的新实例。
@@ -163,6 +169,12 @@ internal sealed class MqttZeroFanoutDiagnostics
             Interlocked.Read(ref _maxAckWorkQueueTicks),
             Interlocked.Read(ref _qosZeroDirectCount),
             Interlocked.Read(ref _qosZeroDeferredCount),
+            Interlocked.Read(ref _acknowledgementBatchCount),
+            Interlocked.Read(ref _acknowledgementViewCount),
+            Volatile.Read(ref _maxAcknowledgementBatchSize),
+            Interlocked.Read(ref _totalAcknowledgementCoreTicks),
+            Interlocked.Read(ref _maxAcknowledgementCoreTicks),
+            Interlocked.Read(ref _messageStoreFastPathCount),
             Volatile.Read(ref _currentEgressFlushPendingCount),
             Interlocked.Read(ref _currentEncodedBytesAwaitingFlush),
             Volatile.Read(ref _maxEgressFlushPendingCount),
@@ -521,6 +533,52 @@ internal sealed class MqttZeroFanoutDiagnostics
     }
 
     /// <summary>
+    /// 记录一个确认批次及其包含的确认数量。
+    /// </summary>
+    /// <param name="count">确认数量。</param>
+    public void RecordAcknowledgementBatch(int count)
+    {
+        if (!_enabled || count <= 0)
+        {
+            return;
+        }
+
+        Interlocked.Increment(ref _acknowledgementBatchCount);
+        Interlocked.Add(ref _acknowledgementViewCount, count);
+        InterlockedMax(ref _maxAcknowledgementBatchSize, count);
+    }
+
+    /// <summary>
+    /// 记录确认核心处理耗时。
+    /// </summary>
+    /// <param name="elapsedTicks">耗时时钟滴答。</param>
+    public void RecordAcknowledgementCoreTiming(long elapsedTicks)
+    {
+        if (!_enabled)
+        {
+            return;
+        }
+
+        Interlocked.Add(
+            ref _totalAcknowledgementCoreTicks,
+            elapsedTicks);
+        InterlockedMax(
+            ref _maxAcknowledgementCoreTicks,
+            elapsedTicks);
+    }
+
+    /// <summary>
+    /// 记录一次 Message Store 关闭时的快路径。
+    /// </summary>
+    public void RecordMessageStoreFastPath()
+    {
+        if (_enabled)
+        {
+            Interlocked.Increment(ref _messageStoreFastPathCount);
+        }
+    }
+
+    /// <summary>
     /// 记录确认队列。
     /// </summary>
     /// <param name="queuedTimestampTicks">queued时间戳时钟滴答。</param>
@@ -704,6 +762,12 @@ internal sealed class MqttZeroFanoutDiagnostics
         Interlocked.Exchange(ref _maxAckWorkQueueTicks, 0);
         Interlocked.Exchange(ref _qosZeroDirectCount, 0);
         Interlocked.Exchange(ref _qosZeroDeferredCount, 0);
+        Interlocked.Exchange(ref _acknowledgementBatchCount, 0);
+        Interlocked.Exchange(ref _acknowledgementViewCount, 0);
+        Interlocked.Exchange(ref _maxAcknowledgementBatchSize, 0);
+        Interlocked.Exchange(ref _totalAcknowledgementCoreTicks, 0);
+        Interlocked.Exchange(ref _maxAcknowledgementCoreTicks, 0);
+        Interlocked.Exchange(ref _messageStoreFastPathCount, 0);
         Interlocked.Exchange(ref _currentEgressFlushPendingCount, 0);
         Interlocked.Exchange(ref _currentEncodedBytesAwaitingFlush, 0);
         Interlocked.Exchange(ref _maxEgressFlushPendingCount, 0);

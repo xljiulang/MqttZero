@@ -41,6 +41,9 @@ public sealed class FanoutDiagnosticsTests
         diagnostics.RecordEgressReadyToExecute(10);
         diagnostics.RecordEgressEmptyDataDrain();
         diagnostics.RecordEgressSynchronousFlush();
+        diagnostics.RecordAcknowledgementBatch(2);
+        diagnostics.RecordAcknowledgementCoreTiming(1);
+        diagnostics.RecordMessageStoreFastPath();
 
         MqttZeroFanoutDiagnosticsSnapshot snapshot =
             diagnostics.GetSnapshot();
@@ -51,6 +54,10 @@ public sealed class FanoutDiagnosticsTests
         Assert.Equal(0, snapshot.EgressReadyToExecuteCount);
         Assert.Equal(0, snapshot.EgressEmptyDataDrainCount);
         Assert.Equal(0, snapshot.EgressSynchronousFlushCount);
+        Assert.Equal(0, snapshot.AcknowledgementBatchCount);
+        Assert.Equal(0, snapshot.AcknowledgementViewCount);
+        Assert.Equal(0, snapshot.TotalAcknowledgementCoreTicks);
+        Assert.Equal(0, snapshot.MessageStoreFastPathCount);
         Assert.Equal(0, snapshot.MaxPendingQueueDepth);
     }
 
@@ -103,6 +110,9 @@ public sealed class FanoutDiagnosticsTests
         diagnostics.RecordEgressReadyToExecute(7);
         diagnostics.RecordEgressEmptyDataDrain();
         diagnostics.RecordEgressSynchronousFlush();
+        diagnostics.RecordAcknowledgementBatch(2);
+        diagnostics.RecordAcknowledgementCoreTiming(1);
+        diagnostics.RecordMessageStoreFastPath();
 
         MqttZeroFanoutDiagnosticsSnapshot snapshot =
             diagnostics.GetSnapshot();
@@ -112,6 +122,27 @@ public sealed class FanoutDiagnosticsTests
         Assert.Equal(40, snapshot.MaxEgressReadyToExecuteTicks);
         Assert.Equal(1, snapshot.EgressEmptyDataDrainCount);
         Assert.Equal(1, snapshot.EgressSynchronousFlushCount);
+    }
+
+    [Fact]
+    public void DiagnosticsTrackAcknowledgementBatchesAndStoreFastPath()
+    {
+        MqttZeroFanoutDiagnostics diagnostics = new(enabled: true);
+
+        diagnostics.RecordAcknowledgementBatch(3);
+        diagnostics.RecordAcknowledgementBatch(1);
+        diagnostics.RecordAcknowledgementCoreTiming(20);
+        diagnostics.RecordAcknowledgementCoreTiming(7);
+        diagnostics.RecordMessageStoreFastPath();
+
+        MqttZeroFanoutDiagnosticsSnapshot snapshot =
+            diagnostics.GetSnapshot();
+        Assert.Equal(2, snapshot.AcknowledgementBatchCount);
+        Assert.Equal(4, snapshot.AcknowledgementViewCount);
+        Assert.Equal(3, snapshot.MaxAcknowledgementBatchSize);
+        Assert.Equal(27, snapshot.TotalAcknowledgementCoreTicks);
+        Assert.Equal(20, snapshot.MaxAcknowledgementCoreTicks);
+        Assert.Equal(1, snapshot.MessageStoreFastPathCount);
     }
 
     [Fact]
@@ -232,6 +263,12 @@ public sealed class FanoutDiagnosticsTests
         Assert.Equal(0, snapshot.EgressReadyToExecuteCount);
         Assert.Equal(0, snapshot.EgressEmptyDataDrainCount);
         Assert.Equal(0, snapshot.EgressSynchronousFlushCount);
+        Assert.Equal(0, snapshot.AcknowledgementBatchCount);
+        Assert.Equal(0, snapshot.AcknowledgementViewCount);
+        Assert.Equal(0, snapshot.MaxAcknowledgementBatchSize);
+        Assert.Equal(0, snapshot.TotalAcknowledgementCoreTicks);
+        Assert.Equal(0, snapshot.MaxAcknowledgementCoreTicks);
+        Assert.Equal(0, snapshot.MessageStoreFastPathCount);
         Assert.Equal(0, snapshot.EgressScheduledActorCount);
         Assert.Equal(0, snapshot.EgressDrainCount);
         Assert.Equal(0, snapshot.EgressDataBatchCount);
