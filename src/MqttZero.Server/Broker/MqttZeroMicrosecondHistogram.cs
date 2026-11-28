@@ -10,13 +10,8 @@ internal sealed class MqttZeroMicrosecondHistogram : IDisposable
     private const int LinearMaximumValue = 10_000;
     private const int OverflowValue = 1_000_001;
     private const int TailSubdivisionsPerOctave = 16;
-    private static readonly long[] TailUpperBoundMicroseconds =
-        CreateTailUpperBounds();
-    private static readonly int BucketCount =
-        LinearMaximumValue +
-        1 +
-        TailUpperBoundMicroseconds.Length +
-        1;
+    private static readonly long[] TailUpperBoundMicroseconds = CreateTailUpperBounds();
+    private static readonly int BucketCount = LinearMaximumValue + 1 + TailUpperBoundMicroseconds.Length + 1;
 
     private readonly ArrayPool<int> _pool;
     private int[]? _buckets;
