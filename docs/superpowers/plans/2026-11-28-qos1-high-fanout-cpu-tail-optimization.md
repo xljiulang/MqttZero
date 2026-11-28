@@ -81,7 +81,7 @@
   - `MaxAcknowledgementCoreTicks`
   - `MessageStoreFastPathCount`
 
-- [ ] **Step 1: 写失败的诊断累计测试**
+- [x] **Step 1: 写失败的诊断累计测试**
 
 在 `FanoutDiagnosticsTests.cs` 增加：
 
@@ -108,7 +108,7 @@ public void DiagnosticsTrackAcknowledgementBatchesAndStoreFastPath()
 }
 ```
 
-- [ ] **Step 2: 运行测试并确认编译失败**
+- [x] **Step 2: 运行测试并确认编译失败**
 
 ```powershell
 dotnet test --project tests/MqttZero.Tests/MqttZero.Tests.csproj `
@@ -116,7 +116,7 @@ dotnet test --project tests/MqttZero.Tests/MqttZero.Tests.csproj `
   --filter "FullyQualifiedName~FanoutDiagnosticsTests.DiagnosticsTrackAcknowledgementBatchesAndStoreFastPath"
 ```
 
-- [ ] **Step 3: 实现诊断字段**
+- [x] **Step 3: 实现诊断字段**
 
 `RecordAcknowledgementBatch(int count)`：
 
@@ -133,7 +133,7 @@ InterlockedMax(ref _maxAcknowledgementBatchSize, count);
 
 其余 timing 与 fast-path 计数使用相同模式，并加入 `GetSnapshot`、`Reset` 和 memory probe。
 
-- [ ] **Step 4: 测量 ACK 核心处理时间**
+- [x] **Step 4: 测量 ACK 核心处理时间**
 
 在 `ProcessAcknowledgementCoreAsync` 中仅在诊断开启时记录总耗时。计时必须覆盖：
 
@@ -146,7 +146,7 @@ Egress Signal
 
 不得把读取线程的协议解码或队列等待混入该指标。
 
-- [ ] **Step 5: 记录无 Store 快路径**
+- [x] **Step 5: 记录无 Store 快路径**
 
 在 `MqttZeroBroker.TransitionQueuedToOutboundAsync` 和
 `MqttZeroBroker.DeleteMessageAsync` 的 `_messageStore.IsEnabled == false`
@@ -154,7 +154,7 @@ Egress Signal
 
 该任务只增加诊断，不跳过现有调用。
 
-- [ ] **Step 6: 运行定向诊断测试**
+- [x] **Step 6: 运行定向诊断测试**
 
 ```powershell
 dotnet test --project tests/MqttZero.Tests/MqttZero.Tests.csproj `
@@ -163,7 +163,7 @@ dotnet test --project tests/MqttZero.Tests/MqttZero.Tests.csproj `
 pwsh ./perf/verify-allocation.ps1
 ```
 
-- [ ] **Step 7: 运行单轮饱和诊断**
+- [x] **Step 7: 运行单轮饱和诊断**
 
 ```powershell
 $env:MQTTZERO_SSH_CONFIG='D:/ssh/tencent/linux-dev.json'
@@ -193,7 +193,7 @@ Pending/Inflight 最大深度
 Broker CPU
 ```
 
-- [ ] **Step 8: 基础门禁并提交**
+- [x] **Step 8: 基础门禁并提交**
 
 ```powershell
 dotnet build -c Release --no-restore
@@ -226,7 +226,7 @@ git commit -m "perf: attribute acknowledgement and no-store costs"
   - PUBACK delete call is skipped.
   - Inflight removal, Message Release and Egress Signal still执行。
 
-- [ ] **Step 1: 写内存模式不调用 Store 的失败测试**
+- [x] **Step 1: 写内存模式不调用 Store 的失败测试**
 
 使用记录调用次数的 `IMqttZeroMessageStore` 包装器，但设置 `IsEnabled = false`。投递并确认一条 QoS1 消息后断言：
 
@@ -237,7 +237,7 @@ Assert.Equal(0, receiver.PendingMessages.Count);
 Assert.Equal(0, receiver.InflightMessages.Count);
 ```
 
-- [ ] **Step 2: 写 Store 开启时调用不丢失的回归测试**
+- [x] **Step 2: 写 Store 开启时调用不丢失的回归测试**
 
 使用 `IsEnabled = true` 的 Store，投递和 PUBACK 后必须分别观察到：
 
@@ -248,7 +248,7 @@ Assert.Equal(1, store.DeleteCalls);
 
 Transition 或 Delete 抛错时，现有 Inflight 恢复和 Shard 故障语义必须保持不变。
 
-- [ ] **Step 3: 运行测试并确认内存模式测试失败**
+- [x] **Step 3: 运行测试并确认内存模式测试失败**
 
 ```powershell
 dotnet test --project tests/MqttZero.Tests/MqttZero.Tests.csproj `
@@ -256,7 +256,7 @@ dotnet test --project tests/MqttZero.Tests/MqttZero.Tests.csproj `
   --filter "FullyQualifiedName~MessageStoreDisabledSkipsPersistenceCalls|FullyQualifiedName~MessageStoreEnabledPreservesPersistenceCalls"
 ```
 
-- [ ] **Step 4: 向 Egress Services 暴露单个布尔快照**
+- [x] **Step 4: 向 Egress Services 暴露单个布尔快照**
 
 在 `MqttZeroBroker.StartEgress` 创建 services 时传入 `_messageStore.IsEnabled`：
 
@@ -275,7 +275,7 @@ MqttZeroSessionEgressServices services = new(
 
 Store 在 Broker 生命周期内不可替换，因此布尔值不需要逐批重读。
 
-- [ ] **Step 5: 跳过无 Store 时的批量 Transition**
+- [x] **Step 5: 跳过无 Store 时的批量 Transition**
 
 `DrainQueuedMessagesAsync` 只在 Store 启用时执行逐消息 `TransitionQueuedToOutboundAsync`。Store 关闭时仍保留：
 
@@ -286,11 +286,11 @@ Inflight Map 添加
 QoS0/QoS1 混合批次规则
 ```
 
-- [ ] **Step 6: 跳过无 Store 时的 PUBACK Delete**
+- [x] **Step 6: 跳过无 Store 时的 PUBACK Delete**
 
 `ProcessOutboundPubAckAsync` 在 Store 关闭时直接进入 Message Release 和 Egress Signal。Store 开启时保留现有删除、失败恢复和异常传播顺序。
 
-- [ ] **Step 7: 运行定向和分配测试**
+- [x] **Step 7: 运行定向和分配测试**
 
 ```powershell
 dotnet test --project tests/MqttZero.Tests/MqttZero.Tests.csproj `
@@ -299,7 +299,7 @@ dotnet test --project tests/MqttZero.Tests/MqttZero.Tests.csproj `
 pwsh ./perf/verify-allocation.ps1
 ```
 
-- [ ] **Step 8: 饱和档淘汰门禁**
+- [x] **Step 8: 饱和档淘汰门禁**
 
 ```powershell
 pwsh -NoProfile -File eng/emqtt-bench/run-linux-dev.ps1 `
@@ -318,7 +318,7 @@ CPU / 1000 投递降低至少 3%
 
 未达到 3% 时保留诊断改动，但删除本任务生产快路径。
 
-- [ ] **Step 9: 基础门禁并提交**
+- [x] **Step 9: 基础门禁并提交**
 
 ```powershell
 dotnet build -c Release --no-restore
@@ -335,6 +335,9 @@ git commit -m "perf: skip no-op message store calls"
 ### Task 3: 合并连续 PUBACK 为一个 Shard Work
 
 仅当 Task 1 显示 PUBACK 处理仍是主要剩余成本时执行。
+
+**执行状态：跳过。** Task 1 测得 ACK 核心处理约 `43.3 ms`，占总 Broker CPU
+`1100 ms` 的约 `3.9%`，低于计划的 `10%` 触发阈值。
 
 **Files:**
 - Create: `src/MqttZero.Server/Broker/MqttZeroAcknowledgementBatchWork.cs`
@@ -473,7 +476,7 @@ git commit -m "perf: batch consecutive puback shard work"
 - 输入：Task 1 诊断、Task 2/3 保留的实验和原始 JSON。
 - 输出：CPU、积压尾部、正常 p99 和保护格结论。
 
-- [ ] **Step 1: 运行三次饱和吞吐目标**
+- [x] **Step 1: 运行三次饱和吞吐目标**
 
 ```powershell
 pwsh -NoProfile -File eng/emqtt-bench/run-linux-dev.ps1 `
@@ -491,7 +494,7 @@ CPU / 1000 投递 <= 7.5 ms
 三次完整投递
 ```
 
-- [ ] **Step 2: 运行正常延迟与保护格**
+- [x] **Step 2: 运行正常延迟与保护格**
 
 ```powershell
 pwsh -NoProfile -File eng/emqtt-bench/run-linux-dev.ps1 `
@@ -518,7 +521,7 @@ pwsh -NoProfile -File eng/emqtt-bench/run-linux-dev.ps1 `
 1 x 64 KiB 吞吐/p99 回退 <= 5%
 ```
 
-- [ ] **Step 3: 运行完整工程门禁**
+- [x] **Step 3: 运行完整工程门禁**
 
 ```powershell
 dotnet restore --locked-mode
@@ -533,7 +536,7 @@ dotnet list MqttZero.slnx package --vulnerable --include-transitive
 dotnet list MqttZero.slnx package --deprecated
 ```
 
-- [ ] **Step 4: 写报告**
+- [x] **Step 4: 写报告**
 
 报告必须包含：
 
@@ -554,12 +557,12 @@ Egress Batch 数和平均消息数
 保留或删除的实验
 ```
 
-- [ ] **Step 5: 更新定位与计划状态**
+- [x] **Step 5: 更新定位与计划状态**
 
 把本计划 `- [ ]` 改为 `- [x]`，并在 `positioning.md` 中只声明实际通过的单元格。
 若 CPU 或积压尾部未达门槛，保留分支和实验报告，不合并 `master`。
 
-- [ ] **Step 6: 提交证据**
+- [x] **Step 6: 提交证据**
 
 ```powershell
 git add perf docs
@@ -587,4 +590,3 @@ git commit -m "perf: validate qos1 high-fanout cpu optimization"
 - 出现丢唤醒、重复 Inflight 移除、重复 Release、ACK 乱序语义变化或连接清理泄漏。
 
 命中停止条件时删除对应生产路径，只保留诊断和报告；分支不合并。
-

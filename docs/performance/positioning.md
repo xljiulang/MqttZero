@@ -164,3 +164,16 @@ and 99-100 percent QoE coverage. The target cell remains at `1.015x`
 throughput and `1.002x` p99 in the same follow-up campaign. Results are
 recorded in `perf/baseline/linux-dev-egress-empty-drain-2026-11-28.md` and
 `perf/baseline/linux-dev-mqttnet-release-gate.md`.
+
+## 2026-11-29 High-Fanout CPU Follow-Up
+
+The memory-only persistence fast path removes 44,000 no-op Store calls in the
+`QoS1 / 100 / 8 KiB` diagnostic cell. In the three-run saturation gate,
+MQTTZero reports `1.035x` MQTTnet throughput, `1.110x` backlog p99 and
+`7.5 ms` Broker CPU per 1,000 deliveries. Normal throttled latency remains at
+or below MQTTnet, and the five-run `QoS1 / 500 / 64 KiB` guard reports
+`1.024x` throughput. PUBACK batching was not implemented because ACK core
+processing was only about four percent of Broker CPU.
+
+Detailed results are recorded in
+`perf/baseline/linux-dev-qos1-high-fanout-cpu-2026-11-29.md`.
