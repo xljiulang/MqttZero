@@ -338,7 +338,7 @@ fi
 所有 Broker 启动、warmup publisher、measurement publisher、subscriber 和 QoE dump
 都必须使用对应前缀。采样进程不需要固定。
 
-- [ ] **Step 3: 校准两种拓扑**
+- [x] **Step 3: 校准两种拓扑**
 
 温度已稳定后运行：
 
@@ -358,11 +358,14 @@ P: BROKER_CPU_SET=0-3, CLIENT_CPU_SET=4-7
 仍相同则选择 U，减少 WSL CPU 拓扑假设
 ```
 
-- [ ] **Step 4: 固化选择**
+结果：选择 P（Broker `0-3`、Client `4-7`）。P 的 MQTTZero/MQTTnet
+三轮离散为 `7.82%/7.12%`；U 的五轮 MQTTZero 离散达到 `16.59%`。
+
+- [x] **Step 4: 固化选择**
 
 将选定值写入 WSL runner 默认参数和 README。后续 WSL campaign 不允许临时改变亲和性。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```powershell
 git add eng/emqtt-bench/run-cell.sh `
@@ -397,7 +400,7 @@ git commit -m "bench: support stable wsl cpu affinity"
   - `EgressBatchP99Messages`
 - Histogram 只在诊断开启时创建和记录。
 
-- [ ] **Step 1: 写直方图边界测试**
+- [x] **Step 1: 写直方图边界测试**
 
 覆盖：
 
@@ -412,7 +415,7 @@ git commit -m "bench: support stable wsl cpu affinity"
 空直方图
 ```
 
-- [ ] **Step 2: 实现固定桶**
+- [x] **Step 2: 实现固定桶**
 
 使用：
 
@@ -423,15 +426,15 @@ git commit -m "bench: support stable wsl cpu affinity"
 ArrayPool<int> 支撑，Dispose 归零并归还
 ```
 
-- [ ] **Step 3: 记录 Egress ready wait**
+- [x] **Step 3: 记录 Egress ready wait**
 
 在 `MqttZeroEgressScheduler` 消耗 ready timestamp 时记录等待直方图，保留现有 total/max 字段。
 
-- [ ] **Step 4: 记录 Batch 消息数**
+- [x] **Step 4: 记录 Batch 消息数**
 
 在 `RecordEgressDataBatch` 时记录 `messageCount` 直方图。
 
-- [ ] **Step 5: 运行测试**
+- [x] **Step 5: 运行测试**
 
 ```powershell
 dotnet test --project tests/MqttZero.Tests/MqttZero.Tests.csproj `
@@ -440,7 +443,7 @@ dotnet test --project tests/MqttZero.Tests/MqttZero.Tests.csproj `
 pwsh ./perf/verify-allocation.ps1
 ```
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```powershell
 git add src benchmarks tests
@@ -461,7 +464,7 @@ git commit -m "perf: histogram egress readiness and batch size"
 - 输入：Task 1-4 的 WSL runner、亲和性和直方图。
 - 输出：后续候选的固定对照基线。
 
-- [ ] **Step 1: 运行目标吞吐三次**
+- [x] **Step 1: 运行目标吞吐三次**
 
 ```powershell
 pwsh -NoProfile -File eng/emqtt-bench/run-wsl-dev.ps1 `
@@ -470,7 +473,7 @@ pwsh -NoProfile -File eng/emqtt-bench/run-wsl-dev.ps1 `
   -Campaign wsl-egress-baseline
 ```
 
-- [ ] **Step 2: 运行正常延迟三次**
+- [x] **Step 2: 运行正常延迟三次**
 
 ```powershell
 pwsh -NoProfile -File eng/emqtt-bench/run-wsl-dev.ps1 `
@@ -479,7 +482,7 @@ pwsh -NoProfile -File eng/emqtt-bench/run-wsl-dev.ps1 `
   -Campaign wsl-egress-latency-baseline
 ```
 
-- [ ] **Step 3: 运行保护格**
+- [x] **Step 3: 运行保护格**
 
 ```powershell
 pwsh -NoProfile -File eng/emqtt-bench/run-wsl-dev.ps1 `
@@ -493,7 +496,7 @@ pwsh -NoProfile -File eng/emqtt-bench/run-wsl-dev.ps1 `
   -Campaign wsl-egress-single-guard
 ```
 
-- [ ] **Step 4: 运行诊断**
+- [x] **Step 4: 运行诊断**
 
 ```powershell
 $env:ENABLE_FANOUT_DIAGNOSTICS='1'
@@ -504,7 +507,7 @@ pwsh -NoProfile -File eng/emqtt-bench/run-wsl-dev.ps1 `
   -Campaign wsl-egress-baseline-diagnostic
 ```
 
-- [ ] **Step 5: 写基线报告**
+- [x] **Step 5: 写基线报告**
 
 必须记录：
 
@@ -523,7 +526,7 @@ Pending/Inflight 最大深度
 轮间离散
 ```
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```powershell
 git add perf/baseline/wsl-local-egress-baseline-2026-11-29.md
@@ -548,7 +551,7 @@ git commit -m "perf: establish local wsl egress baseline"
 - 不新增公开配置。
 - `FlushPending`、控制包待处理、Stopping 或 Pending 为空时立即停止连续执行。
 
-- [ ] **Step 1: 写确定性失败测试**
+- [x] **Step 1: 写确定性失败测试**
 
 构造 8 个可同步 Flush 的 Batch，首次 Actor 执行最多完成 4 个；断言：
 
@@ -558,7 +561,7 @@ git commit -m "perf: establish local wsl egress baseline"
 Actor 只产生一个后续调度
 ```
 
-- [ ] **Step 2: 写让出边界测试**
+- [x] **Step 2: 写让出边界测试**
 
 覆盖：
 
@@ -570,7 +573,7 @@ Stop 取消
 QoS0/1/2 Lease 只释放一次
 ```
 
-- [ ] **Step 3: 实现受限循环**
+- [x] **Step 3: 实现受限循环**
 
 `ExecuteAsync` 数据路径执行：
 
@@ -594,7 +597,7 @@ while (completedBatches < MaximumDataBatchesPerExecution &&
 
 预算未耗尽但仍有数据时，设置 `_dataSignaled=1` 并让出。
 
-- [ ] **Step 4: 定向、分配和关闭测试**
+- [x] **Step 4: 定向、分配和关闭测试**
 
 ```powershell
 dotnet test --project tests/MqttZero.Tests/MqttZero.Tests.csproj `
@@ -603,7 +606,7 @@ dotnet test --project tests/MqttZero.Tests/MqttZero.Tests.csproj `
 pwsh ./perf/verify-allocation.ps1
 ```
 
-- [ ] **Step 5: WSL 快速淘汰**
+- [x] **Step 5: WSL 快速淘汰**
 
 ```powershell
 pwsh -NoProfile -File eng/emqtt-bench/run-wsl-dev.ps1 `
@@ -620,7 +623,7 @@ CPU 没有改善
 Drain/Batch 没有下降
 ```
 
-- [ ] **Step 6: WSL 五轮正式 A/B**
+- [x] **Step 6: WSL 五轮正式 A/B（未执行：快速淘汰失败）**
 
 基线 Broker 使用 Task 5 保留的 Release assembly，候选使用当前 HEAD；同一
 WSL、同一 Driver、交替顺序执行五轮。
@@ -637,11 +640,11 @@ CPU / 1000 投递改善 >= 10%，或
 1 x 64 KiB 回退 <= 5%
 ```
 
-- [ ] **Step 7: 未通过则删除**
+- [x] **Step 7: 未通过则删除**
 
 删除生产循环和对应测试，只保留基线与失败报告。
 
-- [ ] **Step 8: 通过后提交**
+- [ ] **Step 8: 通过后提交（未执行：候选未通过）**
 
 ```powershell
 git add src tests
@@ -662,7 +665,7 @@ git commit -m "perf: execute bounded egress batches per shard turn"
 - 输入：Task 1-6 的原始结果。
 - 输出：是否继续投入 Shard Egress Multiplexer。
 
-- [ ] **Step 1: 运行完整正确性门禁**
+- [x] **Step 1: 运行完整正确性门禁**
 
 ```powershell
 dotnet restore --locked-mode
@@ -677,7 +680,7 @@ dotnet list MqttZero.slnx package --vulnerable --include-transitive
 dotnet list MqttZero.slnx package --deprecated
 ```
 
-- [ ] **Step 2: 写结论**
+- [x] **Step 2: 写结论**
 
 必须明确选择：
 
@@ -687,7 +690,7 @@ dotnet list MqttZero.slnx package --deprecated
 WSL 噪声过大，结果不作为代码决策
 ```
 
-- [ ] **Step 3: 更新架构状态**
+- [x] **Step 3: 更新架构状态**
 
 若实验有效，下一项才允许设计：
 
@@ -700,12 +703,33 @@ slow-client isolation
 
 不得在未获新批准时直接实现。
 
-- [ ] **Step 4: 提交**
+- [x] **Step 4: 提交**
 
 ```powershell
 git add perf docs
 git commit -m "perf: record local wsl egress validation"
 ```
+
+---
+
+## 执行结果（2026-11-29）
+
+- 固定主机：`wsl-local-8vcpu`，Broker `0-3`、Client `4-7`。
+- 饱和基线：MQTTZero `1322.3/s`，MQTTnet `1330.3/s`，`0.994x`。
+- 正常延迟：MQTTZero p99 `99 ms`，MQTTnet `107 ms`，`0.925x`。
+- 500 / 64 KiB 五轮吞吐：`342.2/s` 对 `339.6/s`，`1.008x`；
+  MQTTZero 离散 `14.29%`，作粗粒度保护。
+- 单订阅 64 KiB：p99 `14 ms` 对 `17 ms`，`0.824x`。
+- 诊断：`22000` 个 Batch、`22000` 条消息、`22000` 次同步 Flush；
+  Batch p50/p95/p99 为 `1/1/1`，Drain/Batch 为 `1.019`。
+- 连续多 Batch 候选：快速轮 `1314.1/s`，低于基线；CPU 仅改善
+  `5.22%`，Batch 与 Drain/Batch 均未变化。
+- 最终决定：删除候选实现，停止 Egress 调度重构，不启动 Shard Egress
+  Multiplexer。
+
+失败和最终结论分别记录在
+`perf/baseline/wsl-local-egress-batch-rejection-2026-11-29.md` 与
+`perf/baseline/wsl-local-egress-validation-2026-11-29.md`。
 
 ---
 

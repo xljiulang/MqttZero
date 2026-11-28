@@ -177,3 +177,37 @@ processing was only about four percent of Broker CPU.
 
 Detailed results are recorded in
 `perf/baseline/linux-dev-qos1-high-fanout-cpu-2026-11-29.md`.
+
+## 2026-11-29 Local WSL Egress Validation
+
+The local WSL2 development environment now provides a fixed
+`wsl-local-8vcpu` fingerprint, ext4-only campaigns and fixed CPU affinity:
+Broker `0-3`, clients `4-7`. All results are `wsl-local-development` evidence
+and are not mixed with the Linux development server.
+
+The fixed baseline reports:
+
+| Cell | MQTTZero | MQTTnet | Ratio |
+|---|---:|---:|---:|
+| QoS1 / 100 / 8 KiB throughput | 1322.3/s | 1330.3/s | 0.994x |
+| QoS1 / 100 / 8 KiB normal p99 | 99 ms | 107 ms | 0.925x |
+| QoS1 / 500 / 64 KiB median throughput | 342.2/s | 339.6/s | 1.008x |
+| QoS1 / 1 / 64 KiB p99 | 14 ms | 17 ms | 0.824x |
+
+The diagnostic cell shows `22,000` Egress batches, `22,000` messages,
+`22,000` synchronous flushes and Batch p50/p95/p99 of `1/1/1`. A candidate
+that allowed one Actor execution to process up to four batches or run for
+250 us did not change those counts. Its throughput was `1.61%` below the
+diagnostic baseline and CPU improved only `5.22%`, below the `10%` experiment
+gate. The candidate was removed.
+
+Decision: stop the current Egress scheduling refactor and do not start the
+Shard Egress Multiplexer. The next performance proposal must first demonstrate
+why Pending usually contains one item and whether per-message Flush can be
+reduced without changing the single-connection writer ownership or adding
+fixed waits.
+
+Evidence:
+`perf/baseline/wsl-local-egress-baseline-2026-11-29.md`,
+`perf/baseline/wsl-local-egress-batch-rejection-2026-11-29.md` and
+`perf/baseline/wsl-local-egress-validation-2026-11-29.md`.

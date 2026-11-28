@@ -6,14 +6,16 @@
 
 - 状态：Phase 2、5、6、8 的架构闭环已完成；正确性、分配、构建和供应链门禁通过；
   20 s 窗口同机 A/B 达标，已合并 `master`（`66ff7c8`）。
-- 当前分支：`master`
+- 当前主线：`master`
+- 当前验证分支：`perf/wsl-egress-validation`（仅开发级验证，未合并）
 - 目标框架：`net10.0`
-- 记录日期：2026-11-27
+- 记录日期：2026-11-29
 - 当前证据：
   `perf/baseline/shard-owned-egress-final2-2026-11-27.md`、
-  `perf/baseline/shard-owned-egress-control-diag-2026-11-27.md`
-- 下一步：单订阅 64 KiB 的交付 p99 绝对值仍由订阅端积压主导，只能按比值判定；
-  大载荷高扇出相对 MQTTnet 的领先仍未成立。
+  `perf/baseline/shard-owned-egress-control-diag-2026-11-27.md`、
+  `perf/baseline/wsl-local-egress-validation-2026-11-29.md`
+- 下一步：停止 Egress 调度重构；在新的独立证据和计划批准前，不启动
+  Shard Egress Multiplexer。
 
 > 本文保留总体架构设计和历史任务追踪。当前可执行顺序、前置门禁和停止条件
 > 以上述跨 Shard PUBLISH 根因为准；下方未勾选历史项不应在没有新证据和新计划授权时直接恢复执行。
@@ -225,7 +227,7 @@
 > 都不得与当前 QoS 2 尾延迟修复、测量口径修正共用一个分支或一次 A/B。
 
 评审（`docs/superpowers/reviews/2026-11-27-shard-owned-egress-architecture-review.md`）
-提出四项，当前状态如下：
+与后续本机 WSL 验证的当前状态如下：
 
 | 提案 | 状态 | 说明 |
 |---|---|---|
@@ -233,6 +235,7 @@
 | Shard-Owned Timer Diagnostics | 降级为约束 | `MqttZeroShardTimerWheel.GetSnapshot` 只允许在所属 Shard 调用；当前无生产调用者，等 Dashboard 或内存探针真正需要时再做 |
 | 单目标 Fast Fanout | 待立项 | 目前没有 `TotalDeliveryCount == 1` 的快捷路径，仍走完整的 per-shard batch 加统一完成信号 |
 | 连接级 Publish Sequencer | 待立项 | 当前由 `MqttZeroQosZeroDirectRouting` 的 `pendingPublishCount == 0` 闸门做最小安全替代 |
+| Shard Egress Multiplexer | 已拒绝 | 2026-11-29 WSL 实验表明每次 Batch 仍只有一条消息；连续 4 Batch / 250 µs 未降低 Batch、Drain/Batch 或同步 Flush，吞吐回退 |
 
 准入条件与判定格：
 
@@ -247,6 +250,8 @@
 - Sequencer 是现有闸门的替代实现，不允许两套顺序规则并存。
 - 两项都必须先补 `perf/verify-allocation.ps1` 的零分配断言和顺序用例，再进 A/B。
 - 未达到吞吐 `>= 0.95x`、p99 `<= 1.05x` 的提案按既有规则删除，不留实验开关。
+- Shard Egress Multiplexer 及 Ready Ring、credit、control-first round robin、
+  slow-client isolation 必须先有新的瓶颈证据和独立计划，不能由本轮实验自动解锁。
 
 ## 测试计划
 
