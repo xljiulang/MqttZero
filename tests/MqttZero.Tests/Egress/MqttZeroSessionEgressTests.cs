@@ -36,6 +36,7 @@ public sealed class MqttZeroSessionEgressTests
             new MqttZeroOptions(),
             TimeProvider.System,
             diagnostics,
+            messageStoreEnabled: false,
             () => 1,
             (_, _, _) => ValueTask.CompletedTask,
             (_, _, _, _) => ValueTask.CompletedTask,

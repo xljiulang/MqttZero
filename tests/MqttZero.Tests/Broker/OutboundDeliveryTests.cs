@@ -474,6 +474,208 @@ namespace MqttZero.Tests.Broker
         }
 
         [Fact(Timeout = 5_000)]
+        public async Task MessageStoreDisabledSkipsPersistenceCalls()
+        {
+            bool hadSwitch = AppContext.TryGetSwitch(
+                MqttZeroFanoutDiagnostics.AppContextSwitchName,
+                out bool originalSwitch);
+            AppContext.SetSwitch(
+                MqttZeroFanoutDiagnostics.AppContextSwitchName,
+                true);
+            try
+            {
+                MqttZeroOptions options = new()
+                {
+                    MaxMessageQueueLength = 10
+                };
+                CountingMessageStore store = new(enabled: false);
+                await using MqttZeroBroker broker = CreateBroker(options, store);
+                await broker.StartAsync(TestContext.Current.CancellationToken);
+                TrackingPipeWriter subscriberWriter = new();
+                await using MqttZeroClientConnection subscriberConnection = new(
+                    subscriberWriter,
+                    new IPEndPoint(IPAddress.Loopback, 0),
+                    false,
+                    false,
+                    0,
+                    32,
+                    1024 * 1024,
+                    TimeProvider.System);
+                MqttZeroSessionState receiver = new(
+                    "receiver",
+                    options.MaxMessageQueueLength);
+                receiver.Subscriptions.Add(new MqttZeroSubscription(
+                    "large/#"u8.ToArray(),
+                    MqttQualityOfServiceLevel.AtLeastOnce,
+                    false,
+                    false,
+                    null));
+                receiver.Connection = subscriberConnection;
+                AddSession(broker, receiver);
+                RebuildRoutes(broker);
+                TrackingPipeWriter publisherWriter = new();
+                await using MqttZeroClientConnection publisherConnection = new(
+                    publisherWriter,
+                    new IPEndPoint(IPAddress.Loopback, 0),
+                    false,
+                    false,
+                    0,
+                    32,
+                    1024 * 1024,
+                    TimeProvider.System);
+                MqttZeroSessionState publisher = new("publisher");
+                MqttZeroMessageLease lease = CreateQosOneLease(7);
+                using CancellationTokenSource pumpLifetime = new();
+                MqttZeroSessionEgress pump = broker.StartEgress(
+                    receiver,
+                    subscriberConnection,
+                    pumpLifetime.Token);
+                broker.ResetFanoutDiagnosticsForTest();
+
+                try
+                {
+                    await broker.RoutePublishLeaseAsync(
+                        publisher,
+                        publisherConnection,
+                        lease,
+                        TestContext.Current.CancellationToken);
+                    await WaitUntilAsync(
+                        () => receiver.InflightMessages.Count == 1,
+                        TestContext.Current.CancellationToken);
+
+                    await broker.Shards![receiver.ShardId].InvokeAsync(
+                        async cancellationToken =>
+                        {
+                            ushort packetIdentifier =
+                                receiver.InflightMessages.Single().Key;
+                            await broker.ProcessAcknowledgementCoreAsync(
+                                receiver,
+                                subscriberConnection,
+                                new MqttZeroAcknowledgementView(
+                                    MqttPacketType.PubAck,
+                                    packetIdentifier,
+                                    MqttReasonCode.Success),
+                                cancellationToken);
+                            return true;
+                        },
+                        TestContext.Current.CancellationToken);
+                    await WaitUntilAsync(
+                        () => receiver.InflightMessages.Count == 0,
+                        TestContext.Current.CancellationToken);
+
+                    Assert.Equal(0, store.TransitionCalls);
+                    Assert.Equal(0, store.DeleteCalls);
+                    Assert.Equal(
+                        0,
+                        broker.GetFanoutDiagnosticsForTest()
+                            .MessageStoreFastPathCount);
+                }
+                finally
+                {
+                    await pump.StopAsync();
+                    lease.Release();
+                    receiver.TakeEgress();
+                }
+            }
+            finally
+            {
+                AppContext.SetSwitch(
+                    MqttZeroFanoutDiagnostics.AppContextSwitchName,
+                    hadSwitch && originalSwitch);
+            }
+        }
+
+        [Fact(Timeout = 5_000)]
+        public async Task MessageStoreEnabledPreservesPersistenceCalls()
+        {
+            MqttZeroOptions options = new()
+            {
+                MaxMessageQueueLength = 10
+            };
+            CountingMessageStore store = new(enabled: true);
+            await using MqttZeroBroker broker = CreateBroker(options, store);
+            await broker.StartAsync(TestContext.Current.CancellationToken);
+            TrackingPipeWriter subscriberWriter = new();
+            await using MqttZeroClientConnection subscriberConnection = new(
+                subscriberWriter,
+                new IPEndPoint(IPAddress.Loopback, 0),
+                false,
+                false,
+                0,
+                32,
+                1024 * 1024,
+                TimeProvider.System);
+            MqttZeroSessionState receiver = new(
+                "receiver",
+                options.MaxMessageQueueLength);
+            receiver.Subscriptions.Add(new MqttZeroSubscription(
+                "large/#"u8.ToArray(),
+                MqttQualityOfServiceLevel.AtLeastOnce,
+                false,
+                false,
+                null));
+            receiver.Connection = subscriberConnection;
+            AddSession(broker, receiver);
+            RebuildRoutes(broker);
+            await using MqttZeroClientConnection publisherConnection = new(
+                new TrackingPipeWriter(),
+                new IPEndPoint(IPAddress.Loopback, 0),
+                false,
+                false,
+                0,
+                32,
+                1024 * 1024,
+                TimeProvider.System);
+            MqttZeroSessionState publisher = new("publisher");
+            MqttZeroMessageLease lease = CreateQosOneLease(8);
+            using CancellationTokenSource pumpLifetime = new();
+            MqttZeroSessionEgress pump = broker.StartEgress(
+                receiver,
+                subscriberConnection,
+                pumpLifetime.Token);
+
+            try
+            {
+                await broker.RoutePublishLeaseAsync(
+                    publisher,
+                    publisherConnection,
+                    lease,
+                    TestContext.Current.CancellationToken);
+                await WaitUntilAsync(
+                    () => receiver.InflightMessages.Count == 1,
+                    TestContext.Current.CancellationToken);
+                await broker.Shards![receiver.ShardId].InvokeAsync(
+                    async cancellationToken =>
+                    {
+                        ushort packetIdentifier =
+                            receiver.InflightMessages.Single().Key;
+                        await broker.ProcessAcknowledgementCoreAsync(
+                            receiver,
+                            subscriberConnection,
+                            new MqttZeroAcknowledgementView(
+                                MqttPacketType.PubAck,
+                                packetIdentifier,
+                                MqttReasonCode.Success),
+                            cancellationToken);
+                        return true;
+                    },
+                    TestContext.Current.CancellationToken);
+                await WaitUntilAsync(
+                    () => receiver.InflightMessages.Count == 0,
+                    TestContext.Current.CancellationToken);
+
+                Assert.Equal(1, store.TransitionCalls);
+                Assert.Equal(1, store.DeleteCalls);
+            }
+            finally
+            {
+                await pump.StopAsync();
+                lease.Release();
+                receiver.TakeEgress();
+            }
+        }
+
+        [Fact(Timeout = 5_000)]
         public async Task PendingQosZeroMessagesShareOneFlush()
         {
             const int messageCount = 3;
@@ -1378,6 +1580,26 @@ namespace MqttZero.Tests.Broker
             return lease;
         }
 
+        private static MqttZeroBroker CreateBroker(
+            MqttZeroOptions options,
+            IMqttZeroMessageStore messageStore)
+        {
+            return new MqttZeroBroker(
+                Options.Create(options),
+                TimeProvider.System,
+                new RecordingLogger(),
+                [],
+                [],
+                [],
+                [],
+                [],
+                [],
+                [],
+                new MqttZeroNoopSessionStore(),
+                messageStore,
+                new MqttZeroNoopRetainedMessageStore());
+        }
+
         private static MqttZeroMessageLease CreateQosZeroLease(
             MqttZeroBufferPool bufferPool,
             string topic,
@@ -1793,6 +2015,113 @@ namespace MqttZero.Tests.Broker
                 {
                     LastException = exception;
                 }
+            }
+        }
+
+        private sealed class CountingMessageStore : IMqttZeroMessageStore
+        {
+            private readonly bool _enabled;
+            private int _deleteCalls;
+            private int _transitionCalls;
+
+            public CountingMessageStore(bool enabled)
+            {
+                _enabled = enabled;
+            }
+
+            public int DeleteCalls
+            {
+                get
+                {
+                    return Volatile.Read(ref _deleteCalls);
+                }
+            }
+
+            public bool IsEnabled
+            {
+                get
+                {
+                    return _enabled;
+                }
+            }
+
+            public int TransitionCalls
+            {
+                get
+                {
+                    return Volatile.Read(ref _transitionCalls);
+                }
+            }
+
+            public ValueTask<IReadOnlyList<MqttZeroPersistedMessage>> LoadAllAsync(
+                CancellationToken cancellationToken)
+            {
+                return ValueTask.FromResult<
+                    IReadOnlyList<MqttZeroPersistedMessage>>([]);
+            }
+
+            public ValueTask SaveQueuedAsync(
+                MqttZeroPersistedMessage message,
+                CancellationToken cancellationToken)
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            public ValueTask SaveOutboundAsync(
+                MqttZeroPersistedMessage message,
+                CancellationToken cancellationToken)
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            public ValueTask SaveInboundQos2Async(
+                MqttZeroPersistedMessage message,
+                CancellationToken cancellationToken)
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            public ValueTask TransitionQueuedToOutboundAsync(
+                string clientId,
+                long messageId,
+                MqttZeroPersistedMessage message,
+                CancellationToken cancellationToken)
+            {
+                Interlocked.Increment(ref _transitionCalls);
+                return ValueTask.CompletedTask;
+            }
+
+            public ValueTask DeleteMessageAsync(
+                string clientId,
+                long messageId,
+                CancellationToken cancellationToken)
+            {
+                Interlocked.Increment(ref _deleteCalls);
+                return ValueTask.CompletedTask;
+            }
+
+            public ValueTask DeleteInboundQos2Async(
+                string clientId,
+                ushort packetIdentifier,
+                CancellationToken cancellationToken)
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            public ValueTask DeleteByClientAsync(
+                string clientId,
+                CancellationToken cancellationToken)
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            public ValueTask ReplaceQueuedAsync(
+                string clientId,
+                long replacedMessageId,
+                MqttZeroPersistedMessage message,
+                CancellationToken cancellationToken)
+            {
+                return ValueTask.CompletedTask;
             }
         }
 

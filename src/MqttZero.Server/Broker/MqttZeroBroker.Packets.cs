@@ -144,19 +144,22 @@ public sealed partial class MqttZeroBroker
 
         if (acknowledgedMessage != null)
         {
-            try
+            if (_messageStore.IsEnabled)
             {
-                await DeleteMessageAsync(
-                    session.ClientId,
-                    acknowledgedMessage.MessageId,
-                    cancellationToken).ConfigureAwait(false);
-            }
-            catch
-            {
-                session.InflightMessages[packetIdentifier] =
-                    acknowledgedMessage;
+                try
+                {
+                    await DeleteMessageAsync(
+                        session.ClientId,
+                        acknowledgedMessage.MessageId,
+                        cancellationToken).ConfigureAwait(false);
+                }
+                catch
+                {
+                    session.InflightMessages[packetIdentifier] =
+                        acknowledgedMessage;
 
-                throw;
+                    throw;
+                }
             }
 
             acknowledgedMessage.Release();

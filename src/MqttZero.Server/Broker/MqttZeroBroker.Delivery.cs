@@ -1077,6 +1077,7 @@ public sealed partial class MqttZeroBroker
             _options,
             _timeProvider,
             _fanoutDiagnostics,
+            _messageStore.IsEnabled,
             () => ActiveConnectionCount,
             DeleteMessageAsync,
             (targetSession, lease, reason, token) =>

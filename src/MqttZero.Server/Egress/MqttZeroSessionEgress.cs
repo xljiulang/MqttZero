@@ -742,43 +742,46 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
 
             if (batch.Count > 0)
             {
-                for (int index = 0; index < batch.Count; index++)
+                if (services.MessageStoreEnabled)
                 {
-                    MqttZeroQueuedMessage message = batch[index];
-                    if (message.QualityOfServiceLevel ==
-                        MqttQualityOfServiceLevel.AtMostOnce)
+                    for (int index = 0; index < batch.Count; index++)
                     {
-                        continue;
-                    }
-
-                    try
-                    {
-                        await services.TransitionQueuedToOutboundAsync(
-                            message,
-                            session.ClientId,
-                            cancellationToken).ConfigureAwait(false);
-                    }
-                    catch
-                    {
-                        for (int restore = batch.Count - 1;
-                            restore >= index;
-                            restore--)
+                        MqttZeroQueuedMessage message = batch[index];
+                        if (message.QualityOfServiceLevel ==
+                            MqttQualityOfServiceLevel.AtMostOnce)
                         {
-                            MqttZeroQueuedMessage restoreMessage =
-                                batch[restore];
-                            if (restoreMessage.QualityOfServiceLevel !=
-                                MqttQualityOfServiceLevel.AtMostOnce)
-                            {
-                                session.InflightMessages.Remove(
-                                    restoreMessage.PacketIdentifier);
-                            }
-
-                            session.PendingMessages.Prepend(
-                                restoreMessage);
+                            continue;
                         }
 
-                        batch.Clear();
-                        throw;
+                        try
+                        {
+                            await services.TransitionQueuedToOutboundAsync(
+                                message,
+                                session.ClientId,
+                                cancellationToken).ConfigureAwait(false);
+                        }
+                        catch
+                        {
+                            for (int restore = batch.Count - 1;
+                                restore >= index;
+                                restore--)
+                            {
+                                MqttZeroQueuedMessage restoreMessage =
+                                    batch[restore];
+                                if (restoreMessage.QualityOfServiceLevel !=
+                                    MqttQualityOfServiceLevel.AtMostOnce)
+                                {
+                                    session.InflightMessages.Remove(
+                                        restoreMessage.PacketIdentifier);
+                                }
+
+                                session.PendingMessages.Prepend(
+                                    restoreMessage);
+                            }
+
+                            batch.Clear();
+                            throw;
+                        }
                     }
                 }
 

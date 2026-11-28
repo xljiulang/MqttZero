@@ -22,6 +22,7 @@ internal sealed class MqttZeroSessionEgressServices
     /// <param name="options">选项。</param>
     /// <param name="timeProvider">时间Provider。</param>
     /// <param name="diagnostics">诊断。</param>
+    /// <param name="messageStoreEnabled">Message Store 是否启用。</param>
     /// <param name="getActiveConnectionCount">获取活动连接数。</param>
     /// <param name="deleteMessageAsync">delete消息。</param>
     /// <param name="notifyDroppedAsync">notifyDropped。</param>
@@ -31,6 +32,7 @@ internal sealed class MqttZeroSessionEgressServices
         MqttZeroOptions options,
         TimeProvider timeProvider,
         MqttZeroFanoutDiagnostics diagnostics,
+        bool messageStoreEnabled,
         Func<int> getActiveConnectionCount,
         Func<
             string,
@@ -56,6 +58,7 @@ internal sealed class MqttZeroSessionEgressServices
             throw new ArgumentNullException(nameof(timeProvider));
         Diagnostics = diagnostics ??
             throw new ArgumentNullException(nameof(diagnostics));
+        MessageStoreEnabled = messageStoreEnabled;
         _getActiveConnectionCount = getActiveConnectionCount ??
             throw new ArgumentNullException(
                 nameof(getActiveConnectionCount));
@@ -86,6 +89,11 @@ internal sealed class MqttZeroSessionEgressServices
     /// 诊断。
     /// </summary>
     internal MqttZeroFanoutDiagnostics Diagnostics { get; }
+
+    /// <summary>
+    /// Message Store 是否启用。
+    /// </summary>
+    internal bool MessageStoreEnabled { get; }
 
     /// <summary>
     /// 获取当前活动连接数。
