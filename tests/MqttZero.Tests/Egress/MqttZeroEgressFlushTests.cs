@@ -34,12 +34,13 @@ public sealed class MqttZeroEgressFlushTests
 
         actor.Signal();
         await WaitUntilAsync(
-            () => diagnostics.GetSnapshot().EgressDrainCount == 1,
+            () => diagnostics.GetSnapshot()
+                .EgressSynchronousFlushCount == 1,
             TestContext.Current.CancellationToken);
 
         Assert.Equal(
             1,
-            diagnostics.GetSnapshot().EgressSynchronousFlushCount);
+            diagnostics.GetSnapshot().EgressDrainCount);
         await actor.StopAsync();
     }
 

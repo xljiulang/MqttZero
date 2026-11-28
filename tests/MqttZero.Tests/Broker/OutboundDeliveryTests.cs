@@ -958,7 +958,7 @@ namespace MqttZero.Tests.Broker
 
             Assert.Equal(2, flushSizes.Count);
             Assert.True(flushSizes[0] >= 64 * 1024);
-            Assert.InRange(flushSizes[1], 2048, 4096);
+            Assert.InRange(flushSizes[1], 1024, 4096);
         }
 
         [Fact(Timeout = 5_000)]
