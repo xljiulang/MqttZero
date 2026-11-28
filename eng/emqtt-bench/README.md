@@ -86,6 +86,32 @@ server, runs the host preflight, executes the matrix there, verifies the host
 fingerprint again afterward and copies the campaign artifacts into
 `artifacts/emqtt-bench/`.
 
+## Local WSL development campaign
+
+Use the local WSL runner for development-only A/B decisions:
+
+```powershell
+./run-wsl-dev.ps1 `
+  -Mode throughput `
+  -Qos 1 `
+  -Subscribers 100 `
+  -Payload 8192 `
+  -Repetitions 3 `
+  -StartPort 22000
+```
+
+The runner archives the clean current commit, copies it into the WSL ext4
+hierarchy, restores and publishes there, validates host id
+`wsl-local-8vcpu`, runs the campaign and copies artifacts back to
+`artifacts/emqtt-bench-wsl/`.
+
+This environment is fixed at eight vCPUs and approximately eight GB of memory.
+Results are development evidence only and must not be mixed with remote Linux
+development-host baselines.
+
+Use `-Quick` only for a single throughput trend sample. It is not a valid p99 or
+capacity result.
+
 Use `-DryRun` to inspect the selected host and matrix without contacting the
 server. Use `-SmokeMessages` to run a single-cell smoke on both brokers.
 

@@ -174,7 +174,7 @@ git commit -m "docs: define the wsl development benchmark host"
   - `host.json`
   - `host-after.json`
 
-- [ ] **Step 1: 写 DryRun 契约测试**
+- [x] **Step 1: 写 DryRun 契约测试**
 
 创建 `test-run-wsl-dev-contract.ps1`：
 
@@ -207,7 +207,7 @@ foreach ($value in $required) {
 }
 ```
 
-- [ ] **Step 2: 运行并确认失败**
+- [x] **Step 2: 运行并确认失败**
 
 ```powershell
 pwsh -NoProfile -File eng/emqtt-bench/tests/test-run-wsl-dev-contract.ps1
@@ -215,7 +215,7 @@ pwsh -NoProfile -File eng/emqtt-bench/tests/test-run-wsl-dev-contract.ps1
 
 预期：脚本不存在。
 
-- [ ] **Step 3: 实现归档和 ext4 目录**
+- [x] **Step 3: 实现归档和 ext4 目录**
 
 固定路径：
 
@@ -241,7 +241,7 @@ restore/build/publish
 清理 source/publish/tar
 ```
 
-- [ ] **Step 4: 固定运行时环境**
+- [x] **Step 4: 固定运行时环境**
 
 WSL 执行命令必须显式设置：
 
@@ -254,7 +254,7 @@ export MQTTZERO_BENCH_COMMIT="<full commit>"
 export MQTTZERO_BROKER_DIR="$campaign_root/publish"
 ```
 
-- [ ] **Step 5: 转发现有基准变量**
+- [x] **Step 5: 转发现有基准变量**
 
 至少转发：
 
@@ -275,7 +275,7 @@ BROKER_CPU_SET
 CLIENT_CPU_SET
 ```
 
-- [ ] **Step 6: 运行契约测试和 WSL 冒烟**
+- [x] **Step 6: 运行契约测试和 WSL 冒烟**
 
 ```powershell
 pwsh -NoProfile -File eng/emqtt-bench/tests/test-run-wsl-dev-contract.ps1
@@ -286,7 +286,7 @@ pwsh -NoProfile -File eng/emqtt-bench/run-wsl-dev.ps1 `
 
 预期：MQTTZero/MQTTnet 均完整投递，主机前后指纹一致。
 
-- [ ] **Step 7: 提交**
+- [x] **Step 7: 提交**
 
 ```powershell
 git add eng/emqtt-bench/run-wsl-dev.ps1 `
