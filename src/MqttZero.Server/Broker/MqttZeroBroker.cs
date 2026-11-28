@@ -392,6 +392,7 @@ public sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
         try
         {
             await StopAsync().ConfigureAwait(false);
+            _fanoutDiagnostics.Dispose();
             _qosZeroPlanBuffers?.Dispose();
             _routePlannerLanes?.Dispose();
             _routeMutationGate.Dispose();

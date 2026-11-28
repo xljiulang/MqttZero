@@ -1,9 +1,89 @@
 using MqttZero.Server.Broker;
+using System.Buffers;
+using System.Diagnostics;
 
 namespace MqttZero.Tests.Broker;
 
 public sealed class FanoutDiagnosticsTests
 {
+    [Fact]
+    public void MicrosecondHistogramUsesExactLinearBuckets()
+    {
+        using MqttZeroMicrosecondHistogram histogram = new();
+        long[] microseconds = [0, 1, 10, 1_000, 10_000];
+        foreach (long value in microseconds)
+        {
+            histogram.RecordTicks(ToStopwatchTicks(value));
+        }
+
+        Assert.Equal(10_000, histogram.GetPercentileMicroseconds(1));
+        Assert.Equal(10, histogram.GetPercentileMicroseconds(0.50));
+        Assert.Equal(10_000, histogram.GetPercentileMicroseconds(0.99));
+    }
+
+    [Fact]
+    public void MicrosecondHistogramSeparatesTailAndOverflow()
+    {
+        using MqttZeroMicrosecondHistogram histogram = new();
+        histogram.RecordTicks(ToStopwatchTicks(20_000));
+        histogram.RecordTicks(ToStopwatchTicks(21_000));
+        histogram.RecordTicks(ToStopwatchTicks(1_000_000));
+        histogram.RecordTicks(ToStopwatchTicks(1_000_001));
+
+        double p50 = histogram.GetPercentileMicroseconds(0.50);
+        Assert.InRange(p50, 20_000, 22_000);
+        Assert.Equal(
+            1_000_001,
+            histogram.GetPercentileMicroseconds(0.99));
+    }
+
+    [Fact]
+    public void EmptyMicrosecondHistogramReturnsZero()
+    {
+        using MqttZeroMicrosecondHistogram histogram = new();
+
+        Assert.Equal(0, histogram.GetPercentileMicroseconds(0.50));
+        Assert.Equal(0, histogram.GetPercentileMicroseconds(0.99));
+    }
+
+    [Fact]
+    public void DiagnosticsExposeReadyWaitAndBatchSizePercentiles()
+    {
+        MqttZeroFanoutDiagnostics diagnostics = new(enabled: true);
+        for (int value = 1; value <= 100; value++)
+        {
+            diagnostics.RecordEgressReadyToExecute(
+                ToStopwatchTicks(value));
+            diagnostics.RecordEgressDataBatch(value, 1024);
+        }
+
+        MqttZeroFanoutDiagnosticsSnapshot snapshot =
+            diagnostics.GetSnapshot();
+
+        Assert.Equal(50, snapshot.EgressReadyP50Microseconds);
+        Assert.Equal(95, snapshot.EgressReadyP95Microseconds);
+        Assert.Equal(99, snapshot.EgressReadyP99Microseconds);
+        Assert.Equal(50, snapshot.EgressBatchP50Messages);
+        Assert.Equal(95, snapshot.EgressBatchP95Messages);
+        Assert.Equal(99, snapshot.EgressBatchP99Messages);
+        diagnostics.Dispose();
+    }
+
+    [Fact]
+    public void MicrosecondHistogramDisposeClearsAndReturnsBuckets()
+    {
+        TrackingIntArrayPool pool = new();
+        MqttZeroMicrosecondHistogram histogram = new(pool);
+        histogram.RecordTicks(ToStopwatchTicks(42));
+
+        histogram.Dispose();
+        histogram.Dispose();
+
+        Assert.Equal(1, pool.ReturnCount);
+        Assert.NotNull(pool.Returned);
+        Assert.All(pool.Returned!, value => Assert.Equal(0, value));
+    }
+
     [Fact]
     public void SnapshotCountsOnePublishAndItsBatches()
     {
@@ -52,6 +132,10 @@ public sealed class FanoutDiagnosticsTests
         Assert.Equal(0, snapshot.EgressSignalCount);
         Assert.Equal(0, snapshot.EgressSignalWithoutPendingCount);
         Assert.Equal(0, snapshot.EgressReadyToExecuteCount);
+        Assert.Equal(0, snapshot.EgressReadyP50Microseconds);
+        Assert.Equal(0, snapshot.EgressReadyP99Microseconds);
+        Assert.Equal(0, snapshot.EgressBatchP50Messages);
+        Assert.Equal(0, snapshot.EgressBatchP99Messages);
         Assert.Equal(0, snapshot.EgressEmptyDataDrainCount);
         Assert.Equal(0, snapshot.EgressSynchronousFlushCount);
         Assert.Equal(0, snapshot.AcknowledgementBatchCount);
@@ -261,6 +345,10 @@ public sealed class FanoutDiagnosticsTests
         Assert.Equal(0, snapshot.EgressSignalCount);
         Assert.Equal(0, snapshot.EgressSignalWithoutPendingCount);
         Assert.Equal(0, snapshot.EgressReadyToExecuteCount);
+        Assert.Equal(0, snapshot.EgressReadyP50Microseconds);
+        Assert.Equal(0, snapshot.EgressReadyP99Microseconds);
+        Assert.Equal(0, snapshot.EgressBatchP50Messages);
+        Assert.Equal(0, snapshot.EgressBatchP99Messages);
         Assert.Equal(0, snapshot.EgressEmptyDataDrainCount);
         Assert.Equal(0, snapshot.EgressSynchronousFlushCount);
         Assert.Equal(0, snapshot.AcknowledgementBatchCount);
@@ -286,5 +374,34 @@ public sealed class FanoutDiagnosticsTests
         Assert.Equal(0, snapshot.FanoutFailureCount);
         Assert.Equal(0, snapshot.MaxFanoutSchedulerWaitMicroseconds);
         Assert.Equal(0, snapshot.ShardOwnershipViolationCount);
+    }
+
+    private static long ToStopwatchTicks(long microseconds)
+    {
+        return microseconds * Stopwatch.Frequency / 1_000_000;
+    }
+
+    private sealed class TrackingIntArrayPool : ArrayPool<int>
+    {
+        public int ReturnCount { get; private set; }
+
+        public int[]? Returned { get; private set; }
+
+        public override int[] Rent(int minimumLength)
+        {
+            return new int[minimumLength];
+        }
+
+        public override void Return(
+            int[] array,
+            bool clearArray = false)
+        {
+            ReturnCount++;
+            Returned = array;
+            if (clearArray)
+            {
+                Array.Clear(array);
+            }
+        }
     }
 }

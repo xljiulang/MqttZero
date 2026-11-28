@@ -3,11 +3,13 @@ namespace MqttZero.Server.Broker;
 /// <summary>
 /// 扇出与出站路径的诊断计数。
 /// </summary>
-internal sealed class MqttZeroFanoutDiagnostics
+internal sealed class MqttZeroFanoutDiagnostics : IDisposable
 {
     public const string AppContextSwitchName = "MqttZero.FanoutDiagnostics";
 
     private readonly bool _enabled;
+    private readonly MqttZeroMicrosecondHistogram? _egressBatchMessagesHistogram;
+    private readonly MqttZeroMicrosecondHistogram? _egressReadyHistogram;
     private long _acknowledgementBatchCount;
     private long _acknowledgementViewCount;
     private long _deliveryCount;
@@ -92,6 +94,11 @@ internal sealed class MqttZeroFanoutDiagnostics
     internal MqttZeroFanoutDiagnostics(bool enabled)
     {
         _enabled = enabled;
+        if (enabled)
+        {
+            _egressReadyHistogram = new MqttZeroMicrosecondHistogram();
+            _egressBatchMessagesHistogram = new MqttZeroMicrosecondHistogram();
+        }
     }
 
     /// <summary>
@@ -111,6 +118,18 @@ internal sealed class MqttZeroFanoutDiagnostics
     /// <returns>对应的结果。</returns>
     public MqttZeroFanoutDiagnosticsSnapshot GetSnapshot()
     {
+        double egressReadyP50Microseconds =
+            _egressReadyHistogram?.GetPercentileMicroseconds(0.50) ?? 0;
+        double egressReadyP95Microseconds =
+            _egressReadyHistogram?.GetPercentileMicroseconds(0.95) ?? 0;
+        double egressReadyP99Microseconds =
+            _egressReadyHistogram?.GetPercentileMicroseconds(0.99) ?? 0;
+        long egressBatchP50Messages =
+            _egressBatchMessagesHistogram?.GetPercentileValue(0.50) ?? 0;
+        long egressBatchP95Messages =
+            _egressBatchMessagesHistogram?.GetPercentileValue(0.95) ?? 0;
+        long egressBatchP99Messages =
+            _egressBatchMessagesHistogram?.GetPercentileValue(0.99) ?? 0;
         return new MqttZeroFanoutDiagnosticsSnapshot(
             Interlocked.Read(ref _publishCount),
             Interlocked.Read(ref _localBatchCount),
@@ -124,6 +143,9 @@ internal sealed class MqttZeroFanoutDiagnostics
             Interlocked.Read(ref _egressReadyToExecuteCount),
             Interlocked.Read(ref _totalEgressReadyToExecuteTicks),
             Interlocked.Read(ref _maxEgressReadyToExecuteTicks),
+            egressReadyP50Microseconds,
+            egressReadyP95Microseconds,
+            egressReadyP99Microseconds,
             Interlocked.Read(ref _egressSynchronousFlushCount),
             Interlocked.Read(ref _egressSignalWithoutPendingCount),
             Interlocked.Read(ref _encodedPublishCount),
@@ -138,6 +160,9 @@ internal sealed class MqttZeroFanoutDiagnostics
             Interlocked.Read(ref _egressDataBatchCount),
             Interlocked.Read(ref _egressBatchMessageCount),
             Interlocked.Read(ref _egressBatchByteCount),
+            egressBatchP50Messages,
+            egressBatchP95Messages,
+            egressBatchP99Messages,
             Interlocked.Read(ref _egressFlushStartCount),
             Interlocked.Read(ref _fanoutSchedulerEnqueueCount),
             Interlocked.Read(ref _fanoutSchedulerPassCount),
@@ -223,6 +248,7 @@ internal sealed class MqttZeroFanoutDiagnostics
         InterlockedMax(
             ref _maxEgressReadyToExecuteTicks,
             elapsedTicks);
+        _egressReadyHistogram?.RecordTicks(elapsedTicks);
     }
 
     /// <summary>
@@ -370,6 +396,7 @@ internal sealed class MqttZeroFanoutDiagnostics
         Interlocked.Increment(ref _egressDataBatchCount);
         Interlocked.Add(ref _egressBatchMessageCount, messageCount);
         Interlocked.Add(ref _egressBatchByteCount, encodedBytes);
+        _egressBatchMessagesHistogram?.RecordValue(messageCount);
     }
 
     /// <summary>
@@ -773,6 +800,17 @@ internal sealed class MqttZeroFanoutDiagnostics
         Interlocked.Exchange(ref _maxEgressFlushPendingCount, 0);
         Interlocked.Exchange(ref _maxEncodedBytesAwaitingFlush, 0);
         Interlocked.Exchange(ref _maxInflightQueueDepth, 0);
+        _egressReadyHistogram?.Clear();
+        _egressBatchMessagesHistogram?.Clear();
+    }
+
+    /// <summary>
+    /// 释放诊断直方图使用的数组池资源。
+    /// </summary>
+    public void Dispose()
+    {
+        _egressReadyHistogram?.Dispose();
+        _egressBatchMessagesHistogram?.Dispose();
     }
 
     /// <summary>

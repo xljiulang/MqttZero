@@ -59,4 +59,10 @@ internal sealed record BrokerMemoryProbeSnapshot(
     int MaxEgressFlushPendingCount,
     long MaxEncodedBytesAwaitingFlush,
     int MaxObservedSessionPendingQueueDepth,
-    int MaxObservedSessionInflightQueueDepth);
+    int MaxObservedSessionInflightQueueDepth,
+    double EgressReadyP50Microseconds,
+    double EgressReadyP95Microseconds,
+    double EgressReadyP99Microseconds,
+    long EgressBatchP50Messages,
+    long EgressBatchP95Messages,
+    long EgressBatchP99Messages);

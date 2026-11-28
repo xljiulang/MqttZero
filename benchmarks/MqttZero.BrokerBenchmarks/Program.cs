@@ -960,7 +960,13 @@ static async Task RunOutboundAsync(Dictionary<string, string> arguments)
         diagnosticsSnapshot.MaxEgressFlushPendingCount,
         diagnosticsSnapshot.MaxEncodedBytesAwaitingFlush,
         diagnosticsSnapshot.MaxObservedSessionPendingQueueDepth,
-        diagnosticsSnapshot.MaxObservedSessionInflightQueueDepth);
+        diagnosticsSnapshot.MaxObservedSessionInflightQueueDepth,
+        diagnosticsSnapshot.EgressReadyP50Microseconds,
+        diagnosticsSnapshot.EgressReadyP95Microseconds,
+        diagnosticsSnapshot.EgressReadyP99Microseconds,
+        diagnosticsSnapshot.EgressBatchP50Messages,
+        diagnosticsSnapshot.EgressBatchP95Messages,
+        diagnosticsSnapshot.EgressBatchP99Messages);
     OutboundBenchmarkResult result = new(
         PublishedMessages: loopResult.PublishedMessages,
         ReceivedMessages: Interlocked.Read(ref receivedMessages),
@@ -1705,7 +1711,13 @@ static async Task RunMemoryProbeAsync(
             fanout.MaxEgressFlushPendingCount,
             fanout.MaxEncodedBytesAwaitingFlush,
             fanout.MaxObservedSessionPendingQueueDepth,
-            fanout.MaxObservedSessionInflightQueueDepth);
+            fanout.MaxObservedSessionInflightQueueDepth,
+            fanout.EgressReadyP50Microseconds,
+            fanout.EgressReadyP95Microseconds,
+            fanout.EgressReadyP99Microseconds,
+            fanout.EgressBatchP50Messages,
+            fanout.EgressBatchP95Messages,
+            fanout.EgressBatchP99Messages);
         Console.Error.WriteLine(
             Prefix + JsonSerializer.Serialize(
                 probe,
