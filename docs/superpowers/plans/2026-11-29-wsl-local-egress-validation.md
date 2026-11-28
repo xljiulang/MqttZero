@@ -121,7 +121,7 @@ wsl bash -lc 'set -euo pipefail; cd /mnt/d/github/mqttzero; export DOTNET_ROOT=/
 wsl bash -lc 'cat /home/laojiu/mqttzero-dev/wsl-host.json'
 ```
 
-- [ ] **Step 4: 写环境说明**
+- [x] **Step 4: 写环境说明**
 
 `wsl-development-benchmark.md` 必须说明：
 
@@ -135,13 +135,13 @@ development-evidence-only
 no cross-host comparison
 ```
 
-- [ ] **Step 5: 运行 eMQTT Python 测试**
+- [x] **Step 5: 运行 eMQTT Python 测试**
 
 ```powershell
 wsl bash -lc 'cd /home/laojiu/mqttzero-dev/source 2>/dev/null || cd /mnt/d/github/mqttzero; bash eng/emqtt-bench/run-tests.sh'
 ```
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```powershell
 git add docs/performance/wsl-development-benchmark.md
