@@ -656,8 +656,22 @@ public sealed partial class MqttZeroBroker
             evicted = session.PendingMessages.EvictOldestQos0OrOldest();
         }
 
+        if (_fanoutDiagnostics.Enabled)
+        {
+            long now = Stopwatch.GetTimestamp();
+            long previous = session.LastPendingEnqueueTimestampTicks;
+            session.LastPendingEnqueueTimestampTicks = now;
+            if (previous != 0)
+            {
+                _fanoutDiagnostics.RecordPendingArrivalGap(
+                    now - previous);
+            }
+        }
+
         session.PendingMessages.Add(message);
         RescheduleSessionMessageExpiry(session);
+        _fanoutDiagnostics.RecordPendingQueueDepthAtEnqueue(
+            session.PendingMessages.Count);
         _fanoutDiagnostics.RecordPendingQueueDepth(
             session.PendingMessages.Count);
         return evicted;
@@ -682,6 +696,8 @@ public sealed partial class MqttZeroBroker
         }
 
         _fanoutDiagnostics.RecordEgressSignal();
+        _fanoutDiagnostics.RecordPendingQueueDepthAtSignal(
+            session.PendingMessages.Count);
         egress.Signal();
     }
 

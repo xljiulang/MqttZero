@@ -34,7 +34,9 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     private int _executing;
     private Exception? _flushFailure;
     private int _flushPending;
+    private long _pendingFlushStartedTimestampTicks;
     private long _pendingFlushEncodedBytes;
+    private long _pendingOutputStartedTimestampTicks;
     private TaskCompletionSource? _flushStopWaiter;
     private int _ready;
     private long _readyTimestampTicks;
@@ -159,11 +161,27 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     /// </summary>
     /// <param name="flush">对应的 flush。</param>
     /// <param name="encodedBytes">本次 Flush 的编码字节数。</param>
+    /// <param name="flushStartedTimestampTicks">Flush 开始时间戳。</param>
+    /// <param name="outputStartedTimestampTicks">输出路径开始时间戳。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     internal bool BeginFlush(
         ValueTask<FlushResult> flush,
-        long encodedBytes = 0)
+        long encodedBytes = 0,
+        long flushStartedTimestampTicks = 0,
+        long outputStartedTimestampTicks = 0)
     {
+        long now = Stopwatch.GetTimestamp();
+        if (flushStartedTimestampTicks == 0)
+        {
+            flushStartedTimestampTicks = now;
+        }
+        if (outputStartedTimestampTicks == 0)
+        {
+            outputStartedTimestampTicks = flushStartedTimestampTicks;
+        }
+
+        MqttZeroFanoutDiagnostics? diagnostics =
+            _scheduler.Diagnostics;
         if (flush.IsCompletedSuccessfully)
         {
             FlushResult result = flush.GetAwaiter().GetResult();
@@ -173,7 +191,12 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
                     "The MQTT output writer completed during flush.");
             }
 
-            _scheduler.Diagnostics?.RecordEgressSynchronousFlush();
+            diagnostics?.RecordEgressSynchronousFlush(
+                Stopwatch.GetTimestamp() -
+                flushStartedTimestampTicks);
+            diagnostics?.RecordEgressOutput(
+                Stopwatch.GetTimestamp() -
+                outputStartedTimestampTicks);
             return true;
         }
 
@@ -187,8 +210,12 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
             ref _state,
             (int)MqttZeroSessionEgressState.FlushPending);
         Volatile.Write(ref _pendingFlushEncodedBytes, encodedBytes);
-        MqttZeroFanoutDiagnostics? diagnostics =
-            _scheduler.Diagnostics;
+        Volatile.Write(
+            ref _pendingFlushStartedTimestampTicks,
+            flushStartedTimestampTicks);
+        Volatile.Write(
+            ref _pendingOutputStartedTimestampTicks,
+            outputStartedTimestampTicks);
         diagnostics?.RecordEgressFlushStarted(encodedBytes);
         try
         {
@@ -201,6 +228,8 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
                 0);
             diagnostics?.RecordEgressFlushCompleted(pendingBytes);
 
+            Volatile.Write(ref _pendingFlushStartedTimestampTicks, 0);
+            Volatile.Write(ref _pendingOutputStartedTimestampTicks, 0);
             Volatile.Write(ref _flushPending, 0);
             Volatile.Write(
                 ref _state,
@@ -788,6 +817,9 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
                 bool qosZeroMessagesReleased = false;
                 try
                 {
+                    long outputStarted = diagnosticsEnabled
+                        ? Stopwatch.GetTimestamp()
+                        : 0;
                     services.Diagnostics.RecordEgressDataBatch(
                         batch.Count,
                         budget.EncodedBytes);
@@ -826,10 +858,15 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
                     bool flushPending = false;
                     if (connection.AllowPacketFragmentation)
                     {
+                        long flushStarted = diagnosticsEnabled
+                            ? Stopwatch.GetTimestamp()
+                            : 0;
                         flushPending = !BeginFlush(
                             connection.FlushOutputAsync(
                                 cancellationToken),
-                            encodedBytes);
+                            encodedBytes,
+                            flushStarted,
+                            outputStarted);
                     }
 
                     MqttZeroSessionEgressBufferState.ReleaseQosZeroMessages(
@@ -868,10 +905,30 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     /// <param name="exception">异常。</param>
     private void OnFlushCompleted(Exception? exception)
     {
+        long flushStarted = Interlocked.Exchange(
+            ref _pendingFlushStartedTimestampTicks,
+            0);
+        long outputStarted = Interlocked.Exchange(
+            ref _pendingOutputStartedTimestampTicks,
+            0);
+        long now = Stopwatch.GetTimestamp();
+        MqttZeroFanoutDiagnostics? diagnostics =
+            _scheduler.Diagnostics;
+        if (flushStarted != 0)
+        {
+            diagnostics?.RecordEgressAsynchronousFlush(
+                now - flushStarted);
+        }
+        if (outputStarted != 0)
+        {
+            diagnostics?.RecordEgressOutput(
+                now - outputStarted);
+        }
+
         long pendingBytes = Interlocked.Exchange(
             ref _pendingFlushEncodedBytes,
             0);
-        _scheduler.Diagnostics?.RecordEgressFlushCompleted(
+        diagnostics?.RecordEgressFlushCompleted(
             pendingBytes);
 
         Volatile.Write(ref _flushPending, 0);

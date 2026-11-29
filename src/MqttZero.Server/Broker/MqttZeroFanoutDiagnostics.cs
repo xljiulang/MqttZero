@@ -8,8 +8,14 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     public const string AppContextSwitchName = "MqttZero.FanoutDiagnostics";
 
     private readonly bool _enabled;
+    private readonly MqttZeroMicrosecondHistogram? _egressAsynchronousFlushHistogram;
     private readonly MqttZeroMicrosecondHistogram? _egressBatchMessagesHistogram;
+    private readonly MqttZeroMicrosecondHistogram? _egressOutputHistogram;
     private readonly MqttZeroMicrosecondHistogram? _egressReadyHistogram;
+    private readonly MqttZeroMicrosecondHistogram? _egressSynchronousFlushHistogram;
+    private readonly MqttZeroMicrosecondHistogram? _pendingArrivalGapHistogram;
+    private readonly MqttZeroMicrosecondHistogram? _pendingDepthAtEnqueueHistogram;
+    private readonly MqttZeroMicrosecondHistogram? _pendingDepthAtSignalHistogram;
     private long _acknowledgementBatchCount;
     private long _acknowledgementViewCount;
     private long _deliveryCount;
@@ -76,6 +82,17 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     private long _maxEncodedBytesAwaitingFlush;
     private int _maxInflightQueueDepth;
     private long _messageStoreFastPathCount;
+    private long _egressAsynchronousFlushCount;
+    private long _maxEgressAsynchronousFlushTicks;
+    private long _maxEgressOutputTicks;
+    private long _maxEgressSynchronousFlushTicks;
+    private long _pendingArrivalGapCount;
+    private long _pendingDepthAtEnqueueCount;
+    private long _pendingDepthAtSignalCount;
+    private long _egressOutputCount;
+    private long _totalEgressAsynchronousFlushTicks;
+    private long _totalEgressOutputTicks;
+    private long _totalEgressSynchronousFlushTicks;
 
     /// <summary>
     /// 初始化 MqttZeroFanoutDiagnostics 的新实例。
@@ -98,6 +115,16 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
         {
             _egressReadyHistogram = new MqttZeroMicrosecondHistogram();
             _egressBatchMessagesHistogram = new MqttZeroMicrosecondHistogram();
+            _egressSynchronousFlushHistogram =
+                new MqttZeroMicrosecondHistogram();
+            _egressAsynchronousFlushHistogram =
+                new MqttZeroMicrosecondHistogram();
+            _egressOutputHistogram = new MqttZeroMicrosecondHistogram();
+            _pendingArrivalGapHistogram = new MqttZeroMicrosecondHistogram();
+            _pendingDepthAtEnqueueHistogram =
+                new MqttZeroMicrosecondHistogram();
+            _pendingDepthAtSignalHistogram =
+                new MqttZeroMicrosecondHistogram();
         }
     }
 
@@ -130,6 +157,60 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
             _egressBatchMessagesHistogram?.GetPercentileValue(0.95) ?? 0;
         long egressBatchP99Messages =
             _egressBatchMessagesHistogram?.GetPercentileValue(0.99) ?? 0;
+        double egressSynchronousFlushP50Microseconds =
+            _egressSynchronousFlushHistogram?
+                .GetPercentileMicroseconds(0.50) ?? 0;
+        double egressSynchronousFlushP95Microseconds =
+            _egressSynchronousFlushHistogram?
+                .GetPercentileMicroseconds(0.95) ?? 0;
+        double egressSynchronousFlushP99Microseconds =
+            _egressSynchronousFlushHistogram?
+                .GetPercentileMicroseconds(0.99) ?? 0;
+        double egressAsynchronousFlushP50Microseconds =
+            _egressAsynchronousFlushHistogram?
+                .GetPercentileMicroseconds(0.50) ?? 0;
+        double egressAsynchronousFlushP95Microseconds =
+            _egressAsynchronousFlushHistogram?
+                .GetPercentileMicroseconds(0.95) ?? 0;
+        double egressAsynchronousFlushP99Microseconds =
+            _egressAsynchronousFlushHistogram?
+                .GetPercentileMicroseconds(0.99) ?? 0;
+        double egressOutputP50Microseconds =
+            _egressOutputHistogram?
+                .GetPercentileMicroseconds(0.50) ?? 0;
+        double egressOutputP95Microseconds =
+            _egressOutputHistogram?
+                .GetPercentileMicroseconds(0.95) ?? 0;
+        double egressOutputP99Microseconds =
+            _egressOutputHistogram?
+                .GetPercentileMicroseconds(0.99) ?? 0;
+        double pendingArrivalGapP50Microseconds =
+            _pendingArrivalGapHistogram?
+                .GetPercentileMicroseconds(0.50) ?? 0;
+        double pendingArrivalGapP95Microseconds =
+            _pendingArrivalGapHistogram?
+                .GetPercentileMicroseconds(0.95) ?? 0;
+        double pendingArrivalGapP99Microseconds =
+            _pendingArrivalGapHistogram?
+                .GetPercentileMicroseconds(0.99) ?? 0;
+        long pendingDepthAtEnqueueP50 =
+            _pendingDepthAtEnqueueHistogram?
+                .GetPercentileValue(0.50) ?? 0;
+        long pendingDepthAtEnqueueP95 =
+            _pendingDepthAtEnqueueHistogram?
+                .GetPercentileValue(0.95) ?? 0;
+        long pendingDepthAtEnqueueP99 =
+            _pendingDepthAtEnqueueHistogram?
+                .GetPercentileValue(0.99) ?? 0;
+        long pendingDepthAtSignalP50 =
+            _pendingDepthAtSignalHistogram?
+                .GetPercentileValue(0.50) ?? 0;
+        long pendingDepthAtSignalP95 =
+            _pendingDepthAtSignalHistogram?
+                .GetPercentileValue(0.95) ?? 0;
+        long pendingDepthAtSignalP99 =
+            _pendingDepthAtSignalHistogram?
+                .GetPercentileValue(0.99) ?? 0;
         return new MqttZeroFanoutDiagnosticsSnapshot(
             Interlocked.Read(ref _publishCount),
             Interlocked.Read(ref _localBatchCount),
@@ -205,7 +286,36 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
             Volatile.Read(ref _maxEgressFlushPendingCount),
             Interlocked.Read(ref _maxEncodedBytesAwaitingFlush),
             Volatile.Read(ref _maxPendingQueueDepth),
-            Volatile.Read(ref _maxInflightQueueDepth));
+            Volatile.Read(ref _maxInflightQueueDepth),
+            Interlocked.Read(ref _egressAsynchronousFlushCount),
+            Interlocked.Read(ref _totalEgressSynchronousFlushTicks),
+            Interlocked.Read(ref _maxEgressSynchronousFlushTicks),
+            egressSynchronousFlushP50Microseconds,
+            egressSynchronousFlushP95Microseconds,
+            egressSynchronousFlushP99Microseconds,
+            Interlocked.Read(ref _totalEgressAsynchronousFlushTicks),
+            Interlocked.Read(ref _maxEgressAsynchronousFlushTicks),
+            egressAsynchronousFlushP50Microseconds,
+            egressAsynchronousFlushP95Microseconds,
+            egressAsynchronousFlushP99Microseconds,
+            Interlocked.Read(ref _totalEgressOutputTicks),
+            Interlocked.Read(ref _maxEgressOutputTicks),
+            Interlocked.Read(ref _egressOutputCount),
+            egressOutputP50Microseconds,
+            egressOutputP95Microseconds,
+            egressOutputP99Microseconds,
+            Interlocked.Read(ref _pendingArrivalGapCount),
+            pendingArrivalGapP50Microseconds,
+            pendingArrivalGapP95Microseconds,
+            pendingArrivalGapP99Microseconds,
+            Interlocked.Read(ref _pendingDepthAtEnqueueCount),
+            pendingDepthAtEnqueueP50,
+            pendingDepthAtEnqueueP95,
+            pendingDepthAtEnqueueP99,
+            Interlocked.Read(ref _pendingDepthAtSignalCount),
+            pendingDepthAtSignalP50,
+            pendingDepthAtSignalP95,
+            pendingDepthAtSignalP99);
     }
 
     /// <summary>
@@ -264,14 +374,107 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     }
 
     /// <summary>
-    /// 记录同步完成的出站 Flush。
+    /// 记录同步完成的出站 Flush 及其耗时。
     /// </summary>
-    public void RecordEgressSynchronousFlush()
+    /// <param name="elapsedTicks">Flush 耗时时钟滴答。</param>
+    public void RecordEgressSynchronousFlush(long elapsedTicks)
     {
-        if (_enabled)
+        if (!_enabled)
         {
-            Interlocked.Increment(ref _egressSynchronousFlushCount);
+            return;
         }
+
+        Interlocked.Increment(ref _egressSynchronousFlushCount);
+        Interlocked.Add(
+            ref _totalEgressSynchronousFlushTicks,
+            elapsedTicks);
+        InterlockedMax(
+            ref _maxEgressSynchronousFlushTicks,
+            elapsedTicks);
+        _egressSynchronousFlushHistogram?.RecordTicks(elapsedTicks);
+    }
+
+    /// <summary>
+    /// 记录异步完成的出站 Flush 及其耗时。
+    /// </summary>
+    /// <param name="elapsedTicks">Flush 耗时时钟滴答。</param>
+    public void RecordEgressAsynchronousFlush(long elapsedTicks)
+    {
+        if (!_enabled)
+        {
+            return;
+        }
+
+        Interlocked.Increment(ref _egressAsynchronousFlushCount);
+        Interlocked.Add(
+            ref _totalEgressAsynchronousFlushTicks,
+            elapsedTicks);
+        InterlockedMax(
+            ref _maxEgressAsynchronousFlushTicks,
+            elapsedTicks);
+        _egressAsynchronousFlushHistogram?.RecordTicks(elapsedTicks);
+    }
+
+    /// <summary>
+    /// 记录完整 PUBLISH 输出路径耗时。
+    /// </summary>
+    /// <param name="elapsedTicks">输出路径耗时时钟滴答。</param>
+    public void RecordEgressOutput(long elapsedTicks)
+    {
+        if (!_enabled)
+        {
+            return;
+        }
+
+        Interlocked.Add(ref _totalEgressOutputTicks, elapsedTicks);
+        InterlockedMax(ref _maxEgressOutputTicks, elapsedTicks);
+        Interlocked.Increment(ref _egressOutputCount);
+        _egressOutputHistogram?.RecordTicks(elapsedTicks);
+    }
+
+    /// <summary>
+    /// 记录同一 Session 两次 Pending 入队之间的间隔。
+    /// </summary>
+    /// <param name="elapsedTicks">到达间隔时钟滴答。</param>
+    public void RecordPendingArrivalGap(long elapsedTicks)
+    {
+        if (!_enabled)
+        {
+            return;
+        }
+
+        Interlocked.Increment(ref _pendingArrivalGapCount);
+        _pendingArrivalGapHistogram?.RecordTicks(elapsedTicks);
+    }
+
+    /// <summary>
+    /// 记录消息入队后的 Pending 队列深度。
+    /// </summary>
+    /// <param name="depth">队列深度。</param>
+    public void RecordPendingQueueDepthAtEnqueue(int depth)
+    {
+        if (!_enabled)
+        {
+            return;
+        }
+
+        Interlocked.Increment(ref _pendingDepthAtEnqueueCount);
+        _pendingDepthAtEnqueueHistogram?.RecordValue(depth);
+    }
+
+    /// <summary>
+    /// 记录发出 Egress 信号时的 Pending 队列深度。
+    /// </summary>
+    /// <param name="depth">队列深度。</param>
+    public void RecordPendingQueueDepthAtSignal(int depth)
+    {
+        if (!_enabled)
+        {
+            return;
+        }
+
+        Interlocked.Increment(ref _pendingDepthAtSignalCount);
+        _pendingDepthAtSignalHistogram?.RecordValue(depth);
     }
 
     /// <summary>
@@ -800,8 +1003,25 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
         Interlocked.Exchange(ref _maxEgressFlushPendingCount, 0);
         Interlocked.Exchange(ref _maxEncodedBytesAwaitingFlush, 0);
         Interlocked.Exchange(ref _maxInflightQueueDepth, 0);
+        Interlocked.Exchange(ref _egressAsynchronousFlushCount, 0);
+        Interlocked.Exchange(ref _totalEgressSynchronousFlushTicks, 0);
+        Interlocked.Exchange(ref _maxEgressSynchronousFlushTicks, 0);
+        Interlocked.Exchange(ref _totalEgressAsynchronousFlushTicks, 0);
+        Interlocked.Exchange(ref _maxEgressAsynchronousFlushTicks, 0);
+        Interlocked.Exchange(ref _totalEgressOutputTicks, 0);
+        Interlocked.Exchange(ref _maxEgressOutputTicks, 0);
+        Interlocked.Exchange(ref _egressOutputCount, 0);
+        Interlocked.Exchange(ref _pendingArrivalGapCount, 0);
+        Interlocked.Exchange(ref _pendingDepthAtEnqueueCount, 0);
+        Interlocked.Exchange(ref _pendingDepthAtSignalCount, 0);
         _egressReadyHistogram?.Clear();
         _egressBatchMessagesHistogram?.Clear();
+        _egressSynchronousFlushHistogram?.Clear();
+        _egressAsynchronousFlushHistogram?.Clear();
+        _egressOutputHistogram?.Clear();
+        _pendingArrivalGapHistogram?.Clear();
+        _pendingDepthAtEnqueueHistogram?.Clear();
+        _pendingDepthAtSignalHistogram?.Clear();
     }
 
     /// <summary>
@@ -811,6 +1031,12 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     {
         _egressReadyHistogram?.Dispose();
         _egressBatchMessagesHistogram?.Dispose();
+        _egressSynchronousFlushHistogram?.Dispose();
+        _egressAsynchronousFlushHistogram?.Dispose();
+        _egressOutputHistogram?.Dispose();
+        _pendingArrivalGapHistogram?.Dispose();
+        _pendingDepthAtEnqueueHistogram?.Dispose();
+        _pendingDepthAtSignalHistogram?.Dispose();
     }
 
     /// <summary>

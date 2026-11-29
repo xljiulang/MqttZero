@@ -149,6 +149,11 @@ internal sealed class MqttZeroSessionState
     }
 
     /// <summary>
+    /// 最近一次 Pending 消息入队的 Stopwatch 时间戳。
+    /// </summary>
+    internal long LastPendingEnqueueTimestampTicks { get; set; }
+
+    /// <summary>
     /// CleanStart 的值。
     /// </summary>
     public bool CleanStart
