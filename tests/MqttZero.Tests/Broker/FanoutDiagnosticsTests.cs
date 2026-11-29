@@ -70,6 +70,82 @@ public sealed class FanoutDiagnosticsTests
     }
 
     [Fact]
+    public void DiagnosticsTrackFlushAndOutputTimings()
+    {
+        MqttZeroFanoutDiagnostics diagnostics = new(enabled: true);
+
+        diagnostics.RecordEgressSynchronousFlush(
+            ToStopwatchTicks(5));
+        diagnostics.RecordEgressAsynchronousFlush(
+            ToStopwatchTicks(12));
+        diagnostics.RecordEgressOutput(
+            ToStopwatchTicks(25));
+
+        MqttZeroFanoutDiagnosticsSnapshot snapshot =
+            diagnostics.GetSnapshot();
+
+        Assert.Equal(1, snapshot.EgressSynchronousFlushCount);
+        Assert.Equal(
+            5,
+            snapshot.EgressSynchronousFlushP50Microseconds);
+        Assert.Equal(
+            ToStopwatchTicks(5),
+            snapshot.TotalEgressSynchronousFlushTicks);
+        Assert.Equal(
+            ToStopwatchTicks(5),
+            snapshot.MaxEgressSynchronousFlushTicks);
+        Assert.Equal(1, snapshot.EgressAsynchronousFlushCount);
+        Assert.Equal(
+            12,
+            snapshot.EgressAsynchronousFlushP50Microseconds);
+        Assert.Equal(
+            ToStopwatchTicks(12),
+            snapshot.TotalEgressAsynchronousFlushTicks);
+        Assert.Equal(
+            ToStopwatchTicks(12),
+            snapshot.MaxEgressAsynchronousFlushTicks);
+        Assert.Equal(
+            25,
+            snapshot.EgressOutputP50Microseconds);
+        Assert.Equal(1, snapshot.EgressOutputCount);
+        Assert.Equal(
+            ToStopwatchTicks(25),
+            snapshot.TotalEgressOutputTicks);
+        Assert.Equal(
+            ToStopwatchTicks(25),
+            snapshot.MaxEgressOutputTicks);
+        diagnostics.Dispose();
+    }
+
+    [Fact]
+    public void DiagnosticsTrackPendingArrivalAndDepthPercentiles()
+    {
+        MqttZeroFanoutDiagnostics diagnostics = new(enabled: true);
+
+        diagnostics.RecordPendingArrivalGap(
+            ToStopwatchTicks(7));
+        diagnostics.RecordPendingQueueDepthAtEnqueue(3);
+        diagnostics.RecordPendingQueueDepthAtSignal(2);
+
+        MqttZeroFanoutDiagnosticsSnapshot snapshot =
+            diagnostics.GetSnapshot();
+
+        Assert.Equal(1, snapshot.PendingArrivalGapCount);
+        Assert.Equal(
+            7,
+            snapshot.PendingArrivalGapP50Microseconds);
+        Assert.Equal(1, snapshot.PendingQueueDepthAtEnqueueCount);
+        Assert.Equal(
+            3,
+            snapshot.PendingQueueDepthAtEnqueueP50);
+        Assert.Equal(1, snapshot.PendingQueueDepthAtSignalCount);
+        Assert.Equal(
+            2,
+            snapshot.PendingQueueDepthAtSignalP50);
+        diagnostics.Dispose();
+    }
+
+    [Fact]
     public void MicrosecondHistogramDisposeClearsAndReturnsBuckets()
     {
         TrackingIntArrayPool pool = new();
@@ -120,7 +196,16 @@ public sealed class FanoutDiagnosticsTests
         diagnostics.RecordEgressSignalWithoutPending();
         diagnostics.RecordEgressReadyToExecute(10);
         diagnostics.RecordEgressEmptyDataDrain();
-        diagnostics.RecordEgressSynchronousFlush();
+        diagnostics.RecordEgressSynchronousFlush(
+            ToStopwatchTicks(1));
+        diagnostics.RecordEgressAsynchronousFlush(
+            ToStopwatchTicks(1));
+        diagnostics.RecordEgressOutput(
+            ToStopwatchTicks(1));
+        diagnostics.RecordPendingArrivalGap(
+            ToStopwatchTicks(1));
+        diagnostics.RecordPendingQueueDepthAtEnqueue(1);
+        diagnostics.RecordPendingQueueDepthAtSignal(1);
         diagnostics.RecordAcknowledgementBatch(2);
         diagnostics.RecordAcknowledgementCoreTiming(1);
         diagnostics.RecordMessageStoreFastPath();
@@ -138,6 +223,13 @@ public sealed class FanoutDiagnosticsTests
         Assert.Equal(0, snapshot.EgressBatchP99Messages);
         Assert.Equal(0, snapshot.EgressEmptyDataDrainCount);
         Assert.Equal(0, snapshot.EgressSynchronousFlushCount);
+        Assert.Equal(0, snapshot.EgressAsynchronousFlushCount);
+        Assert.Equal(0, snapshot.TotalEgressSynchronousFlushTicks);
+        Assert.Equal(0, snapshot.TotalEgressAsynchronousFlushTicks);
+        Assert.Equal(0, snapshot.EgressOutputCount);
+        Assert.Equal(0, snapshot.PendingArrivalGapCount);
+        Assert.Equal(0, snapshot.PendingQueueDepthAtEnqueueCount);
+        Assert.Equal(0, snapshot.PendingQueueDepthAtSignalCount);
         Assert.Equal(0, snapshot.AcknowledgementBatchCount);
         Assert.Equal(0, snapshot.AcknowledgementViewCount);
         Assert.Equal(0, snapshot.TotalAcknowledgementCoreTicks);
@@ -193,7 +285,16 @@ public sealed class FanoutDiagnosticsTests
         diagnostics.RecordEgressReadyToExecute(40);
         diagnostics.RecordEgressReadyToExecute(7);
         diagnostics.RecordEgressEmptyDataDrain();
-        diagnostics.RecordEgressSynchronousFlush();
+        diagnostics.RecordEgressSynchronousFlush(
+            ToStopwatchTicks(1));
+        diagnostics.RecordEgressAsynchronousFlush(
+            ToStopwatchTicks(1));
+        diagnostics.RecordEgressOutput(
+            ToStopwatchTicks(1));
+        diagnostics.RecordPendingArrivalGap(
+            ToStopwatchTicks(1));
+        diagnostics.RecordPendingQueueDepthAtEnqueue(1);
+        diagnostics.RecordPendingQueueDepthAtSignal(1);
         diagnostics.RecordAcknowledgementBatch(2);
         diagnostics.RecordAcknowledgementCoreTiming(1);
         diagnostics.RecordMessageStoreFastPath();
@@ -320,7 +421,8 @@ public sealed class FanoutDiagnosticsTests
         diagnostics.RecordEgressSignalWithoutPending();
         diagnostics.RecordEgressReadyToExecute(2);
         diagnostics.RecordEgressEmptyDataDrain();
-        diagnostics.RecordEgressSynchronousFlush();
+        diagnostics.RecordEgressSynchronousFlush(
+            ToStopwatchTicks(1));
         diagnostics.RecordEgressScheduledActor();
         diagnostics.RecordEgressSchedulerPass(1, 2);
         diagnostics.RecordEgressDrain();
@@ -351,6 +453,13 @@ public sealed class FanoutDiagnosticsTests
         Assert.Equal(0, snapshot.EgressBatchP99Messages);
         Assert.Equal(0, snapshot.EgressEmptyDataDrainCount);
         Assert.Equal(0, snapshot.EgressSynchronousFlushCount);
+        Assert.Equal(0, snapshot.EgressAsynchronousFlushCount);
+        Assert.Equal(0, snapshot.TotalEgressSynchronousFlushTicks);
+        Assert.Equal(0, snapshot.TotalEgressAsynchronousFlushTicks);
+        Assert.Equal(0, snapshot.EgressOutputCount);
+        Assert.Equal(0, snapshot.PendingArrivalGapCount);
+        Assert.Equal(0, snapshot.PendingQueueDepthAtEnqueueCount);
+        Assert.Equal(0, snapshot.PendingQueueDepthAtSignalCount);
         Assert.Equal(0, snapshot.AcknowledgementBatchCount);
         Assert.Equal(0, snapshot.AcknowledgementViewCount);
         Assert.Equal(0, snapshot.MaxAcknowledgementBatchSize);

@@ -108,6 +108,114 @@ namespace MqttZero.Tests.Broker
             }
         }
 
+        [Fact(Timeout = 5_000)]
+        public async Task DiagnosticsTrackPendingArrivalAndSignalDepths()
+        {
+            bool hadSwitch = AppContext.TryGetSwitch(
+                MqttZeroFanoutDiagnostics.AppContextSwitchName,
+                out bool originalSwitch);
+            AppContext.SetSwitch(
+                MqttZeroFanoutDiagnostics.AppContextSwitchName,
+                true);
+            try
+            {
+                MqttZeroOptions options = new()
+                {
+                    MaxMessageQueueLength = 10
+                };
+                await using MqttZeroBroker broker = MqttZeroBroker.Create(
+                    options,
+                    TimeProvider.System);
+                await broker.StartAsync(
+                    TestContext.Current.CancellationToken);
+                BlockingPipeWriter subscriberWriter = new();
+                await using MqttZeroClientConnection subscriberConnection =
+                    new(
+                        subscriberWriter,
+                        new IPEndPoint(IPAddress.Loopback, 0),
+                        false,
+                        false,
+                        0,
+                        32,
+                        1024 * 1024,
+                        TimeProvider.System);
+                MqttZeroSessionState receiver = new(
+                    "receiver",
+                    options.MaxMessageQueueLength);
+                receiver.Subscriptions.Add(new MqttZeroSubscription(
+                    "large/#"u8.ToArray(),
+                    MqttQualityOfServiceLevel.AtLeastOnce,
+                    false,
+                    false,
+                    null));
+                receiver.Connection = subscriberConnection;
+                AddSession(broker, receiver);
+                RebuildRoutes(broker);
+                using CancellationTokenSource pumpLifetime = new();
+                MqttZeroSessionEgress pump = broker.StartEgress(
+                    receiver,
+                    subscriberConnection,
+                    pumpLifetime.Token);
+                await using MqttZeroClientConnection publisherConnection =
+                    new(
+                        new TrackingPipeWriter(),
+                        new IPEndPoint(IPAddress.Loopback, 0),
+                        false,
+                        false,
+                        0,
+                        32,
+                        1024 * 1024,
+                        TimeProvider.System);
+                MqttZeroSessionState publisher = new("publisher");
+                MqttZeroMessageLease first = CreateQosOneLease(11);
+                MqttZeroMessageLease second = CreateQosOneLease(12);
+                broker.ResetFanoutDiagnosticsForTest();
+
+                try
+                {
+                    await broker.RoutePublishLeaseAsync(
+                        publisher,
+                        publisherConnection,
+                        first,
+                        TestContext.Current.CancellationToken);
+                    await subscriberWriter.FlushStarted.WaitAsync(
+                        TimeSpan.FromSeconds(2),
+                        TestContext.Current.CancellationToken);
+                    await broker.RoutePublishLeaseAsync(
+                        publisher,
+                        publisherConnection,
+                        second,
+                        TestContext.Current.CancellationToken);
+
+                    MqttZeroFanoutDiagnosticsSnapshot snapshot =
+                        broker.GetFanoutDiagnosticsForTest();
+                    Assert.Equal(
+                        2,
+                        snapshot.PendingQueueDepthAtEnqueueCount);
+                    Assert.True(
+                        snapshot.PendingQueueDepthAtEnqueueP50 >= 1);
+                    Assert.True(
+                        snapshot.PendingQueueDepthAtSignalCount >= 1);
+                    Assert.Equal(1, snapshot.PendingArrivalGapCount);
+                    Assert.True(
+                        snapshot.PendingArrivalGapP50Microseconds >= 0);
+                }
+                finally
+                {
+                    subscriberWriter.ReleaseFlush();
+                    await pump.StopAsync();
+                    first.Release();
+                    second.Release();
+                }
+            }
+            finally
+            {
+                AppContext.SetSwitch(
+                    MqttZeroFanoutDiagnostics.AppContextSwitchName,
+                    hadSwitch && originalSwitch);
+            }
+        }
+
         [Fact(Timeout = 30_000)]
         public async Task BrokerStopCancelsSubscriberFlushBlockedPump()
         {

@@ -41,6 +41,9 @@ public sealed class MqttZeroEgressFlushTests
         Assert.Equal(
             1,
             diagnostics.GetSnapshot().EgressDrainCount);
+        Assert.Equal(
+            1,
+            diagnostics.GetSnapshot().EgressOutputCount);
         await actor.StopAsync();
     }
 
@@ -105,6 +108,10 @@ public sealed class MqttZeroEgressFlushTests
         snapshot = diagnostics.GetSnapshot();
         Assert.Equal(0, snapshot.CurrentEgressFlushPendingCount);
         Assert.Equal(0, snapshot.CurrentEncodedBytesAwaitingFlush);
+        Assert.Equal(1, snapshot.EgressAsynchronousFlushCount);
+        Assert.Equal(1, snapshot.EgressOutputCount);
+        Assert.True(snapshot.MaxEgressAsynchronousFlushTicks > 0);
+        Assert.True(snapshot.MaxEgressOutputTicks > 0);
         await first.StopAsync();
         await second.StopAsync();
         await shard.StopAsync();
