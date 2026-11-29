@@ -94,4 +94,6 @@ internal sealed record BrokerMemoryProbeSnapshot(
     long PendingQueueDepthAtSignalCount,
     long PendingQueueDepthAtSignalP50,
     long PendingQueueDepthAtSignalP95,
-    long PendingQueueDepthAtSignalP99);
+    long PendingQueueDepthAtSignalP99,
+    long TotalEgressDrainTicks,
+    long MaxEgressDrainTicks);

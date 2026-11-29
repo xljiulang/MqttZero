@@ -1775,7 +1775,9 @@ static async Task RunMemoryProbeAsync(
             fanout.PendingQueueDepthAtSignalCount,
             fanout.PendingQueueDepthAtSignalP50,
             fanout.PendingQueueDepthAtSignalP95,
-            fanout.PendingQueueDepthAtSignalP99);
+            fanout.PendingQueueDepthAtSignalP99,
+            fanout.TotalEgressDrainTicks,
+            fanout.MaxEgressDrainTicks);
         Console.Error.WriteLine(
             Prefix + JsonSerializer.Serialize(
                 probe,
