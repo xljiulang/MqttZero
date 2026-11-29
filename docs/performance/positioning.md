@@ -211,3 +211,17 @@ Evidence:
 `perf/baseline/wsl-local-egress-baseline-2026-11-29.md`,
 `perf/baseline/wsl-local-egress-batch-rejection-2026-11-29.md` and
 `perf/baseline/wsl-local-egress-validation-2026-11-29.md`.
+
+## 2026-11-29 Egress Flush Cost Attribution
+
+Internal diagnostics now measure synchronous/asynchronous Flush duration, the complete
+PUBLISH output path, Pending arrival gaps and Pending queue-depth distributions. On the
+16-core Linux development host, Encode+Flush is a material part of Egress output, while
+method-level traces show most sampled time in ThreadPool and Pipe waits.
+
+A single-write-gate candidate combined PUBLISH encoding and Flush under one connection
+gate. WSL showed lower CPU and p95/p99, but Linux formal throughput was `10098.5/s`
+versus the MQTTZero baseline `10412.9/s` (`0.970x`) and MQTTnet `11662.3/s`
+(`0.866x`). The candidate was removed.
+
+Evidence: `perf/baseline/egress-flush-attribution-2026-11-29.md`.

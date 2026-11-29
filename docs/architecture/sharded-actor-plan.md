@@ -236,6 +236,7 @@
 | 单目标 Fast Fanout | 待立项 | 目前没有 `TotalDeliveryCount == 1` 的快捷路径，仍走完整的 per-shard batch 加统一完成信号 |
 | 连接级 Publish Sequencer | 待立项 | 当前由 `MqttZeroQosZeroDirectRouting` 的 `pendingPublishCount == 0` 闸门做最小安全替代 |
 | Shard Egress Multiplexer | 已拒绝 | 2026-11-29 WSL 实验表明每次 Batch 仍只有一条消息；连续 4 Batch / 250 µs 未降低 Batch、Drain/Batch 或同步 Flush，吞吐回退 |
+| 单写门 Encode+Flush | 已拒绝 | 2026-11-29 Linux 正式吞吐回退；把编码和 Flush 锁进同一写门会延迟控制包和后续调度 |
 
 准入条件与判定格：
 
