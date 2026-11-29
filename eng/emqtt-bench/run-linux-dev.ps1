@@ -173,6 +173,7 @@ export HOST_PROFILE="$host_profile"
 export MQTTZERO_BROKER_DIR="$publish_root"
 export MQTTZERO_DEV_ROOT="__REMOTE_WORKDIR__"
 export NUGET_HTTP_CACHE_PATH="$campaign_root/nuget-http-cache"
+export PATH="$HOME/.dotnet/tools:$PATH"
 __BENCHMARK_ENV__
 
 dotnet restore \
@@ -227,6 +228,10 @@ bash eng/emqtt-bench/run-remote-campaign.sh \
         'IO_QUEUE_COUNT',
         'ENABLE_FANOUT_DIAGNOSTICS',
         'ENABLE_MQTTZERO_MEMORY_PROBE',
+        'ENABLE_CPU_TRACE',
+        'DOTNET_TRACE_BIN',
+        'CPU_TRACE_SECONDS',
+        'CPU_TRACE_PROFILE',
         'MEMORY_PROBE_MS',
         'MAX_PENDING',
         'PROCESS_SAMPLE_MS',

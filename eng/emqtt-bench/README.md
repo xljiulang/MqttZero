@@ -146,6 +146,10 @@ EVENT_LOOP_SHARDS
 IO_QUEUE_COUNT
 ENABLE_FANOUT_DIAGNOSTICS
 ENABLE_MQTTZERO_MEMORY_PROBE
+ENABLE_CPU_TRACE
+DOTNET_TRACE_BIN
+CPU_TRACE_SECONDS
+CPU_TRACE_PROFILE
 MEMORY_PROBE_MS
 MAX_PENDING
 PROCESS_SAMPLE_MS
@@ -208,6 +212,22 @@ Set `ENABLE_MQTTZERO_MEMORY_PROBE=1` to pass
 `--memory-probe-ms 100` to the MQTTZero broker. Parsed `MEMORYPROBE` peaks are
 stored under `mqttZeroMemory`. Enable this only for diagnostics; it is not part
 of the fair cross-broker performance profile.
+
+Set `ENABLE_CPU_TRACE=1` to attach `dotnet-trace 10.0.750501` to the MQTTZero
+Broker. The default profile is `dotnet-sampled-thread-time`, which works without
+root privileges. Set `CPU_TRACE_PROFILE=cpu-sampling` on a host with passwordless
+sudo to use `collect-linux`. The default duration is 60 seconds and can be
+changed with `CPU_TRACE_SECONDS`. `DOTNET_TRACE_BIN` may specify an absolute
+tool path. Trace campaigns write:
+
+- `broker-cpu.nettrace`
+- `broker-cpu-trace.log`
+- `broker-cpu-trace-top50.txt`
+- `broker-cpu-trace-report.log`
+
+CPU tracing is diagnostic-only and must not be used for formal throughput or
+p99 measurements. `dotnet-trace` is a development tool and is not a project
+package dependency.
 
 ## Matrix
 

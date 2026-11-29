@@ -192,6 +192,10 @@ try
         'IO_QUEUE_COUNT',
         'ENABLE_FANOUT_DIAGNOSTICS',
         'ENABLE_MQTTZERO_MEMORY_PROBE',
+        'ENABLE_CPU_TRACE',
+        'DOTNET_TRACE_BIN',
+        'CPU_TRACE_SECONDS',
+        'CPU_TRACE_PROFILE',
         'MEMORY_PROBE_MS',
         'MAX_PENDING',
         'PROCESS_SAMPLE_MS',
@@ -243,7 +247,7 @@ tar -xzf "$campaign_root/source.tar.gz" -C "$source_root"
 cd "$source_root"
 
 export DOTNET_ROOT="__DOTNET_ROOT__"
-export PATH="__DOTNET_ROOT__:$PATH"
+export PATH="__DOTNET_ROOT__:__DOTNET_ROOT__/tools:$PATH"
 export EMQTT_BENCH_BIN="__EMQTT_BIN__"
 export HOST_PROFILE="$host_profile"
 export MQTTZERO_BROKER_DIR="$publish_root"

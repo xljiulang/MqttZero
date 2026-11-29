@@ -29,6 +29,17 @@ process_sample_ms=${PROCESS_SAMPLE_MS:-100}
 enable_internal_memory_probe=${ENABLE_MQTTZERO_MEMORY_PROBE:-0}
 memory_probe_ms=${MEMORY_PROBE_MS:-100}
 enable_fanout_diagnostics=${ENABLE_FANOUT_DIAGNOSTICS:-0}
+enable_cpu_trace=${ENABLE_CPU_TRACE:-0}
+dotnet_trace_bin=${DOTNET_TRACE_BIN:-dotnet-trace}
+cpu_trace_seconds=${CPU_TRACE_SECONDS:-60}
+cpu_trace_profile=${CPU_TRACE_PROFILE:-dotnet-sampled-thread-time}
+cpu_trace_duration=$(awk -v seconds="$cpu_trace_seconds" 'BEGIN {
+    days = int(seconds / 86400)
+    hours = int((seconds % 86400) / 3600)
+    minutes = int((seconds % 3600) / 60)
+    remainder = seconds % 60
+    printf "%02d:%02d:%02d:%02d", days, hours, minutes, remainder
+}')
 max_buffered_bytes=${MAX_BUFFERED_BYTES:-}
 outbound_batch_bytes=${OUTBOUND_BATCH_BYTES:-}
 outbound_batch_messages=${OUTBOUND_BATCH_MESSAGES:-}
@@ -69,6 +80,10 @@ benchmark_config="$output_dir/benchmark-config.json"
 broker_samples="$output_dir/broker-samples.csv"
 subscriber_samples="$output_dir/subscriber-samples.csv"
 publisher_samples="$output_dir/publisher-samples.csv"
+broker_cpu_trace="$output_dir/broker-cpu.nettrace"
+broker_cpu_trace_log="$output_dir/broker-cpu-trace.log"
+broker_cpu_trace_report_log="$output_dir/broker-cpu-trace-report.log"
+broker_cpu_trace_top="$output_dir/broker-cpu-trace-top50.txt"
 
 rm -f \
     "$broker_log" \
@@ -83,7 +98,11 @@ rm -f \
     "$phases_json" \
     "$broker_samples" \
     "$subscriber_samples" \
-    "$publisher_samples"
+    "$publisher_samples" \
+    "$broker_cpu_trace" \
+    "$broker_cpu_trace_log" \
+    "$broker_cpu_trace_report_log" \
+    "$broker_cpu_trace_top"
 
 broker_pid=""
 subscriber_pid=""
@@ -91,6 +110,7 @@ publisher_pid=""
 broker_sampler_pid=""
 subscriber_sampler_pid=""
 publisher_sampler_pid=""
+broker_trace_pid=""
 broker_start_ns=0
 broker_ready_ns=0
 subscriber_start_ns=0
@@ -183,12 +203,30 @@ stop_sampler() {
     wait "$pid" 2>/dev/null || true
 }
 
+stop_cpu_trace() {
+    local pid=$broker_trace_pid
+    if [[ -n "$pid" ]]; then
+        stop_process "$pid"
+        broker_trace_pid=""
+    fi
+
+    if [[ -f "$broker_cpu_trace" ]]; then
+        "$dotnet_trace_bin" report \
+            "$broker_cpu_trace" \
+            topN \
+            -n 50 \
+            >"$broker_cpu_trace_top" \
+            2>"$broker_cpu_trace_report_log" || true
+    fi
+}
+
 cleanup() {
     set +e
     stop_process "$publisher_pid"
     stop_sampler "$publisher_sampler_pid"
     stop_process "$subscriber_pid"
     stop_sampler "$subscriber_sampler_pid"
+    stop_cpu_trace
     stop_process "$broker_pid"
     stop_sampler "$broker_sampler_pid"
     write_phases
@@ -382,8 +420,20 @@ fi
 if [[ "${PRINT_BROKER_ARGS:-0}" == "1" ]]; then
     echo "brokerCpuSet=$broker_cpu_set"
     echo "clientCpuSet=$client_cpu_set"
+    echo "enableCpuTrace=$enable_cpu_trace"
+    echo "dotnetTraceBin=$dotnet_trace_bin"
+    echo "cpuTraceSeconds=$cpu_trace_seconds"
+    echo "cpuTraceProfile=$cpu_trace_profile"
     printf '%s\n' "${broker_arguments[@]}"
     exit 0
+fi
+
+if [[ "$enable_cpu_trace" == "1" && "$broker" == "mqttzero" ]]; then
+    if ! command -v "$dotnet_trace_bin" >/dev/null 2>&1; then
+        echo "dotnet-trace is required when ENABLE_CPU_TRACE=1" >&2
+        exit 2
+    fi
+    dotnet_trace_bin=$(command -v "$dotnet_trace_bin")
 fi
 
 : "${host_profile:?必须通过 HOST_PROFILE 指定已批准的 host.json}"
@@ -447,6 +497,24 @@ else
 fi
 broker_pid=$!
 broker_sampler_pid=$(start_sampler "$broker_pid" "$broker_samples")
+if [[ "$enable_cpu_trace" == "1" && "$broker" == "mqttzero" ]]; then
+    if [[ "$cpu_trace_profile" == "cpu-sampling" ]]; then
+        sudo -n "$dotnet_trace_bin" collect-linux \
+            --profile "$cpu_trace_profile" \
+            --process-id "$broker_pid" \
+            --duration "$cpu_trace_duration" \
+            --output "$broker_cpu_trace" \
+            >"$broker_cpu_trace_log" 2>&1 &
+    else
+        "$dotnet_trace_bin" collect \
+            --profile "$cpu_trace_profile" \
+            --process-id "$broker_pid" \
+            --duration "$cpu_trace_duration" \
+            --output "$broker_cpu_trace" \
+            >"$broker_cpu_trace_log" 2>&1 &
+    fi
+    broker_trace_pid=$!
+fi
 wait_for_ready
 broker_ready_ns=$(date +%s%N)
 
@@ -525,6 +593,7 @@ subscriber_sampler_pid=""
     --qoelog "$qoe_log" \
     >"$qoe_dump_log" 2>&1
 
+stop_cpu_trace
 stop_process "$broker_pid"
 broker_pid=""
 stop_sampler "$broker_sampler_pid"
