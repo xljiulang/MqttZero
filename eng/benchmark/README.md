@@ -1,0 +1,36 @@
+# Raw benchmark matrix
+
+`run-raw-matrix.ps1` 在 linux-dev 上用 `serve + load + sample-process.py`
+做独立进程对比：本地发布 linux-x64 的 benchmark，上传后按轮次交替
+mqttzero/mqttnet，采集 broker 的 CPU/RSS/PSS，回传结果并生成
+`summary.json` / `summary.md`。
+
+## 用法
+
+```powershell
+pwsh -NoProfile -File ./eng/benchmark/run-raw-matrix.ps1 `
+    -SshConfigPath 'D:\ssh\my-tencent\linux-dev.json' `
+    -Qos 1,2 -Subscribers 100 -Payload 8192 `
+    -Publishers 1 -Repetitions 3 -Warmup 5 -Seconds 20 `
+    -StartPort 23100 -Campaign raw-matrix-formal
+```
+
+`-DryRun` 只打印参数；`-SkipPublish` 复用已有的
+`artifacts/publish-linux`。
+
+## 限制
+
+- **只支持单 publisher**：`load` 在 `--publishers > 1` 时会卡住（实测 5 个
+  publisher 10 分钟无进度），脚本默认 `-Publishers 1`。
+- **不是饱和吞吐**：raw 的 QoS 1/2 逐条同步，单 publisher 吞吐约
+  `1 / 往返延迟`，因此这套工具用于延迟与每投递 CPU；饱和吞吐仍由
+  eMQTT-Bench 的 QoS 0/1 提供。
+- CPU 是单核百分比，来自 `/proc` 100 ms 采样；RSS/PSS 取峰值。
+
+## 与其它工具的分工
+
+| 工具 | 用途 |
+|---|---|
+| `compare`（同进程 raw） | 每次提交后的快速回归，QoS 0/1/2 |
+| `run-raw-matrix.ps1`（独立进程 raw） | 正式延迟/CPU 测量 |
+| eMQTT-Bench 0.6.4 | 第三方外部校验，仅 QoS 0/1 可作门禁 |
