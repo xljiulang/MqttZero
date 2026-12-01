@@ -217,6 +217,22 @@ static async Task ServeAsync(Dictionary<string, string> arguments)
 
         Console.WriteLine("READY");
         await WaitForCancellationAsync(lifetime.Token);
+        if (AppContext.TryGetSwitch(
+                MqttZeroFanoutDiagnostics.AppContextSwitchName,
+                out bool fanoutDiagnosticsEnabled) &&
+            fanoutDiagnosticsEnabled)
+        {
+            MqttZeroBroker diagnosticsBroker =
+                app.Services.GetRequiredService<MqttZeroBroker>();
+            MqttZeroFanoutDiagnosticsSnapshot diagnosticsSnapshot =
+                diagnosticsBroker.GetFanoutDiagnosticsForTest();
+            Console.Error.WriteLine(
+                "FANOUT " + JsonSerializer.Serialize(
+                    diagnosticsSnapshot,
+                    BrokerMemoryProbeJsonContext.Default
+                        .MqttZeroFanoutDiagnosticsSnapshot));
+        }
+
         await app.StopAsync(CancellationToken.None);
         return;
     }
