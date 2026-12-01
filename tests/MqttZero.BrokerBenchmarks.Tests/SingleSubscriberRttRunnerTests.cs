@@ -52,4 +52,36 @@ public sealed class SingleSubscriberRttRunnerTests
         Assert.Throws<ArgumentOutOfRangeException>(
             options.Validate);
     }
+
+    [Fact(Timeout = 30_000)]
+    public async Task TimedOutRunReturnsAnIncompleteResult()
+    {
+        SingleSubscriberRttResult result =
+            await SingleSubscriberRttRunner.RunAsync(
+                new SingleSubscriberRttOptions(
+                    PayloadBytes: 32,
+                    WarmupMessages: 0,
+                    MeasuredMessages: 1,
+                    Timeout: TimeSpan.FromMilliseconds(1)),
+                TestContext.Current.CancellationToken);
+
+        Assert.False(result.Complete);
+        Assert.Contains(
+            "timeout",
+            result.FailureReason,
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void OptionsRejectNegativeTimeout()
+    {
+        SingleSubscriberRttOptions options = new(
+            PayloadBytes: 32,
+            WarmupMessages: 0,
+            MeasuredMessages: 1,
+            Timeout: TimeSpan.FromMilliseconds(-1));
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            options.Validate);
+    }
 }

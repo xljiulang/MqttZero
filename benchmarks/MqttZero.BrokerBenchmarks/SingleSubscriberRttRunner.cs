@@ -20,6 +20,45 @@ internal static class SingleSubscriberRttRunner
     {
         ArgumentNullException.ThrowIfNull(options);
         options.Validate();
+        if (options.Timeout == default)
+        {
+            return await RunCoreAsync(options, cancellationToken);
+        }
+
+        using CancellationTokenSource timeout =
+            CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken);
+        timeout.CancelAfter(options.Timeout);
+        try
+        {
+            return await RunCoreAsync(options, timeout.Token);
+        }
+        catch (OperationCanceledException)
+            when (!cancellationToken.IsCancellationRequested)
+        {
+            return new SingleSubscriberRttResult(
+                options.PayloadBytes,
+                options.WarmupMessages,
+                options.MeasuredMessages,
+                ReceivedPublishes: 0,
+                Complete: false,
+                MissingMessages: 0,
+                DuplicateMessages: 0,
+                SequenceRegressions: 0,
+                AverageLatencyMicroseconds: 0,
+                LatencyP50Microseconds: 0,
+                LatencyP95Microseconds: 0,
+                LatencyP99Microseconds: 0,
+                AllocatedBytes: 0,
+                FailureReason:
+                    "The in-memory RTT run exceeded its timeout.");
+        }
+    }
+
+    private static async ValueTask<SingleSubscriberRttResult> RunCoreAsync(
+        SingleSubscriberRttOptions options,
+        CancellationToken cancellationToken)
+    {
         MqttZeroOptions brokerOptions = new()
         {
             EventLoopShardCount = options.EventLoopShardCount

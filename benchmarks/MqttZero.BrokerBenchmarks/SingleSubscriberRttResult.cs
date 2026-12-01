@@ -13,4 +13,5 @@ internal sealed record SingleSubscriberRttResult(
     double LatencyP50Microseconds,
     double LatencyP95Microseconds,
     double LatencyP99Microseconds,
-    long AllocatedBytes);
+    long AllocatedBytes,
+    string? FailureReason = null);

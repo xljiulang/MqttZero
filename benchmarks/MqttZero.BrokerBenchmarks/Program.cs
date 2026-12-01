@@ -115,14 +115,20 @@ else if (mode == "rtt")
             new SingleSubscriberRttOptions(
                 GetInt(arguments, "payload", 32),
                 GetInt(arguments, "warmup", 1000),
-                GetInt(arguments, "count", 20_000),
-                GetInt(arguments, "event-loop-shards", 0)),
+                GetInt(arguments, "count", 5_000),
+                GetInt(arguments, "event-loop-shards", 0),
+                TimeSpan.FromSeconds(
+                    GetInt(arguments, "timeout-seconds", 60))),
             CancellationToken.None);
     await BenchmarkOutputWriter.WriteAsync(
         GetNullableValue(arguments, "output"),
         result,
         BrokerBenchmarkJsonContext.Default.SingleSubscriberRttResult,
         CancellationToken.None);
+    if (!result.Complete)
+    {
+        Environment.ExitCode = 2;
+    }
 }
 else
 {

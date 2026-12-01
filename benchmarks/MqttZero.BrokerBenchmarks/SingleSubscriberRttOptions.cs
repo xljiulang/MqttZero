@@ -4,7 +4,8 @@ internal sealed record SingleSubscriberRttOptions(
     int PayloadBytes,
     int WarmupMessages,
     int MeasuredMessages,
-    int EventLoopShardCount = 0)
+    int EventLoopShardCount = 0,
+    TimeSpan Timeout = default)
 {
     public void Validate()
     {
@@ -16,5 +17,12 @@ internal sealed record SingleSubscriberRttOptions(
             MeasuredMessages);
         ArgumentOutOfRangeException.ThrowIfNegative(
             EventLoopShardCount);
+        if (Timeout < TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(Timeout),
+                Timeout,
+                "The RTT timeout cannot be negative.");
+        }
     }
 }
