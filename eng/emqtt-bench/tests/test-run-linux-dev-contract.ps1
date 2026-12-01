@@ -2,6 +2,9 @@ $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
 $script = Join-Path $root 'run-linux-dev.ps1'
+$env:LATENCY_MESSAGE_COUNT = '100'
+$env:LATENCY_WARMUP_MESSAGES = '10'
+$env:LATENCY_PUBLISH_INTERVAL_MS = '50'
 $output = & $script -DryRun `
     -Mode throughput `
     -Qos 1 `
@@ -19,7 +22,10 @@ $required = @(
     'qos=1',
     'subscribers=500',
     'payload=65536',
-    'repetitions=1'
+    'repetitions=1',
+    'latencyMessageCount=100',
+    'latencyWarmupMessages=10',
+    'latencyPublishIntervalMilliseconds=50'
 )
 
 foreach ($value in $required) {
@@ -27,3 +33,7 @@ foreach ($value in $required) {
         throw "缺少 dry-run 输出：$value"
     }
 }
+
+Remove-Item Env:LATENCY_MESSAGE_COUNT
+Remove-Item Env:LATENCY_WARMUP_MESSAGES
+Remove-Item Env:LATENCY_PUBLISH_INTERVAL_MS
