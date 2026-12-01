@@ -291,5 +291,7 @@ The topology sweep and transport traces classify the remaining
 - No MQTTZero application method enters the top ten exclusive CPU samples;
   ThreadPool, Pipe and socket waits dominate both brokers.
 
-No production hot-path change follows from this round. Evidence:
+The internal RTT runner now defaults to 5,000 samples and bounds every run with
+a 60-second timeout. Timeout output is explicitly incomplete and exits
+non-zero. No production hot-path change follows from this round. Evidence:
 `perf/baseline/linux-dev-qos1-single-rtt-attribution-2026-12-01.md`.

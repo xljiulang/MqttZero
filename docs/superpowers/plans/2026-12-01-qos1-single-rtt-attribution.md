@@ -47,3 +47,10 @@ perf/baseline/linux-dev-qos1-single-rtt-attribution-2026-12-01.md
 
 报告记录机器、提交、命令、原始 JSON、pcap/trace 路径、三轮中位数和
 最终分类。完成后保留分支，不自动合并或推送。
+
+## Runner 收口
+
+- 默认只测量 5,000 次，20,000 次必须显式传入 `--count 20000`。
+- 默认总超时为 60 秒。
+- 超时输出 `Complete=false` 和 `FailureReason`，并返回退出码 `2`，避免
+  Benchmark 命令无限等待。

@@ -70,6 +70,7 @@ The in-memory runner command was:
 ```powershell
 dotnet MqttZero.BrokerBenchmarks.dll rtt `
   --payload 32 --warmup 1000 --count 5000 `
+  --timeout-seconds 60 `
   --event-loop-shards 2 `
   --output linux-inmemory-rtt-5000.json
 ```
@@ -149,6 +150,16 @@ classification. The 20,000-message command remains the requested benchmark
 shape, but its lack of repeatability is a harness limitation and not hidden or
 presented as proof that the requested shape is repeatable.
 
+### Harness closure
+
+The runner now defaults to 5,000 measured messages and a 60-second total
+timeout. A timed-out run writes a JSON result with `Complete=false` and a
+`FailureReason`, then exits with code `2`. A 20,000-message run remains
+available through an explicit `--count 20000`; it is no longer the default
+shape that can leave an interactive process waiting indefinitely.
+
+This closes the benchmark-tool issue without changing Broker production code.
+
 ## Loopback Packet Capture
 
 The `2/2` workload was captured in plaintext on loopback:
@@ -216,6 +227,8 @@ In-memory RTT results:
 artifacts/single-rtt-full-local.json
 artifacts/qos1-single-rtt/windows-rtt-5000-current.json
 artifacts/qos1-single-rtt/linux-inmemory-rtt-5000.json
+artifacts/qos1-single-rtt/default-count.json
+artifacts/qos1-single-rtt/timeout-contract.json
 ```
 
 These paths are ignored performance artifacts. The tracked report records the
