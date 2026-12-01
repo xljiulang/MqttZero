@@ -243,10 +243,10 @@ The first resource-aware development run is recorded in
   matching the same-process compare (`1.032x` / `1.023x`). It is a
   latency/CPU matrix (single publisher, synchronised publishes), not a
   saturation throughput one. Evidence: `linux-dev-raw-matrix-2026-12-01.md`.
-- Multi-publisher runs no longer hang after the cancellation fix, but MQTTZero
-  publishes nothing at 5 concurrent publishers (`PublishedMessages=0`, no
-  PUBACK), while MQTTnet reaches 116 msg/s. The throughput profile stays at a
-  single publisher until the broker issue is understood. Evidence:
+- Multi-publisher runs work after the cross-shard fanout deadlock fix: 5
+  concurrent publishers reach 121.3 msg/s on the 2 vCPU host (QoS 1, 8 KiB,
+  10 subscribers), about 5x the single publisher rate, and deliveries equal
+  publishes times subscribers. Evidence:
   `linux-dev-multi-publisher-2026-12-01.md`.
 - The 27-cell raw matrix plus a five-cell formal rerun shows QoS 0 ahead
   everywhere (1.015–1.480x), QoS 1 32 B behind by 12–21% and QoS 2 32 B

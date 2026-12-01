@@ -16,8 +16,9 @@
 两者共用同一个 `RawMqttClient`。QoS 1/2 是逐条同步，因此单 publisher 下这套工具测的是
 **延迟与每投递 CPU**，不是饱和吞吐。
 
-多 publisher 已修复取消卡死，但 MQTTZero 在 5 个并发 publisher 下不回 QoS 1 PUBACK
-（`PublishedMessages=0`，MQTTnet 正常），所以吞吐口径仍停在单 publisher。
+多 publisher 可用：跨分片扇出死锁修复后，5 个并发 publisher 在 2 vCPU 上达到
+121.3 msg/s（QoS 1、8 KiB、10 订阅），约为单 publisher 的 5 倍；`Publishers > 1`
+即为吞吐口径，`1` 为延迟口径。
 
 ## 外部校验：eMQTT-Bench
 

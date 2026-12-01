@@ -1,135 +1,83 @@
-# Linux 开发服务器多 Publisher 验证（2026-12-01）
+# Linux 开发服务器多 Publisher 卡死：根因与修复（2026-12-01）
 
 ## 结论
 
-取消传播修复后，`load --publishers 5` 不再卡死（之前 10 分钟无进度），但**MQTTZero 在 5 个
-并发 publisher 下一条消息都发不出去**，MQTTnet 正常：
+5 个并发 publisher 一条消息都发不出去（`PublishedMessages=0`）的根因是 **MQTTZero 自身的
+跨分片扇出死锁**，不是 benchmark 客户端、Kestrel 传输层或 broker 的读循环：
 
-| Broker | 5 publisher 发布吞吐 | 说明 |
-|---|---:|---|
-| MQTTZero | **0 msg/s** | `PublishedMessages=0`，`FailedOperations=0` |
-| MQTTnet | 116.39 msg/s | 约为单 publisher 的 5 倍 |
+- 每个发布都在发布方分片上执行扇出计划，随后 `DispatchAsync` 会**在分片线程上等待**
+  其它分片执行完各自的投递批次；
+- 并发发布时，多个分片同时处于这种等待状态，而被等待的批次工作项正好排在这些分片
+  自己的队列后面；
+- 于是所有分片互相等待，队列不再前进：PUBACK 的控制帧提交、订阅者的投递、
+  Egress 的写出全部停摆。
 
-同一脚本、同一 raw 客户端、同一台 2 vCPU，只有 broker 不同，因此这是 MQTTZero 侧的缺陷，
-不是 benchmark 的问题。多 publisher 的吞吐口径暂停，脚本保持 `-Publishers 1`。
+单 publisher 只有一个分片进入等待，其它分片空闲，能执行批次工作项，所以不会卡死；
+这正是「1 个 publisher 正常、5 个 publisher 全 0」的原因。
 
-## 修复内容
+## 修复
 
-`BenchmarkLoadRunner.RunPublishersAsync` 原来用 `CancellationToken.None` 调 `PublishAsync`，
-warmup 的 5 秒 token 取消后 publisher 仍在等 PUBACK，`Task.WhenAll` 永不返回。
+原则：**分片线程不再跨分片等待**，并且路由计划缓冲区随扇出操作一起归还，避免
+「计划还在执行、下一个发布就把同一块缓冲区重置」的隐患。
 
-修复后传入真实 token，QoS 1/2 的 `WaitAsync(cancellationToken)` 能退出；新增两条 fake
-客户端测试覆盖“取消时退出”与“未取消时正常发布”。
+具体改动：
 
-## 复现
+| 位置 | 改动 |
+|---|---|
+| `MqttZeroBroker.Delivery.ScheduleFanoutAsync`（新增） | 从 `MqttZeroRoutePlanBufferPool` 租用计划缓冲区，生成计划后把各分片批次交给 `DispatchScheduledAsync`，缓冲区通过扇出操作的回调在投递完成后归还 |
+| `MqttZeroBroker.Delivery.ExecuteFanoutOnShardAsync` | 需要「不等待」的路径改走上面的方法；仍然需要等待的持久化路径保持原样 |
+| `MqttZeroBroker.Routing.RoutePreparedLeaseAsync` | 未启用消息存储时改为 `scheduleWithoutWaiting: true`：投递只按分片队列顺序调度，不再在当前分片等待其它分片 |
+| `MqttZeroBroker.FastPath.RoutePublishLeaseFastAsync` | QoS 1/2 也改为「只调度不等待」，并使用池化计划缓冲区（此前 QoS 1 异步调度时复用分片固定的 lanes 缓冲区，QoS 2 则会在分片上等待） |
+| `MqttZeroBroker._fanoutPlanBuffers` | 由 `_qosZeroPlanBuffers` 更名，QoS 0/1/2 共用同一个计划缓冲区池 |
 
-```powershell
-pwsh -NoProfile -File ./eng/benchmark/run-raw-matrix.ps1 `
-    -Qos 1 -Publishers 5 -Repetitions 1 -Warmup 2 -Seconds 5 `
-    -StartPort 23300 -Campaign raw-matrix-pub5b
-```
+语义影响：
 
-结果：
+- 顺序仍然是「按分片 FIFO 调度、按调度顺序逐条投递」，同一订阅者的消息顺序不变；
+- QoS 1/2 的确认可能在远端投递完成前发出，这与 QoS 0 及此前的直连路径一致，
+  也符合 MQTT 5 对 Broker 的要求；
+- 启用消息存储时保持原有「投递完成后再删除入站记录」的持久化语义，不做改动。
 
-- `qos1-subs100-payload8192/mqttnet`：116.39 msg/s；
-- `qos1-subs100-payload8192/mqttzero`：0 msg/s，`PublishedMessages=0`。
+## 验证
 
-`load.log` 显示 warmup、measurement、drain 都完成，但计数全为 0，说明 5 条并发的
-QoS 1 PUBLISH 在 5 秒 warmup 窗口内都没有收到 PUBACK，取消后按预期退出。
+环境：linux-dev（2 vCPU），payload 8 KiB，`--warmup 2 --seconds 10`，`max-pending 1024`，
+测量期间停掉 intercom 的五个容器。
 
-## 影响与下一步
+| 场景 | 修复前 | 修复后 |
+|---|---:|---:|
+| QoS 1 / 10 订阅 / 5 publisher | 0 条 | **1,215 条（121.3 msg/s）**，投递 12,150 |
+| QoS 1 / 100 订阅 / 5 publisher | 0 条 | **1,176 条（117.3 msg/s）**，投递 117,800 |
+| QoS 2 / 10 订阅 / 5 publisher | 0 条 | **1,205 条（120.3 msg/s）**，投递 12,050 |
+| QoS 1 / 10 订阅 / 1 publisher（回归对照） | 22 msg/s | 243 条（24.3 msg/s） |
 
-- `run-raw-matrix.ps1` 保持默认 `-Publishers 1`；`>1` 目前只在 MQTTnet broker 上有效。
-- 单 publisher 的延迟/CPU 基线不受影响（`linux-dev-raw-matrix-2026-12-01.md`）。
-- MQTTZero 的多 publisher 问题需要单独排查：优先看并发连接下 QoS 1 PUBACK 的写路径
-  （`SendAckDirectAsync` 的写锁竞争）与会话分片的 ACK 处理，而不是继续改 benchmark。
+投递数均为「发布数 × 订阅者数」，`FailedOperations` 全为 0；5 publisher 相对 1 publisher
+接近线性放大（24.3 → 121.3 msg/s），说明并发发布不再互相阻塞。
 
-## 2026-12-01 后续排查
+本地 Windows 开发机（8 分片）复跑同样负载：QoS 0 13,432 条、QoS 1 5,379 条、
+QoS 2 4,004 条，投递数分别为发布数的 10 倍，`FailedOperations=0`。
 
-在 linux-dev 2 vCPU 上对 broker 侧做了以下实验，均未恢复：
+回归测试：`tests/MqttZero.Tests/Broker/BrokerIntegrationTests.ConcurrentFanout.cs`
+新增 `ConcurrentPublishersOnDifferentShardsDoNotDeadlock`，让两个位于不同分片、
+互相订阅的客户端并发发布 QoS 1 消息。修复前该用例在 10 秒发布超时处失败，
+修复后通过。
 
-| 实验 | 结果 | 排除项 |
+## 排查过程中被否定的假设
+
+根因定位前做过大量取证，以下假设都已用证据排除，记录下来避免重复排查：
+
+| 假设 | 证据 | 结论 |
 |---|---|---|
-| 5 publisher + 10 订阅（诊断开启） | `PublishCount=0`，`RAW-SEND done` 全部完成 | 不是客户端没写出 |
-| `ss -tn` 看 broker 侧 socket | 15 个连接 `Recv-Q=0`、`Send-Q=0` | 数据已被 Kestrel 读走 |
-| IO 队列数从 2 调到 4 | 仍为 0 | 不是 IO 线程不足 |
-| `MaximumActorExecutionsPerPass` 64 → 4 | 仍为 0 | 不是单轮 Egress drain 太多 |
-| `dotnet-sampled-thread-time` 抓 broker | 全是线程池/Pipe 等待，无 `RunConnectionAsync`、`ProcessFastPublishAsync`、`RoutePublishAsync` 样本 | 分片线程没有执行路由 |
+| publisher 没有写出完整报文 | pcap：`27`（CONNECT）、`19 + 8192`（PUBLISH）、`6`（PUBACK）字节数完整 | 排除 |
+| Kestrel 只交付了报文头 | `context.Input.TryRead` 在 5 publisher 下也能看到 8211 字节 | 排除 |
+| `AdvanceTo` 的 `examined` 位置错误 | 改成 `context.Buffer.End` 后仍为 0（该改动本身是合理修正，保留） | 排除 |
+| 解码器跨段解码失败 | 日志 `DECODE ok=True len=8211 consumed=8211` | 排除 |
+| broker 路由或 Egress 卡住 | 日志 `QOS1-DIRECT done=10`，Egress 计数正常递增 | 排除 |
+| raw 客户端读循环或线程池饥饿 | 同一客户端在 MQTTnet broker 上 5 publisher 正常（605 条） | 排除 |
+| 连接数过多触发退避 | 2/5/8/10 个订阅者全部复现，1 publisher 的 11 个连接正常 | 排除 |
 
-结论：数据到达 broker 并被读入应用层，但 PUBLISH 没有进入路由；`EgressDrainCount=15`
-说明 15 个连接都创建并执行过 Egress，`MaxEgressReadyToExecute` 达到 3.1 秒。根因尚未
-定位到具体代码行，下一步需要在 `ProcessConnectionBufferAsync` 的
-`ProcessFastPublishAsync` 前后加一次性日志（返回值与 `consumed`），确认 PUBLISH 是被
-消费后丢弃，还是读循环在第一次调用前就卡住。
-
-### 决定性证据（同日晚）
-
-在两侧各加了一次性日志后，5 publisher / 10 订阅下得到：
-
-- **publisher 侧**：`RAW-SEND before=0 encoded=8211 flushed=0`——完整的 8211 字节写进
-  `PipeWriter`，`FlushAsync` 后 pipe 已排空（`UnflushedBytes=0`）。
-- **broker 侧**：`PB before first=0x32 len=19`、`PB after action=NotHandled len=19`——
-  `context.Buffer` 始终只有 19 字节（PUBLISH 固定头 + topic + packet id），payload 从未
-  出现。
-
-因此问题不在 broker 的读循环、路由或 Egress，而在 **Kestrel transport 层**：
-publisher 把 8211 字节交给了 `NetworkStream`，broker 的 `context.Input` 只交付了 19 字节。
-下一步应检查 `MqttZeroConnectionHandler` 对 `context.Transport.Input` 的使用，以及
-Kestrel 在自定义连接处理器下的 Pipe 分段/背压行为。
-
-### 直写 NetworkStream 对照（同日晚）
-
-给 raw 客户端加了 `--direct-write`（编码到 `ArrayBufferWriter` 后直接 `NetworkStream.WriteAsync`），
-同一 5 publisher / 10 订阅负载：
-
-| 写入方式 | publisher 结果 | broker 结果 |
-|---|---|---|
-| `PipeWriter`（默认） | `encoded=8211`、`flushed=0` | `PublishCount=0` |
-| `NetworkStream`（直写） | 写出成功 | `PublishCount=0` |
-
-broker 侧每次 `ReadAsync` 的日志：
-
-```text
-READ len=27 completed=False
-READ len=19 completed=False
-READ len=27 completed=False
-READ len=19 completed=False
-```
-
-`len=27` 是 CONNECT，`len=19` 是 PUBLISH 头部；每次 `ReadAsync` 只返回 19 字节，
-payload 的 8192 从未出现在 Pipe 中。直写与 PipeWriter 表现一致，因此**问题不在客户端
-的 `PipeWriter` 用法，而在更下面的传输层**（publisher 的 socket 写或 Kestrel 的读）。
-
-下一步：用 `tcpdump -i lo port <port>` 或 `strace -f -e trace=write,sendto` 确认
-publisher 实际发出的字节数，再决定是修 Kestrel 监听配置还是连接处理器。
-
-### tcpdump 与 TryRead 取证
-
-`tcpdump` 抓 `tcp port 27300`，publisher → broker 的 TCP payload 长度分布：
-
-| payload | 次数 |
-|---:|---:|
-| 27（CONNECT） | 10 |
-| 19（PUBLISH 头） | 20 |
-| **8192（PUBLISH payload）** | **10** |
-
-确认 publisher 发送了 `19 + 8192` 两段，数据到达 broker 的 socket。
-
-在 `RunConnectionAsync` 的 `AdvanceTo` 之后调用 `context.Input.TryRead`：
-
-- 1 publisher：`TRYREAD len=8211`；
-- 5 publisher：`TRYREAD len=8211`。
-
-**payload 已经在 Pipe 里，不是 Kestrel 丢数据，也不是客户端少发。**
-
-把 `AdvanceTo(context.Buffer.Start, context.Examined)` 改为
-`AdvanceTo(context.Buffer.Start, context.Buffer.End)` 并删除 `Examined` 后，
-5 publisher 仍为 `published=0`，说明 `examined` 不是根因。
-
-下一步：在 `ProcessFastPublishAsync` 的 `MqttPublishPacketCodec.TryDecode` 前后加日志，
-确认 8211 字节是被解码后卡在 `RoutePublishLeaseFastAsync`，还是 `TryDecode` 直接失败。
+关键的反证是「同一客户端在 MQTTnet broker 上完全正常」以及「把 `EventLoopShardCount`
+固定为 1 后 5 publisher 立刻恢复正常」，两者共同指向跨分片调度，而不是客户端或传输层。
 
 ## 原始数据
 
-- 本地：`artifacts/raw-matrix/raw-matrix-pub5b/`
-- 远程：`~/mqttzero-dev/raw-matrix/raw-matrix-pub5b/`
+- 远程验证输出：`~/mqttzero-dev/multi-publisher-fix/publish/load-*.json`
+- 本地复跑输出：`artifacts/repro/`

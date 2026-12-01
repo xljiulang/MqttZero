@@ -20,9 +20,10 @@ pwsh -NoProfile -File ./eng/benchmark/run-raw-matrix.ps1 `
 
 ## 限制
 
-- **多 publisher 目前只在 MQTTnet 上可用**：取消传播修复后不再卡死，但 MQTTZero
-  在 5 个并发 publisher 下 `PublishedMessages=0`（PUBACK 未回），脚本默认
-  `-Publishers 1`。详见 `perf/baseline/linux-dev-multi-publisher-2026-12-01.md`。
+- **多 publisher 可用**：跨分片扇出死锁修复后，MQTTZero 在 5 个并发 publisher 下
+  达到 121.3 msg/s（2 vCPU、8 KiB、10 订阅），约为单 publisher 的 5 倍。
+  脚本默认仍为 `-Publishers 1`（延迟口径），调大即为吞吐口径。详见
+  `perf/baseline/linux-dev-multi-publisher-2026-12-01.md`。
 - **不是饱和吞吐**：raw 的 QoS 1/2 逐条同步，单 publisher 吞吐约
   `1 / 往返延迟`，因此这套工具用于延迟与每投递 CPU；饱和吞吐仍由
   eMQTT-Bench 的 QoS 0/1 提供。
