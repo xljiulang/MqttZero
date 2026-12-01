@@ -216,6 +216,12 @@ The first resource-aware development run is recorded in
   peak RSS `0.997x`. The interval is required because eMQTT-Bench 0.6.4 ends a
   QoS 2 publish early at interval 0. Evidence:
   `linux-dev-qos2-100-8k-2026-12-01.md`.
+- The QoS 2 segment attribution shows the inflight window is not the limit:
+  depth p99 is 7–8 against a limit of 32, and raising MaxInflight to 64/128
+  moved p99 from 63 ms to 70/101 ms. Inbound PUBLISH → PUBREC is 6 µs at p50,
+  while the subscriber-side PUBLISH → PUBREC and PUBREC → PUBCOMP legs are
+  4.3/36.7 ms and 1.8/33.6 ms at p50/p99. Evidence:
+  `linux-dev-qos2-segment-attribution-2026-12-01.md`.
 - `codec-0.3.0-alpha.1.*`
 - `routing-0.3.0-alpha.1.*`
 - `memory-transport-0.3.0-alpha.1.*`

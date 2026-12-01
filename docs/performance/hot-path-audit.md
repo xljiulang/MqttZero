@@ -89,3 +89,16 @@
 QoS 2 / 100 / 8 KiB 的空白也已补上（`perf/baseline/linux-dev-qos2-100-8k-2026-12-01.md`）：
 吞吐 0.995×、交付 p99 2.371×、CPU 1.28×。下一轮的优先项是 QoS 2 尾延迟归因与
 500 订阅的每连接 flush 频率，而不是继续合并写门。
+
+### QoS 2 分段结论（同日）
+
+`perf/baseline/linux-dev-qos2-segment-attribution-2026-12-01.md` 补齐了 PUBLISH →
+PUBREC → PUBREL → PUBCOMP 的分段数据：
+
+- inflight 深度 p50 为 1、p99 为 7–8，上限 32；放大到 64/128 后 p99 反而升到
+  70/101 ms。**窗口不是瓶颈**，`MaxInflight` 不需要调整。
+- 入站 PUBLISH → PUBREC 是微秒级（p50 6 µs）；订阅端 PUBLISH → PUBREC 是
+  4.3 ms（p50）/ 36.7 ms（p99），PUBREC → PUBCOMP 是 1.8 ms / 33.6 ms。
+- `SendPubRelAsync` 目前走 `coalesceOnShard: true` 的 egress 控制队列，
+  PUBREL 与数据批次共用出站路径。下一轮优先测量它与数据批次的先后关系，
+  再决定是否拆出高优先级控制通道。
