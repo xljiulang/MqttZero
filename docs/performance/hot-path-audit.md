@@ -112,3 +112,9 @@ PUBREC → PUBREL → PUBCOMP 的分段数据：
 - `SendPubRelAsync` 目前走 `coalesceOnShard: true` 的 egress 控制队列，
   PUBREL 与数据批次共用出站路径。下一轮优先测量它与数据批次的先后关系，
   再决定是否拆出高优先级控制通道。
+
+后续的 egress 占比分析（`perf/baseline/linux-dev-qos2-egress-share-2026-12-01.md`）
+把这条也排除了：Ready 等待、Drain、编码与 Flush 合计 294–355 µs，只占
+`Publish→PUBREC` 的 5.9%–7.0%；QoS 1 的同口径 broker 侧是 629 µs，说明 egress
+没有因 QoS 2 变慢。QoS 2 的尾延迟差距不再归因于 broker，`compare` 也无法跑
+QoS 2（benchmark 客户端自 `5ef39ac` 起统一为 raw）。

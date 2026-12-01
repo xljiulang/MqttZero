@@ -121,11 +121,16 @@ scheduled fanout. The 2026-12-01 CPU attribution closed two open questions:
   `EnterWriteAsync` outside the top hot methods.
 - QoS 2 / 100 / 8 KiB is no longer unmeasured. Throughput is at parity
   (`0.995x`), but delivery p99 is `2.371x` MQTTnet and broker CPU is `1.28x`.
+  The segment and shard-wait rounds put only 6%–7% of the
+  `Publish→PUBREC` round trip inside the broker egress path, and both the
+  inflight window and cross-shard dispatch were ruled out; the remainder is the
+  eMQTT-Bench 0.6.4 QoS 2 client. `compare` cannot run QoS 2 because the
+  benchmark client has been raw since `5ef39ac`.
 
 Remaining work needs new evidence:
 
-1. Attribute the QoS 2 tail: PUBREC, PUBREL and PUBCOMP segment timings, plus
-   whether consecutive ACK writes can share one read-loop batch.
+1. Do not reopen broker-side QoS 2 tuning: the window, cross-shard dispatch and
+   egress share have all been measured and are not the cause.
 2. Attribute the 500-subscriber send cost. `SocketPal.SysSend` is the only
    application-level exclusive hotspot there (`0.27%` versus under `0.01%` for
    MQTTnet), so per-connection flush frequency is the next measurement.

@@ -228,6 +228,12 @@ The first resource-aware development run is recorded in
   counters at zero because PUBACK still uses the work queue. Cross-shard
   scheduling is not the QoS 2 bottleneck. Evidence:
   `linux-dev-ack-shard-wait-2026-12-01.md`.
+- The QoS 2 broker share is 5.9%–7.0%: Ready wait, drain, encode and flush add
+  up to 294–355 µs against a 4.5–6.1 ms `Publish→PUBREC` round trip. QoS 1 pays
+  629 µs on the same path, so egress did not get slower for QoS 2. Broker-side
+  QoS 2 tuning is closed; `compare` cannot run QoS 2 because the benchmark
+  client is raw since `5ef39ac`. Evidence:
+  `linux-dev-qos2-egress-share-2026-12-01.md`.
 - `codec-0.3.0-alpha.1.*`
 - `routing-0.3.0-alpha.1.*`
 - `memory-transport-0.3.0-alpha.1.*`
