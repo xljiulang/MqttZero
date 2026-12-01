@@ -187,6 +187,18 @@ public sealed class BrokerBenchmarkJsonContractTests
             root.TryGetProperty(
                 "Qos1PubAckWriteP95Microseconds",
                 out _));
+        Assert.True(
+            root.TryGetProperty(
+                "Qos1PublishDecodeP95Microseconds",
+                out _));
+        Assert.True(
+            root.TryGetProperty(
+                "Qos1DecodedToInboundQueuedP95Microseconds",
+                out _));
+        Assert.True(
+            root.TryGetProperty(
+                "TransportAcceptedToFirstPublishDecodeP95Microseconds",
+                out _));
     }
 
     [Fact]
@@ -222,6 +234,14 @@ public sealed class BrokerBenchmarkJsonContractTests
         Assert.True(
             root.TryGetProperty(
                 "Qos1PubAckWriteP95Microseconds",
+                out _));
+        Assert.True(
+            root.TryGetProperty(
+                "Qos1PublishDecodeP95Microseconds",
+                out _));
+        Assert.True(
+            root.TryGetProperty(
+                "TransportAcceptedToFirstPublishDecodeP95Microseconds",
                 out _));
     }
 
@@ -259,5 +279,44 @@ public sealed class BrokerBenchmarkJsonContractTests
             root.TryGetProperty(
                 "Qos1PubAckWriteP95Microseconds",
                 out _));
+        Assert.True(
+            root.TryGetProperty(
+                "Qos1PublishDecodeP95Microseconds",
+                out _));
+        Assert.True(
+            root.TryGetProperty(
+                "Qos1DecodedToInboundQueuedP95Microseconds",
+                out _));
+    }
+
+    [Fact]
+    public void SingleSubscriberRttJsonIncludesLatencyAndIntegrity()
+    {
+        SingleSubscriberRttResult result = new(
+            PayloadBytes: 32,
+            WarmupMessages: 1,
+            MeasuredMessages: 2,
+            ReceivedPublishes: 2,
+            Complete: true,
+            MissingMessages: 0,
+            DuplicateMessages: 0,
+            SequenceRegressions: 0,
+            AverageLatencyMicroseconds: 3,
+            LatencyP50Microseconds: 2,
+            LatencyP95Microseconds: 4,
+            LatencyP99Microseconds: 5,
+            AllocatedBytes: 6);
+
+        string json = JsonSerializer.Serialize(
+            result,
+            BrokerBenchmarkJsonContext.Default
+                .SingleSubscriberRttResult);
+        using JsonDocument document = JsonDocument.Parse(json);
+        JsonElement root = document.RootElement;
+
+        Assert.True(root.TryGetProperty("LatencyP99Microseconds", out _));
+        Assert.True(root.TryGetProperty("AllocatedBytes", out _));
+        Assert.True(root.TryGetProperty("Complete", out _));
+        Assert.True(root.TryGetProperty("MissingMessages", out _));
     }
 }

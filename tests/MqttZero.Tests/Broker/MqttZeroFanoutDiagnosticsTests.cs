@@ -25,6 +25,9 @@ public sealed class MqttZeroFanoutDiagnosticsTests
         diagnostics.RecordQos1PubAckQueued();
         diagnostics.RecordQos1PubAckFallback();
         diagnostics.RecordQos1PubAckFailure();
+        diagnostics.RecordQos1PublishDecode(1);
+        diagnostics.RecordQos1DecodedToInboundQueued(1);
+        diagnostics.RecordTransportAcceptedToFirstPublishDecode(1);
 
         MqttZeroFanoutDiagnosticsSnapshot snapshot =
             diagnostics.GetSnapshot();
@@ -49,6 +52,9 @@ public sealed class MqttZeroFanoutDiagnosticsTests
         Assert.Equal(0, snapshot.Qos1PubAckFailureCount);
         Assert.Equal(0, snapshot.Qos1PubAckQueueWaitCount);
         Assert.Equal(0, snapshot.Qos1PubAckWriteCount);
+        Assert.Equal(
+            0,
+            snapshot.TransportAcceptedToFirstPublishDecodeCount);
     }
 
     [Fact]
@@ -120,6 +126,10 @@ public sealed class MqttZeroFanoutDiagnosticsTests
         diagnostics.RecordQos1PubAckQueued();
         diagnostics.RecordQos1PubAckFallback();
         diagnostics.RecordQos1PubAckFailure();
+        diagnostics.RecordQos1PublishDecode(ToTicks(50));
+        diagnostics.RecordQos1DecodedToInboundQueued(ToTicks(75));
+        diagnostics.RecordTransportAcceptedToFirstPublishDecode(
+            ToTicks(100));
 
         MqttZeroFanoutDiagnosticsSnapshot snapshot =
             diagnostics.GetSnapshot();
@@ -140,6 +150,15 @@ public sealed class MqttZeroFanoutDiagnosticsTests
         Assert.True(snapshot.Qos1PubAckQueueWaitP50Microseconds > 0);
         Assert.Equal(1, snapshot.Qos1PubAckWriteCount);
         Assert.True(snapshot.Qos1PubAckWriteP50Microseconds > 0);
+        Assert.True(snapshot.Qos1PublishDecodeP50Microseconds > 0);
+        Assert.True(
+            snapshot.Qos1DecodedToInboundQueuedP50Microseconds > 0);
+        Assert.Equal(
+            1,
+            snapshot.TransportAcceptedToFirstPublishDecodeCount);
+        Assert.True(
+            snapshot.TransportAcceptedToFirstPublishDecodeP50Microseconds >
+            0);
     }
 
     private static long ToTicks(int microseconds)
