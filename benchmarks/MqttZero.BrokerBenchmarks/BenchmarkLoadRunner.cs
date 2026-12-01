@@ -379,7 +379,7 @@ internal static class BenchmarkLoadRunner
         }
     }
 
-    private static async ValueTask RunPublishersAsync(
+    internal static async ValueTask RunPublishersAsync(
         List<IBenchmarkMqttClient> publishers,
         byte[][] payloads,
         MqttQualityOfServiceLevel qualityOfServiceLevel,
@@ -422,7 +422,7 @@ internal static class BenchmarkLoadRunner
                                 "bench/topic",
                                 payload,
                                 qualityOfServiceLevel,
-                                CancellationToken.None,
+                                cancellationToken,
                                 messageExpiryInterval).ConfigureAwait(false);
                             recordLatency?.Invoke(
                                 Stopwatch.GetTimestamp() - started);
