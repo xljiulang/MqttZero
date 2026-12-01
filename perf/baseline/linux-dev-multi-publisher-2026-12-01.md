@@ -44,6 +44,24 @@ QoS 1 PUBLISH 在 5 秒 warmup 窗口内都没有收到 PUBACK，取消后按预
 - MQTTZero 的多 publisher 问题需要单独排查：优先看并发连接下 QoS 1 PUBACK 的写路径
   （`SendAckDirectAsync` 的写锁竞争）与会话分片的 ACK 处理，而不是继续改 benchmark。
 
+## 2026-12-01 后续排查
+
+在 linux-dev 2 vCPU 上对 broker 侧做了以下实验，均未恢复：
+
+| 实验 | 结果 | 排除项 |
+|---|---|---|
+| 5 publisher + 10 订阅（诊断开启） | `PublishCount=0`，`RAW-SEND done` 全部完成 | 不是客户端没写出 |
+| `ss -tn` 看 broker 侧 socket | 15 个连接 `Recv-Q=0`、`Send-Q=0` | 数据已被 Kestrel 读走 |
+| IO 队列数从 2 调到 4 | 仍为 0 | 不是 IO 线程不足 |
+| `MaximumActorExecutionsPerPass` 64 → 4 | 仍为 0 | 不是单轮 Egress drain 太多 |
+| `dotnet-sampled-thread-time` 抓 broker | 全是线程池/Pipe 等待，无 `RunConnectionAsync`、`ProcessFastPublishAsync`、`RoutePublishAsync` 样本 | 分片线程没有执行路由 |
+
+结论：数据到达 broker 并被读入应用层，但 PUBLISH 没有进入路由；`EgressDrainCount=15`
+说明 15 个连接都创建并执行过 Egress，`MaxEgressReadyToExecute` 达到 3.1 秒。根因尚未
+定位到具体代码行，下一步需要在 `ProcessConnectionBufferAsync` 的
+`ProcessFastPublishAsync` 前后加一次性日志（返回值与 `consumed`），确认 PUBLISH 是被
+消费后丢弃，还是读循环在第一次调用前就卡住。
+
 ## 原始数据
 
 - 本地：`artifacts/raw-matrix/raw-matrix-pub5b/`
