@@ -170,18 +170,22 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
         long flushStartedTimestampTicks = 0,
         long outputStartedTimestampTicks = 0)
     {
-        long now = Stopwatch.GetTimestamp();
-        if (flushStartedTimestampTicks == 0)
-        {
-            flushStartedTimestampTicks = now;
-        }
-        if (outputStartedTimestampTicks == 0)
-        {
-            outputStartedTimestampTicks = flushStartedTimestampTicks;
-        }
-
         MqttZeroFanoutDiagnostics? diagnostics =
             _scheduler.Diagnostics;
+        if (diagnostics != null)
+        {
+            long now = Stopwatch.GetTimestamp();
+            if (flushStartedTimestampTicks == 0)
+            {
+                flushStartedTimestampTicks = now;
+            }
+
+            if (outputStartedTimestampTicks == 0)
+            {
+                outputStartedTimestampTicks = flushStartedTimestampTicks;
+            }
+        }
+
         if (flush.IsCompletedSuccessfully)
         {
             FlushResult result = flush.GetAwaiter().GetResult();
@@ -905,24 +909,31 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     /// <param name="exception">异常。</param>
     private void OnFlushCompleted(Exception? exception)
     {
-        long flushStarted = Interlocked.Exchange(
-            ref _pendingFlushStartedTimestampTicks,
-            0);
-        long outputStarted = Interlocked.Exchange(
-            ref _pendingOutputStartedTimestampTicks,
-            0);
-        long now = Stopwatch.GetTimestamp();
         MqttZeroFanoutDiagnostics? diagnostics =
             _scheduler.Diagnostics;
-        if (flushStarted != 0)
+        if (diagnostics != null)
         {
-            diagnostics?.RecordEgressAsynchronousFlush(
-                now - flushStarted);
-        }
-        if (outputStarted != 0)
-        {
-            diagnostics?.RecordEgressOutput(
-                now - outputStarted);
+            long flushStarted = Interlocked.Exchange(
+                ref _pendingFlushStartedTimestampTicks,
+                0);
+            long outputStarted = Interlocked.Exchange(
+                ref _pendingOutputStartedTimestampTicks,
+                0);
+            if (flushStarted != 0 || outputStarted != 0)
+            {
+                long now = Stopwatch.GetTimestamp();
+                if (flushStarted != 0)
+                {
+                    diagnostics.RecordEgressAsynchronousFlush(
+                        now - flushStarted);
+                }
+
+                if (outputStarted != 0)
+                {
+                    diagnostics.RecordEgressOutput(
+                        now - outputStarted);
+                }
+            }
         }
 
         long pendingBytes = Interlocked.Exchange(
