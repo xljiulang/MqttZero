@@ -238,6 +238,11 @@ The first resource-aware development run is recorded in
   throughput, `1.005x` publish p99 and `1.023x` delivery p99. The `2.371x`
   gap is specific to eMQTT-Bench 0.6.4; broker-side QoS 2 work is closed.
   Evidence: `linux-dev-qos2-raw-client-2026-12-01.md`.
+- `eng/benchmark/run-raw-matrix.ps1` runs the raw client in an isolated
+  process. QoS 2 measures `1.037x` throughput and `1.007x` delivery p99,
+  matching the same-process compare (`1.032x` / `1.023x`). It is a
+  latency/CPU matrix (single publisher, synchronised publishes), not a
+  saturation throughput one. Evidence: `linux-dev-raw-matrix-2026-12-01.md`.
 - `codec-0.3.0-alpha.1.*`
 - `routing-0.3.0-alpha.1.*`
 - `memory-transport-0.3.0-alpha.1.*`
