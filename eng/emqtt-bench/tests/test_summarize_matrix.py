@@ -25,6 +25,8 @@ def result(
     *,
     p95: int | None = None,
     latency_valid: bool = True,
+    cpu_ms: float = 100,
+    rss: int = 1024,
 ) -> dict:
     return {
         "broker": broker,
@@ -36,9 +38,9 @@ def result(
         "throughputValid": True,
         "latencyValid": latency_valid,
         "brokerResources": {
-            "totalCpuMilliseconds": 100,
+            "totalCpuMilliseconds": cpu_ms,
             "averagePercentOfOneCore": 50,
-            "peakResidentBytes": 1024,
+            "peakResidentBytes": rss,
             "peakPssBytes": 512,
             "peakThreadCount": 4,
         },
@@ -140,6 +142,61 @@ class MatrixSummaryTests(unittest.TestCase):
         self.assertTrue(summary["latencyGateEligible"])
         self.assertTrue(summary["tailGatePassed"])
         self.assertIsNone(summary["throughputGatePassed"])
+
+    def test_cpu_per_1000_deliveries_normalizes_by_delivery_rate(self) -> None:
+        summary = MODULE.summarize_cell(
+            "throughput",
+            1,
+            100,
+            32,
+            1,
+            {
+                "mqttzero": [
+                    result("mqttzero", 1000, 10, cpu_ms=200)
+                ],
+                "mqttnet": [
+                    result("mqttnet", 2000, 10, cpu_ms=200)
+                ],
+            },
+        )
+
+        zero = summary["brokers"]["mqttzero"]
+        net = summary["brokers"]["mqttnet"]
+        self.assertAlmostEqual(
+            200,
+            zero["brokerCpuMillisecondsPer1000Deliveries"],
+        )
+        self.assertAlmostEqual(
+            100,
+            net["brokerCpuMillisecondsPer1000Deliveries"],
+        )
+        self.assertAlmostEqual(2.0, summary["cpuPerDeliveryRatio"])
+
+    def test_composite_score_uses_configured_geometric_weights(self) -> None:
+        score = MODULE.composite_score(
+            throughput_ratio=1.2,
+            cpu_delivery_ratio=0.8,
+            p99_ratio=0.9,
+            rss_ratio=0.95,
+        )
+
+        expected = (
+            1.2**0.35
+            * (1 / 0.8) ** 0.30
+            * (1 / 0.9) ** 0.20
+            * (1 / 0.95) ** 0.15
+        )
+        self.assertAlmostEqual(expected, score)
+
+    def test_composite_score_is_none_when_required_ratio_is_missing(self) -> None:
+        self.assertIsNone(
+            MODULE.composite_score(
+                throughput_ratio=1.0,
+                cpu_delivery_ratio=None,
+                p99_ratio=1.0,
+                rss_ratio=1.0,
+            )
+        )
 
 
 if __name__ == "__main__":
