@@ -65,6 +65,7 @@ public sealed class BenchmarkLoadRunnerProgressTests
     private sealed class SimulatedMqttState
     {
         public long _receivedMessages;
+        public long _sentMessages;
     }
 
     private sealed class SimulatedMqttClient : IBenchmarkMqttClient
@@ -100,6 +101,16 @@ public sealed class BenchmarkLoadRunnerProgressTests
             }
         }
 
+        public long SentMessageCount
+        {
+            get
+            {
+                return _isSubscriber
+                    ? 0
+                    : Interlocked.Read(ref _state._sentMessages);
+            }
+        }
+
         public ValueTask ConnectAsync(
             string clientId,
             CancellationToken cancellationToken)
@@ -126,6 +137,7 @@ public sealed class BenchmarkLoadRunnerProgressTests
             uint? messageExpiryInterval = null)
         {
             await Task.Delay(1, cancellationToken);
+            Interlocked.Increment(ref _state._sentMessages);
             Interlocked.Increment(ref _state._receivedMessages);
         }
 

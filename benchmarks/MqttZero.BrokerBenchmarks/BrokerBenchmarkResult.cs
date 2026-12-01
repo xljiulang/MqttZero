@@ -16,6 +16,11 @@ internal sealed class BrokerBenchmarkResult
 
     public long MeasurementReceivedMessages { get; init; }
 
+    /// <summary>
+    /// 获取测量窗口内已写出、但可能尚未收到确认的 PUBLISH 数量。
+    /// </summary>
+    public long MeasurementSentMessages { get; init; }
+
     public double PublishWindowThroughputPerSecond { get; init; }
 
     public double EndToEndThroughputPerSecond { get; init; }

@@ -33,7 +33,7 @@ internal static class BenchmarkRepetitionPolicy
         foreach (BrokerComparisonResult result in results)
         {
             long expectedReceived =
-                result.Result.PublishedMessages *
+                result.Result.MeasurementSentMessages *
                 result.Subscribers;
             if (result.Result.FailedOperations != 0 ||
                 result.Result.MeasurementReceivedMessages !=

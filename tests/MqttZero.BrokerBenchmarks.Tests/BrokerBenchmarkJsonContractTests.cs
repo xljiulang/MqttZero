@@ -40,6 +40,10 @@ public sealed class BrokerBenchmarkJsonContractTests
                 out _));
         Assert.True(
             root.TryGetProperty(
+                "MeasurementSentMessages",
+                out _));
+        Assert.True(
+            root.TryGetProperty(
                 "MeasurementDrainMilliseconds",
                 out _));
     }

@@ -76,6 +76,7 @@ public sealed class BenchmarkRepetitionPolicyTests
             {
                 PublishedMessages = 1,
                 MeasurementReceivedMessages = receivedMessages,
+                MeasurementSentMessages = 1,
                 EndToEndThroughputPerSecond = throughput,
                 LoadObservation = new BenchmarkLoadObservation(
                     0,

@@ -9,6 +9,11 @@ namespace MqttZero.BrokerBenchmarks;
 
 internal sealed class RawMqttClient : IBenchmarkMqttClient
 {
+    /// <summary>
+    /// 单次报文写出的上限；写入被取消会让 PipeWriter 停在半途，因此只按超时中止。
+    /// </summary>
+    private static readonly TimeSpan WriteTimeout = TimeSpan.FromSeconds(10);
+
     private readonly ConcurrentDictionary<ushort, TaskCompletionSource<MqttPacket>>
         _pendingPackets = new();
     private readonly ConcurrentDictionary<ushort, byte> _inboundQos2 = new();
@@ -29,6 +34,7 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
     private int _disposed;
     private int _paused;
     private int _nextPacketIdentifier;
+    private long _sentMessages;
 
     public RawMqttClient(
         RawMqttClientOptions options,
@@ -54,6 +60,14 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
         get
         {
             return _delivery.ReceivedMessages;
+        }
+    }
+
+    public long SentMessageCount
+    {
+        get
+        {
+            return Interlocked.Read(ref _sentMessages);
         }
     }
 
@@ -203,6 +217,7 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                     QualityOfServiceLevel = qualityOfServiceLevel
                 },
                 cancellationToken).ConfigureAwait(false);
+            Interlocked.Increment(ref _sentMessages);
             return;
         }
 
@@ -227,6 +242,7 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                     PacketIdentifier = packetIdentifier
                 },
                 cancellationToken).ConfigureAwait(false);
+            Interlocked.Increment(ref _sentMessages);
             MqttPacket result = await completion.Task
                 .WaitAsync(cancellationToken)
                 .ConfigureAwait(false);
@@ -590,6 +606,10 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
         MqttPacket packet,
         CancellationToken cancellationToken)
     {
+        // 取消只作用于等待写锁与等待确认：正在进行的写出若被取消，
+        // PipeWriter 可能停在半途，后续写入会直接失败或永远挂起。
+        using CancellationTokenSource writeTimeout = new(WriteTimeout);
+        CancellationToken writeToken = writeTimeout.Token;
         if (_options.DirectWrite)
         {
             NetworkStream stream = _stream ??
@@ -602,8 +622,8 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                 MqttPacketCodec.Encode(packet, buffer);
                 await stream.WriteAsync(
                     buffer.WrittenMemory,
-                    cancellationToken).ConfigureAwait(false);
-                await stream.FlushAsync(cancellationToken)
+                    writeToken).ConfigureAwait(false);
+                await stream.FlushAsync(writeToken)
                     .ConfigureAwait(false);
             }
             finally
@@ -621,7 +641,7 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
         try
         {
             MqttPacketCodec.Encode(packet, writer);
-            FlushResult result = await writer.FlushAsync(cancellationToken)
+            FlushResult result = await writer.FlushAsync(writeToken)
                 .ConfigureAwait(false);
             if (result.IsCompleted)
             {

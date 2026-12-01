@@ -77,6 +77,7 @@ internal static class BenchmarkLoadRunner
         long publishedMessages = 0;
         long publishSequence = 0;
         long receivedMessageBaseline = 0;
+        long sentMessageBaseline = 0;
         ConcurrentQueue<string> errors = new();
         long setupStarted = Stopwatch.GetTimestamp();
         try
@@ -146,6 +147,19 @@ internal static class BenchmarkLoadRunner
                 return current;
             }
 
+            long CountSent()
+            {
+                long total = 0;
+                for (int index = 0; index < publisherClients.Count; index++)
+                {
+                    total += publisherClients[index].SentMessageCount;
+                }
+
+                return Math.Max(
+                    0,
+                    total - Interlocked.Read(ref sentMessageBaseline));
+            }
+
             void ReportProgress(
                 string stage,
                 long publishedMessages)
@@ -184,7 +198,7 @@ internal static class BenchmarkLoadRunner
             try
             {
                 await WaitForSubscriberDrainAsync(
-                    Interlocked.Read(ref publishedMessages) * options.Subscribers,
+                    CountSent() * options.Subscribers,
                     CountReceived,
                     effectiveDrainTimeout,
                     cancellationToken).ConfigureAwait(false);
@@ -192,14 +206,13 @@ internal static class BenchmarkLoadRunner
             catch (OperationCanceledException)
                 when (!cancellationToken.IsCancellationRequested)
             {
-                long advertised =
-                    Interlocked.Read(ref publishedMessages) *
-                    options.Subscribers;
+                long sent = CountSent();
                 throw new TimeoutException(
                     $"Subscriber warmup drain timed out. " +
-                    $"Advertised={advertised}, " +
+                    $"Advertised={sent * options.Subscribers}, " +
                     $"Received={CountReceived()}, " +
                     $"Published={Interlocked.Read(ref publishedMessages)}, " +
+                    $"Sent={sent}, " +
                     $"Subscribers={options.Subscribers}, " +
                     $"Qos={options.Qos}, " +
                     $"Payload={options.PayloadSize}.");
@@ -214,6 +227,7 @@ internal static class BenchmarkLoadRunner
             Interlocked.Exchange(
                 ref receivedMessageBaseline,
                 warmupReceivedMessages);
+            Interlocked.Exchange(ref sentMessageBaseline, CountSent());
             Interlocked.Exchange(ref publishedMessages, 0);
             ReportProgress("warmup-complete", warmupPublishedMessages);
 
@@ -281,6 +295,7 @@ internal static class BenchmarkLoadRunner
             }
 
             measurement.Stop();
+            long measuredSent = CountSent();
             long measurementReceived = CountReceived();
             ReportProgress(
                 "measurement-complete",
@@ -289,8 +304,7 @@ internal static class BenchmarkLoadRunner
             try
             {
                 await WaitForSubscriberDrainAsync(
-                    Interlocked.Read(ref measuredPublishes) *
-                        options.Subscribers,
+                    measuredSent * options.Subscribers,
                     CountReceived,
                     effectiveDrainTimeout,
                     cancellationToken).ConfigureAwait(false);
@@ -298,14 +312,13 @@ internal static class BenchmarkLoadRunner
             catch (OperationCanceledException)
                 when (!cancellationToken.IsCancellationRequested)
             {
-                long advertised =
-                    Interlocked.Read(ref measuredPublishes) *
-                    options.Subscribers;
+                long advertised = measuredSent * options.Subscribers;
                 throw new TimeoutException(
                     $"Subscriber measurement drain timed out. " +
                     $"Advertised={advertised}, " +
                     $"Received={CountReceived()}, " +
                     $"Published={Interlocked.Read(ref measuredPublishes)}, " +
+                    $"Sent={measuredSent}, " +
                     $"Subscribers={options.Subscribers}, " +
                     $"Qos={options.Qos}, " +
                     $"Payload={options.PayloadSize}.");
@@ -353,6 +366,7 @@ internal static class BenchmarkLoadRunner
                 ReceivedMessages = measurementReceived,
                 MeasurementReceivedMessages =
                     measurementReceivedCompleted,
+                MeasurementSentMessages = measuredSent,
                 FailedOperations = Interlocked.Read(ref failedOperations),
                 WarmupPublishedMessages = warmupPublishedMessages,
                 WarmupReceivedMessages = warmupReceivedMessages,

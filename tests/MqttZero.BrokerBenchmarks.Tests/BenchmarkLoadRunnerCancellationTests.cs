@@ -76,6 +76,8 @@ public sealed class BenchmarkLoadRunnerCancellationTests
 
         public long ReceivedMessageCount => 0;
 
+        public long SentMessageCount => 0;
+
         public ValueTask ConnectAsync(
             string clientId,
             CancellationToken cancellationToken)
@@ -121,6 +123,8 @@ public sealed class BenchmarkLoadRunnerCancellationTests
         public BenchmarkDeliveryTracker Delivery { get; } = new();
 
         public long ReceivedMessageCount => 0;
+
+        public long SentMessageCount => 0;
 
         public ValueTask ConnectAsync(
             string clientId,

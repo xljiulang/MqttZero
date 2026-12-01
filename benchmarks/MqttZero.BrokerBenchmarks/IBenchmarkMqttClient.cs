@@ -10,6 +10,11 @@ internal interface IBenchmarkMqttClient : IAsyncDisposable
 
     long ReceivedMessageCount { get; }
 
+    /// <summary>
+    /// 获取已写出、但可能尚未收到确认的 PUBLISH 数量。
+    /// </summary>
+    long SentMessageCount { get; }
+
     ValueTask ConnectAsync(
         string clientId,
         CancellationToken cancellationToken);

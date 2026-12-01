@@ -230,6 +230,66 @@ public sealed class BenchmarkGateEvaluatorTests
     }
 
     [Fact]
+    public void GateAcceptsTheInFlightTailThatWasSentButNotAcknowledged()
+    {
+        BrokerComparisonResult[] results =
+        [
+            Create(
+                "mqttzero",
+                throughput: 101,
+                p99: 99,
+                failures: 0,
+                publishedMessages: 10,
+                receivedMessages: 11,
+                sentMessages: 11),
+            Create(
+                "mqttnet",
+                throughput: 100,
+                p99: 100,
+                failures: 0,
+                publishedMessages: 10,
+                receivedMessages: 11,
+                sentMessages: 11)
+        ];
+
+        BenchmarkGateResult gate = BenchmarkGateEvaluator.Evaluate(results);
+
+        Assert.True(gate.Passed);
+        Assert.Null(Assert.Single(gate.Summaries).FailureReason);
+    }
+
+    [Fact]
+    public void GateRejectsDeliveriesBeyondTheSentMessages()
+    {
+        BrokerComparisonResult[] results =
+        [
+            Create(
+                "mqttzero",
+                throughput: 101,
+                p99: 99,
+                failures: 0,
+                publishedMessages: 10,
+                receivedMessages: 12,
+                sentMessages: 11),
+            Create(
+                "mqttnet",
+                throughput: 100,
+                p99: 100,
+                failures: 0,
+                publishedMessages: 10,
+                receivedMessages: 11,
+                sentMessages: 11)
+        ];
+
+        BenchmarkGateResult gate = BenchmarkGateEvaluator.Evaluate(results);
+
+        Assert.False(gate.Passed);
+        Assert.Contains(
+            "sent messages",
+            Assert.Single(gate.Summaries).FailureReason);
+    }
+
+    [Fact]
     public void GateRejectsSequenceRegressionsAndDuplicates()
     {
         BrokerComparisonResult[] results =
@@ -260,6 +320,7 @@ public sealed class BenchmarkGateEvaluatorTests
         long publishedMessages = 1,
         int subscribers = 1,
         long receivedMessages = 1,
+        long? sentMessages = null,
         double? endToEndThroughput = null,
         double measurementMilliseconds = 1000,
         double drainMilliseconds = 0,
@@ -282,6 +343,7 @@ public sealed class BenchmarkGateEvaluatorTests
             Result = new BrokerBenchmarkResult
             {
                 PublishedMessages = publishedMessages,
+                MeasurementSentMessages = sentMessages ?? publishedMessages,
                 ReceivedMessages = receivedMessages,
                 FailedOperations = failures,
                 WarmupPublishedMessages = 1,

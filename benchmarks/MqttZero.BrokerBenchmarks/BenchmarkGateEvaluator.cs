@@ -158,13 +158,15 @@ internal static class BenchmarkGateEvaluator
     {
         foreach (BrokerComparisonResult result in results)
         {
-            long expected = result.Result.PublishedMessages *
+            // 完整性以「已写出」为准：测量窗口结束时可能还有一条 PUBLISH 在等确认，
+            // 它已经投递出去但没有计入成功发布数，用已发布数比较会造成假失败。
+            long expected = result.Result.MeasurementSentMessages *
                 subscribers;
             if (result.Result.MeasurementReceivedMessages != expected)
             {
                 failureReasons.Add(
                     $"{broker} received messages must equal " +
-                    $"published messages times subscribers: " +
+                    $"sent messages times subscribers: " +
                     $"expected={expected}, " +
                     $"actual={result.Result.MeasurementReceivedMessages}.");
             }
