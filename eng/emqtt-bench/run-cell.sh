@@ -29,6 +29,7 @@ process_sample_ms=${PROCESS_SAMPLE_MS:-100}
 enable_internal_memory_probe=${ENABLE_MQTTZERO_MEMORY_PROBE:-0}
 memory_probe_ms=${MEMORY_PROBE_MS:-100}
 enable_fanout_diagnostics=${ENABLE_FANOUT_DIAGNOSTICS:-0}
+fanout_probe_ms=${FANOUT_PROBE_MS:-1000}
 enable_cpu_trace=${ENABLE_CPU_TRACE:-0}
 dotnet_trace_bin=${DOTNET_TRACE_BIN:-dotnet-trace}
 cpu_trace_seconds=${CPU_TRACE_SECONDS:-60}
@@ -414,7 +415,7 @@ if [[ "$broker" == "mqttzero" ]]; then
         broker_arguments+=(--max-inflight "$max_inflight")
     fi
     if [[ "$enable_fanout_diagnostics" == "1" ]]; then
-        broker_arguments+=(--diagnostics true)
+        broker_arguments+=(--diagnostics true --fanout-probe-ms "$fanout_probe_ms")
     fi
     if [[ "$enable_internal_memory_probe" == "1" ]]; then
         broker_arguments+=(--memory-probe-ms "$memory_probe_ms")

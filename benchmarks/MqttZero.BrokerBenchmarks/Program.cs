@@ -137,6 +137,10 @@ static async Task ServeAsync(Dictionary<string, string> arguments)
         arguments,
         "control-probe-ms",
         0);
+    int fanoutProbeMilliseconds = GetInt(
+        arguments,
+        "fanout-probe-ms",
+        0);
     CancellationTokenSource lifetime = new();
     Console.CancelKeyPress += (_, eventArgs) =>
     {
@@ -211,6 +215,18 @@ static async Task ServeAsync(Dictionary<string, string> arguments)
                 () => RunControlProbeAsync(
                     controlBroker,
                     controlProbeMilliseconds,
+                    lifetime.Token),
+                CancellationToken.None);
+        }
+
+        if (fanoutProbeMilliseconds > 0)
+        {
+            MqttZeroBroker fanoutBroker =
+                app.Services.GetRequiredService<MqttZeroBroker>();
+            _ = Task.Run(
+                () => RunFanoutProbeAsync(
+                    fanoutBroker,
+                    fanoutProbeMilliseconds,
                     lifetime.Token),
                 CancellationToken.None);
         }
@@ -1555,6 +1571,34 @@ static async Task ReadProbeLinesAsync(
         }
         catch (JsonException)
         {
+        }
+    }
+}
+
+static async Task RunFanoutProbeAsync(
+    MqttZeroBroker broker,
+    int intervalMilliseconds,
+    CancellationToken cancellationToken)
+{
+    const string Prefix = "FANOUT ";
+    while (!cancellationToken.IsCancellationRequested)
+    {
+        MqttZeroFanoutDiagnosticsSnapshot snapshot =
+            broker.GetFanoutDiagnosticsForTest();
+        Console.Error.WriteLine(
+            Prefix + JsonSerializer.Serialize(
+                snapshot,
+                BrokerMemoryProbeJsonContext.Default
+                    .MqttZeroFanoutDiagnosticsSnapshot));
+        try
+        {
+            await Task.Delay(
+                intervalMilliseconds,
+                cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            break;
         }
     }
 }
