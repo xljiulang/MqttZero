@@ -213,12 +213,13 @@ Set `ENABLE_MQTTZERO_MEMORY_PROBE=1` to pass
 stored under `mqttZeroMemory`. Enable this only for diagnostics; it is not part
 of the fair cross-broker performance profile.
 
-Set `ENABLE_CPU_TRACE=1` to attach `dotnet-trace 10.0.750501` to the MQTTZero
-Broker. The default profile is `dotnet-sampled-thread-time`, which works without
-root privileges. Set `CPU_TRACE_PROFILE=cpu-sampling` on a host with passwordless
-sudo to use `collect-linux`. The default duration is 60 seconds and can be
-changed with `CPU_TRACE_SECONDS`. `DOTNET_TRACE_BIN` may specify an absolute
-tool path. Trace campaigns write:
+Set `ENABLE_CPU_TRACE=1` to attach `dotnet-trace 10.0.750501` to both benchmark
+brokers, so the MQTTZero and MQTTnet method profiles can be compared under the
+same workload. The default profile is `dotnet-sampled-thread-time`, which works
+without root privileges. Set `CPU_TRACE_PROFILE=cpu-sampling` on a host with
+passwordless sudo to use `collect-linux`. The default duration is 60 seconds and
+can be changed with `CPU_TRACE_SECONDS`. `DOTNET_TRACE_BIN` may specify an
+absolute tool path. Each broker attempt writes its own:
 
 - `broker-cpu.nettrace`
 - `broker-cpu-trace.log`

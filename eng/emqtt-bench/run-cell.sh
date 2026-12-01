@@ -428,7 +428,7 @@ if [[ "${PRINT_BROKER_ARGS:-0}" == "1" ]]; then
     exit 0
 fi
 
-if [[ "$enable_cpu_trace" == "1" && "$broker" == "mqttzero" ]]; then
+if [[ "$enable_cpu_trace" == "1" ]]; then
     if ! command -v "$dotnet_trace_bin" >/dev/null 2>&1; then
         echo "dotnet-trace is required when ENABLE_CPU_TRACE=1" >&2
         exit 2
@@ -497,7 +497,7 @@ else
 fi
 broker_pid=$!
 broker_sampler_pid=$(start_sampler "$broker_pid" "$broker_samples")
-if [[ "$enable_cpu_trace" == "1" && "$broker" == "mqttzero" ]]; then
+if [[ "$enable_cpu_trace" == "1" ]]; then
     if [[ "$cpu_trace_profile" == "cpu-sampling" ]]; then
         sudo -n "$dotnet_trace_bin" collect-linux \
             --profile "$cpu_trace_profile" \
