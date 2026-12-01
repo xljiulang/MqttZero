@@ -1050,7 +1050,19 @@ static async Task RunOutboundAsync(Dictionary<string, string> arguments)
         diagnosticsSnapshot.Qos2InflightToPubCompP99Microseconds,
         diagnosticsSnapshot.Qos2InflightDepthP50,
         diagnosticsSnapshot.Qos2InflightDepthP95,
-        diagnosticsSnapshot.Qos2InflightDepthP99);
+        diagnosticsSnapshot.Qos2InflightDepthP99,
+        diagnosticsSnapshot.AckShardWaitPubRecCount,
+        diagnosticsSnapshot.AckShardWaitPubRecP50Microseconds,
+        diagnosticsSnapshot.AckShardWaitPubRecP95Microseconds,
+        diagnosticsSnapshot.AckShardWaitPubRecP99Microseconds,
+        diagnosticsSnapshot.AckShardWaitPubRelCount,
+        diagnosticsSnapshot.AckShardWaitPubRelP50Microseconds,
+        diagnosticsSnapshot.AckShardWaitPubRelP95Microseconds,
+        diagnosticsSnapshot.AckShardWaitPubRelP99Microseconds,
+        diagnosticsSnapshot.AckShardWaitPubCompCount,
+        diagnosticsSnapshot.AckShardWaitPubCompP50Microseconds,
+        diagnosticsSnapshot.AckShardWaitPubCompP95Microseconds,
+        diagnosticsSnapshot.AckShardWaitPubCompP99Microseconds);
     OutboundBenchmarkResult result = new(
         PublishedMessages: loopResult.PublishedMessages,
         ReceivedMessages: Interlocked.Read(ref receivedMessages),
@@ -1877,7 +1889,19 @@ static async Task RunMemoryProbeAsync(
             fanout.Qos2InflightToPubCompP99Microseconds,
             fanout.Qos2InflightDepthP50,
             fanout.Qos2InflightDepthP95,
-            fanout.Qos2InflightDepthP99);
+            fanout.Qos2InflightDepthP99,
+            fanout.AckShardWaitPubRecCount,
+            fanout.AckShardWaitPubRecP50Microseconds,
+            fanout.AckShardWaitPubRecP95Microseconds,
+            fanout.AckShardWaitPubRecP99Microseconds,
+            fanout.AckShardWaitPubRelCount,
+            fanout.AckShardWaitPubRelP50Microseconds,
+            fanout.AckShardWaitPubRelP95Microseconds,
+            fanout.AckShardWaitPubRelP99Microseconds,
+            fanout.AckShardWaitPubCompCount,
+            fanout.AckShardWaitPubCompP50Microseconds,
+            fanout.AckShardWaitPubCompP95Microseconds,
+            fanout.AckShardWaitPubCompP99Microseconds);
         Console.Error.WriteLine(
             Prefix + JsonSerializer.Serialize(
                 probe,

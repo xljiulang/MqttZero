@@ -260,6 +260,11 @@ internal sealed class AcceptedConnectionContext : IDisposable
     public MqttZeroAcknowledgementView CurrentAcknowledgement { get; set; }
 
     /// <summary>
+    /// 收到当前确认时的时钟滴答，0 表示未启用诊断。
+    /// </summary>
+    public long CurrentAcknowledgementQueuedTicks { get; set; }
+
+    /// <summary>
     /// PendingPublishCount 的值。
     /// </summary>
     public int PendingPublishCount
@@ -464,7 +469,8 @@ internal sealed class AcceptedConnectionContext : IDisposable
             session,
             connection,
             acknowledgement,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            CurrentAcknowledgementQueuedTicks).ConfigureAwait(false);
         return MqttZeroInboundBufferAction.Handled;
     }
 

@@ -122,4 +122,16 @@ internal sealed record MqttZeroFanoutDiagnosticsSnapshot(
     double Qos2InflightToPubCompP99Microseconds,
     long Qos2InflightDepthP50,
     long Qos2InflightDepthP95,
-    long Qos2InflightDepthP99);
+    long Qos2InflightDepthP99,
+    long AckShardWaitPubRecCount,
+    double AckShardWaitPubRecP50Microseconds,
+    double AckShardWaitPubRecP95Microseconds,
+    double AckShardWaitPubRecP99Microseconds,
+    long AckShardWaitPubRelCount,
+    double AckShardWaitPubRelP50Microseconds,
+    double AckShardWaitPubRelP95Microseconds,
+    double AckShardWaitPubRelP99Microseconds,
+    long AckShardWaitPubCompCount,
+    double AckShardWaitPubCompP50Microseconds,
+    double AckShardWaitPubCompP95Microseconds,
+    double AckShardWaitPubCompP99Microseconds);

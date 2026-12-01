@@ -960,6 +960,10 @@ public sealed partial class MqttZeroBroker
             else
             {
                 context.CurrentAcknowledgement = acknowledgement;
+                context.CurrentAcknowledgementQueuedTicks =
+                    _fanoutDiagnostics.Enabled
+                        ? System.Diagnostics.Stopwatch.GetTimestamp()
+                        : 0;
                 try
                 {
                     await context.InvokeShardCommandAsync(
@@ -970,6 +974,7 @@ public sealed partial class MqttZeroBroker
                 finally
                 {
                     context.CurrentAcknowledgement = default;
+                    context.CurrentAcknowledgementQueuedTicks = 0;
                 }
             }
 
@@ -999,18 +1004,28 @@ public sealed partial class MqttZeroBroker
     /// <param name="connection">连接。</param>
     /// <param name="acknowledgement">确认。</param>
     /// <param name="cancellationToken">取消令牌。</param>
+    /// <param name="queuedTimestampTicks">收到确认时的时钟滴答，0 表示未启用诊断。</param>
     /// <returns>表示异步操作的任务。</returns>
     internal async ValueTask ProcessAcknowledgementCoreAsync(
         MqttZeroSessionState session,
         MqttZeroClientConnection connection,
         MqttZeroAcknowledgementView acknowledgement,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        long queuedTimestampTicks = 0)
     {
         MqttZeroShardOwnership.EnsureCurrent(
             session.ShardId,
             nameof(ProcessAcknowledgementCoreAsync),
             _fanoutDiagnostics);
         _fanoutDiagnostics.RecordAcknowledgement();
+        if (queuedTimestampTicks != 0)
+        {
+            _fanoutDiagnostics.RecordAcknowledgementShardWait(
+                System.Diagnostics.Stopwatch.GetTimestamp() -
+                queuedTimestampTicks,
+                acknowledgement.PacketType);
+        }
+
         bool diagnosticsEnabled = _fanoutDiagnostics.Enabled;
         long started = diagnosticsEnabled
             ? System.Diagnostics.Stopwatch.GetTimestamp()

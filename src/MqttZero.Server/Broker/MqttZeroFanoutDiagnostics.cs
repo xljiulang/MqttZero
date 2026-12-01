@@ -1,3 +1,5 @@
+using MqttZero.Protocol;
+
 namespace MqttZero.Server.Broker;
 
 /// <summary>
@@ -21,6 +23,9 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     private readonly MqttZeroMicrosecondHistogram? _qos2PubRecToPubCompHistogram;
     private readonly MqttZeroMicrosecondHistogram? _qos2InflightToPubCompHistogram;
     private readonly MqttZeroMicrosecondHistogram? _qos2InflightDepthHistogram;
+    private readonly MqttZeroMicrosecondHistogram? _ackShardWaitPubRecHistogram;
+    private readonly MqttZeroMicrosecondHistogram? _ackShardWaitPubRelHistogram;
+    private readonly MqttZeroMicrosecondHistogram? _ackShardWaitPubCompHistogram;
     private long _acknowledgementBatchCount;
     private long _acknowledgementViewCount;
     private long _deliveryCount;
@@ -100,6 +105,9 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     private long _totalEgressSynchronousFlushTicks;
     private long _qos2InboundPublishCount;
     private long _qos2PubRecReceiveCount;
+    private long _ackShardWaitPubRecCount;
+    private long _ackShardWaitPubRelCount;
+    private long _ackShardWaitPubCompCount;
 
     /// <summary>
     /// 初始化 MqttZeroFanoutDiagnostics 的新实例。
@@ -141,6 +149,12 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
             _qos2InflightToPubCompHistogram =
                 new MqttZeroMicrosecondHistogram();
             _qos2InflightDepthHistogram =
+                new MqttZeroMicrosecondHistogram();
+            _ackShardWaitPubRecHistogram =
+                new MqttZeroMicrosecondHistogram();
+            _ackShardWaitPubRelHistogram =
+                new MqttZeroMicrosecondHistogram();
+            _ackShardWaitPubCompHistogram =
                 new MqttZeroMicrosecondHistogram();
         }
     }
@@ -273,6 +287,33 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
         long qos2InflightDepthP99 =
             _qos2InflightDepthHistogram?
                 .GetPercentileValue(0.99) ?? 0;
+        double ackShardWaitPubRecP50Microseconds =
+            _ackShardWaitPubRecHistogram?
+                .GetPercentileMicroseconds(0.50) ?? 0;
+        double ackShardWaitPubRecP95Microseconds =
+            _ackShardWaitPubRecHistogram?
+                .GetPercentileMicroseconds(0.95) ?? 0;
+        double ackShardWaitPubRecP99Microseconds =
+            _ackShardWaitPubRecHistogram?
+                .GetPercentileMicroseconds(0.99) ?? 0;
+        double ackShardWaitPubRelP50Microseconds =
+            _ackShardWaitPubRelHistogram?
+                .GetPercentileMicroseconds(0.50) ?? 0;
+        double ackShardWaitPubRelP95Microseconds =
+            _ackShardWaitPubRelHistogram?
+                .GetPercentileMicroseconds(0.95) ?? 0;
+        double ackShardWaitPubRelP99Microseconds =
+            _ackShardWaitPubRelHistogram?
+                .GetPercentileMicroseconds(0.99) ?? 0;
+        double ackShardWaitPubCompP50Microseconds =
+            _ackShardWaitPubCompHistogram?
+                .GetPercentileMicroseconds(0.50) ?? 0;
+        double ackShardWaitPubCompP95Microseconds =
+            _ackShardWaitPubCompHistogram?
+                .GetPercentileMicroseconds(0.95) ?? 0;
+        double ackShardWaitPubCompP99Microseconds =
+            _ackShardWaitPubCompHistogram?
+                .GetPercentileMicroseconds(0.99) ?? 0;
         return new MqttZeroFanoutDiagnosticsSnapshot(
             Interlocked.Read(ref _publishCount),
             Interlocked.Read(ref _localBatchCount),
@@ -394,7 +435,19 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
             qos2InflightToPubCompP99Microseconds,
             qos2InflightDepthP50,
             qos2InflightDepthP95,
-            qos2InflightDepthP99);
+            qos2InflightDepthP99,
+            Interlocked.Read(ref _ackShardWaitPubRecCount),
+            ackShardWaitPubRecP50Microseconds,
+            ackShardWaitPubRecP95Microseconds,
+            ackShardWaitPubRecP99Microseconds,
+            Interlocked.Read(ref _ackShardWaitPubRelCount),
+            ackShardWaitPubRelP50Microseconds,
+            ackShardWaitPubRelP95Microseconds,
+            ackShardWaitPubRelP99Microseconds,
+            Interlocked.Read(ref _ackShardWaitPubCompCount),
+            ackShardWaitPubCompP50Microseconds,
+            ackShardWaitPubCompP95Microseconds,
+            ackShardWaitPubCompP99Microseconds);
     }
 
     /// <summary>
@@ -581,6 +634,39 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
         }
 
         _qos2InflightDepthHistogram?.RecordValue(depth);
+    }
+
+    /// <summary>
+    /// 记录确认从读循环进入会话分片的等待耗时。
+    /// </summary>
+    /// <param name="elapsedTicks">等待耗时时钟滴答。</param>
+    /// <param name="packetType">确认报文类型。</param>
+    public void RecordAcknowledgementShardWait(
+        long elapsedTicks,
+        MqttPacketType packetType)
+    {
+        if (!_enabled)
+        {
+            return;
+        }
+
+        switch (packetType)
+        {
+            case MqttPacketType.PubRec:
+                Interlocked.Increment(ref _ackShardWaitPubRecCount);
+                _ackShardWaitPubRecHistogram?.RecordTicks(elapsedTicks);
+                break;
+            case MqttPacketType.PubRel:
+                Interlocked.Increment(ref _ackShardWaitPubRelCount);
+                _ackShardWaitPubRelHistogram?.RecordTicks(elapsedTicks);
+                break;
+            case MqttPacketType.PubComp:
+                Interlocked.Increment(ref _ackShardWaitPubCompCount);
+                _ackShardWaitPubCompHistogram?.RecordTicks(elapsedTicks);
+                break;
+            default:
+                break;
+        }
     }
 
     /// <summary>
