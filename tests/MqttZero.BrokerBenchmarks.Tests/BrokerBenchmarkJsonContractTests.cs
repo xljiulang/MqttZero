@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Reflection;
 
 namespace MqttZero.BrokerBenchmarks.Tests;
 
@@ -140,5 +141,123 @@ public sealed class BrokerBenchmarkJsonContractTests
         Assert.True(snapshot.TryGetProperty("ManagedHeapBytes", out _));
         Assert.True(snapshot.TryGetProperty("PrivateMemoryBytes", out _));
         Assert.True(snapshot.TryGetProperty("ObjectPools", out _));
+    }
+
+    [Fact]
+    public void FanoutJsonIncludesQos1PublishAcknowledgementStages()
+    {
+        ConstructorInfo constructor = Assert.Single(
+            typeof(BenchmarkFanoutDiagnostics).GetConstructors());
+        object?[] arguments = constructor
+            .GetParameters()
+            .Select(parameter =>
+                parameter.ParameterType.IsValueType
+                    ? Activator.CreateInstance(parameter.ParameterType)
+                    : null)
+            .ToArray();
+        BenchmarkFanoutDiagnostics diagnostics =
+            Assert.IsType<BenchmarkFanoutDiagnostics>(
+                constructor.Invoke(arguments));
+
+        string json = JsonSerializer.Serialize(diagnostics);
+        using JsonDocument document = JsonDocument.Parse(json);
+        JsonElement root = document.RootElement;
+
+        Assert.True(root.TryGetProperty("Qos1PublishAckCount", out _));
+        Assert.True(
+            root.TryGetProperty(
+                "Qos1PublishToInboundQueuedP95Microseconds",
+                out _));
+        Assert.True(
+            root.TryGetProperty(
+                "Qos1InboundQueuedToPubAckSubmittedP95Microseconds",
+                out _));
+        Assert.True(
+            root.TryGetProperty(
+                "Qos1PublishToPubAckSubmittedP95Microseconds",
+                out _));
+        Assert.True(root.TryGetProperty("Qos1PubAckDirectCount", out _));
+        Assert.True(root.TryGetProperty("Qos1PubAckFallbackCount", out _));
+        Assert.True(root.TryGetProperty("Qos1PubAckFailureCount", out _));
+        Assert.True(
+            root.TryGetProperty(
+                "Qos1PubAckQueueWaitP95Microseconds",
+                out _));
+        Assert.True(
+            root.TryGetProperty(
+                "Qos1PubAckWriteP95Microseconds",
+                out _));
+    }
+
+    [Fact]
+    public void MemoryProbeJsonIncludesQos1PublishAcknowledgementStages()
+    {
+        ConstructorInfo constructor = Assert.Single(
+            typeof(BrokerMemoryProbeSnapshot).GetConstructors());
+        object?[] arguments = constructor
+            .GetParameters()
+            .Select(parameter =>
+                parameter.ParameterType.IsValueType
+                    ? Activator.CreateInstance(parameter.ParameterType)
+                    : null)
+            .ToArray();
+        BrokerMemoryProbeSnapshot snapshot =
+            Assert.IsType<BrokerMemoryProbeSnapshot>(
+                constructor.Invoke(arguments));
+
+        string json = JsonSerializer.Serialize(
+            snapshot,
+            BrokerMemoryProbeJsonContext.Default
+                .BrokerMemoryProbeSnapshot);
+        using JsonDocument document = JsonDocument.Parse(json);
+        JsonElement root = document.RootElement;
+
+        Assert.True(root.TryGetProperty("Qos1PublishAckCount", out _));
+        Assert.True(
+            root.TryGetProperty(
+                "Qos1PublishToPubAckSubmittedP95Microseconds",
+                out _));
+        Assert.True(root.TryGetProperty("Qos1PubAckDirectCount", out _));
+        Assert.True(root.TryGetProperty("Qos1PubAckFallbackCount", out _));
+        Assert.True(
+            root.TryGetProperty(
+                "Qos1PubAckWriteP95Microseconds",
+                out _));
+    }
+
+    [Fact]
+    public void ControlProbeJsonIncludesQos1PublishAcknowledgementStages()
+    {
+        ConstructorInfo constructor = Assert.Single(
+            typeof(BrokerControlProbeSnapshot).GetConstructors());
+        object?[] arguments = constructor
+            .GetParameters()
+            .Select(parameter =>
+                parameter.ParameterType.IsValueType
+                    ? Activator.CreateInstance(parameter.ParameterType)
+                    : null)
+            .ToArray();
+        BrokerControlProbeSnapshot snapshot =
+            Assert.IsType<BrokerControlProbeSnapshot>(
+                constructor.Invoke(arguments));
+
+        string json = JsonSerializer.Serialize(
+            snapshot,
+            BrokerControlProbeJsonContext.Default
+                .BrokerControlProbeSnapshot);
+        using JsonDocument document = JsonDocument.Parse(json);
+        JsonElement root = document.RootElement;
+
+        Assert.True(root.TryGetProperty("Qos1PublishAckCount", out _));
+        Assert.True(root.TryGetProperty("Qos1PubAckDirectCount", out _));
+        Assert.True(root.TryGetProperty("Qos1PubAckQueuedCount", out _));
+        Assert.True(
+            root.TryGetProperty(
+                "Qos1PubAckQueueWaitP95Microseconds",
+                out _));
+        Assert.True(
+            root.TryGetProperty(
+                "Qos1PubAckWriteP95Microseconds",
+                out _));
     }
 }

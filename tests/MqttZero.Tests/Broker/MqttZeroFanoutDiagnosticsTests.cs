@@ -17,6 +17,14 @@ public sealed class MqttZeroFanoutDiagnosticsTests
             System.Diagnostics.Stopwatch.GetTimestamp());
         diagnostics.RecordQosZeroRoute(direct: true);
         diagnostics.RecordQosZeroRoute(direct: false);
+        diagnostics.RecordQos1PublishAckStages(1, 1, 1);
+        diagnostics.RecordQos1PubAckQueueWait(1);
+        diagnostics.RecordQos1PubAckWrite(1);
+        diagnostics.RecordQos1PubAckDirect();
+        diagnostics.RecordQos1PubAckReserved();
+        diagnostics.RecordQos1PubAckQueued();
+        diagnostics.RecordQos1PubAckFallback();
+        diagnostics.RecordQos1PubAckFailure();
 
         MqttZeroFanoutDiagnosticsSnapshot snapshot =
             diagnostics.GetSnapshot();
@@ -33,6 +41,14 @@ public sealed class MqttZeroFanoutDiagnosticsTests
         Assert.Equal(0, snapshot.MaxAckWorkQueueTicks);
         Assert.Equal(0, snapshot.QosZeroDirectCount);
         Assert.Equal(0, snapshot.QosZeroDeferredCount);
+        Assert.Equal(0, snapshot.Qos1PublishAckCount);
+        Assert.Equal(0, snapshot.Qos1PubAckDirectCount);
+        Assert.Equal(0, snapshot.Qos1PubAckReservedCount);
+        Assert.Equal(0, snapshot.Qos1PubAckQueuedCount);
+        Assert.Equal(0, snapshot.Qos1PubAckFallbackCount);
+        Assert.Equal(0, snapshot.Qos1PubAckFailureCount);
+        Assert.Equal(0, snapshot.Qos1PubAckQueueWaitCount);
+        Assert.Equal(0, snapshot.Qos1PubAckWriteCount);
     }
 
     [Fact]
@@ -74,6 +90,8 @@ public sealed class MqttZeroFanoutDiagnosticsTests
         diagnostics.RecordControlFrame(direct: true);
         diagnostics.RecordControlBatch(1, 10);
         diagnostics.RecordAcknowledgement();
+        diagnostics.RecordQos1PublishAckStages(1, 1, 1);
+        diagnostics.RecordQos1PubAckDirect();
 
         diagnostics.Reset();
 
@@ -82,5 +100,52 @@ public sealed class MqttZeroFanoutDiagnosticsTests
         Assert.Equal(0, snapshot.ControlFrameCount);
         Assert.Equal(0, snapshot.ControlBatchCount);
         Assert.Equal(0, snapshot.AckWorkCount);
+        Assert.Equal(0, snapshot.Qos1PublishAckCount);
+        Assert.Equal(0, snapshot.Qos1PubAckDirectCount);
+    }
+
+    [Fact]
+    public void EnabledDiagnosticsAggregateQos1PublishAcknowledgementStages()
+    {
+        MqttZeroFanoutDiagnostics diagnostics = new(true);
+
+        diagnostics.RecordQos1PublishAckStages(
+            ToTicks(200),
+            ToTicks(500),
+            ToTicks(700));
+        diagnostics.RecordQos1PubAckQueueWait(ToTicks(300));
+        diagnostics.RecordQos1PubAckWrite(ToTicks(100));
+        diagnostics.RecordQos1PubAckDirect();
+        diagnostics.RecordQos1PubAckReserved();
+        diagnostics.RecordQos1PubAckQueued();
+        diagnostics.RecordQos1PubAckFallback();
+        diagnostics.RecordQos1PubAckFailure();
+
+        MqttZeroFanoutDiagnosticsSnapshot snapshot =
+            diagnostics.GetSnapshot();
+        Assert.Equal(1, snapshot.Qos1PublishAckCount);
+        Assert.True(
+            snapshot.Qos1PublishToInboundQueuedP50Microseconds > 0);
+        Assert.True(
+            snapshot.Qos1InboundQueuedToPubAckSubmittedP50Microseconds >
+            0);
+        Assert.True(
+            snapshot.Qos1PublishToPubAckSubmittedP50Microseconds > 0);
+        Assert.Equal(1, snapshot.Qos1PubAckDirectCount);
+        Assert.Equal(1, snapshot.Qos1PubAckReservedCount);
+        Assert.Equal(1, snapshot.Qos1PubAckQueuedCount);
+        Assert.Equal(1, snapshot.Qos1PubAckFallbackCount);
+        Assert.Equal(1, snapshot.Qos1PubAckFailureCount);
+        Assert.Equal(1, snapshot.Qos1PubAckQueueWaitCount);
+        Assert.True(snapshot.Qos1PubAckQueueWaitP50Microseconds > 0);
+        Assert.Equal(1, snapshot.Qos1PubAckWriteCount);
+        Assert.True(snapshot.Qos1PubAckWriteP50Microseconds > 0);
+    }
+
+    private static long ToTicks(int microseconds)
+    {
+        return microseconds *
+            System.Diagnostics.Stopwatch.Frequency /
+            1_000_000;
     }
 }

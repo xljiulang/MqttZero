@@ -22,6 +22,77 @@ namespace MqttZero.Tests.Broker
     public sealed class BrokerLifecycleTests
     {
         [Fact(Timeout = 30_000)]
+        public async Task QosOneFastPublishRecordsPubAckStages()
+        {
+            using MqttZeroFanoutDiagnostics diagnostics = new(true);
+            MqttZeroBroker broker = MqttZeroBroker.Create(
+                new MqttZeroOptions(),
+                TimeProvider.System,
+                diagnostics: diagnostics);
+            await broker.StartAsync(TestContext.Current.CancellationToken);
+            Pipe input = new();
+            Pipe output = new();
+            Task accept = broker.AcceptConnectionAsync(
+                CreateTransport(input, output),
+                TestContext.Current.CancellationToken).AsTask();
+            try
+            {
+                await WritePacketAsync(
+                    input.Writer,
+                    new MqttConnectPacket
+                    {
+                        ClientId = new ReadOnlySequence<byte>(
+                            "qos1-diag-publisher"u8.ToArray()),
+                        CleanStart = true
+                    },
+                    TestContext.Current.CancellationToken);
+                _ = await ReadConnAckAsync(
+                    output.Reader,
+                    TestContext.Current.CancellationToken);
+
+                await WritePacketAsync(
+                    input.Writer,
+                    new MqttPublishPacket
+                    {
+                        TopicName = new ReadOnlySequence<byte>(
+                            "qos1/diagnostics"u8.ToArray()),
+                        Payload = new ReadOnlySequence<byte>(
+                            "payload"u8.ToArray()),
+                        QualityOfServiceLevel =
+                            MqttQualityOfServiceLevel.AtLeastOnce,
+                        PacketIdentifier = 42
+                    },
+                    TestContext.Current.CancellationToken);
+                _ = await ReadPubAckAsync(
+                    output.Reader,
+                    TestContext.Current.CancellationToken);
+
+                MqttZeroFanoutDiagnosticsSnapshot snapshot =
+                    broker.GetFanoutDiagnosticsForTest();
+                Assert.Equal(1, snapshot.Qos1PublishAckCount);
+                Assert.Equal(1, snapshot.Qos1PubAckWriteCount);
+                Assert.Equal(
+                    1,
+                    snapshot.Qos1PubAckDirectCount +
+                    snapshot.Qos1PubAckQueuedCount);
+                Assert.True(
+                    snapshot.Qos1PublishToPubAckSubmittedP50Microseconds >
+                    0);
+                Assert.True(
+                    snapshot.Qos1PubAckWriteP50Microseconds > 0);
+            }
+            finally
+            {
+                await input.Writer.CompleteAsync();
+                await broker.StopAsync(
+                    TestContext.Current.CancellationToken);
+                await accept;
+                await output.Reader.CompleteAsync();
+                await broker.DisposeAsync();
+            }
+        }
+
+        [Fact(Timeout = 30_000)]
         public async Task BackgroundFanoutFailureKeepsTheBrokerRunning()
         {
             ThrowingEnqueueInterceptor interceptor = new();
@@ -247,6 +318,43 @@ namespace MqttZero.Tests.Broker
                 {
                     reader.AdvanceTo(result.Buffer.GetPosition(consumed));
                     return Assert.IsType<MqttConnAckPacket>(packet);
+                }
+
+                reader.AdvanceTo(result.Buffer.Start, result.Buffer.End);
+                if (result.IsCompleted)
+                {
+                    throw new EndOfStreamException();
+                }
+            }
+        }
+
+        private static async Task WritePacketAsync(
+            PipeWriter writer,
+            MqttPacket packet,
+            CancellationToken cancellationToken)
+        {
+            ArrayBufferWriter<byte> buffer = new();
+            MqttPacketCodec.Encode(packet, buffer);
+            await writer.WriteAsync(
+                buffer.WrittenMemory,
+                cancellationToken);
+        }
+
+        private static async Task<MqttPubAckPacket> ReadPubAckAsync(
+            PipeReader reader,
+            CancellationToken cancellationToken)
+        {
+            while (true)
+            {
+                ReadResult result = await reader.ReadAsync(
+                    cancellationToken);
+                if (MqttPacketCodec.TryDecode(
+                    result.Buffer,
+                    out MqttPacket? packet,
+                    out long consumed))
+                {
+                    reader.AdvanceTo(result.Buffer.GetPosition(consumed));
+                    return Assert.IsType<MqttPubAckPacket>(packet);
                 }
 
                 reader.AdvanceTo(result.Buffer.Start, result.Buffer.End);
