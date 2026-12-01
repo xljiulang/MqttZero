@@ -68,6 +68,17 @@ public sealed class BenchmarkLoadRunnerCancellationTests
         Assert.True(published > 0);
     }
 
+    [Fact]
+    public void AdvertisedDeliveriesUseOnlyCompletedPublishes()
+    {
+        Assert.Equal(
+            119,
+            BenchmarkLoadRunner.CalculateAdvertisedDeliveries(119, 1));
+        Assert.Equal(
+            238,
+            BenchmarkLoadRunner.CalculateAdvertisedDeliveries(119, 2));
+    }
+
     private sealed class NeverPublishingClient : IBenchmarkMqttClient
     {
         public bool IsConnected => true;
