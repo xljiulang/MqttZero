@@ -255,6 +255,12 @@ The first resource-aware development run is recorded in
   no longer follow the caller's cancellation (10 s write timeout), because a
   cancelled flush can leave the `PipeWriter` mid-packet and stall the next
   publish.
+- The QoS1 / 32 B replay with five publishers removes the old single-publisher
+  interpretation: `100` subscribers is already `1.240x` MQTTnet, while `1` and
+  `500` remain locally variable. PUBACK stage diagnostics account for only a
+  few hundred microseconds against the main cell's publish RTT, so the direct
+  PUBACK candidate was rejected before production implementation. Evidence:
+  `linux-dev-qos1-32-puback-2026-12-01.md`.
 - The 27-cell raw matrix plus a five-cell formal rerun shows QoS 0 ahead
   everywhere (1.015–1.480x), QoS 1 32 B behind by 12–21% and QoS 2 32 B
   delivery p99 behind by 1.5–1.9x. The matrix also exposed and fixed three

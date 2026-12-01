@@ -250,3 +250,20 @@ versus the MQTTZero baseline `10412.9/s` (`0.970x`) and MQTTnet `11662.3/s`
 (`0.866x`). The candidate was removed.
 
 Evidence: `perf/baseline/egress-flush-attribution-2026-11-29.md`.
+
+## 2026-12-01 QoS1 / 32 B Publisher Acknowledgement Check
+
+The old single-publisher raw matrix overstated the QoS1 small-packet throughput
+gap. With five publishers, `QoS1 / 100 / 32 B` is `1.240x` MQTTnet with a
+`0.798x` delivery p99. The `1` and `500` subscriber cells still vary and trail
+at `0.768x` / `0.916x`, so the result is not universal leadership.
+
+New internal diagnostics separate PUBLISH-to-inbound-enqueue, inbound-enqueue
+to PUBACK submission, PUBACK queue wait and PUBACK write. In the main
+`QoS1 / 100 / 32 B` diagnostic round, PUBLISH-to-PUBACK submission is
+`16/54/122 us` (p50/p95/p99), queue wait is `64/213/401 us`, and write is
+`5/16/36 us`. Against a `50.8 ms` publish-call p95, eliminating the whole
+PUBACK control path cannot produce the required 10% gain. The direct PUBACK
+candidate is therefore rejected before production implementation.
+
+Evidence: `perf/baseline/linux-dev-qos1-32-puback-2026-12-01.md`.
