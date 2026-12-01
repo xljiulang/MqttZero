@@ -70,7 +70,17 @@
 
 ## 已知仪表盲区
 
-`AckWorkQueueTicks*` 在诊断轮里恒为 0：稳态 ACK 走的是同步分片调用（`ProcessAcknowledgementCoreAsync` 直接执行），根本不经过 `MqttZeroAcknowledgementWork` 队列。**不能据此认为没有排队**；要测 ACK 排队时延，需要在同步分片调用路径上补时间戳。
+`AckWorkQueueTicks*` 在诊断轮里恒为 0：稳态 PUBACK 走 `MqttZeroAcknowledgementWork`
+队列，而 PUBREC/PUBREL/PUBCOMP 走同步分片命令，原来的仪表只覆盖前者。
+
+该盲区已由 2026-12-01 的 `AckShardWait*` 指标补齐：
+
+- PUBREC 跨分片等待 p50 61–67 µs、p95 307–341 µs、p99 748–997 µs；
+- PUBCOMP p50 35–48 µs、p95 278–426 µs、p99 775–1,212 µs；
+- QoS 1 对照的三个计数为 0，确认 PUBACK 仍走 Work 队列。
+
+等待只占 QoS 2 总 p99（74–186 ms）的 1%–2%，因此跨分片调度不是主因。
+证据：`perf/baseline/linux-dev-ack-shard-wait-2026-12-01.md`。
 
 ## 2026-12-01 CPU 归因补充
 

@@ -222,6 +222,12 @@ The first resource-aware development run is recorded in
   while the subscriber-side PUBLISH → PUBREC and PUBREC → PUBCOMP legs are
   4.3/36.7 ms and 1.8/33.6 ms at p50/p99. Evidence:
   `linux-dev-qos2-segment-attribution-2026-12-01.md`.
+- The acknowledgement shard wait is now measured: PUBREC p50/p95/p99 is
+  61–67 / 307–341 / 748–997 µs and PUBCOMP is 35–48 / 278–426 / 775–1,212 µs,
+  about 1%–2% of the 74–186 ms delivery p99. The QoS 1 control keeps all three
+  counters at zero because PUBACK still uses the work queue. Cross-shard
+  scheduling is not the QoS 2 bottleneck. Evidence:
+  `linux-dev-ack-shard-wait-2026-12-01.md`.
 - `codec-0.3.0-alpha.1.*`
 - `routing-0.3.0-alpha.1.*`
 - `memory-transport-0.3.0-alpha.1.*`
