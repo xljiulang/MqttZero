@@ -51,6 +51,9 @@ if ($DryRun) {
     "smokeMessages=$SmokeMessages"
     "campaign=$Campaign"
     "quick=$($Quick.IsPresent)"
+    "latencyMessageCount=$env:LATENCY_MESSAGE_COUNT"
+    "latencyWarmupMessages=$env:LATENCY_WARMUP_MESSAGES"
+    "latencyPublishIntervalMilliseconds=$env:LATENCY_PUBLISH_INTERVAL_MS"
     exit 0
 }
 
