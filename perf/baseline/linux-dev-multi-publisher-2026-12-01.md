@@ -103,6 +103,32 @@ payload 的 8192 从未出现在 Pipe 中。直写与 PipeWriter 表现一致，
 下一步：用 `tcpdump -i lo port <port>` 或 `strace -f -e trace=write,sendto` 确认
 publisher 实际发出的字节数，再决定是修 Kestrel 监听配置还是连接处理器。
 
+### tcpdump 与 TryRead 取证
+
+`tcpdump` 抓 `tcp port 27300`，publisher → broker 的 TCP payload 长度分布：
+
+| payload | 次数 |
+|---:|---:|
+| 27（CONNECT） | 10 |
+| 19（PUBLISH 头） | 20 |
+| **8192（PUBLISH payload）** | **10** |
+
+确认 publisher 发送了 `19 + 8192` 两段，数据到达 broker 的 socket。
+
+在 `RunConnectionAsync` 的 `AdvanceTo` 之后调用 `context.Input.TryRead`：
+
+- 1 publisher：`TRYREAD len=8211`；
+- 5 publisher：`TRYREAD len=8211`。
+
+**payload 已经在 Pipe 里，不是 Kestrel 丢数据，也不是客户端少发。**
+
+把 `AdvanceTo(context.Buffer.Start, context.Examined)` 改为
+`AdvanceTo(context.Buffer.Start, context.Buffer.End)` 并删除 `Examined` 后，
+5 publisher 仍为 `published=0`，说明 `examined` 不是根因。
+
+下一步：在 `ProcessFastPublishAsync` 的 `MqttPublishPacketCodec.TryDecode` 前后加日志，
+确认 8211 字节是被解码后卡在 `RoutePublishLeaseFastAsync`，还是 `TryDecode` 直接失败。
+
 ## 原始数据
 
 - 本地：`artifacts/raw-matrix/raw-matrix-pub5b/`
