@@ -67,21 +67,110 @@ public sealed class RawMqttClientTests
         Assert.Equal(1, subscriber.ReceivedMessageCount);
     }
 
-    [Fact]
-    public async Task RawClientRejectsQosTwoBeforeNetworkWrite()
+    [Fact(Timeout = 30_000)]
+    public async Task RawClientPublishesQosTwoMessageToSubscriber()
     {
-        await using RawMqttClient client = new(new RawMqttClientOptions
-        {
-            Host = "127.0.0.1",
-            Port = 1883,
-            ClientId = "raw-qos2"
-        });
+        await using TestBrokerHost broker = await TestBrokerHost.StartAsync();
+        await using RawMqttClient subscriber = broker.CreateRawClient();
+        await using RawMqttClient publisher = broker.CreateRawClient();
+        CancellationToken cancellationToken =
+            TestContext.Current.CancellationToken;
 
-        await Assert.ThrowsAsync<NotSupportedException>(async () =>
-            await client.PublishAsync(
-                "bench/topic",
-                ReadOnlyMemory<byte>.Empty,
+        await subscriber.ConnectAsync(
+            "raw-qos2-subscriber",
+            cancellationToken);
+        await subscriber.SubscribeAsync(
+            "bench/qos2",
+            MqttQualityOfServiceLevel.ExactlyOnce,
+            cancellationToken);
+        await publisher.ConnectAsync(
+            "raw-qos2-publisher",
+            cancellationToken);
+
+        await publisher.PublishAsync(
+            "bench/qos2",
+            new byte[64],
+            MqttQualityOfServiceLevel.ExactlyOnce,
+            cancellationToken);
+
+        await TestBrokerHost.WaitUntilAsync(
+            () => subscriber.ReceivedMessageCount == 1,
+            TimeSpan.FromSeconds(5),
+            cancellationToken);
+        Assert.Equal(1, subscriber.ReceivedMessageCount);
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task RawClientPublishesTwoQosTwoMessages()
+    {
+        await using TestBrokerHost broker = await TestBrokerHost.StartAsync();
+        await using RawMqttClient subscriber = broker.CreateRawClient();
+        await using RawMqttClient publisher = broker.CreateRawClient();
+        CancellationToken cancellationToken =
+            TestContext.Current.CancellationToken;
+
+        await subscriber.ConnectAsync(
+            "raw-qos2-two-subscriber",
+            cancellationToken);
+        await subscriber.SubscribeAsync(
+            "bench/qos2",
+            MqttQualityOfServiceLevel.ExactlyOnce,
+            cancellationToken);
+        await publisher.ConnectAsync(
+            "raw-qos2-two-publisher",
+            cancellationToken);
+
+        await publisher.PublishAsync(
+            "bench/qos2",
+            new byte[32],
+            MqttQualityOfServiceLevel.ExactlyOnce,
+            cancellationToken);
+        await publisher.PublishAsync(
+            "bench/qos2",
+            new byte[32],
+            MqttQualityOfServiceLevel.ExactlyOnce,
+            cancellationToken);
+
+        await TestBrokerHost.WaitUntilAsync(
+            () => subscriber.ReceivedMessageCount == 2,
+            TimeSpan.FromSeconds(5),
+            cancellationToken);
+        Assert.Equal(2, subscriber.ReceivedMessageCount);
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task RawClientCompletesThreeQosTwoPublishesInOrder()
+    {
+        await using TestBrokerHost broker = await TestBrokerHost.StartAsync();
+        await using RawMqttClient subscriber = broker.CreateRawClient();
+        await using RawMqttClient publisher = broker.CreateRawClient();
+        CancellationToken cancellationToken =
+            TestContext.Current.CancellationToken;
+
+        await subscriber.ConnectAsync(
+            "raw-qos2-order-subscriber",
+            cancellationToken);
+        await subscriber.SubscribeAsync(
+            "bench/qos2",
+            MqttQualityOfServiceLevel.ExactlyOnce,
+            cancellationToken);
+        await publisher.ConnectAsync(
+            "raw-qos2-order-publisher",
+            cancellationToken);
+
+        for (int index = 0; index < 3; index++)
+        {
+            await publisher.PublishAsync(
+                "bench/qos2",
+                new byte[32],
                 MqttQualityOfServiceLevel.ExactlyOnce,
-                TestContext.Current.CancellationToken));
+                cancellationToken);
+        }
+
+        await TestBrokerHost.WaitUntilAsync(
+            () => subscriber.ReceivedMessageCount == 3,
+            TimeSpan.FromSeconds(5),
+            cancellationToken);
+        Assert.Equal(3, subscriber.ReceivedMessageCount);
     }
 }

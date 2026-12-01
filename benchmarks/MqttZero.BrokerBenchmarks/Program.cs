@@ -61,7 +61,7 @@ else if (mode == "load")
         GetInt(arguments, "max-pending", 1024),
         GetInt(arguments, "message-expiry", 0),
         GetInt(arguments, "subscriber-delay-us", 0));
-    EnsureRawBenchmarkClientSupportsOptions(options);
+    EnsureRawBenchmarkClientSupportsExpiry(options);
     TimeSpan drainTimeout = GetDrainTimeout(arguments);
     BrokerBenchmarkResult result = await BenchmarkLoadRunner.RunAsync(
         port,
@@ -321,12 +321,6 @@ static async Task CompareAsync(
         arguments,
         "comparison-gate",
         true);
-    if (qosLevels.Contains(2))
-    {
-        throw new ArgumentException(
-            "The raw benchmark client supports QoS 0 and QoS 1 only.");
-    }
-
     string? outputPath = GetNullableValue(arguments, "output");
     List<BrokerComparisonResult> results = [];
     string assemblyPath = Assembly.GetEntryAssembly()!.Location;
@@ -371,7 +365,7 @@ static async Task CompareAsync(
                 maxPendingMessages,
                 messageExpirySeconds,
                 subscriberDelayMicroseconds);
-            EnsureRawBenchmarkClientSupportsOptions(options);
+            EnsureRawBenchmarkClientSupportsExpiry(options);
             BrokerBenchmarkResult result;
             try
             {
@@ -681,7 +675,7 @@ static async Task RunAbAsync(
                     maxPendingMessages,
                     GetInt(arguments, "message-expiry", 0),
                     GetInt(arguments, "subscriber-delay-us", 0));
-                EnsureRawBenchmarkClientSupportsOptions(options);
+                EnsureRawBenchmarkClientSupportsExpiry(options);
                 BrokerBenchmarkResult result =
                     await BenchmarkLoadRunner.RunAsync(
                         port,
@@ -2304,15 +2298,9 @@ static TimeSpan GetReceiveDelay(BenchmarkRunOptions options)
         options.SubscriberDelayMicroseconds);
 }
 
-static void EnsureRawBenchmarkClientSupportsOptions(
+static void EnsureRawBenchmarkClientSupportsExpiry(
     BenchmarkRunOptions options)
 {
-    if (options.Qos == 2)
-    {
-        throw new ArgumentException(
-            "The raw benchmark client supports QoS 0 and QoS 1 only.");
-    }
-
     if (options.MessageExpirySeconds > 0)
     {
         throw new ArgumentException(

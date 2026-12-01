@@ -11,6 +11,7 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
 {
     private readonly ConcurrentDictionary<ushort, TaskCompletionSource<MqttPacket>>
         _pendingPackets = new();
+    private readonly ConcurrentDictionary<ushort, byte> _inboundQos2 = new();
     private readonly BenchmarkDeliveryTracker _delivery;
     private readonly RawMqttClientOptions _options;
     private readonly TimeSpan _receiveDelay;
@@ -130,7 +131,6 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
         CancellationToken cancellationToken)
     {
         ThrowIfNotConnected();
-        RejectQosTwo(qualityOfServiceLevel);
         ushort packetIdentifier = RentPacketIdentifier();
         TaskCompletionSource<MqttPacket> completion =
             CreateCompletion<MqttPacket>();
@@ -189,64 +189,98 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                 "The raw benchmark client does not support message expiry.");
         }
 
-        if (qualityOfServiceLevel ==
-            MqttQualityOfServiceLevel.ExactlyOnce)
+        ThrowIfNotConnected();
+        if (qualityOfServiceLevel == MqttQualityOfServiceLevel.AtMostOnce)
         {
-            throw new NotSupportedException(
-                "The raw benchmark client supports QoS 0 and QoS 1 only.");
+            await SendPacketAsync(
+                new MqttPublishPacket
+                {
+                    TopicName = new ReadOnlySequence<byte>(
+                        Encoding.UTF8.GetBytes(topic)),
+                    Payload = new ReadOnlySequence<byte>(payload),
+                    QualityOfServiceLevel = qualityOfServiceLevel
+                },
+                cancellationToken).ConfigureAwait(false);
+            return;
         }
 
-        ThrowIfNotConnected();
-        ushort packetIdentifier = 0;
-        TaskCompletionSource<MqttPacket>? completion = null;
-        if (qualityOfServiceLevel ==
-            MqttQualityOfServiceLevel.AtLeastOnce)
+        ushort packetIdentifier = RentPacketIdentifier();
+        TaskCompletionSource<MqttPacket> completion =
+            CreateCompletion<MqttPacket>();
+        if (!_pendingPackets.TryAdd(packetIdentifier, completion))
         {
-            packetIdentifier = RentPacketIdentifier();
+            throw new InvalidOperationException(
+                "The MQTT packet identifier is already pending.");
+        }
+
+        try
+        {
+            await SendPacketAsync(
+                new MqttPublishPacket
+                {
+                    TopicName = new ReadOnlySequence<byte>(
+                        Encoding.UTF8.GetBytes(topic)),
+                    Payload = new ReadOnlySequence<byte>(payload),
+                    QualityOfServiceLevel = qualityOfServiceLevel,
+                    PacketIdentifier = packetIdentifier
+                },
+                cancellationToken).ConfigureAwait(false);
+            MqttPacket result = await completion.Task
+                .WaitAsync(cancellationToken)
+                .ConfigureAwait(false);
+            if (qualityOfServiceLevel == MqttQualityOfServiceLevel.AtLeastOnce)
+            {
+                MqttPubAckPacket pubAck = result as MqttPubAckPacket ??
+                    throw new InvalidOperationException(
+                        "The broker returned an unexpected packet for PUBLISH.");
+                if ((byte)pubAck.ReasonCode >= 0x80)
+                {
+                    throw new InvalidOperationException(
+                        $"MQTT PUBLISH failed with {pubAck.ReasonCode}.");
+                }
+
+                return;
+            }
+
+            MqttPubRecPacket pubRec = result as MqttPubRecPacket ??
+                throw new InvalidOperationException(
+                    "The broker returned an unexpected packet for Qos 2 PUBLISH.");
+            if ((byte)pubRec.ReasonCode >= 0x80)
+            {
+                throw new InvalidOperationException(
+                    $"MQTT PUBLISH failed with {pubRec.ReasonCode}.");
+            }
+
+            _pendingPackets.TryRemove(packetIdentifier, out _);
             completion = CreateCompletion<MqttPacket>();
             if (!_pendingPackets.TryAdd(packetIdentifier, completion))
             {
                 throw new InvalidOperationException(
                     "The MQTT packet identifier is already pending.");
             }
-        }
 
-        try
-        {
-            MqttPublishPacket packet = new()
-            {
-                TopicName = new ReadOnlySequence<byte>(
-                    Encoding.UTF8.GetBytes(topic)),
-                Payload = new ReadOnlySequence<byte>(payload),
-                QualityOfServiceLevel = qualityOfServiceLevel,
-                PacketIdentifier = packetIdentifier
-            };
-            await SendPacketAsync(packet, cancellationToken)
+            await SendPacketAsync(
+                new MqttPubRelPacket
+                {
+                    PacketIdentifier = packetIdentifier,
+                    ReasonCode = MqttReasonCode.Success
+                },
+                cancellationToken).ConfigureAwait(false);
+            MqttPacket completionResult = await completion.Task
+                .WaitAsync(cancellationToken)
                 .ConfigureAwait(false);
-            if (completion != null)
+            MqttPubCompPacket pubComp = completionResult as MqttPubCompPacket ??
+                throw new InvalidOperationException(
+                    "The broker returned an unexpected packet for PUBREL.");
+            if ((byte)pubComp.ReasonCode >= 0x80)
             {
-                MqttPacket result = await completion.Task
-                    .WaitAsync(cancellationToken)
-                    .ConfigureAwait(false);
-                if (result is not MqttPubAckPacket pubAck)
-                {
-                    throw new InvalidOperationException(
-                        "The broker returned an unexpected packet for PUBLISH.");
-                }
-
-                if ((byte)pubAck.ReasonCode >= 0x80)
-                {
-                    throw new InvalidOperationException(
-                        $"MQTT PUBLISH failed with {pubAck.ReasonCode}.");
-                }
+                throw new InvalidOperationException(
+                    $"MQTT PUBREL failed with {pubComp.ReasonCode}.");
             }
         }
         finally
         {
-            if (packetIdentifier != 0)
-            {
-                _pendingPackets.TryRemove(packetIdentifier, out _);
-            }
+            _pendingPackets.TryRemove(packetIdentifier, out _);
         }
     }
 
@@ -471,18 +505,36 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
             case MqttPubAckPacket pubAck:
                 CompletePending(pubAck.PacketIdentifier, pubAck);
                 break;
+            case MqttPubRecPacket pubRec:
+                CompletePending(pubRec.PacketIdentifier, pubRec);
+                break;
+            case MqttPubCompPacket pubComp:
+                CompletePending(pubComp.PacketIdentifier, pubComp);
+                break;
+            case MqttPubRelPacket pubRel:
+                _inboundQos2.TryRemove(pubRel.PacketIdentifier, out _);
+                await SendPacketAsync(
+                    new MqttPubCompPacket
+                    {
+                        PacketIdentifier = pubRel.PacketIdentifier,
+                        ReasonCode = MqttReasonCode.Success
+                    },
+                    cancellationToken).ConfigureAwait(false);
+                break;
             case MqttPublishPacket publish:
-                _delivery.OnMessageReceived(publish.Payload);
-                if (_receiveDelay > TimeSpan.Zero)
+                if (publish.QualityOfServiceLevel ==
+                    MqttQualityOfServiceLevel.AtMostOnce)
                 {
-                    await Task.Delay(
-                        _receiveDelay,
+                    await RecordReceivedAsync(
+                        publish.Payload,
                         cancellationToken).ConfigureAwait(false);
                 }
-
-                if (publish.QualityOfServiceLevel ==
+                else if (publish.QualityOfServiceLevel ==
                     MqttQualityOfServiceLevel.AtLeastOnce)
                 {
+                    await RecordReceivedAsync(
+                        publish.Payload,
+                        cancellationToken).ConfigureAwait(false);
                     await SendPacketAsync(
                         new MqttPubAckPacket
                         {
@@ -491,17 +543,44 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                         },
                         cancellationToken).ConfigureAwait(false);
                 }
-                else if (publish.QualityOfServiceLevel ==
-                    MqttQualityOfServiceLevel.ExactlyOnce)
+                else
                 {
-                    throw new NotSupportedException(
-                        "The raw benchmark client cannot receive QoS 2 PUBLISH packets.");
+                    bool firstDelivery = _inboundQos2.TryAdd(
+                        publish.PacketIdentifier,
+                        0);
+                    if (firstDelivery)
+                    {
+                        await RecordReceivedAsync(
+                            publish.Payload,
+                            cancellationToken).ConfigureAwait(false);
+                    }
+
+                    await SendPacketAsync(
+                        new MqttPubRecPacket
+                        {
+                            PacketIdentifier = publish.PacketIdentifier,
+                            ReasonCode = MqttReasonCode.Success
+                        },
+                        cancellationToken).ConfigureAwait(false);
                 }
 
                 break;
             case MqttDisconnectPacket disconnect:
                 throw new InvalidOperationException(
                     $"The broker disconnected the raw client with {disconnect.ReasonCode}.");
+        }
+    }
+
+    private async ValueTask RecordReceivedAsync(
+        ReadOnlySequence<byte> payload,
+        CancellationToken cancellationToken)
+    {
+        _delivery.OnMessageReceived(payload);
+        if (_receiveDelay > TimeSpan.Zero)
+        {
+            await Task.Delay(
+                _receiveDelay,
+                cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -574,17 +653,6 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
         {
             throw new InvalidOperationException(
                 "The raw MQTT client is not connected.");
-        }
-    }
-
-    private static void RejectQosTwo(
-        MqttQualityOfServiceLevel qualityOfServiceLevel)
-    {
-        if (qualityOfServiceLevel ==
-            MqttQualityOfServiceLevel.ExactlyOnce)
-        {
-            throw new NotSupportedException(
-                "The raw benchmark client supports QoS 0 and QoS 1 only.");
         }
     }
 
