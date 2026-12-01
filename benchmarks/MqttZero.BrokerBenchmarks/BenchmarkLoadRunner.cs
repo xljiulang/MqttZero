@@ -47,6 +47,15 @@ internal static class BenchmarkLoadRunner
         return pendingDeliveries * payloadSize > MaxPendingBytes;
     }
 
+    internal static long CalculateAdvertisedDeliveries(
+        long completedPublishes,
+        int subscribers)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(completedPublishes);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(subscribers);
+        return checked(completedPublishes * subscribers);
+    }
+
     public static async ValueTask<BrokerBenchmarkResult> RunAsync(
         int port,
         BenchmarkRunOptions options,
@@ -198,7 +207,9 @@ internal static class BenchmarkLoadRunner
             try
             {
                 await WaitForSubscriberDrainAsync(
-                    CountSent() * options.Subscribers,
+                    CalculateAdvertisedDeliveries(
+                        Interlocked.Read(ref publishedMessages),
+                        options.Subscribers),
                     CountReceived,
                     effectiveDrainTimeout,
                     cancellationToken).ConfigureAwait(false);
@@ -309,7 +320,9 @@ internal static class BenchmarkLoadRunner
             try
             {
                 await WaitForSubscriberDrainAsync(
-                    measuredSent * options.Subscribers,
+                    CalculateAdvertisedDeliveries(
+                        measuredPublishes,
+                        options.Subscribers),
                     CountReceived,
                     effectiveDrainTimeout,
                     cancellationToken).ConfigureAwait(false);
