@@ -20,6 +20,17 @@
 121.3 msg/s（QoS 1、8 KiB、10 订阅），约为单 publisher 的 5 倍；`Publishers > 1`
 即为吞吐口径，`1` 为延迟口径。
 
+## 交付完整性的计量口径
+
+测量窗口结束时可能还有一条 PUBLISH「已写出、还没等到确认」：Broker 会正常投递它，
+但 publisher 的确认等待已被取消，不会计入成功发布数。因此 `load` 的排空等待与
+`BenchmarkGateEvaluator` 的完整性检查都以 **已写出（`MeasurementSentMessages`）**
+为分母，`PublishedMessages` 只用于吞吐与延迟；否则每次测量都会出现
+「投递数 = 发布数 × 订阅者 + 订阅者」的假失败。
+
+对应地，`RawMqttClient` 的报文写出不跟随调用方取消（只按 10 秒写超时中止）：
+写出中途被取消会让 `PipeWriter` 停在半途，后续发布直接挂起。
+
 ## 外部校验：eMQTT-Bench
 
 eMQTT-Bench 0.6.4 只作为第三方交叉验证，且 **QoS 2 格不可用于门禁**：interval=0 下

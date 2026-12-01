@@ -248,6 +248,13 @@ The first resource-aware development run is recorded in
   10 subscribers), about 5x the single publisher rate, and deliveries equal
   publishes times subscribers. Evidence:
   `linux-dev-multi-publisher-2026-12-01.md`.
+- The benchmark integrity gate now divides deliveries by the messages that
+  were actually written (`MeasurementSentMessages`) instead of acknowledged
+  ones: the last publish of a measurement window is often written and
+  delivered while its PUBACK wait is already cancelled. Raw-client writes also
+  no longer follow the caller's cancellation (10 s write timeout), because a
+  cancelled flush can leave the `PipeWriter` mid-packet and stall the next
+  publish.
 - The 27-cell raw matrix plus a five-cell formal rerun shows QoS 0 ahead
   everywhere (1.015–1.480x), QoS 1 32 B behind by 12–21% and QoS 2 32 B
   delivery p99 behind by 1.5–1.9x. The matrix also exposed and fixed three
