@@ -135,6 +135,10 @@ Remaining work needs new evidence:
 
 1. Do not reopen broker-side QoS 2 tuning: the window, cross-shard dispatch and
    egress share have all been measured and are not the cause.
+   Internal regression now runs on the raw client: `compare` for same-process
+   smoke and `eng/benchmark/run-raw-matrix.ps1` for the isolated-process
+   latency/CPU matrix. eMQTT-Bench stays as external validation and its QoS 2
+   cells are not gateable.
 2. Attribute the 500-subscriber send cost. `SocketPal.SysSend` is the only
    application-level exclusive hotspot there (`0.27%` versus under `0.01%` for
    MQTTnet), so per-connection flush frequency is the next measurement.

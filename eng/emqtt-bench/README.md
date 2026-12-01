@@ -177,6 +177,11 @@ Set `MAX_INFLIGHT` to override the broker `MaxInflight` (default 32) for a
 serve-based campaign. It is intended for inflight window scans and does not
 change the product default.
 
+QoS 2 cells are diagnostic only and must not be used as a release gate:
+beyond the interval-0 early completion above, the warm-up drain occasionally
+arrives one message short and the cell has to retry. Use the raw client
+(`eng/benchmark/run-raw-matrix.ps1` or `compare`) for QoS 2 decisions.
+
 The output directory contains:
 
 - `summary.json`

@@ -5,6 +5,23 @@
 本文说明 `0.11.0-alpha.3` 之后新增的测量工具。它不改动 Broker 的调度模型，
 只回答三个问题：候选提交是否更快、交付是否完整、内存是否回到基线。
 
+## 主基准：raw 客户端
+
+内部回归与发布级证据以 raw 客户端为主：
+
+- `compare`：同进程快速回归，QoS 0/1/2 全覆盖，适合每次提交后的冒烟；
+- `eng/benchmark/run-raw-matrix.ps1`：独立进程正式测量，`serve + load +
+  sample-process.py`，交替 mqttzero/mqttnet，输出吞吐、p50/p95/p99、CPU、RSS/PSS。
+
+两者共用同一个 `RawMqttClient`。当前 `load` 只支持单 publisher，QoS 1/2 是逐条同步，
+因此这套工具测的是**延迟与每投递 CPU**，不是饱和吞吐。
+
+## 外部校验：eMQTT-Bench
+
+eMQTT-Bench 0.6.4 只作为第三方交叉验证，且 **QoS 2 格不可用于门禁**：interval=0 下
+publisher 会提前结束（`pub_overrun` 非零），warmup drain 偶发少一条消息。QoS 0/1 的
+eMQTT-Bench 数据可用于对外对照。
+
 ## 同机 A/B
 
 `eng/compare-broker-ab.ps1` 把基线检出和候选检出各构建一次，然后用**同一个
