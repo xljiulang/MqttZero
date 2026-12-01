@@ -62,6 +62,21 @@ QoS 1 PUBLISH 在 5 秒 warmup 窗口内都没有收到 PUBACK，取消后按预
 `ProcessFastPublishAsync` 前后加一次性日志（返回值与 `consumed`），确认 PUBLISH 是被
 消费后丢弃，还是读循环在第一次调用前就卡住。
 
+### 决定性证据（同日晚）
+
+在两侧各加了一次性日志后，5 publisher / 10 订阅下得到：
+
+- **publisher 侧**：`RAW-SEND before=0 encoded=8211 flushed=0`——完整的 8211 字节写进
+  `PipeWriter`，`FlushAsync` 后 pipe 已排空（`UnflushedBytes=0`）。
+- **broker 侧**：`PB before first=0x32 len=19`、`PB after action=NotHandled len=19`——
+  `context.Buffer` 始终只有 19 字节（PUBLISH 固定头 + topic + packet id），payload 从未
+  出现。
+
+因此问题不在 broker 的读循环、路由或 Egress，而在 **Kestrel transport 层**：
+publisher 把 8211 字节交给了 `NetworkStream`，broker 的 `context.Input` 只交付了 19 字节。
+下一步应检查 `MqttZeroConnectionHandler` 对 `context.Transport.Input` 的使用，以及
+Kestrel 在自定义连接处理器下的 Pipe 分段/背压行为。
+
 ## 原始数据
 
 - 本地：`artifacts/raw-matrix/raw-matrix-pub5b/`
