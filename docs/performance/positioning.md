@@ -216,7 +216,7 @@ Evidence:
 
 Internal diagnostics now measure synchronous/asynchronous Flush duration, the complete
 PUBLISH output path, Pending arrival gaps and Pending queue-depth distributions. On the
-16-core Linux development host, Encode+Flush is a material part of Egress output, while
+2 vCPU Linux development host, Encode+Flush is a material part of Egress output, while
 method-level traces show most sampled time in ThreadPool and Pipe waits.
 
 A single-write-gate candidate combined PUBLISH encoding and Flush under one connection
