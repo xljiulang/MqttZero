@@ -77,6 +77,32 @@ publisher 把 8211 字节交给了 `NetworkStream`，broker 的 `context.Input` 
 下一步应检查 `MqttZeroConnectionHandler` 对 `context.Transport.Input` 的使用，以及
 Kestrel 在自定义连接处理器下的 Pipe 分段/背压行为。
 
+### 直写 NetworkStream 对照（同日晚）
+
+给 raw 客户端加了 `--direct-write`（编码到 `ArrayBufferWriter` 后直接 `NetworkStream.WriteAsync`），
+同一 5 publisher / 10 订阅负载：
+
+| 写入方式 | publisher 结果 | broker 结果 |
+|---|---|---|
+| `PipeWriter`（默认） | `encoded=8211`、`flushed=0` | `PublishCount=0` |
+| `NetworkStream`（直写） | 写出成功 | `PublishCount=0` |
+
+broker 侧每次 `ReadAsync` 的日志：
+
+```text
+READ len=27 completed=False
+READ len=19 completed=False
+READ len=27 completed=False
+READ len=19 completed=False
+```
+
+`len=27` 是 CONNECT，`len=19` 是 PUBLISH 头部；每次 `ReadAsync` 只返回 19 字节，
+payload 的 8192 从未出现在 Pipe 中。直写与 PipeWriter 表现一致，因此**问题不在客户端
+的 `PipeWriter` 用法，而在更下面的传输层**（publisher 的 socket 写或 Kestrel 的读）。
+
+下一步：用 `tcpdump -i lo port <port>` 或 `strace -f -e trace=write,sendto` 确认
+publisher 实际发出的字节数，再决定是修 Kestrel 监听配置还是连接处理器。
+
 ## 原始数据
 
 - 本地：`artifacts/raw-matrix/raw-matrix-pub5b/`
