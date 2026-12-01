@@ -151,6 +151,7 @@ DOTNET_TRACE_BIN
 CPU_TRACE_SECONDS
 CPU_TRACE_PROFILE
 MEMORY_PROBE_MS
+MAX_INFLIGHT
 MAX_PENDING
 PROCESS_SAMPLE_MS
 QOE_FLUSH_SECONDS
@@ -171,6 +172,10 @@ Throughput cells default to a publish interval of 0. Set
 bookkeeping: eMQTT-Bench 0.6.4 reports `publish complete` before every QoS 2
 message is sent at interval 0, so the run then waits for deliveries that can
 never arrive. The default stays 0 so existing cells keep their behavior.
+
+Set `MAX_INFLIGHT` to override the broker `MaxInflight` (default 32) for a
+serve-based campaign. It is intended for inflight window scans and does not
+change the product default.
 
 The output directory contains:
 

@@ -46,6 +46,7 @@ outbound_batch_messages=${OUTBOUND_BATCH_MESSAGES:-}
 outbound_batch_duration_us=${OUTBOUND_BATCH_DURATION_US:-}
 event_loop_shards=${EVENT_LOOP_SHARDS:-}
 io_queue_count=${IO_QUEUE_COUNT:-}
+max_inflight=${MAX_INFLIGHT:-}
 broker_cpu_set=${BROKER_CPU_SET:-}
 client_cpu_set=${CLIENT_CPU_SET:-}
 broker_prefix=()
@@ -408,6 +409,9 @@ if [[ "$broker" == "mqttzero" ]]; then
     fi
     if [[ -n "$io_queue_count" ]]; then
         broker_arguments+=(--io-queue-count "$io_queue_count")
+    fi
+    if [[ -n "$max_inflight" ]]; then
+        broker_arguments+=(--max-inflight "$max_inflight")
     fi
     if [[ "$enable_fanout_diagnostics" == "1" ]]; then
         broker_arguments+=(--diagnostics true)

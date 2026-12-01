@@ -197,6 +197,7 @@ try
         'CPU_TRACE_SECONDS',
         'CPU_TRACE_PROFILE',
         'MEMORY_PROBE_MS',
+        'MAX_INFLIGHT',
         'MAX_PENDING',
         'PROCESS_SAMPLE_MS',
         'QOE_FLUSH_SECONDS',
