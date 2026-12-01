@@ -41,6 +41,14 @@ $benchmarkProject = Join-Path $repoRoot 'benchmarks/MqttZero.BrokerBenchmarks/Mq
 $remoteScript = Join-Path $PSScriptRoot 'run-raw-matrix.sh'
 $sampleScript = Join-Path $repoRoot 'eng/emqtt-bench/sample-process.py'
 $qosValues = @($Qos.Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+$subscriberValues = @(
+    $Subscribers.Split(',') |
+        ForEach-Object { $_.Trim() } |
+        Where-Object { $_ })
+$payloadValues = @(
+    $Payload.Split(',') |
+        ForEach-Object { $_.Trim() } |
+        Where-Object { $_ })
 
 foreach ($value in $qosValues) {
     if ($value -notmatch '^[0-2]$') {
@@ -48,11 +56,23 @@ foreach ($value in $qosValues) {
     }
 }
 
+foreach ($value in $subscriberValues) {
+    if ($value -notmatch '^[1-9][0-9]*$') {
+        throw "Subscribers 只能包含正整数：$value"
+    }
+}
+
+foreach ($value in $payloadValues) {
+    if ($value -notmatch '^[1-9][0-9]*$') {
+        throw "Payload 只能包含正整数：$value"
+    }
+}
+
 if ($DryRun) {
     "campaign=$Campaign"
     "qos=$($qosValues -join ',')"
-    "subscribers=$Subscribers"
-    "payload=$Payload"
+    "subscribers=$($subscriberValues -join ',')"
+    "payload=$($payloadValues -join ',')"
     "repetitions=$Repetitions"
     "warmup=$Warmup"
     "seconds=$Seconds"
@@ -132,38 +152,41 @@ if ($LASTEXITCODE -ne 0) {
     throw "上传采样脚本失败。"
 }
 
-$startPort = $StartPort
 foreach ($qosValue in $qosValues) {
-    $resultsDirectory = "$remoteCampaign/results/qos$qosValue"
-    $remoteCommand = @(
-        "bash '$remoteCampaign/run-raw-matrix.sh'",
-        "'$remoteCampaign/publish'",
-        "'$resultsDirectory'",
-        $qosValue,
-        $Subscribers,
-        $Payload,
-        $Repetitions,
-        $Warmup,
-        $Seconds,
-        $startPort,
-        $Publishers,
-        $MaxPending,
-        $EventLoopShards,
-        $IoQueueCount,
-        $(if ($EnableCpuTrace) { 1 } else { 0 }),
-        $CpuTraceSeconds,
-        "'$CpuTraceProfile'",
-        $(if ($EnableClientTiming) { 1 } else { 0 }),
-        $(if ($EnableBrokerDiagnostics) { 1 } else { 0 }),
-        $FanoutProbeMilliseconds,
-        "'$remoteCampaign/sample-process.py'"
-    ) -join ' '
-    & ssh @sshArguments $target $remoteCommand
-    if ($LASTEXITCODE -ne 0) {
-        throw "raw 矩阵执行失败：QoS $qosValue"
-    }
+    foreach ($subscriberValue in $subscriberValues) {
+        foreach ($payloadValue in $payloadValues) {
+            $resultsDirectory = "$remoteCampaign/results/qos$qosValue"
+            $remoteCommand = @(
+                "bash '$remoteCampaign/run-raw-matrix.sh'",
+                "'$remoteCampaign/publish'",
+                "'$resultsDirectory'",
+                $qosValue,
+                $subscriberValue,
+                $payloadValue,
+                $Repetitions,
+                $Warmup,
+                $Seconds,
+                $StartPort,
+                $Publishers,
+                $MaxPending,
+                $EventLoopShards,
+                $IoQueueCount,
+                $(if ($EnableCpuTrace) { 1 } else { 0 }),
+                $CpuTraceSeconds,
+                "'$CpuTraceProfile'",
+                $(if ($EnableClientTiming) { 1 } else { 0 }),
+                $(if ($EnableBrokerDiagnostics) { 1 } else { 0 }),
+                $FanoutProbeMilliseconds,
+                "'$remoteCampaign/sample-process.py'"
+            ) -join ' '
+            & ssh @sshArguments $target $remoteCommand
+            if ($LASTEXITCODE -ne 0) {
+                throw "raw 矩阵执行失败：QoS $qosValue, Subscribers $subscriberValue, Payload $payloadValue"
+            }
 
-    $startPort += 100
+            $StartPort += 100
+        }
+    }
 }
 
 & scp @scpArguments -r "${target}:$remoteCampaign/results/." $localCampaign
