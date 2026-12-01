@@ -309,3 +309,31 @@ is the largest broker component (`6 us` p50, `28 us` p99), but the previously
 rejected direct-write candidate means it is not a new production target. The
 majority of the remaining acknowledgement interval is transport/thread
 scheduling.
+
+## 2026-12-02 Current-Master Performance Closure
+
+The 27-cell Raw development matrix, five formal multi-publisher cells and nine
+sustainable-rate eMQTT latency cells were rerun from the current `master`
+runtime. The five-cell weighted geometric score is `0.947`, so MQTTZero does not
+yet have a universal performance lead at this scale.
+
+- QoS 0 retains a consistent throughput advantage across all nine Raw cells,
+  ranging from `1.027x` to `1.507x`.
+- QoS 1 single-publisher 32 B has recovered to `0.920x`, `0.982x` and `0.954x`
+  for 1, 100 and 500 subscribers. The old `0.79x–0.88x` description is stale.
+- Five publishers now measure `1.043x`, `1.244x` and `0.947x` for 1, 100 and
+  500 subscribers. The old single-subscriber loss no longer reproduces.
+- QoS 2 small-packet closed-loop delivery p99 remains a cell-scoped gap, but the
+  Raw value mixes two acknowledgement legs and client resume time.
+- Sustainable QoS 1 latency shows the clearest actionable gap at 100 and 500
+  subscribers with 8 KiB and 64 KiB, where CPU/delivery is `1.18x–1.64x`.
+
+The attribution does not justify another application hot-path candidate.
+Single-target Fanout is cold, Pending/Batch depth is one, and contiguous PUBACK
+batching can remove only about `0.36%` of acknowledgement work items. CPU traces
+place the visible cost in socket send and runtime scheduling. Direct PUBACK,
+single write gate, Actor multi-batch and the Shard Egress Multiplexer remain
+closed until a new transport-stage measurement changes that evidence.
+
+Full results:
+`perf/baseline/linux-dev-current-master-performance-2026-12-02.md`.
