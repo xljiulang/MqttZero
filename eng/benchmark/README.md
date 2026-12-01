@@ -20,8 +20,9 @@ pwsh -NoProfile -File ./eng/benchmark/run-raw-matrix.ps1 `
 
 ## 限制
 
-- **只支持单 publisher**：`load` 在 `--publishers > 1` 时会卡住（实测 5 个
-  publisher 10 分钟无进度），脚本默认 `-Publishers 1`。
+- **多 publisher 目前只在 MQTTnet 上可用**：取消传播修复后不再卡死，但 MQTTZero
+  在 5 个并发 publisher 下 `PublishedMessages=0`（PUBACK 未回），脚本默认
+  `-Publishers 1`。详见 `perf/baseline/linux-dev-multi-publisher-2026-12-01.md`。
 - **不是饱和吞吐**：raw 的 QoS 1/2 逐条同步，单 publisher 吞吐约
   `1 / 往返延迟`，因此这套工具用于延迟与每投递 CPU；饱和吞吐仍由
   eMQTT-Bench 的 QoS 0/1 提供。

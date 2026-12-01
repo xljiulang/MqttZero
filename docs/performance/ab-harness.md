@@ -13,8 +13,11 @@
 - `eng/benchmark/run-raw-matrix.ps1`：独立进程正式测量，`serve + load +
   sample-process.py`，交替 mqttzero/mqttnet，输出吞吐、p50/p95/p99、CPU、RSS/PSS。
 
-两者共用同一个 `RawMqttClient`。当前 `load` 只支持单 publisher，QoS 1/2 是逐条同步，
-因此这套工具测的是**延迟与每投递 CPU**，不是饱和吞吐。
+两者共用同一个 `RawMqttClient`。QoS 1/2 是逐条同步，因此单 publisher 下这套工具测的是
+**延迟与每投递 CPU**，不是饱和吞吐。
+
+多 publisher 已修复取消卡死，但 MQTTZero 在 5 个并发 publisher 下不回 QoS 1 PUBACK
+（`PublishedMessages=0`，MQTTnet 正常），所以吞吐口径仍停在单 publisher。
 
 ## 外部校验：eMQTT-Bench
 

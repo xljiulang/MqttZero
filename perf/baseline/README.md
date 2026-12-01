@@ -243,6 +243,11 @@ The first resource-aware development run is recorded in
   matching the same-process compare (`1.032x` / `1.023x`). It is a
   latency/CPU matrix (single publisher, synchronised publishes), not a
   saturation throughput one. Evidence: `linux-dev-raw-matrix-2026-12-01.md`.
+- Multi-publisher runs no longer hang after the cancellation fix, but MQTTZero
+  publishes nothing at 5 concurrent publishers (`PublishedMessages=0`, no
+  PUBACK), while MQTTnet reaches 116 msg/s. The throughput profile stays at a
+  single publisher until the broker issue is understood. Evidence:
+  `linux-dev-multi-publisher-2026-12-01.md`.
 - `codec-0.3.0-alpha.1.*`
 - `routing-0.3.0-alpha.1.*`
 - `memory-transport-0.3.0-alpha.1.*`
