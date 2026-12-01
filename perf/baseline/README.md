@@ -204,6 +204,18 @@ The first resource-aware development run is recorded in
   a broker advantage. MQTTZero keeps a lower delivery p99 in all three cells
   (`0.504`, `0.692`, `0.385`). QoS 2 is not covered because the raw client
   implements QoS 0/1 only. Evidence: `compare-8core-raw-client-2026-11-27.md`.
+- The 2026-12-01 Linux CPU attribution compared both brokers with
+  `dotnet-sampled-thread-time`. MQTTZero's outbound path crosses three layers
+  (`EventLoop.DrainAsync` → `EgressScheduler.DrainReadyActorsAsync` →
+  `SessionEgress.DrainQueuedMessagesAsync`, 1.8%–2.2% inclusive) where MQTTnet
+  uses one send loop. `Flush` and `EnterWriteAsync` are not top hotspots, so
+  the single-write-gate candidate stays rejected. Evidence:
+  `linux-dev-cpu-attribution-2026-12-01.md`.
+- QoS 2 / 100 / 8 KiB now has a formal three-run baseline at a 10 ms publish
+  interval: throughput `0.995x`, delivery p99 `2.371x`, broker CPU `1.28x`,
+  peak RSS `0.997x`. The interval is required because eMQTT-Bench 0.6.4 ends a
+  QoS 2 publish early at interval 0. Evidence:
+  `linux-dev-qos2-100-8k-2026-12-01.md`.
 - `codec-0.3.0-alpha.1.*`
 - `routing-0.3.0-alpha.1.*`
 - `memory-transport-0.3.0-alpha.1.*`

@@ -71,3 +71,21 @@
 ## 已知仪表盲区
 
 `AckWorkQueueTicks*` 在诊断轮里恒为 0：稳态 ACK 走的是同步分片调用（`ProcessAcknowledgementCoreAsync` 直接执行），根本不经过 `MqttZeroAcknowledgementWork` 队列。**不能据此认为没有排队**；要测 ACK 排队时延，需要在同步分片调用路径上补时间戳。
+
+## 2026-12-01 CPU 归因补充
+
+`perf/baseline/linux-dev-cpu-attribution-2026-12-01.md` 用 `dotnet-sampled-thread-time`
+对 MQTTZero 与 MQTTnet 做了同 workload 对比，修正了本文件此前的一个待验证假设：
+
+- `Flush`、`BeginFlush` 与 `EnterWriteAsync` **不在**热点顶部，写门不是缺口；
+  把编码与 Flush 合并到同一写门的候选已在 Linux 上回退 3.0%，4/8 核也未改善。
+- MQTTZero 的出站要经过 `MqttZeroEventLoop.DrainAsync` →
+  `MqttZeroEgressScheduler.DrainReadyActorsAsync` →
+  `MqttZeroSessionEgress.DrainQueuedMessagesAsync` 三层，三格 inclusive 合计
+  1.8%–2.2%；MQTTnet 的对应收/发循环约 0.7%。
+- 500 订阅 64 KiB 时 `SocketPal.SysSend` 是 MQTTZero 唯一显著的应用层 exclusive 项
+  （0.27%），MQTTnet 未进入前 50。
+
+QoS 2 / 100 / 8 KiB 的空白也已补上（`perf/baseline/linux-dev-qos2-100-8k-2026-12-01.md`）：
+吞吐 0.995×、交付 p99 2.371×、CPU 1.28×。下一轮的优先项是 QoS 2 尾延迟归因与
+500 订阅的每连接 flush 频率，而不是继续合并写门。

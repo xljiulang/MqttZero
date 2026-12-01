@@ -113,14 +113,26 @@ dated, same-machine evidence only.
 
 The 2026-11-28 Egress follow-up closed the measured small-message p99 gap by
 skipping empty drains and draining ready actors on the owning shard after
-scheduled fanout. Remaining work needs new evidence:
+scheduled fanout. The 2026-12-01 CPU attribution closed two open questions:
 
-1. Rerun the full measured matrix before making a cross-cell performance claim.
-2. Keep the one-subscriber large-message cell under formal three-run review;
-   its latest quick sample is positive but is not a release-gate result.
-3. Do not pipeline QoS2 PUBLISH unless the full PUBREC/PUBREL persistence and
+- Combining PUBLISH encoding and Flush under one connection write gate is
+  rejected. Linux formal throughput fell 3.0%, and the WSL 4/8-core rerun was
+  `0.949x` / `0.947x`. Method traces put `Flush`, `BeginFlush` and
+  `EnterWriteAsync` outside the top hot methods.
+- QoS 2 / 100 / 8 KiB is no longer unmeasured. Throughput is at parity
+  (`0.995x`), but delivery p99 is `2.371x` MQTTnet and broker CPU is `1.28x`.
+
+Remaining work needs new evidence:
+
+1. Attribute the QoS 2 tail: PUBREC, PUBREL and PUBCOMP segment timings, plus
+   whether consecutive ACK writes can share one read-loop batch.
+2. Attribute the 500-subscriber send cost. `SocketPal.SysSend` is the only
+   application-level exclusive hotspot there (`0.27%` versus under `0.01%` for
+   MQTTnet), so per-connection flush frequency is the next measurement.
+3. Rerun the full measured matrix before making a cross-cell performance claim.
+4. Do not pipeline QoS2 PUBLISH unless the full PUBREC/PUBREL persistence and
    ordering suite remains green.
-4. Do not reopen Fast Fanout or the Publish Sequencer until routing or fanout
+5. Do not reopen Fast Fanout or the Publish Sequencer until routing or fanout
    is measured as the bottleneck.
 
 Development regression checks may use two repetitions to keep iteration cost
