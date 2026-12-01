@@ -22,6 +22,7 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
     private PipeReader? _reader;
     private Task? _receiveTask;
     private TaskCompletionSource? _resumeSignal;
+    private NetworkStream? _stream;
     private TcpClient? _tcpClient;
     private PipeWriter? _writer;
     private int _connected;
@@ -91,6 +92,7 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                 _options.Port,
                 cancellationToken).ConfigureAwait(false);
             NetworkStream stream = _tcpClient.GetStream();
+            _stream = stream;
             _reader = PipeReader.Create(stream);
             _writer = PipeWriter.Create(stream);
             _lifetime = CancellationTokenSource.CreateLinkedTokenSource(
@@ -588,6 +590,30 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
         MqttPacket packet,
         CancellationToken cancellationToken)
     {
+        if (_options.DirectWrite)
+        {
+            NetworkStream stream = _stream ??
+                throw new InvalidOperationException(
+                    "The raw MQTT stream is not initialized.");
+            await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                ArrayBufferWriter<byte> buffer = new(8192);
+                MqttPacketCodec.Encode(packet, buffer);
+                await stream.WriteAsync(
+                    buffer.WrittenMemory,
+                    cancellationToken).ConfigureAwait(false);
+                await stream.FlushAsync(cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            finally
+            {
+                _writeLock.Release();
+            }
+
+            return;
+        }
+
         PipeWriter writer = _writer ??
             throw new InvalidOperationException(
                 "The raw MQTT writer is not initialized.");
