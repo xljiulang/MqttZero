@@ -1084,6 +1084,11 @@ public sealed partial class MqttZeroBroker
         return MqttZeroInboundBufferAction.NotHandled;
     }
 
+    /// <summary>
+    /// 统计当前读取缓冲区中从首条确认开始连续出现的 PUBACK 数量。
+    /// </summary>
+    /// <param name="buffer">从下一条报文开始读取的缓冲区。</param>
+    /// <returns>当前缓冲区内可连续识别的 PUBACK 数量，至少为 1。</returns>
     private static int CountContiguousPubAcks(
         ReadOnlySequence<byte> buffer)
     {
