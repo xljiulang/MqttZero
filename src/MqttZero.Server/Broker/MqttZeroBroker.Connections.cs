@@ -1030,6 +1030,13 @@ public sealed partial class MqttZeroBroker
                 false);
             if (acknowledgement.PacketType == MqttPacketType.PubAck)
             {
+                if (_fanoutDiagnostics.Enabled)
+                {
+                    _fanoutDiagnostics.RecordAcknowledgementBatch(
+                        CountContiguousPubAcks(
+                            context.Buffer.Slice(acknowledgementConsumed)));
+                }
+
                 await EnqueueAcknowledgementAsync(
                     context,
                     session,
@@ -1075,6 +1082,24 @@ public sealed partial class MqttZeroBroker
         }
 
         return MqttZeroInboundBufferAction.NotHandled;
+    }
+
+    private static int CountContiguousPubAcks(
+        ReadOnlySequence<byte> buffer)
+    {
+        int count = 1;
+        while (!buffer.IsEmpty &&
+            MqttPacketCodec.TryDecodeAcknowledgement(
+                buffer,
+                out MqttZeroAcknowledgementView acknowledgement,
+                out long consumed) &&
+            acknowledgement.PacketType == MqttPacketType.PubAck)
+        {
+            count++;
+            buffer = buffer.Slice(consumed);
+        }
+
+        return count;
     }
 
     /// <summary>
