@@ -53,7 +53,7 @@ public sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     private readonly MqttZeroFanoutDiagnostics _fanoutDiagnostics = new();
     private readonly MqttZeroRouteEpochManager _routeEpochs;
     private MqttZeroFanoutDispatcher? _fanoutDispatcher;
-    private MqttZeroRoutePlanBufferPool? _qosZeroPlanBuffers;
+    private MqttZeroRoutePlanBufferPool? _fanoutPlanBuffers;
     private MqttZeroRoutePlannerLanes? _routePlannerLanes;
     private MqttZeroSessionShardMap? _sessionShardMap;
     private MqttZeroShardSet? _shardSet;
@@ -352,7 +352,7 @@ public sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     {
         MqttZeroBufferPoolSnapshot buffers = _bufferPool.GetSnapshot();
         MqttZeroRoutePlanBufferPoolSnapshot routePlans =
-            _qosZeroPlanBuffers?.GetSnapshot() ??
+            _fanoutPlanBuffers?.GetSnapshot() ??
             new MqttZeroRoutePlanBufferPoolSnapshot(0, 0, 0);
         MqttZeroObjectPoolSnapshot objectPools = new(
             MqttZeroMessageLease.PoolCountForTest,
@@ -393,7 +393,7 @@ public sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
         {
             await StopAsync().ConfigureAwait(false);
             _fanoutDiagnostics.Dispose();
-            _qosZeroPlanBuffers?.Dispose();
+            _fanoutPlanBuffers?.Dispose();
             _routePlannerLanes?.Dispose();
             _routeMutationGate.Dispose();
             _bufferPool.Dispose();

@@ -151,10 +151,6 @@ public sealed partial class MqttZeroBroker
                 Volatile.Read(ref _fanoutDispatcher) ??
                 throw new InvalidOperationException(
                     "The MQTTZero fanout dispatcher is not running.");
-            MqttZeroRoutePlannerLanes lanes =
-                Volatile.Read(ref _routePlannerLanes) ??
-                throw new InvalidOperationException(
-                    "The MQTTZero route planner is not running.");
             MqttZeroShardSet shards = Volatile.Read(ref _shardSet) ??
                 throw new InvalidOperationException(
                     "The MQTTZero event loop shards are not running.");
@@ -162,12 +158,12 @@ public sealed partial class MqttZeroBroker
             if (effectiveLease.QualityOfServiceLevel ==
                 MqttQualityOfServiceLevel.AtMostOnce)
             {
-                MqttZeroRoutePlanBufferPool qosZeroPlanBuffers =
-                    Volatile.Read(ref _qosZeroPlanBuffers) ??
+                MqttZeroRoutePlanBufferPool planBuffers =
+                    Volatile.Read(ref _fanoutPlanBuffers) ??
                     throw new InvalidOperationException(
-                        "The MQTTZero QoS 0 planner buffers are not running.");
+                        "The MQTTZero fanout planner buffers are not running.");
                 MqttZeroRoutePlanBuffer buffer =
-                    qosZeroPlanBuffers.Rent();
+                    planBuffers.Rent();
                 MqttZeroRoutePlan plan;
                 try
                 {
@@ -180,13 +176,13 @@ public sealed partial class MqttZeroBroker
                 }
                 catch
                 {
-                    qosZeroPlanBuffers.Return(buffer);
+                    planBuffers.Return(buffer);
                     throw;
                 }
 
                 if (plan.TotalDeliveryCount == 0)
                 {
-                    qosZeroPlanBuffers.Return(buffer);
+                    planBuffers.Return(buffer);
                 }
                 else
                 {
@@ -200,7 +196,7 @@ public sealed partial class MqttZeroBroker
                             senderConnection,
                             publisherShardId,
                             cancellationToken,
-                            qosZeroPlanBuffers.ReturnCallback)
+                            planBuffers.ReturnCallback)
                             .ConfigureAwait(false);
                     }
                     else
@@ -211,43 +207,23 @@ public sealed partial class MqttZeroBroker
                             effectiveLease,
                             senderConnection,
                             publisherShardId,
-                            qosZeroPlanBuffers.ReturnCallback,
+                            planBuffers.ReturnCallback,
                             cancellationToken).ConfigureAwait(false);
                     }
                 }
             }
             else
             {
-                MqttZeroRoutePlan plan = MqttZeroRoutePlanner.Plan(
-                    _routeEpochs.Current,
-                    effectiveLease.Topic.Span,
+                // QoS 1/2 也只调度、不等待：等待其它分片完成会让本分片空转，
+                // 并发发布时形成跨分片死锁。
+                _ = await ScheduleFanoutAsync(
+                    shards,
+                    dispatcher,
                     sender,
-                    shards.Count,
-                    lanes[publisherShardId]);
-                if (plan.TotalDeliveryCount > 0)
-                {
-                    if (effectiveLease.QualityOfServiceLevel ==
-                        MqttQualityOfServiceLevel.AtLeastOnce)
-                    {
-                        await dispatcher.DispatchScheduledAsync(
-                            plan,
-                            lanes[publisherShardId],
-                            effectiveLease,
-                            senderConnection,
-                            publisherShardId,
-                            cancellationToken).ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        await dispatcher.DispatchAsync(
-                            plan,
-                            lanes[publisherShardId],
-                            effectiveLease,
-                            senderConnection,
-                            publisherShardId,
-                            cancellationToken).ConfigureAwait(false);
-                    }
-                }
+                    senderConnection,
+                    effectiveLease,
+                    publisherShardId,
+                    cancellationToken).ConfigureAwait(false);
             }
 
             if (!suppressPublisherAck &&

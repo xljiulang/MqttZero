@@ -57,11 +57,11 @@ public sealed partial class MqttZeroBroker
                 _options.KeepAliveCheckInterval,
                 ProcessTimerNodeAsync);
             MqttZeroRoutePlannerLanes? routePlannerLanes = null;
-            MqttZeroRoutePlanBufferPool? qosZeroPlanBuffers = null;
+            MqttZeroRoutePlanBufferPool? fanoutPlanBuffers = null;
             try
             {
                 routePlannerLanes = new MqttZeroRoutePlannerLanes(shardCount);
-                qosZeroPlanBuffers = new MqttZeroRoutePlanBufferPool(
+                fanoutPlanBuffers = new MqttZeroRoutePlanBufferPool(
                     shardCount,
                     _options.MaxBufferedBytes);
                 MqttZeroFanoutDispatcher fanoutDispatcher = new(
@@ -70,7 +70,7 @@ public sealed partial class MqttZeroBroker
                     HandleFanoutFailure,
                     _fanoutDiagnostics);
                 _routePlannerLanes = routePlannerLanes;
-                _qosZeroPlanBuffers = qosZeroPlanBuffers;
+                _fanoutPlanBuffers = fanoutPlanBuffers;
                 _fanoutDispatcher = fanoutDispatcher;
                 _shardSet = shardSet;
                 await RestorePersistenceAsync(cancellationToken).ConfigureAwait(false);
@@ -82,11 +82,11 @@ public sealed partial class MqttZeroBroker
             {
                 _fanoutDispatcher = null;
                 _routePlannerLanes = null;
-                _qosZeroPlanBuffers = null;
+                _fanoutPlanBuffers = null;
                 _shardSet = null;
                 _sessionShardMap = null;
                 routePlannerLanes?.Dispose();
-                qosZeroPlanBuffers?.Dispose();
+                fanoutPlanBuffers?.Dispose();
                 await shardSet.DisposeAsync().ConfigureAwait(false);
                 throw;
             }
@@ -247,9 +247,9 @@ public sealed partial class MqttZeroBroker
         }
 
         _fanoutDispatcher = null;
-        MqttZeroRoutePlanBufferPool? qosZeroPlanBuffers = _qosZeroPlanBuffers;
-        _qosZeroPlanBuffers = null;
-        qosZeroPlanBuffers?.Dispose();
+        MqttZeroRoutePlanBufferPool? fanoutPlanBuffers = _fanoutPlanBuffers;
+        _fanoutPlanBuffers = null;
+        fanoutPlanBuffers?.Dispose();
         MqttZeroRoutePlannerLanes? routePlannerLanes = _routePlannerLanes;
         _routePlannerLanes = null;
         routePlannerLanes?.Dispose();

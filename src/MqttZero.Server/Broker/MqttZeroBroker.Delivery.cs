@@ -194,6 +194,18 @@ public sealed partial class MqttZeroBroker
         bool scheduleWithoutWaiting,
         CancellationToken cancellationToken)
     {
+        if (scheduleWithoutWaiting)
+        {
+            return await ScheduleFanoutAsync(
+                shards,
+                dispatcher,
+                sender,
+                senderConnection,
+                lease,
+                publisherShardId,
+                cancellationToken).ConfigureAwait(false);
+        }
+
         MqttZeroRoutePlanBuffer buffer = lanes[publisherShardId];
         MqttZeroRoutePlan plan = MqttZeroRoutePlanner.Plan(
             _routeEpochs.Current,
@@ -204,29 +216,78 @@ public sealed partial class MqttZeroBroker
         int deliveryCount = plan.TotalDeliveryCount;
         if (deliveryCount > 0)
         {
-            if (scheduleWithoutWaiting)
-            {
-                await dispatcher.DispatchScheduledAsync(
-                    plan,
-                    buffer,
-                    lease,
-                    senderConnection,
-                    publisherShardId,
-                    cancellationToken).ConfigureAwait(false);
-            }
-            else
-            {
-                await dispatcher.DispatchAsync(
-                    plan,
-                    buffer,
-                    lease,
-                    senderConnection,
-                    publisherShardId,
-                    cancellationToken).ConfigureAwait(false);
-            }
+            await dispatcher.DispatchAsync(
+                plan,
+                buffer,
+                lease,
+                senderConnection,
+                publisherShardId,
+                cancellationToken).ConfigureAwait(false);
         }
 
         return deliveryCount;
+    }
+
+    /// <summary>
+    /// 用池化的路由计划缓冲区生成计划，并把各分片批次交给扇出调度器。
+    /// </summary>
+    /// <remarks>
+    /// 计划缓冲区随扇出操作一起归还，所以调用方可以在计划仍在执行时继续处理下一批发布；
+    /// 同时本方法不会在当前分片上等待其它分片完成投递，避免多个分片互相等待。
+    /// </remarks>
+    /// <param name="shards">分片集合。</param>
+    /// <param name="dispatcher">扇出调度器。</param>
+    /// <param name="sender">发布方会话。</param>
+    /// <param name="senderConnection">发布方连接。</param>
+    /// <param name="lease">消息租约。</param>
+    /// <param name="publisherShardId">发布方所在分片。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>本次发布投递到的订阅者数量。</returns>
+    private async ValueTask<int> ScheduleFanoutAsync(
+        MqttZeroShardSet shards,
+        MqttZeroFanoutDispatcher dispatcher,
+        MqttZeroSessionState? sender,
+        MqttZeroClientConnection? senderConnection,
+        MqttZeroMessageLease lease,
+        int publisherShardId,
+        CancellationToken cancellationToken)
+    {
+        MqttZeroRoutePlanBufferPool planBuffers =
+            Volatile.Read(ref _fanoutPlanBuffers) ??
+            throw new InvalidOperationException(
+                "The MQTTZero fanout planner buffers are not running.");
+        MqttZeroRoutePlanBuffer buffer = planBuffers.Rent();
+        MqttZeroRoutePlan plan;
+        try
+        {
+            plan = MqttZeroRoutePlanner.Plan(
+                _routeEpochs.Current,
+                lease.Topic.Span,
+                sender,
+                shards.Count,
+                buffer);
+        }
+        catch
+        {
+            planBuffers.Return(buffer);
+            throw;
+        }
+
+        if (plan.TotalDeliveryCount == 0)
+        {
+            planBuffers.Return(buffer);
+            return 0;
+        }
+
+        await dispatcher.DispatchScheduledAsync(
+            plan,
+            buffer,
+            lease,
+            senderConnection,
+            publisherShardId,
+            cancellationToken,
+            planBuffers.ReturnCallback).ConfigureAwait(false);
+        return plan.TotalDeliveryCount;
     }
 
     /// <summary>

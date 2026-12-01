@@ -631,7 +631,9 @@ public sealed partial class MqttZeroBroker
             sender,
             senderConnection,
             lease,
-            scheduleWithoutWaiting: false,
+            // 未启用消息存储时投递只需按分片顺序调度即可；
+            // 若在这里等待其它分片完成，多个分片会互相等待形成死锁。
+            scheduleWithoutWaiting: !_messageStore.IsEnabled,
             cancellationToken).ConfigureAwait(false);
         if (deliveryCount == 0 && _deliveryObservers.Length > 0)
         {
