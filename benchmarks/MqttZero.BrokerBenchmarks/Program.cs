@@ -116,6 +116,7 @@ static async Task ServeAsync(Dictionary<string, string> arguments)
 {
     string broker = GetValue(arguments, "broker", "mqttzero");
     int port = GetInt(arguments, "port", 1883);
+    int maxInflight = GetInt(arguments, "max-inflight", 0);
     bool allowPacketFragmentation = GetBool(
         arguments,
         "fragmentation",
@@ -161,6 +162,11 @@ static async Task ServeAsync(Dictionary<string, string> arguments)
         builder.Services.AddMqttZero(options =>
         {
             options.MaxMessageQueueLength = 100_000;
+            if (maxInflight > 0)
+            {
+                options.MaxInflight = maxInflight;
+            }
+
             options.EventLoopShardCount =
                 topologyOptions.EventLoopShardCount;
             if (maxBufferedBytes > 0)
@@ -995,7 +1001,24 @@ static async Task RunOutboundAsync(Dictionary<string, string> arguments)
         diagnosticsSnapshot.PendingQueueDepthAtSignalCount,
         diagnosticsSnapshot.PendingQueueDepthAtSignalP50,
         diagnosticsSnapshot.PendingQueueDepthAtSignalP95,
-        diagnosticsSnapshot.PendingQueueDepthAtSignalP99);
+        diagnosticsSnapshot.PendingQueueDepthAtSignalP99,
+        diagnosticsSnapshot.Qos2InboundPublishCount,
+        diagnosticsSnapshot.Qos2InboundPublishToPubRecP50Microseconds,
+        diagnosticsSnapshot.Qos2InboundPublishToPubRecP95Microseconds,
+        diagnosticsSnapshot.Qos2InboundPublishToPubRecP99Microseconds,
+        diagnosticsSnapshot.Qos2PubRecReceiveCount,
+        diagnosticsSnapshot.Qos2OutboundPublishToPubRecP50Microseconds,
+        diagnosticsSnapshot.Qos2OutboundPublishToPubRecP95Microseconds,
+        diagnosticsSnapshot.Qos2OutboundPublishToPubRecP99Microseconds,
+        diagnosticsSnapshot.Qos2PubRecToPubCompP50Microseconds,
+        diagnosticsSnapshot.Qos2PubRecToPubCompP95Microseconds,
+        diagnosticsSnapshot.Qos2PubRecToPubCompP99Microseconds,
+        diagnosticsSnapshot.Qos2InflightToPubCompP50Microseconds,
+        diagnosticsSnapshot.Qos2InflightToPubCompP95Microseconds,
+        diagnosticsSnapshot.Qos2InflightToPubCompP99Microseconds,
+        diagnosticsSnapshot.Qos2InflightDepthP50,
+        diagnosticsSnapshot.Qos2InflightDepthP95,
+        diagnosticsSnapshot.Qos2InflightDepthP99);
     OutboundBenchmarkResult result = new(
         PublishedMessages: loopResult.PublishedMessages,
         ReceivedMessages: Interlocked.Read(ref receivedMessages),
@@ -1777,7 +1800,24 @@ static async Task RunMemoryProbeAsync(
             fanout.PendingQueueDepthAtSignalP95,
             fanout.PendingQueueDepthAtSignalP99,
             fanout.TotalEgressDrainTicks,
-            fanout.MaxEgressDrainTicks);
+            fanout.MaxEgressDrainTicks,
+            fanout.Qos2InboundPublishCount,
+            fanout.Qos2InboundPublishToPubRecP50Microseconds,
+            fanout.Qos2InboundPublishToPubRecP95Microseconds,
+            fanout.Qos2InboundPublishToPubRecP99Microseconds,
+            fanout.Qos2PubRecReceiveCount,
+            fanout.Qos2OutboundPublishToPubRecP50Microseconds,
+            fanout.Qos2OutboundPublishToPubRecP95Microseconds,
+            fanout.Qos2OutboundPublishToPubRecP99Microseconds,
+            fanout.Qos2PubRecToPubCompP50Microseconds,
+            fanout.Qos2PubRecToPubCompP95Microseconds,
+            fanout.Qos2PubRecToPubCompP99Microseconds,
+            fanout.Qos2InflightToPubCompP50Microseconds,
+            fanout.Qos2InflightToPubCompP95Microseconds,
+            fanout.Qos2InflightToPubCompP99Microseconds,
+            fanout.Qos2InflightDepthP50,
+            fanout.Qos2InflightDepthP95,
+            fanout.Qos2InflightDepthP99);
         Console.Error.WriteLine(
             Prefix + JsonSerializer.Serialize(
                 probe,

@@ -16,6 +16,11 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     private readonly MqttZeroMicrosecondHistogram? _pendingArrivalGapHistogram;
     private readonly MqttZeroMicrosecondHistogram? _pendingDepthAtEnqueueHistogram;
     private readonly MqttZeroMicrosecondHistogram? _pendingDepthAtSignalHistogram;
+    private readonly MqttZeroMicrosecondHistogram? _qos2InboundPublishToPubRecHistogram;
+    private readonly MqttZeroMicrosecondHistogram? _qos2OutboundPublishToPubRecHistogram;
+    private readonly MqttZeroMicrosecondHistogram? _qos2PubRecToPubCompHistogram;
+    private readonly MqttZeroMicrosecondHistogram? _qos2InflightToPubCompHistogram;
+    private readonly MqttZeroMicrosecondHistogram? _qos2InflightDepthHistogram;
     private long _acknowledgementBatchCount;
     private long _acknowledgementViewCount;
     private long _deliveryCount;
@@ -93,6 +98,8 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     private long _totalEgressAsynchronousFlushTicks;
     private long _totalEgressOutputTicks;
     private long _totalEgressSynchronousFlushTicks;
+    private long _qos2InboundPublishCount;
+    private long _qos2PubRecReceiveCount;
 
     /// <summary>
     /// 初始化 MqttZeroFanoutDiagnostics 的新实例。
@@ -124,6 +131,16 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
             _pendingDepthAtEnqueueHistogram =
                 new MqttZeroMicrosecondHistogram();
             _pendingDepthAtSignalHistogram =
+                new MqttZeroMicrosecondHistogram();
+            _qos2InboundPublishToPubRecHistogram =
+                new MqttZeroMicrosecondHistogram();
+            _qos2OutboundPublishToPubRecHistogram =
+                new MqttZeroMicrosecondHistogram();
+            _qos2PubRecToPubCompHistogram =
+                new MqttZeroMicrosecondHistogram();
+            _qos2InflightToPubCompHistogram =
+                new MqttZeroMicrosecondHistogram();
+            _qos2InflightDepthHistogram =
                 new MqttZeroMicrosecondHistogram();
         }
     }
@@ -210,6 +227,51 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
                 .GetPercentileValue(0.95) ?? 0;
         long pendingDepthAtSignalP99 =
             _pendingDepthAtSignalHistogram?
+                .GetPercentileValue(0.99) ?? 0;
+        double qos2InboundPublishToPubRecP50Microseconds =
+            _qos2InboundPublishToPubRecHistogram?
+                .GetPercentileMicroseconds(0.50) ?? 0;
+        double qos2InboundPublishToPubRecP95Microseconds =
+            _qos2InboundPublishToPubRecHistogram?
+                .GetPercentileMicroseconds(0.95) ?? 0;
+        double qos2InboundPublishToPubRecP99Microseconds =
+            _qos2InboundPublishToPubRecHistogram?
+                .GetPercentileMicroseconds(0.99) ?? 0;
+        double qos2OutboundPublishToPubRecP50Microseconds =
+            _qos2OutboundPublishToPubRecHistogram?
+                .GetPercentileMicroseconds(0.50) ?? 0;
+        double qos2OutboundPublishToPubRecP95Microseconds =
+            _qos2OutboundPublishToPubRecHistogram?
+                .GetPercentileMicroseconds(0.95) ?? 0;
+        double qos2OutboundPublishToPubRecP99Microseconds =
+            _qos2OutboundPublishToPubRecHistogram?
+                .GetPercentileMicroseconds(0.99) ?? 0;
+        double qos2PubRecToPubCompP50Microseconds =
+            _qos2PubRecToPubCompHistogram?
+                .GetPercentileMicroseconds(0.50) ?? 0;
+        double qos2PubRecToPubCompP95Microseconds =
+            _qos2PubRecToPubCompHistogram?
+                .GetPercentileMicroseconds(0.95) ?? 0;
+        double qos2PubRecToPubCompP99Microseconds =
+            _qos2PubRecToPubCompHistogram?
+                .GetPercentileMicroseconds(0.99) ?? 0;
+        double qos2InflightToPubCompP50Microseconds =
+            _qos2InflightToPubCompHistogram?
+                .GetPercentileMicroseconds(0.50) ?? 0;
+        double qos2InflightToPubCompP95Microseconds =
+            _qos2InflightToPubCompHistogram?
+                .GetPercentileMicroseconds(0.95) ?? 0;
+        double qos2InflightToPubCompP99Microseconds =
+            _qos2InflightToPubCompHistogram?
+                .GetPercentileMicroseconds(0.99) ?? 0;
+        long qos2InflightDepthP50 =
+            _qos2InflightDepthHistogram?
+                .GetPercentileValue(0.50) ?? 0;
+        long qos2InflightDepthP95 =
+            _qos2InflightDepthHistogram?
+                .GetPercentileValue(0.95) ?? 0;
+        long qos2InflightDepthP99 =
+            _qos2InflightDepthHistogram?
                 .GetPercentileValue(0.99) ?? 0;
         return new MqttZeroFanoutDiagnosticsSnapshot(
             Interlocked.Read(ref _publishCount),
@@ -315,7 +377,24 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
             Interlocked.Read(ref _pendingDepthAtSignalCount),
             pendingDepthAtSignalP50,
             pendingDepthAtSignalP95,
-            pendingDepthAtSignalP99);
+            pendingDepthAtSignalP99,
+            Interlocked.Read(ref _qos2InboundPublishCount),
+            qos2InboundPublishToPubRecP50Microseconds,
+            qos2InboundPublishToPubRecP95Microseconds,
+            qos2InboundPublishToPubRecP99Microseconds,
+            Interlocked.Read(ref _qos2PubRecReceiveCount),
+            qos2OutboundPublishToPubRecP50Microseconds,
+            qos2OutboundPublishToPubRecP95Microseconds,
+            qos2OutboundPublishToPubRecP99Microseconds,
+            qos2PubRecToPubCompP50Microseconds,
+            qos2PubRecToPubCompP95Microseconds,
+            qos2PubRecToPubCompP99Microseconds,
+            qos2InflightToPubCompP50Microseconds,
+            qos2InflightToPubCompP95Microseconds,
+            qos2InflightToPubCompP99Microseconds,
+            qos2InflightDepthP50,
+            qos2InflightDepthP95,
+            qos2InflightDepthP99);
     }
 
     /// <summary>
@@ -430,6 +509,78 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
         InterlockedMax(ref _maxEgressOutputTicks, elapsedTicks);
         Interlocked.Increment(ref _egressOutputCount);
         _egressOutputHistogram?.RecordTicks(elapsedTicks);
+    }
+
+    /// <summary>
+    /// 记录入站 QoS 2 PUBLISH 到 PUBREC 写出的耗时。
+    /// </summary>
+    /// <param name="elapsedTicks">耗时时钟滴答。</param>
+    public void RecordQos2InboundPublish(long elapsedTicks)
+    {
+        if (!_enabled)
+        {
+            return;
+        }
+
+        Interlocked.Increment(ref _qos2InboundPublishCount);
+        _qos2InboundPublishToPubRecHistogram?.RecordTicks(elapsedTicks);
+    }
+
+    /// <summary>
+    /// 记录订阅端 PUBLISH 写出到收到 PUBREC 的耗时。
+    /// </summary>
+    /// <param name="elapsedTicks">耗时时钟滴答。</param>
+    public void RecordQos2OutboundPublishToPubRec(long elapsedTicks)
+    {
+        if (!_enabled)
+        {
+            return;
+        }
+
+        Interlocked.Increment(ref _qos2PubRecReceiveCount);
+        _qos2OutboundPublishToPubRecHistogram?.RecordTicks(elapsedTicks);
+    }
+
+    /// <summary>
+    /// 记录收到 PUBREC 到收到 PUBCOMP 的耗时。
+    /// </summary>
+    /// <param name="elapsedTicks">耗时时钟滴答。</param>
+    public void RecordQos2PubRecToPubComp(long elapsedTicks)
+    {
+        if (!_enabled)
+        {
+            return;
+        }
+
+        _qos2PubRecToPubCompHistogram?.RecordTicks(elapsedTicks);
+    }
+
+    /// <summary>
+    /// 记录进入 inflight 到 PUBCOMP 完成的耗时。
+    /// </summary>
+    /// <param name="elapsedTicks">耗时时钟滴答。</param>
+    public void RecordQos2InflightToPubComp(long elapsedTicks)
+    {
+        if (!_enabled)
+        {
+            return;
+        }
+
+        _qos2InflightToPubCompHistogram?.RecordTicks(elapsedTicks);
+    }
+
+    /// <summary>
+    /// 记录 QoS 2 在 inflight 中的深度。
+    /// </summary>
+    /// <param name="depth">深度。</param>
+    public void RecordQos2InflightDepth(int depth)
+    {
+        if (!_enabled)
+        {
+            return;
+        }
+
+        _qos2InflightDepthHistogram?.RecordValue(depth);
     }
 
     /// <summary>

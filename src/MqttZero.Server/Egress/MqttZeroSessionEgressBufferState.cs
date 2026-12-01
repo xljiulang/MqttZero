@@ -170,6 +170,14 @@ internal sealed class MqttZeroSessionEgressBufferState
         session.InflightMessages[message.PacketIdentifier] = message;
         if (diagnosticsEnabled)
         {
+            if (message.QualityOfServiceLevel ==
+                MqttQualityOfServiceLevel.ExactlyOnce)
+            {
+                message.InflightSinceTimestampTicks = inflightStarted;
+                diagnostics.RecordQos2InflightDepth(
+                    session.InflightMessages.Count);
+            }
+
             diagnostics.RecordInflightUpdate(
                 Stopwatch.GetTimestamp() - inflightStarted);
         }

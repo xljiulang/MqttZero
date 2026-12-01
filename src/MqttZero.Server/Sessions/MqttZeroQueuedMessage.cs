@@ -153,6 +153,16 @@ internal sealed class MqttZeroQueuedMessage
     /// </summary>
     public int EncodedLength { get; private set; }
 
+    /// <summary>
+    /// 进入 inflight 时的时钟滴答，0 表示未设置。
+    /// </summary>
+    internal long InflightSinceTimestampTicks { get; set; }
+
+    /// <summary>
+    /// 收到 PUBREC 时的时钟滴答，0 表示未设置。
+    /// </summary>
+    internal long PubRecReceivedTimestampTicks { get; set; }
+
     private uint _encodedLengthMaximumPacketSize;
 
     /// <summary>
@@ -236,6 +246,8 @@ internal sealed class MqttZeroQueuedMessage
         message.ExpiresAt = expiresAt;
         message.PacketIdentifier = 0;
         message.MessageId = 0;
+        message.InflightSinceTimestampTicks = 0;
+        message.PubRecReceivedTimestampTicks = 0;
         message.State = qualityOfServiceLevel switch
         {
             MqttQualityOfServiceLevel.ExactlyOnce => MqttZeroOutboundState.AwaitPubRec,

@@ -8,6 +8,7 @@ using MqttZero.Server.Sessions;
 using MqttZero.Server.Storage;
 using System.Buffers;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO.Pipelines;
 
@@ -39,6 +40,10 @@ public sealed partial class MqttZeroBroker
         EnsureSessionShard(
             session,
             nameof(AcceptInboundQos2Async));
+        bool diagnosticsEnabled = _fanoutDiagnostics.Enabled;
+        long inboundStarted = diagnosticsEnabled
+            ? Stopwatch.GetTimestamp()
+            : 0;
         bool duplicate = false;
         bool receiveMaximumExceeded = false;
         if (session.InboundQos2Messages.ContainsKey(packetIdentifier))
@@ -161,6 +166,12 @@ public sealed partial class MqttZeroBroker
             packetIdentifier,
             MqttReasonCode.Success,
             cancellationToken).ConfigureAwait(false);
+        if (diagnosticsEnabled)
+        {
+            _fanoutDiagnostics.RecordQos2InboundPublish(
+                Stopwatch.GetTimestamp() - inboundStarted);
+        }
+
         return true;
     }
 

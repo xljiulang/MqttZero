@@ -864,6 +864,18 @@ public sealed partial class MqttZeroBroker
             return;
         }
 
+        if (_fanoutDiagnostics.Enabled)
+        {
+            long now = Stopwatch.GetTimestamp();
+            if (message.InflightSinceTimestampTicks != 0)
+            {
+                _fanoutDiagnostics.RecordQos2OutboundPublishToPubRec(
+                    now - message.InflightSinceTimestampTicks);
+            }
+
+            message.PubRecReceivedTimestampTicks = now;
+        }
+
         message.SetAwaitPubComp();
         try
         {
@@ -929,6 +941,22 @@ public sealed partial class MqttZeroBroker
 
         if (completed != null)
         {
+            if (_fanoutDiagnostics.Enabled)
+            {
+                long now = Stopwatch.GetTimestamp();
+                if (completed.PubRecReceivedTimestampTicks != 0)
+                {
+                    _fanoutDiagnostics.RecordQos2PubRecToPubComp(
+                        now - completed.PubRecReceivedTimestampTicks);
+                }
+
+                if (completed.InflightSinceTimestampTicks != 0)
+                {
+                    _fanoutDiagnostics.RecordQos2InflightToPubComp(
+                        now - completed.InflightSinceTimestampTicks);
+                }
+            }
+
             try
             {
                 await DeleteMessageAsync(
