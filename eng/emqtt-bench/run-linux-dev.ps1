@@ -237,6 +237,9 @@ bash eng/emqtt-bench/run-remote-campaign.sh \
         'MAX_PENDING',
         'PROCESS_SAMPLE_MS',
         'QOE_FLUSH_SECONDS',
+        'LATENCY_MESSAGE_COUNT',
+        'LATENCY_WARMUP_MESSAGES',
+        'LATENCY_PUBLISH_INTERVAL_MS',
         'THROUGHPUT_PUBLISH_INTERVAL_MS'
     )
     $forwardedLines = foreach ($name in $forwardedNames) {
