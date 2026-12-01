@@ -154,6 +154,7 @@ MEMORY_PROBE_MS
 MAX_PENDING
 PROCESS_SAMPLE_MS
 QOE_FLUSH_SECONDS
+THROUGHPUT_PUBLISH_INTERVAL_MS
 ```
 
 `run-cell.sh` writes the effective values and broker arguments to
@@ -164,6 +165,12 @@ Use `PUBLISH_INTERVAL_MS=0` for an unthrottled throughput run. Use
 `PUBLISH_INTERVAL_MS=2` for the latency profile: eMQTT-Bench QoE uses
 millisecond-resolution keys, so a throttled run avoids same-millisecond
 overwrites and preserves a complete per-delivery latency sample set.
+
+Throughput cells default to a publish interval of 0. Set
+`THROUGHPUT_PUBLISH_INTERVAL_MS=2` when the publisher must not outrun its own
+bookkeeping: eMQTT-Bench 0.6.4 reports `publish complete` before every QoS 2
+message is sent at interval 0, so the run then waits for deliveries that can
+never arrive. The default stays 0 so existing cells keep their behavior.
 
 The output directory contains:
 

@@ -11,6 +11,7 @@ start_port=${START_PORT:-19000}
 latency_message_count=${LATENCY_MESSAGE_COUNT:-500}
 latency_warmup_messages=${LATENCY_WARMUP_MESSAGES:-50}
 latency_publish_interval_ms=${LATENCY_PUBLISH_INTERVAL_MS:-20}
+throughput_publish_interval_ms=${THROUGHPUT_PUBLISH_INTERVAL_MS:-0}
 
 if [[ "$mode" != "throughput" && "$mode" != "latency" ]]; then
     echo "usage: $0 <throughput|latency> [output-root] [qos-list] [subscriber-list] [payload-list]" >&2
@@ -115,7 +116,7 @@ for qos in ${qos_values//,/ }; do
                         next_port=$((next_port + 1))
                         run_dir="$output_root/$cell_name/repetition-$repetition/$broker/attempt-$attempt"
                         mkdir -p "$run_dir"
-                        publish_interval=0
+                        publish_interval=$throughput_publish_interval_ms
                         if [[ "$mode" == "latency" ]]; then
                             publish_interval=$latency_publish_interval_ms
                         elif [[ "$qos" == "0" ]]; then

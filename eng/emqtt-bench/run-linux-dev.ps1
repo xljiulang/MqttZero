@@ -235,7 +235,8 @@ bash eng/emqtt-bench/run-remote-campaign.sh \
         'MEMORY_PROBE_MS',
         'MAX_PENDING',
         'PROCESS_SAMPLE_MS',
-        'QOE_FLUSH_SECONDS'
+        'QOE_FLUSH_SECONDS',
+        'THROUGHPUT_PUBLISH_INTERVAL_MS'
     )
     $forwardedLines = foreach ($name in $forwardedNames) {
         $value = [Environment]::GetEnvironmentVariable($name)

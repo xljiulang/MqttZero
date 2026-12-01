@@ -17,7 +17,7 @@ start_port=${START_PORT:-19000}
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 if ((smoke_messages > 0)); then
-    interval_ms=0
+    interval_ms=${THROUGHPUT_PUBLISH_INTERVAL_MS:-0}
     if [[ "$mode" == "latency" ]]; then
         interval_ms=20
     elif [[ "$qos" == "0" ]]; then

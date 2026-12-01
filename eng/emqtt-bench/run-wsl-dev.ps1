@@ -200,6 +200,7 @@ try
         'MAX_PENDING',
         'PROCESS_SAMPLE_MS',
         'QOE_FLUSH_SECONDS',
+        'THROUGHPUT_PUBLISH_INTERVAL_MS',
         'BROKER_CPU_SET',
         'CLIENT_CPU_SET'
     )
