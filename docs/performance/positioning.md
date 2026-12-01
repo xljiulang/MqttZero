@@ -275,3 +275,21 @@ candidate reached `0.875x` MQTTnet throughput and `1.125x` delivery p99, so the
 implementation and candidate tests were removed. The single-subscriber gap is
 therefore not caused primarily by PUBACK control queueing. Evidence:
 `perf/baseline/linux-dev-qos1-direct-puback-rejection-2026-12-01.md`.
+
+## 2026-12-01 Single-Subscriber QoS1 RTT Attribution
+
+The topology sweep and transport traces classify the remaining
+`QoS1 / 1 / 32 B` gap as mixed:
+
+- `2 Shard / 2 IOQueue` is `0.870x` MQTTnet.
+- `1 Shard / 1 IOQueue` improves the ratio to `0.901x`, but does not reach the
+  `0.95x` topology-only gate.
+- Loopback PUBLISH to PUBACK p50 is `36.0 us` for MQTTZero and `29.8 us` for
+  MQTTnet.
+- A stable in-memory Pipe sample is `29.8 us` at p50, between the threshold for
+  Kestrel/loopback dominance and the threshold for a Broker-primary cause.
+- No MQTTZero application method enters the top ten exclusive CPU samples;
+  ThreadPool, Pipe and socket waits dominate both brokers.
+
+No production hot-path change follows from this round. Evidence:
+`perf/baseline/linux-dev-qos1-single-rtt-attribution-2026-12-01.md`.

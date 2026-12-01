@@ -271,6 +271,12 @@ The first resource-aware development run is recorded in
   delivery p99 behind by 1.5–1.9x. The matrix also exposed and fixed three
   client issues: an unbounded pending byte budget, a warmup off-by-one and
   cross-cell GC pressure. Evidence: `linux-dev-full-matrix-2026-12-01.md`.
+- The single-subscriber QoS1 RTT attribution is mixed. `IOQueueCount=1`
+  improves MQTTZero from `0.870x` to `0.901x` MQTTnet, loopback packet p50
+  differs by `6.2 us`, and a stable in-memory Pipe sample is `29.8 us` at p50.
+  Neither topology, Broker pipeline nor Kestrel alone explains the result, and
+  no MQTTZero-specific method enters the top ten CPU samples. Evidence:
+  `linux-dev-qos1-single-rtt-attribution-2026-12-01.md`.
 - `codec-0.3.0-alpha.1.*`
 - `routing-0.3.0-alpha.1.*`
 - `memory-transport-0.3.0-alpha.1.*`
