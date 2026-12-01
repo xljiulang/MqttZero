@@ -72,3 +72,13 @@ artifacts/raw-matrix/qos1-32-singlepub-latency-s1/
 artifacts/raw-matrix/qos1-32-singlepub-latency-s100/
 artifacts/raw-matrix/qos1-32-singlepub-latency-s500-retry2/
 ```
+
+## 单订阅直写复核
+
+随后按单 Publisher / 单订阅目标重新启用 PUBACK 直写候选。WSL 诊断中
+12,155/12,155 个 PUBACK 全部直写，控制队列等待 p50 从 14 us 降到 1 us；
+但 WSL 配对吞吐仅约 +0.2%，Linux 正式格吞吐为 MQTTnet 的 0.875x，
+相对候选前约 +1.4%，未通过 1.00x / 15% 门禁。
+
+因此直写候选及候选测试已删除。PUBACK 控制队列等待不是单订阅同步 RTT 的主要成本；
+证据见 `perf/baseline/linux-dev-qos1-direct-puback-rejection-2026-12-01.md`。

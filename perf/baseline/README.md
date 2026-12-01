@@ -261,6 +261,11 @@ The first resource-aware development run is recorded in
   few hundred microseconds against the main cell's publish RTT, so the direct
   PUBACK candidate was rejected before production implementation. Evidence:
   `linux-dev-qos1-32-puback-2026-12-01.md`.
+- A later direct-PUBACK implementation achieved a 100% direct-write hit rate
+  and reduced diagnostic queue wait from `14 us` to `1 us`, but reached only
+  `0.875x` MQTTnet throughput and `1.125x` delivery p99 on the single-subscriber
+  Linux cell. The candidate was removed. Evidence:
+  `linux-dev-qos1-direct-puback-rejection-2026-12-01.md`.
 - The 27-cell raw matrix plus a five-cell formal rerun shows QoS 0 ahead
   everywhere (1.015–1.480x), QoS 1 32 B behind by 12–21% and QoS 2 32 B
   delivery p99 behind by 1.5–1.9x. The matrix also exposed and fixed three

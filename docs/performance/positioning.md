@@ -267,3 +267,11 @@ PUBACK control path cannot produce the required 10% gain. The direct PUBACK
 candidate is therefore rejected before production implementation.
 
 Evidence: `perf/baseline/linux-dev-qos1-32-puback-2026-12-01.md`.
+
+The follow-up direct-PUBACK experiment also failed. All `12,155` diagnostic
+PUBACKs bypassed the control queue and the queue-wait p50 fell from `14 us` to
+`1 us`, but paired WSL throughput moved only about `0.2%`. On Linux the
+candidate reached `0.875x` MQTTnet throughput and `1.125x` delivery p99, so the
+implementation and candidate tests were removed. The single-subscriber gap is
+therefore not caused primarily by PUBACK control queueing. Evidence:
+`perf/baseline/linux-dev-qos1-direct-puback-rejection-2026-12-01.md`.
