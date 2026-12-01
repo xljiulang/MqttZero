@@ -43,7 +43,7 @@
       "mqttzero.aspnetcore": {
         "type": "Project",
         "dependencies": {
-          "MqttZero.Server": "[0.11.0-alpha.1, )"
+          "MqttZero.Server": "[0.12.0-alpha.1, )"
         }
       },
       "mqttzero.server": {
@@ -51,7 +51,7 @@
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.0, )",
           "Microsoft.Extensions.Options": "[10.0.0, )",
-          "MqttZero": "[0.11.0-alpha.1, )"
+          "MqttZero": "[0.12.0-alpha.1, )"
         }
       },
       "Microsoft.Extensions.Logging.Abstractions": {
@@ -73,6 +73,7 @@
           "Microsoft.Extensions.Primitives": "10.0.0"
         }
       }
-    }
+    },
+    "net10.0/linux-x64": {}
   }
 }

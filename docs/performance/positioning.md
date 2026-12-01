@@ -124,8 +124,12 @@ scheduled fanout. The 2026-12-01 CPU attribution closed two open questions:
   The segment and shard-wait rounds put only 6%–7% of the
   `Publish→PUBREC` round trip inside the broker egress path, and both the
   inflight window and cross-shard dispatch were ruled out; the remainder is the
-  eMQTT-Bench 0.6.4 QoS 2 client. `compare` cannot run QoS 2 because the
-  benchmark client has been raw since `5ef39ac`.
+  eMQTT-Bench 0.6.4 QoS 2 client. `compare` could not run QoS 2 after the
+  benchmark client became raw at `5ef39ac`; the raw client now implements it.
+- The raw benchmark client now supports QoS 2, and the same cell measures
+  `1.032x` throughput, `1.005x` publish p99 and `1.023x` delivery p99 against
+  MQTTnet. The `2.371x` p99 is specific to eMQTT-Bench; broker-side QoS 2
+  tuning is closed.
 
 Remaining work needs new evidence:
 

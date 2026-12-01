@@ -116,5 +116,9 @@ PUBREC → PUBREL → PUBCOMP 的分段数据：
 后续的 egress 占比分析（`perf/baseline/linux-dev-qos2-egress-share-2026-12-01.md`）
 把这条也排除了：Ready 等待、Drain、编码与 Flush 合计 294–355 µs，只占
 `Publish→PUBREC` 的 5.9%–7.0%；QoS 1 的同口径 broker 侧是 629 µs，说明 egress
-没有因 QoS 2 变慢。QoS 2 的尾延迟差距不再归因于 broker，`compare` 也无法跑
-QoS 2（benchmark 客户端自 `5ef39ac` 起统一为 raw）。
+没有因 QoS 2 变慢。QoS 2 的尾延迟差距不再归因于 broker；当时 `compare` 还无法
+跑 QoS 2（benchmark 客户端自 `5ef39ac` 起统一为 raw，尚未实现 QoS 2）。
+
+raw 客户端补齐 QoS 2 后（`perf/baseline/linux-dev-qos2-raw-client-2026-12-01.md`），
+同一格测得吞吐 `1.032×`、发布 p99 `1.005×`、交付 p99 `1.023×`，`2.371×` 的差距
+只出现在 eMQTT-Bench 客户端上。QoS 2 的 broker 侧优化正式关闭。

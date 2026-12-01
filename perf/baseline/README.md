@@ -231,9 +231,13 @@ The first resource-aware development run is recorded in
 - The QoS 2 broker share is 5.9%–7.0%: Ready wait, drain, encode and flush add
   up to 294–355 µs against a 4.5–6.1 ms `Publish→PUBREC` round trip. QoS 1 pays
   629 µs on the same path, so egress did not get slower for QoS 2. Broker-side
-  QoS 2 tuning is closed; `compare` cannot run QoS 2 because the benchmark
-  client is raw since `5ef39ac`. Evidence:
+  QoS 2 tuning is closed; at that point `compare` could not run QoS 2 because
+  the benchmark client was raw without QoS 2 support. Evidence:
   `linux-dev-qos2-egress-share-2026-12-01.md`.
+- The raw client now supports QoS 2, and the same cell measures `1.032x`
+  throughput, `1.005x` publish p99 and `1.023x` delivery p99. The `2.371x`
+  gap is specific to eMQTT-Bench 0.6.4; broker-side QoS 2 work is closed.
+  Evidence: `linux-dev-qos2-raw-client-2026-12-01.md`.
 - `codec-0.3.0-alpha.1.*`
 - `routing-0.3.0-alpha.1.*`
 - `memory-transport-0.3.0-alpha.1.*`
