@@ -54,3 +54,9 @@ perf/baseline/linux-dev-qos1-single-rtt-attribution-2026-12-01.md
 - 默认总超时为 60 秒。
 - 超时输出 `Complete=false` 和 `FailureReason`，并返回退出码 `2`，避免
   Benchmark 命令无限等待。
+
+## Client 归因收口
+
+`--client-timing` 只在诊断时开启，记录 PUBLISH 写完成、PUBACK 被读到和发布
+调用恢复。`1 Shard / 1 IOQueue` 三轮结果中，写完成 p50 双方均为 `18 us`，
+恢复 p50 均为 `2-3 us`；剩余差异集中在写完成到 PUBACK 可观测之间。

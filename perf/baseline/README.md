@@ -279,6 +279,10 @@ The first resource-aware development run is recorded in
   now defaults to 5,000 samples with a 60-second timeout; timed-out runs are
   marked incomplete and exit with code 2. Evidence:
   `linux-dev-qos1-single-rtt-attribution-2026-12-01.md`.
+- Raw client acknowledgement attribution now separates PUBLISH write, PUBACK
+  observation and publish-call resume. At `1 Shard / 1 IOQueue`, write p50 is
+  `18 us` for both brokers and resume p50 is `2-3 us`; the remaining gap is the
+  write-complete -> PUBACK-observed interval (`46 us` versus `37 us`).
 - `codec-0.3.0-alpha.1.*`
 - `routing-0.3.0-alpha.1.*`
 - `memory-transport-0.3.0-alpha.1.*`

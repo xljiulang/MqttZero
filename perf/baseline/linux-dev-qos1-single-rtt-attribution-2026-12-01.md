@@ -17,6 +17,10 @@ explains the complete `QoS1 / 1 Publisher / 1 Subscriber / 32 B` result:
 - The stable 5,000-message in-memory Pipe sample is `29.8 us` at p50. That is
   above the `20 us` threshold for "Kestrel/loopback dominates", but below the
   `55 us` threshold for treating the Broker pipeline as the primary cause.
+- Client acknowledgement attribution rules out the final `TaskCompletionSource`
+  continuation as the main cause: publish-call resume p50 is `2-3 us` for both
+  brokers. The gap remains in the PUBLISH write-complete -> PUBACK-observed
+  interval.
 - The 15-second CPU traces do not place a MQTTZero-specific application method
   in the top ten exclusive samples. Thread-pool waits, Pipe waits, socket
   operations and their continuations dominate both brokers.
@@ -160,6 +164,61 @@ shape that can leave an interactive process waiting indefinitely.
 
 This closes the benchmark-tool issue without changing Broker production code.
 
+## Client Acknowledgement Attribution
+
+The Raw client can now optionally record three QoS1 segments without changing
+the normal benchmark path:
+
+- PUBLISH call start -> PUBLISH bytes flushed.
+- PUBLISH bytes flushed -> PUBACK observed by the receive loop.
+- PUBACK observed -> the synchronous publish call resumes.
+
+The `1 Shard / 1 IOQueue` workload used 5-second warm-up, 20-second measurement,
+one publisher, one subscriber, 32-byte payloads and three alternating
+repetitions:
+
+```powershell
+pwsh ./eng/benchmark/run-raw-matrix.ps1 `
+  -SshConfigPath D:\ssh\tencent\linux-dev.json `
+  -Qos 1 -Subscribers 1 -Payload 32 -Repetitions 3 `
+  -Warmup 5 -Seconds 20 -Publishers 1 -MaxPending 1024 `
+  -EventLoopShards 1 -IoQueueCount 1 -EnableClientTiming
+```
+
+| Broker | Throughput msg/s | Publish p50/p95/p99 | Delivery p50/p95/p99 | Broker CPU | Peak RSS |
+|---|---:|---:|---:|---:|---:|
+| MQTTZero | 12,571.28 | 73/115/170 us | 86/123/186 us | 102.3% | 96.7 MiB |
+| MQTTnet | 14,163.66 | 63/102/159 us | 78/110/175 us | 97.1% | 93.8 MiB |
+
+The throughput ratio is `0.888x`.
+
+Client timing medians:
+
+| Broker | Write p50 | Ack p50/p95/p99 | Resume p50/p95/p99 |
+|---|---:|---:|---:|
+| MQTTZero | 18 us | 46/85/132 us | 3/19/25 us |
+| MQTTnet | 18 us | 37/75/120 us | 3/18/25 us |
+
+Per-round Raw client timing:
+
+| Round | Broker | Write p50 | Ack p50/p95/p99 | Resume p50/p95/p99 | Max resume |
+|---:|---|---:|---:|---:|---:|
+| 1 | MQTTZero | 18 us | 45/85/132 us | 3/17/25 us | 4,225 us |
+| 1 | MQTTnet | 18 us | 37/75/121 us | 3/18/25 us | 2,450 us |
+| 2 | MQTTZero | 18 us | 46/87/132 us | 3/19/25 us | 1,199 us |
+| 2 | MQTTnet | 18 us | 35/73/115 us | 2/18/25 us | 775 us |
+| 3 | MQTTZero | 18 us | 46/85/129 us | 3/19/25 us | 1,622 us |
+| 3 | MQTTnet | 18 us | 37/75/120 us | 3/18/25 us | 799 us |
+
+The write and resume segments are effectively equal. The p50 gap between
+write completion and PUBACK observation is `8-11 us`, consistent with the pcap
+difference and with the remaining Raw delivery p50 difference. This excludes
+the benchmark client's final task continuation as the dominant bottleneck.
+
+All runs had zero failed operations, missing deliveries, duplicate deliveries
+and sequence regressions. The smoke run used only to validate the summary
+layout is not a performance result.
+
 ## Loopback Packet Capture
 
 The `2/2` workload was captured in plaintext on loopback:
@@ -219,6 +278,8 @@ artifacts/raw-matrix/qos1-s1-rtt-topology-1x1/
 artifacts/raw-matrix/qos1-s1-rtt-topology-1x2-retry/
 artifacts/raw-matrix/qos1-s1-rtt-topology-2x1-retry/
 artifacts/raw-matrix/qos1-s1-rtt-cpu-trace-15-retry/
+artifacts/raw-matrix/qos1-s1-client-wakeup-20261201-retry/
+artifacts/raw-matrix/qos1-s1-client-timing-smoke-20261201/
 ```
 
 In-memory RTT results:
@@ -237,7 +298,8 @@ commands, raw values, medians, integrity and final attribution.
 ## Next Step
 
 Do not reopen direct PUBACK writes, larger batches, a unified connection writer,
-the Shard Egress Multiplexer or forced fairness based on this result. A future
-step must first separate client read-loop scheduling from loopback socket
-completion with repeatable process-isolated measurement. Until then, production
-changes would not have a single confirmed target.
+the Shard Egress Multiplexer or forced fairness based on this result. The client
+task continuation is not the gap. A future step should attribute the remaining
+write-complete -> PUBACK-observed interval between Kestrel socket completion,
+Broker inbound work and PUBACK egress. Until that narrower measurement is
+repeatable, production changes would not have a single confirmed target.

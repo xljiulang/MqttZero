@@ -295,3 +295,9 @@ The internal RTT runner now defaults to 5,000 samples and bounds every run with
 a 60-second timeout. Timeout output is explicitly incomplete and exits
 non-zero. No production hot-path change follows from this round. Evidence:
 `perf/baseline/linux-dev-qos1-single-rtt-attribution-2026-12-01.md`.
+
+Raw client segmentation at `1 Shard / 1 IOQueue` rules out the final benchmark
+task continuation: PUBLISH write p50 is `18 us` and publish-call resume p50 is
+`2-3 us` for both brokers. The remaining gap is PUBLISH-write-complete to
+PUBACK-observed, `46 us` for MQTTZero versus `37 us` for MQTTnet. The next
+measurement target is the Broker/Kestrel acknowledgement interval.
