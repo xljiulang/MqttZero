@@ -432,6 +432,9 @@ static async Task CompareAsync(
             {
                 serverProcess.Kill(entireProcessTree: true);
             }
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
         }
     }
 

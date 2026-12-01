@@ -6,6 +6,11 @@ namespace MqttZero.BrokerBenchmarks;
 
 internal static class BenchmarkLoadRunner
 {
+    /// <summary>
+    /// 未投递数据允许占用的最大字节数。
+    /// </summary>
+    internal const long MaxPendingBytes = 4 * 1024 * 1024;
+
     internal static bool ShouldPause(
         long publishedMessages,
         long receivedMessages,
@@ -16,6 +21,30 @@ internal static class BenchmarkLoadRunner
             publishedMessages * subscribers);
         return advertisedDeliveries >
             receivedMessages + maxPendingMessages;
+    }
+
+    /// <summary>
+    /// 按未投递字节数判断是否应暂停发布。
+    /// </summary>
+    /// <param name="publishedMessages">已发布消息数。</param>
+    /// <param name="receivedMessages">已接收投递数。</param>
+    /// <param name="subscribers">订阅者数量。</param>
+    /// <param name="payloadSize">Payload 字节数。</param>
+    /// <returns>需要暂停时为 <see langword="true"/>。</returns>
+    internal static bool ShouldPauseByBytes(
+        long publishedMessages,
+        long receivedMessages,
+        int subscribers,
+        int payloadSize)
+    {
+        long advertisedDeliveries = publishedMessages * subscribers;
+        long pendingDeliveries = advertisedDeliveries - receivedMessages;
+        if (pendingDeliveries <= 0)
+        {
+            return false;
+        }
+
+        return pendingDeliveries * payloadSize > MaxPendingBytes;
     }
 
     public static async ValueTask<BrokerBenchmarkResult> RunAsync(
@@ -89,11 +118,17 @@ internal static class BenchmarkLoadRunner
 
             bool ShouldPause(long publishedMessages)
             {
+                long received = Interlocked.Read(ref receivedMessages);
                 return BenchmarkLoadRunner.ShouldPause(
-                    publishedMessages,
-                    Interlocked.Read(ref receivedMessages),
-                    options.Subscribers,
-                    options.MaxPendingMessages);
+                        publishedMessages,
+                        received,
+                        options.Subscribers,
+                        options.MaxPendingMessages) ||
+                    BenchmarkLoadRunner.ShouldPauseByBytes(
+                        publishedMessages,
+                        received,
+                        options.Subscribers,
+                        options.PayloadSize);
             }
 
             long CountReceived()
@@ -169,6 +204,9 @@ internal static class BenchmarkLoadRunner
                     $"Qos={options.Qos}, " +
                     $"Payload={options.PayloadSize}.");
             }
+            await Task.Delay(
+                TimeSpan.FromMilliseconds(100),
+                cancellationToken).ConfigureAwait(false);
             long warmupDrainCompleted = Stopwatch.GetTimestamp();
             long warmupPublishedMessages =
                 Interlocked.Read(ref publishedMessages);
