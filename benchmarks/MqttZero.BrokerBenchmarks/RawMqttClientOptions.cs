@@ -14,4 +14,9 @@ internal sealed class RawMqttClientOptions
     /// 通过 NetworkStream 直接写出报文；仅用于 benchmark 传输层对照。
     /// </summary>
     public bool DirectWrite { get; set; }
+
+    /// <summary>
+    /// 获取是否记录客户端 QoS1 发布确认分段耗时。
+    /// </summary>
+    public bool TrackAcknowledgementTiming { get; set; }
 }

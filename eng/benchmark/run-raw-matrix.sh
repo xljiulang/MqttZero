@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 17 ]]; then
-    echo "usage: $0 <publish-dir> <results-dir> <qos> <subscribers> <payload> <repetitions> <warmup> <seconds> <start-port> <publishers> <max-pending> <event-loop-shards> <io-queue-count> <enable-cpu-trace> <trace-seconds> <trace-profile> <sample-script>" >&2
+if [[ $# -ne 18 ]]; then
+    echo "usage: $0 <publish-dir> <results-dir> <qos> <subscribers> <payload> <repetitions> <warmup> <seconds> <start-port> <publishers> <max-pending> <event-loop-shards> <io-queue-count> <enable-cpu-trace> <trace-seconds> <trace-profile> <enable-client-timing> <sample-script>" >&2
     exit 2
 fi
 
@@ -22,8 +22,13 @@ io_queue_count=${13}
 enable_cpu_trace=${14}
 trace_seconds=${15}
 trace_profile=${16}
-sample_script=${17}
+enable_client_timing=${17}
+sample_script=${18}
 trace_bin=${DOTNET_TRACE_BIN:-"$HOME/.dotnet/tools/dotnet-trace"}
+client_timing_value=false
+if [[ "$enable_client_timing" == "1" ]]; then
+    client_timing_value=true
+fi
 
 benchmark_dll="$publish_dir/MqttZero.BrokerBenchmarks.dll"
 if [[ ! -f "$benchmark_dll" ]]; then
@@ -144,6 +149,7 @@ for ((repetition = 1; repetition <= repetitions; repetition++)); do
             --warmup "$warmup" \
             --seconds "$seconds" \
             --max-pending "$max_pending" \
+            --client-timing "$client_timing_value" \
             --output "$run_dir/load.json" \
             >"$run_dir/load.log" 2>&1; then
             echo "load failed for broker=$broker repetition=$repetition" >&2

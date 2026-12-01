@@ -56,12 +56,15 @@ internal sealed class TestBrokerHost : IAsyncDisposable
             application.Services.GetRequiredService<MqttZeroBroker>());
     }
 
-    public RawMqttClient CreateRawClient()
+    public RawMqttClient CreateRawClient(
+        bool trackAcknowledgementTiming = false)
     {
         return new RawMqttClient(new RawMqttClientOptions
         {
             Host = "127.0.0.1",
-            Port = Port
+            Port = Port,
+            TrackAcknowledgementTiming =
+                trackAcknowledgementTiming
         });
     }
 

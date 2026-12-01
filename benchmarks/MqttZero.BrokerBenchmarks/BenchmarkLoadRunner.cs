@@ -238,6 +238,11 @@ internal static class BenchmarkLoadRunner
                 tracker.AttachLatency(deliveryHistogram);
             }
 
+            RawMqttClient? timingPublisher =
+                publisherClients.Count == 1
+                    ? publisherClients[0] as RawMqttClient
+                    : null;
+            timingPublisher?.ResetAcknowledgementTiming();
             long measuredPublishes = 0;
             BenchmarkLoadSnapshot loadBeforeMeasurement =
                 BenchmarkObservationCapture.CreateLoadSnapshot();
@@ -418,6 +423,8 @@ internal static class BenchmarkLoadRunner
                 MeasurementDrainMilliseconds = Stopwatch.GetElapsedTime(
                     measurementDrainStarted,
                     measurementDrainCompleted).TotalMilliseconds,
+                ClientAcknowledgementTiming =
+                    timingPublisher?.GetAcknowledgementTimingSnapshot(),
                 FirstError = errors.TryPeek(out string? firstError)
                     ? firstError
                     : null

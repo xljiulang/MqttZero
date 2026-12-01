@@ -18,7 +18,20 @@ public sealed class BrokerBenchmarkJsonContractTests
                 0,
                 0,
                 0,
-                0)
+                0),
+            ClientAcknowledgementTiming =
+                new RawMqttClientAcknowledgementTimingSnapshot(
+                    Count: 1,
+                    WriteP50Microseconds: 1,
+                    WriteP95Microseconds: 1,
+                    WriteP99Microseconds: 1,
+                    AckP50Microseconds: 2,
+                    AckP95Microseconds: 2,
+                    AckP99Microseconds: 2,
+                    ResumeP50Microseconds: 3,
+                    ResumeP95Microseconds: 3,
+                    ResumeP99Microseconds: 3,
+                    MaximumResumeMicroseconds: 4)
         };
 
         string json = JsonSerializer.Serialize(
@@ -47,6 +60,9 @@ public sealed class BrokerBenchmarkJsonContractTests
             root.TryGetProperty(
                 "MeasurementDrainMilliseconds",
                 out _));
+        Assert.True(
+            root.GetProperty("ClientAcknowledgementTiming")
+                .TryGetProperty("ResumeP99Microseconds", out _));
     }
 
     [Fact]

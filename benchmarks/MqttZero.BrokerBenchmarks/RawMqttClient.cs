@@ -1,6 +1,7 @@
 using MqttZero.Protocol;
 using System.Buffers;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.IO.Pipelines;
 using System.Net.Sockets;
 using System.Text;
@@ -16,11 +17,19 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
 
     private readonly ConcurrentDictionary<ushort, TaskCompletionSource<MqttPacket>>
         _pendingPackets = new();
+    private readonly ConcurrentDictionary<ushort, long>
+        _pendingAcknowledgementTimestamps = new();
+    private readonly ConcurrentDictionary<ushort, long>
+        _pendingWriteTimestamps = new();
     private readonly ConcurrentDictionary<ushort, byte> _inboundQos2 = new();
     private readonly BenchmarkDeliveryTracker _delivery;
     private readonly RawMqttClientOptions _options;
     private readonly TimeSpan _receiveDelay;
+    private readonly object _timingLock = new();
     private readonly SemaphoreSlim _writeLock = new(1, 1);
+    private MqttZeroLatencyHistogram? _acknowledgementTiming;
+    private MqttZeroLatencyHistogram? _publishWriteTiming;
+    private MqttZeroLatencyHistogram? _resumeTiming;
     private CancellationTokenSource? _lifetime;
     private TaskCompletionSource<MqttConnAckPacket>? _connectCompletion;
     private TaskCompletionSource? _pauseConfirmed;
@@ -45,6 +54,10 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
         _delivery = delivery ?? new BenchmarkDeliveryTracker();
         _receiveDelay = receiveDelay;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(options.Port);
+        if (options.TrackAcknowledgementTiming)
+        {
+            ResetAcknowledgementTiming();
+        }
     }
 
     public bool IsConnected
@@ -76,6 +89,60 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
         get
         {
             return _delivery;
+        }
+    }
+
+    /// <summary>
+    /// 获取客户端 QoS1 确认分段耗时快照。
+    /// </summary>
+    /// <returns>未启用诊断时返回 <see langword="null"/>。</returns>
+    internal RawMqttClientAcknowledgementTimingSnapshot?
+        GetAcknowledgementTimingSnapshot()
+    {
+        lock (_timingLock)
+        {
+            if (_publishWriteTiming == null ||
+                _acknowledgementTiming == null ||
+                _resumeTiming == null)
+            {
+                return null;
+            }
+
+            return new RawMqttClientAcknowledgementTimingSnapshot(
+                _publishWriteTiming.Count,
+                _publishWriteTiming.GetPercentileMicroseconds(0.50),
+                _publishWriteTiming.GetPercentileMicroseconds(0.95),
+                _publishWriteTiming.GetPercentileMicroseconds(0.99),
+                _acknowledgementTiming.GetPercentileMicroseconds(0.50),
+                _acknowledgementTiming.GetPercentileMicroseconds(0.95),
+                _acknowledgementTiming.GetPercentileMicroseconds(0.99),
+                _resumeTiming.GetPercentileMicroseconds(0.50),
+                _resumeTiming.GetPercentileMicroseconds(0.95),
+                _resumeTiming.GetPercentileMicroseconds(0.99),
+                _resumeTiming.MaxMicroseconds);
+        }
+    }
+
+    /// <summary>
+    /// 清理 QoS1 确认分段耗时，使后续样本只包含新的测量窗口。
+    /// </summary>
+    internal void ResetAcknowledgementTiming()
+    {
+        if (!_options.TrackAcknowledgementTiming)
+        {
+            return;
+        }
+
+        lock (_timingLock)
+        {
+            _publishWriteTiming?.Dispose();
+            _acknowledgementTiming?.Dispose();
+            _resumeTiming?.Dispose();
+            _publishWriteTiming = new MqttZeroLatencyHistogram();
+            _acknowledgementTiming = new MqttZeroLatencyHistogram();
+            _resumeTiming = new MqttZeroLatencyHistogram();
+            _pendingWriteTimestamps.Clear();
+            _pendingAcknowledgementTimestamps.Clear();
         }
     }
 
@@ -232,6 +299,9 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
 
         try
         {
+            long publishStarted = _publishWriteTiming == null
+                ? 0
+                : Stopwatch.GetTimestamp();
             await SendPacketAsync(
                 new MqttPublishPacket
                 {
@@ -242,12 +312,32 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                     PacketIdentifier = packetIdentifier
                 },
                 cancellationToken).ConfigureAwait(false);
+            if (publishStarted != 0)
+            {
+                long written = Stopwatch.GetTimestamp();
+                _publishWriteTiming!.RecordTicks(written - publishStarted);
+                _pendingWriteTimestamps[packetIdentifier] = written;
+            }
+
             Interlocked.Increment(ref _sentMessages);
             MqttPacket result = await completion.Task
                 .WaitAsync(cancellationToken)
                 .ConfigureAwait(false);
             if (qualityOfServiceLevel == MqttQualityOfServiceLevel.AtLeastOnce)
             {
+                long resumed = Stopwatch.GetTimestamp();
+                if (_pendingWriteTimestamps.TryGetValue(
+                        packetIdentifier,
+                        out long written) &&
+                    _pendingAcknowledgementTimestamps.TryGetValue(
+                        packetIdentifier,
+                        out long acknowledged))
+                {
+                    _acknowledgementTiming!.RecordTicks(
+                        acknowledged - written);
+                    _resumeTiming!.RecordTicks(resumed - acknowledged);
+                }
+
                 MqttPubAckPacket pubAck = result as MqttPubAckPacket ??
                     throw new InvalidOperationException(
                         "The broker returned an unexpected packet for PUBLISH.");
@@ -298,6 +388,10 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
         }
         finally
         {
+            _pendingWriteTimestamps.TryRemove(packetIdentifier, out _);
+            _pendingAcknowledgementTimestamps.TryRemove(
+                packetIdentifier,
+                out _);
             _pendingPackets.TryRemove(packetIdentifier, out _);
         }
     }
@@ -414,6 +508,16 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
         }
 
         await DisposeConnectionAsync().ConfigureAwait(false);
+        lock (_timingLock)
+        {
+            _publishWriteTiming?.Dispose();
+            _acknowledgementTiming?.Dispose();
+            _resumeTiming?.Dispose();
+            _publishWriteTiming = null;
+            _acknowledgementTiming = null;
+            _resumeTiming = null;
+        }
+
         _writeLock.Dispose();
     }
 
@@ -680,6 +784,12 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                 packetIdentifier,
                 out TaskCompletionSource<MqttPacket>? completion))
         {
+            if (_pendingWriteTimestamps.ContainsKey(packetIdentifier))
+            {
+                _pendingAcknowledgementTimestamps[packetIdentifier] =
+                    Stopwatch.GetTimestamp();
+            }
+
             completion.TrySetResult(packet);
         }
     }

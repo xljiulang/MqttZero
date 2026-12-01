@@ -69,7 +69,9 @@ else if (mode == "load")
         new BenchmarkMqttClientFactory(
             port,
             receiveDelay: GetReceiveDelay(options),
-            directWrite: GetBool(arguments, "direct-write", false)),
+            directWrite: GetBool(arguments, "direct-write", false),
+            trackAcknowledgementTiming:
+                GetBool(arguments, "client-timing", false)),
         CancellationToken.None,
         update => WriteProgress(
             1,

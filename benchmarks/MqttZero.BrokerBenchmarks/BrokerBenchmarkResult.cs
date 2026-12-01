@@ -64,4 +64,11 @@ internal sealed class BrokerBenchmarkResult
     public double DrainRatio { get; init; }
 
     public string? FirstError { get; init; }
+
+    /// <summary>
+    /// 获取 Raw Publisher 的 QoS1 发布确认分段耗时。
+    /// </summary>
+    public RawMqttClientAcknowledgementTimingSnapshot?
+        ClientAcknowledgementTiming
+    { get; init; }
 }

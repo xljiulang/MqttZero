@@ -173,4 +173,81 @@ public sealed class RawMqttClientTests
             cancellationToken);
         Assert.Equal(3, subscriber.ReceivedMessageCount);
     }
+
+    [Fact(Timeout = 30_000)]
+    public async Task RawClientRecordsQosOneAcknowledgementTiming()
+    {
+        await using TestBrokerHost broker = await TestBrokerHost.StartAsync();
+        await using RawMqttClient publisher =
+            broker.CreateRawClient(trackAcknowledgementTiming: true);
+        CancellationToken cancellationToken =
+            TestContext.Current.CancellationToken;
+
+        await publisher.ConnectAsync(
+            "raw-timing-publisher",
+            cancellationToken);
+        await publisher.PublishAsync(
+            "bench/timing",
+            new byte[32],
+            MqttQualityOfServiceLevel.AtLeastOnce,
+            cancellationToken);
+
+        RawMqttClientAcknowledgementTimingSnapshot timing =
+            Assert.IsType<RawMqttClientAcknowledgementTimingSnapshot>(
+                publisher.GetAcknowledgementTimingSnapshot());
+        Assert.Equal(1, timing.Count);
+        Assert.True(timing.WriteP50Microseconds >= 0);
+        Assert.True(timing.AckP50Microseconds >= 0);
+        Assert.True(timing.ResumeP50Microseconds >= 0);
+        Assert.True(
+            timing.MaximumResumeMicroseconds >=
+            timing.ResumeP50Microseconds);
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task RawClientLeavesAcknowledgementTimingDisabledByDefault()
+    {
+        await using TestBrokerHost broker = await TestBrokerHost.StartAsync();
+        await using RawMqttClient publisher = broker.CreateRawClient();
+        CancellationToken cancellationToken =
+            TestContext.Current.CancellationToken;
+
+        await publisher.ConnectAsync(
+            "raw-timing-disabled-publisher",
+            cancellationToken);
+        await publisher.PublishAsync(
+            "bench/timing",
+            new byte[32],
+            MqttQualityOfServiceLevel.AtLeastOnce,
+            cancellationToken);
+
+        Assert.Null(publisher.GetAcknowledgementTimingSnapshot());
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task LoadRunnerReportsRawClientAcknowledgementTiming()
+    {
+        await using TestBrokerHost broker = await TestBrokerHost.StartAsync();
+        BenchmarkRunOptions options = new(
+            Subscribers: 1,
+            Publishers: 1,
+            Qos: 1,
+            PayloadSize: 32,
+            WarmupSeconds: 0,
+            MeasurementSeconds: 1,
+            MaxPendingMessages: 1024);
+
+        BrokerBenchmarkResult result = await BenchmarkLoadRunner.RunAsync(
+            broker.Port,
+            options,
+            new BenchmarkMqttClientFactory(
+                broker.Port,
+                trackAcknowledgementTiming: true),
+            TestContext.Current.CancellationToken);
+
+        RawMqttClientAcknowledgementTimingSnapshot timing =
+            Assert.IsType<RawMqttClientAcknowledgementTimingSnapshot>(
+                result.ClientAcknowledgementTiming);
+        Assert.True(timing.Count > 0);
+    }
 }

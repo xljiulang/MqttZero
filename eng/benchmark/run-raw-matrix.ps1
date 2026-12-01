@@ -20,6 +20,7 @@ param(
     [int]$EventLoopShards = 0,
     [ValidateRange(0, 256)]
     [int]$IoQueueCount = 0,
+    [switch]$EnableClientTiming,
     [switch]$EnableCpuTrace,
     [ValidateRange(1, 600)]
     [int]$CpuTraceSeconds = 30,
@@ -57,6 +58,7 @@ if ($DryRun) {
     "maxPending=$MaxPending"
     "eventLoopShards=$EventLoopShards"
     "ioQueueCount=$IoQueueCount"
+    "enableClientTiming=$($EnableClientTiming.IsPresent)"
     "enableCpuTrace=$($EnableCpuTrace.IsPresent)"
     "cpuTraceSeconds=$CpuTraceSeconds"
     "cpuTraceProfile=$CpuTraceProfile"
@@ -144,6 +146,7 @@ foreach ($qosValue in $qosValues) {
         $(if ($EnableCpuTrace) { 1 } else { 0 }),
         $CpuTraceSeconds,
         "'$CpuTraceProfile'",
+        $(if ($EnableClientTiming) { 1 } else { 0 }),
         "'$remoteCampaign/sample-process.py'"
     ) -join ' '
     & ssh @sshArguments $target $remoteCommand
@@ -211,6 +214,14 @@ function Write-RawMatrixSummary {
             CpuPercent = Get-Median (@($sampleRows | ForEach-Object { $_.CpuPercent }))
             PeakRssMb = (Get-Median (@($sampleRows | ForEach-Object { $_.PeakResidentBytes }))) / 1MB
             PeakPssMb = (Get-Median (@($sampleRows | ForEach-Object { $_.PeakPssBytes }))) / 1MB
+            ClientTimingCount = Get-Median (@($group.Group | ForEach-Object { [double]($_.Load.ClientAcknowledgementTiming.Count ?? 0) }))
+            ClientWriteP50 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Load.ClientAcknowledgementTiming.WriteP50Microseconds ?? 0) }))
+            ClientAckP50 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Load.ClientAcknowledgementTiming.AckP50Microseconds ?? 0) }))
+            ClientAckP95 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Load.ClientAcknowledgementTiming.AckP95Microseconds ?? 0) }))
+            ClientAckP99 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Load.ClientAcknowledgementTiming.AckP99Microseconds ?? 0) }))
+            ClientResumeP50 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Load.ClientAcknowledgementTiming.ResumeP50Microseconds ?? 0) }))
+            ClientResumeP95 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Load.ClientAcknowledgementTiming.ResumeP95Microseconds ?? 0) }))
+            ClientResumeP99 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Load.ClientAcknowledgementTiming.ResumeP99Microseconds ?? 0) }))
         }
     }
 
@@ -257,6 +268,32 @@ function Write-RawMatrixSummary {
             $cellGroup.Name,
             $ratio,
             $p99Ratio)
+    }
+
+    $timedSummaries = @(
+        $summaries |
+            Where-Object { $_.ClientTimingCount -gt 0 } |
+            Sort-Object Cell, Broker)
+    if ($timedSummaries.Count -gt 0) {
+        $lines += ''
+        $lines += '## Raw client QoS1 acknowledgement timing'
+        $lines += ''
+        $lines += '| Cell | Broker | Samples | Write p50 µs | Ack p50/p95/p99 µs | Resume p50/p95/p99 µs |'
+        $lines += '|---|---|---:|---:|---:|---:|'
+        foreach ($summary in $timedSummaries) {
+            $lines += (
+                '| {0} | {1} | {2:N0} | {3:N0} | {4:N0}/{5:N0}/{6:N0} | {7:N0}/{8:N0}/{9:N0} |' -f
+                $summary.Cell,
+                $summary.Broker,
+                $summary.ClientTimingCount,
+                $summary.ClientWriteP50,
+                $summary.ClientAckP50,
+                $summary.ClientAckP95,
+                $summary.ClientAckP99,
+                $summary.ClientResumeP50,
+                $summary.ClientResumeP95,
+                $summary.ClientResumeP99)
+        }
     }
 
     $summaryMarkdown = Join-Path $CampaignDirectory 'summary.md'
