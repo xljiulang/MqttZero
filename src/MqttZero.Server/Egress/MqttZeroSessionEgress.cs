@@ -137,6 +137,17 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     }
 
     /// <summary>
+    /// 当前 Egress 使用的诊断计数器。
+    /// </summary>
+    internal MqttZeroFanoutDiagnostics? Diagnostics
+    {
+        get
+        {
+            return _scheduler.Diagnostics;
+        }
+    }
+
+    /// <summary>
     /// 通知。
     /// </summary>
     internal void Signal()
@@ -1008,13 +1019,39 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
         long started = measure ? Stopwatch.GetTimestamp() : 0;
         try
         {
+            if (measure && diagnostics != null)
+            {
+                for (int index = 0; index < _controlBatch.Count; index++)
+                {
+                    MqttZeroEgressControlFrame frame =
+                        _controlBatch[index];
+                    long queuedTimestampTicks =
+                        frame.Qos1PubAckQueuedTimestampTicks;
+                    if (queuedTimestampTicks != 0)
+                    {
+                        diagnostics.RecordQos1PubAckQueueWait(
+                            started - queuedTimestampTicks);
+                    }
+                }
+            }
+
             await _writeControls(_controlBatch, cancellationToken)
                 .ConfigureAwait(false);
             if (diagnostics is { Enabled: true } enabled)
             {
+                long completed = Stopwatch.GetTimestamp();
                 enabled.RecordControlBatch(
                     _controlBatch.Count,
-                    Stopwatch.GetTimestamp() - started);
+                    completed - started);
+                for (int index = 0; index < _controlBatch.Count; index++)
+                {
+                    if (_controlBatch[index]
+                            .Qos1PublishReceivedTimestampTicks != 0)
+                    {
+                        enabled.RecordQos1PubAckWrite(
+                            completed - started);
+                    }
+                }
             }
 
             for (int index = 0; index < _controlBatch.Count; index++)

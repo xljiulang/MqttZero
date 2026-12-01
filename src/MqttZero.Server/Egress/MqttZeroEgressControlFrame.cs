@@ -17,6 +17,9 @@ internal sealed class MqttZeroEgressControlFrame : IValueTaskSource, IDisposable
     private int _completed;
     private int _releaseOnCompletion;
     private int _released;
+    private long _qos1InboundQueuedTimestampTicks;
+    private long _qos1PubAckQueuedTimestampTicks;
+    private long _qos1PublishReceivedTimestampTicks;
 
     /// <summary>
     /// 初始化 MqttZeroEgressControlFrame 的新实例。
@@ -66,6 +69,39 @@ internal sealed class MqttZeroEgressControlFrame : IValueTaskSource, IDisposable
         get
         {
             return _writer.WrittenCount;
+        }
+    }
+
+    /// <summary>
+    /// QoS 1 PUBLISH 收到后进入消息租约的时间；0 表示未启用诊断。
+    /// </summary>
+    internal long Qos1PublishReceivedTimestampTicks
+    {
+        get
+        {
+            return Volatile.Read(ref _qos1PublishReceivedTimestampTicks);
+        }
+    }
+
+    /// <summary>
+    /// QoS 1 入站工作项成功入队的时间；0 表示未启用诊断。
+    /// </summary>
+    internal long Qos1InboundQueuedTimestampTicks
+    {
+        get
+        {
+            return Volatile.Read(ref _qos1InboundQueuedTimestampTicks);
+        }
+    }
+
+    /// <summary>
+    /// QoS 1 PUBACK 控制帧提交的时间；0 表示未启用诊断。
+    /// </summary>
+    internal long Qos1PubAckQueuedTimestampTicks
+    {
+        get
+        {
+            return Volatile.Read(ref _qos1PubAckQueuedTimestampTicks);
         }
     }
 
@@ -121,6 +157,34 @@ internal sealed class MqttZeroEgressControlFrame : IValueTaskSource, IDisposable
     internal void MarkForActorRelease()
     {
         Volatile.Write(ref _releaseOnCompletion, 1);
+    }
+
+    /// <summary>
+    /// 设置 QoS 1 PUBACK 诊断时间。
+    /// </summary>
+    /// <param name="publishReceivedTimestampTicks">PUBLISH 接收时间。</param>
+    /// <param name="inboundQueuedTimestampTicks">入站入队时间。</param>
+    internal void SetQos1PubAckTiming(
+        long publishReceivedTimestampTicks,
+        long inboundQueuedTimestampTicks)
+    {
+        Volatile.Write(
+            ref _qos1PublishReceivedTimestampTicks,
+            publishReceivedTimestampTicks);
+        Volatile.Write(
+            ref _qos1InboundQueuedTimestampTicks,
+            inboundQueuedTimestampTicks);
+    }
+
+    /// <summary>
+    /// 标记 QoS 1 PUBACK 已经提交到控制路径。
+    /// </summary>
+    /// <param name="queuedTimestampTicks">提交时间；0 表示未启用诊断。</param>
+    internal void MarkQos1PubAckSubmitted(long queuedTimestampTicks)
+    {
+        Volatile.Write(
+            ref _qos1PubAckQueuedTimestampTicks,
+            queuedTimestampTicks);
     }
 
     /// <summary>
@@ -193,6 +257,9 @@ internal sealed class MqttZeroEgressControlFrame : IValueTaskSource, IDisposable
         Volatile.Write(ref _completed, 0);
         Volatile.Write(ref _releaseOnCompletion, 0);
         Volatile.Write(ref _released, 0);
+        Volatile.Write(ref _qos1PublishReceivedTimestampTicks, 0);
+        Volatile.Write(ref _qos1InboundQueuedTimestampTicks, 0);
+        Volatile.Write(ref _qos1PubAckQueuedTimestampTicks, 0);
         return true;
     }
 

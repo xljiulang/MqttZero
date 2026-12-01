@@ -1,4 +1,5 @@
 using MqttZero.Memory;
+using MqttZero.Server.Broker;
 using MqttZero.Server.Observers;
 using MqttZero.Server.Egress;
 using MqttZero.Protocol;
@@ -721,6 +722,34 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     }
 
     /// <summary>
+    /// 发送带 QoS 1 阶段诊断的 PUBACK。
+    /// </summary>
+    /// <param name="packetIdentifier">报文标识符。</param>
+    /// <param name="reasonCode">原因代码。</param>
+    /// <param name="publishReceivedTimestampTicks">PUBLISH 接收时间；0 表示未启用诊断。</param>
+    /// <param name="inboundQueuedTimestampTicks">入站入队时间；0 表示未启用诊断。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>表示异步操作的任务。</returns>
+    internal ValueTask SendPubAckWithDiagnosticsAsync(
+        ushort packetIdentifier,
+        MqttReasonCode reasonCode,
+        long publishReceivedTimestampTicks,
+        long inboundQueuedTimestampTicks,
+        CancellationToken cancellationToken)
+    {
+        return SendAckDirectAsync(
+            MqttPacketHeader.GetFirstByte(MqttPacketType.PubAck),
+            packetIdentifier,
+            reasonCode,
+            cancellationToken,
+            waitForWrite: false,
+            publishReceivedTimestampTicks:
+                publishReceivedTimestampTicks,
+            inboundQueuedTimestampTicks:
+                inboundQueuedTimestampTicks);
+    }
+
+    /// <summary>
     /// 发送PubRec。
     /// </summary>
     /// <param name="packetIdentifier">报文标识符。</param>
@@ -1351,6 +1380,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="waitForWrite">wait写入。</param>
     /// <param name="coalesceOnShard">coalesceOn分片。</param>
+    /// <param name="publishReceivedTimestampTicks">PUBLISH 接收时间；0 表示未启用诊断。</param>
+    /// <param name="inboundQueuedTimestampTicks">入站入队时间；0 表示未启用诊断。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask SendAckDirectAsync(
         byte firstByte,
@@ -1358,7 +1389,9 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttReasonCode reasonCode,
         CancellationToken cancellationToken,
         bool waitForWrite = true,
-        bool coalesceOnShard = false)
+        bool coalesceOnShard = false,
+        long publishReceivedTimestampTicks = 0,
+        long inboundQueuedTimestampTicks = 0)
     {
         bool includeReason = reasonCode != MqttReasonCode.Success;
         int encodedLength = includeReason ? 6 : 4;
@@ -1380,12 +1413,33 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 includeReason,
                 reasonCode);
             frame.Writer.Advance(encodedLength);
-            await PostControlFrameAsync(
+            frame.SetQos1PubAckTiming(
+                publishReceivedTimestampTicks,
+                inboundQueuedTimestampTicks);
+            frame.MarkQos1PubAckSubmitted(
+                publishReceivedTimestampTicks != 0
+                    ? System.Diagnostics.Stopwatch.GetTimestamp()
+                    : 0);
+            bool actorOwned = await PostControlFrameAsync(
                 frame,
                 cancellationToken,
                 waitForWrite,
                 coalesceOnShard)
                 .ConfigureAwait(false);
+            if (publishReceivedTimestampTicks != 0)
+            {
+                MqttZeroFanoutDiagnostics? diagnostics =
+                    _egress?.Diagnostics;
+                if (actorOwned)
+                {
+                    diagnostics?.RecordQos1PubAckQueued();
+                }
+                else
+                {
+                    diagnostics?.RecordQos1PubAckDirect();
+                }
+            }
+
             return;
         }
 
@@ -1399,6 +1453,14 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
 
         using (ackLease.Value)
         {
+            long queuedTimestampTicks =
+                publishReceivedTimestampTicks != 0
+                    ? System.Diagnostics.Stopwatch.GetTimestamp()
+                    : 0;
+            long writeStartedTimestampTicks =
+                queuedTimestampTicks != 0
+                    ? System.Diagnostics.Stopwatch.GetTimestamp()
+                    : 0;
             BeginControlWrite();
             try
             {
@@ -1412,6 +1474,21 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 _writer.Advance(encodedLength);
                 _ = await _writer.FlushAsync(cancellationToken).ConfigureAwait(false);
                 MarkPacketSent(encodedLength, false);
+                if (queuedTimestampTicks != 0)
+                {
+                    MqttZeroFanoutDiagnostics? diagnostics =
+                        _egress?.Diagnostics;
+                    if (diagnostics != null)
+                    {
+                        diagnostics.RecordQos1PubAckQueueWait(
+                            writeStartedTimestampTicks -
+                            queuedTimestampTicks);
+                        diagnostics.RecordQos1PubAckWrite(
+                            System.Diagnostics.Stopwatch.GetTimestamp() -
+                            writeStartedTimestampTicks);
+                        diagnostics.RecordQos1PubAckDirect();
+                    }
+                }
             }
             finally
             {
@@ -1546,8 +1623,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="waitForWrite">wait写入。</param>
     /// <param name="coalesceOnShard">coalesceOn分片。</param>
-    /// <returns>表示异步操作的任务。</returns>
-    private async ValueTask PostControlFrameAsync(
+    /// <returns>控制帧由 Egress Actor 接管时为 <see langword="true"/>。</returns>
+    private async ValueTask<bool> PostControlFrameAsync(
         MqttZeroEgressControlFrame frame,
         CancellationToken cancellationToken,
         bool waitForWrite = true,
@@ -1571,6 +1648,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 frame.Release();
             }
         }
+
+        return !ownsFrame;
     }
 
     /// <summary>

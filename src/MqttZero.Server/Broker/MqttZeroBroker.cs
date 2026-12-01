@@ -50,7 +50,7 @@ public sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     private readonly SemaphoreSlim _retainedMutationGate = new(1, 1);
     private readonly SemaphoreSlim _routeMutationGate = new(1, 1);
     private readonly object _retainedGate = new();
-    private readonly MqttZeroFanoutDiagnostics _fanoutDiagnostics = new();
+    private MqttZeroFanoutDiagnostics _fanoutDiagnostics = new();
     private readonly MqttZeroRouteEpochManager _routeEpochs;
     private MqttZeroFanoutDispatcher? _fanoutDispatcher;
     private MqttZeroRoutePlanBufferPool? _fanoutPlanBuffers;
@@ -217,13 +217,15 @@ public sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     /// <param name="options">选项。</param>
     /// <param name="timeProvider">时间Provider。</param>
     /// <param name="publishInterceptors">发布Interceptors。</param>
+    /// <param name="diagnostics">可选的诊断计数器；测试可注入启用实例。</param>
     /// <returns>对应的结果。</returns>
     internal static MqttZeroBroker Create(
         MqttZeroOptions options,
         TimeProvider timeProvider,
-        IEnumerable<IMqttZeroPublishInterceptor>? publishInterceptors = null)
+        IEnumerable<IMqttZeroPublishInterceptor>? publishInterceptors = null,
+        MqttZeroFanoutDiagnostics? diagnostics = null)
     {
-        return new MqttZeroBroker(
+        MqttZeroBroker broker = new(
             Options.Create(options),
             timeProvider,
             NullLogger<MqttZeroBroker>.Instance,
@@ -237,6 +239,12 @@ public sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
             new MqttZeroNoopSessionStore(),
             new MqttZeroNoopMessageStore(),
             new MqttZeroNoopRetainedMessageStore());
+        if (diagnostics != null)
+        {
+            broker._fanoutDiagnostics = diagnostics;
+        }
+
+        return broker;
     }
 
     /// <summary>

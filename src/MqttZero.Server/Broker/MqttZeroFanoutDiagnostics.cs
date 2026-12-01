@@ -26,6 +26,11 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     private readonly MqttZeroMicrosecondHistogram? _ackShardWaitPubRecHistogram;
     private readonly MqttZeroMicrosecondHistogram? _ackShardWaitPubRelHistogram;
     private readonly MqttZeroMicrosecondHistogram? _ackShardWaitPubCompHistogram;
+    private readonly MqttZeroMicrosecondHistogram? _qos1PublishToInboundQueuedHistogram;
+    private readonly MqttZeroMicrosecondHistogram? _qos1InboundQueuedToPubAckSubmittedHistogram;
+    private readonly MqttZeroMicrosecondHistogram? _qos1PublishToPubAckSubmittedHistogram;
+    private readonly MqttZeroMicrosecondHistogram? _qos1PubAckQueueWaitHistogram;
+    private readonly MqttZeroMicrosecondHistogram? _qos1PubAckWriteHistogram;
     private long _acknowledgementBatchCount;
     private long _acknowledgementViewCount;
     private long _deliveryCount;
@@ -108,6 +113,14 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     private long _ackShardWaitPubRecCount;
     private long _ackShardWaitPubRelCount;
     private long _ackShardWaitPubCompCount;
+    private long _qos1PublishAckCount;
+    private long _qos1PubAckDirectCount;
+    private long _qos1PubAckReservedCount;
+    private long _qos1PubAckQueuedCount;
+    private long _qos1PubAckFallbackCount;
+    private long _qos1PubAckFailureCount;
+    private long _qos1PubAckQueueWaitCount;
+    private long _qos1PubAckWriteCount;
 
     /// <summary>
     /// 初始化 MqttZeroFanoutDiagnostics 的新实例。
@@ -155,6 +168,16 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
             _ackShardWaitPubRelHistogram =
                 new MqttZeroMicrosecondHistogram();
             _ackShardWaitPubCompHistogram =
+                new MqttZeroMicrosecondHistogram();
+            _qos1PublishToInboundQueuedHistogram =
+                new MqttZeroMicrosecondHistogram();
+            _qos1InboundQueuedToPubAckSubmittedHistogram =
+                new MqttZeroMicrosecondHistogram();
+            _qos1PublishToPubAckSubmittedHistogram =
+                new MqttZeroMicrosecondHistogram();
+            _qos1PubAckQueueWaitHistogram =
+                new MqttZeroMicrosecondHistogram();
+            _qos1PubAckWriteHistogram =
                 new MqttZeroMicrosecondHistogram();
         }
     }
@@ -314,6 +337,51 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
         double ackShardWaitPubCompP99Microseconds =
             _ackShardWaitPubCompHistogram?
                 .GetPercentileMicroseconds(0.99) ?? 0;
+        double qos1PublishToInboundQueuedP50Microseconds =
+            _qos1PublishToInboundQueuedHistogram?
+                .GetPercentileMicroseconds(0.50) ?? 0;
+        double qos1PublishToInboundQueuedP95Microseconds =
+            _qos1PublishToInboundQueuedHistogram?
+                .GetPercentileMicroseconds(0.95) ?? 0;
+        double qos1PublishToInboundQueuedP99Microseconds =
+            _qos1PublishToInboundQueuedHistogram?
+                .GetPercentileMicroseconds(0.99) ?? 0;
+        double qos1InboundQueuedToPubAckSubmittedP50Microseconds =
+            _qos1InboundQueuedToPubAckSubmittedHistogram?
+                .GetPercentileMicroseconds(0.50) ?? 0;
+        double qos1InboundQueuedToPubAckSubmittedP95Microseconds =
+            _qos1InboundQueuedToPubAckSubmittedHistogram?
+                .GetPercentileMicroseconds(0.95) ?? 0;
+        double qos1InboundQueuedToPubAckSubmittedP99Microseconds =
+            _qos1InboundQueuedToPubAckSubmittedHistogram?
+                .GetPercentileMicroseconds(0.99) ?? 0;
+        double qos1PublishToPubAckSubmittedP50Microseconds =
+            _qos1PublishToPubAckSubmittedHistogram?
+                .GetPercentileMicroseconds(0.50) ?? 0;
+        double qos1PublishToPubAckSubmittedP95Microseconds =
+            _qos1PublishToPubAckSubmittedHistogram?
+                .GetPercentileMicroseconds(0.95) ?? 0;
+        double qos1PublishToPubAckSubmittedP99Microseconds =
+            _qos1PublishToPubAckSubmittedHistogram?
+                .GetPercentileMicroseconds(0.99) ?? 0;
+        double qos1PubAckQueueWaitP50Microseconds =
+            _qos1PubAckQueueWaitHistogram?
+                .GetPercentileMicroseconds(0.50) ?? 0;
+        double qos1PubAckQueueWaitP95Microseconds =
+            _qos1PubAckQueueWaitHistogram?
+                .GetPercentileMicroseconds(0.95) ?? 0;
+        double qos1PubAckQueueWaitP99Microseconds =
+            _qos1PubAckQueueWaitHistogram?
+                .GetPercentileMicroseconds(0.99) ?? 0;
+        double qos1PubAckWriteP50Microseconds =
+            _qos1PubAckWriteHistogram?
+                .GetPercentileMicroseconds(0.50) ?? 0;
+        double qos1PubAckWriteP95Microseconds =
+            _qos1PubAckWriteHistogram?
+                .GetPercentileMicroseconds(0.95) ?? 0;
+        double qos1PubAckWriteP99Microseconds =
+            _qos1PubAckWriteHistogram?
+                .GetPercentileMicroseconds(0.99) ?? 0;
         return new MqttZeroFanoutDiagnosticsSnapshot(
             Interlocked.Read(ref _publishCount),
             Interlocked.Read(ref _localBatchCount),
@@ -447,7 +515,30 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
             Interlocked.Read(ref _ackShardWaitPubCompCount),
             ackShardWaitPubCompP50Microseconds,
             ackShardWaitPubCompP95Microseconds,
-            ackShardWaitPubCompP99Microseconds);
+            ackShardWaitPubCompP99Microseconds,
+            Interlocked.Read(ref _qos1PublishAckCount),
+            qos1PublishToInboundQueuedP50Microseconds,
+            qos1PublishToInboundQueuedP95Microseconds,
+            qos1PublishToInboundQueuedP99Microseconds,
+            qos1InboundQueuedToPubAckSubmittedP50Microseconds,
+            qos1InboundQueuedToPubAckSubmittedP95Microseconds,
+            qos1InboundQueuedToPubAckSubmittedP99Microseconds,
+            qos1PublishToPubAckSubmittedP50Microseconds,
+            qos1PublishToPubAckSubmittedP95Microseconds,
+            qos1PublishToPubAckSubmittedP99Microseconds,
+            Interlocked.Read(ref _qos1PubAckDirectCount),
+            Interlocked.Read(ref _qos1PubAckReservedCount),
+            Interlocked.Read(ref _qos1PubAckQueuedCount),
+            Interlocked.Read(ref _qos1PubAckFallbackCount),
+            Interlocked.Read(ref _qos1PubAckFailureCount),
+            Interlocked.Read(ref _qos1PubAckQueueWaitCount),
+            qos1PubAckQueueWaitP50Microseconds,
+            qos1PubAckQueueWaitP95Microseconds,
+            qos1PubAckQueueWaitP99Microseconds,
+            Interlocked.Read(ref _qos1PubAckWriteCount),
+            qos1PubAckWriteP50Microseconds,
+            qos1PubAckWriteP95Microseconds,
+            qos1PubAckWriteP99Microseconds);
     }
 
     /// <summary>
@@ -1046,6 +1137,116 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     }
 
     /// <summary>
+    /// 记录 QoS 1 PUBLISH 到入站入队、再到 PUBACK 提交的阶段耗时。
+    /// </summary>
+    /// <param name="publishToInboundQueuedTicks">PUBLISH 到入站入队的耗时。</param>
+    /// <param name="inboundQueuedToPubAckSubmittedTicks">入站入队到 PUBACK 提交的耗时。</param>
+    /// <param name="publishToPubAckSubmittedTicks">PUBLISH 到 PUBACK 提交的总耗时。</param>
+    public void RecordQos1PublishAckStages(
+        long publishToInboundQueuedTicks,
+        long inboundQueuedToPubAckSubmittedTicks,
+        long publishToPubAckSubmittedTicks)
+    {
+        if (!_enabled)
+        {
+            return;
+        }
+
+        Interlocked.Increment(ref _qos1PublishAckCount);
+        _qos1PublishToInboundQueuedHistogram?.RecordTicks(
+            publishToInboundQueuedTicks);
+        _qos1InboundQueuedToPubAckSubmittedHistogram?.RecordTicks(
+            inboundQueuedToPubAckSubmittedTicks);
+        _qos1PublishToPubAckSubmittedHistogram?.RecordTicks(
+            publishToPubAckSubmittedTicks);
+    }
+
+    /// <summary>
+    /// 记录 QoS 1 PUBACK 在控制队列中的等待耗时。
+    /// </summary>
+    /// <param name="elapsedTicks">等待耗时。</param>
+    public void RecordQos1PubAckQueueWait(long elapsedTicks)
+    {
+        if (!_enabled)
+        {
+            return;
+        }
+
+        Interlocked.Increment(ref _qos1PubAckQueueWaitCount);
+        _qos1PubAckQueueWaitHistogram?.RecordTicks(elapsedTicks);
+    }
+
+    /// <summary>
+    /// 记录 QoS 1 PUBACK 的实际写出耗时。
+    /// </summary>
+    /// <param name="elapsedTicks">写出耗时。</param>
+    public void RecordQos1PubAckWrite(long elapsedTicks)
+    {
+        if (!_enabled)
+        {
+            return;
+        }
+
+        Interlocked.Increment(ref _qos1PubAckWriteCount);
+        _qos1PubAckWriteHistogram?.RecordTicks(elapsedTicks);
+    }
+
+    /// <summary>
+    /// 记录一次 QoS 1 PUBACK 直接写出。
+    /// </summary>
+    public void RecordQos1PubAckDirect()
+    {
+        if (_enabled)
+        {
+            Interlocked.Increment(ref _qos1PubAckDirectCount);
+        }
+    }
+
+    /// <summary>
+    /// 记录一次 QoS 1 PUBACK 直接写预留。
+    /// </summary>
+    public void RecordQos1PubAckReserved()
+    {
+        if (_enabled)
+        {
+            Interlocked.Increment(ref _qos1PubAckReservedCount);
+        }
+    }
+
+    /// <summary>
+    /// 记录一次 QoS 1 PUBACK 进入控制队列。
+    /// </summary>
+    public void RecordQos1PubAckQueued()
+    {
+        if (_enabled)
+        {
+            Interlocked.Increment(ref _qos1PubAckQueuedCount);
+        }
+    }
+
+    /// <summary>
+    /// 记录一次 QoS 1 PUBACK 直写回退。
+    /// </summary>
+    public void RecordQos1PubAckFallback()
+    {
+        if (_enabled)
+        {
+            Interlocked.Increment(ref _qos1PubAckFallbackCount);
+        }
+    }
+
+    /// <summary>
+    /// 记录一次 QoS 1 PUBACK 路径失败。
+    /// </summary>
+    public void RecordQos1PubAckFailure()
+    {
+        if (_enabled)
+        {
+            Interlocked.Increment(ref _qos1PubAckFailureCount);
+        }
+    }
+
+    /// <summary>
     /// 记录确认队列。
     /// </summary>
     /// <param name="queuedTimestampTicks">queued时间戳时钟滴答。</param>
@@ -1251,6 +1452,14 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
         Interlocked.Exchange(ref _pendingArrivalGapCount, 0);
         Interlocked.Exchange(ref _pendingDepthAtEnqueueCount, 0);
         Interlocked.Exchange(ref _pendingDepthAtSignalCount, 0);
+        Interlocked.Exchange(ref _qos1PublishAckCount, 0);
+        Interlocked.Exchange(ref _qos1PubAckDirectCount, 0);
+        Interlocked.Exchange(ref _qos1PubAckReservedCount, 0);
+        Interlocked.Exchange(ref _qos1PubAckQueuedCount, 0);
+        Interlocked.Exchange(ref _qos1PubAckFallbackCount, 0);
+        Interlocked.Exchange(ref _qos1PubAckFailureCount, 0);
+        Interlocked.Exchange(ref _qos1PubAckQueueWaitCount, 0);
+        Interlocked.Exchange(ref _qos1PubAckWriteCount, 0);
         _egressReadyHistogram?.Clear();
         _egressBatchMessagesHistogram?.Clear();
         _egressSynchronousFlushHistogram?.Clear();
@@ -1259,6 +1468,11 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
         _pendingArrivalGapHistogram?.Clear();
         _pendingDepthAtEnqueueHistogram?.Clear();
         _pendingDepthAtSignalHistogram?.Clear();
+        _qos1PublishToInboundQueuedHistogram?.Clear();
+        _qos1InboundQueuedToPubAckSubmittedHistogram?.Clear();
+        _qos1PublishToPubAckSubmittedHistogram?.Clear();
+        _qos1PubAckQueueWaitHistogram?.Clear();
+        _qos1PubAckWriteHistogram?.Clear();
     }
 
     /// <summary>
@@ -1274,6 +1488,11 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
         _pendingArrivalGapHistogram?.Dispose();
         _pendingDepthAtEnqueueHistogram?.Dispose();
         _pendingDepthAtSignalHistogram?.Dispose();
+        _qos1PublishToInboundQueuedHistogram?.Dispose();
+        _qos1InboundQueuedToPubAckSubmittedHistogram?.Dispose();
+        _qos1PublishToPubAckSubmittedHistogram?.Dispose();
+        _qos1PubAckQueueWaitHistogram?.Dispose();
+        _qos1PubAckWriteHistogram?.Dispose();
     }
 
     /// <summary>
