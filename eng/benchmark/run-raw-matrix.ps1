@@ -21,6 +21,9 @@ param(
     [ValidateRange(0, 256)]
     [int]$IoQueueCount = 0,
     [switch]$EnableClientTiming,
+    [switch]$EnableBrokerDiagnostics,
+    [ValidateRange(100, 60000)]
+    [int]$FanoutProbeMilliseconds = 500,
     [switch]$EnableCpuTrace,
     [ValidateRange(1, 600)]
     [int]$CpuTraceSeconds = 30,
@@ -59,6 +62,8 @@ if ($DryRun) {
     "eventLoopShards=$EventLoopShards"
     "ioQueueCount=$IoQueueCount"
     "enableClientTiming=$($EnableClientTiming.IsPresent)"
+    "enableBrokerDiagnostics=$($EnableBrokerDiagnostics.IsPresent)"
+    "fanoutProbeMilliseconds=$FanoutProbeMilliseconds"
     "enableCpuTrace=$($EnableCpuTrace.IsPresent)"
     "cpuTraceSeconds=$CpuTraceSeconds"
     "cpuTraceProfile=$CpuTraceProfile"
@@ -83,6 +88,8 @@ $target = "$user@$hostName"
 $sshArguments = @(
     '-o', 'BatchMode=yes',
     '-o', 'StrictHostKeyChecking=yes',
+    '-o', 'ServerAliveInterval=5',
+    '-o', 'ServerAliveCountMax=3',
     '-i', $identityFile,
     '-p', $port.ToString()
 )
@@ -147,6 +154,8 @@ foreach ($qosValue in $qosValues) {
         $CpuTraceSeconds,
         "'$CpuTraceProfile'",
         $(if ($EnableClientTiming) { 1 } else { 0 }),
+        $(if ($EnableBrokerDiagnostics) { 1 } else { 0 }),
+        $FanoutProbeMilliseconds,
         "'$remoteCampaign/sample-process.py'"
     ) -join ' '
     & ssh @sshArguments $target $remoteCommand
@@ -183,12 +192,15 @@ function Write-RawMatrixSummary {
                 $sample = Read-ProcessSamples -Path $samplePath
             }
 
+            $fanout = Read-BrokerFanoutProbe -Path (
+                Join-Path $brokerDirectory.FullName 'broker.log')
             $entries += [pscustomobject]@{
                 Cell = $cellName
                 Broker = $brokerDirectory.Name
                 Load = Get-Content -LiteralPath $loadPath -Raw |
                     ConvertFrom-Json
                 Sample = $sample
+                Fanout = $fanout
             }
         }
     }
@@ -222,6 +234,22 @@ function Write-RawMatrixSummary {
             ClientResumeP50 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Load.ClientAcknowledgementTiming.ResumeP50Microseconds ?? 0) }))
             ClientResumeP95 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Load.ClientAcknowledgementTiming.ResumeP95Microseconds ?? 0) }))
             ClientResumeP99 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Load.ClientAcknowledgementTiming.ResumeP99Microseconds ?? 0) }))
+            BrokerQos1Count = Get-Median (@($group.Group | ForEach-Object { [double]($_.Fanout.Qos1PublishAckCount ?? 0) }))
+            BrokerDecodeP50 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Fanout.Qos1PublishDecodeP50Microseconds ?? 0) }))
+            BrokerDecodeP95 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Fanout.Qos1PublishDecodeP95Microseconds ?? 0) }))
+            BrokerDecodeP99 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Fanout.Qos1PublishDecodeP99Microseconds ?? 0) }))
+            BrokerToInboundP50 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Fanout.Qos1PublishToInboundQueuedP50Microseconds ?? 0) }))
+            BrokerToInboundP95 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Fanout.Qos1PublishToInboundQueuedP95Microseconds ?? 0) }))
+            BrokerToInboundP99 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Fanout.Qos1PublishToInboundQueuedP99Microseconds ?? 0) }))
+            BrokerInboundToSubmitP50 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Fanout.Qos1InboundQueuedToPubAckSubmittedP50Microseconds ?? 0) }))
+            BrokerInboundToSubmitP95 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Fanout.Qos1InboundQueuedToPubAckSubmittedP95Microseconds ?? 0) }))
+            BrokerInboundToSubmitP99 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Fanout.Qos1InboundQueuedToPubAckSubmittedP99Microseconds ?? 0) }))
+            BrokerPubAckQueueP50 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Fanout.Qos1PubAckQueueWaitP50Microseconds ?? 0) }))
+            BrokerPubAckQueueP95 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Fanout.Qos1PubAckQueueWaitP95Microseconds ?? 0) }))
+            BrokerPubAckQueueP99 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Fanout.Qos1PubAckQueueWaitP99Microseconds ?? 0) }))
+            BrokerPubAckWriteP50 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Fanout.Qos1PubAckWriteP50Microseconds ?? 0) }))
+            BrokerPubAckWriteP95 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Fanout.Qos1PubAckWriteP95Microseconds ?? 0) }))
+            BrokerPubAckWriteP99 = Get-Median (@($group.Group | ForEach-Object { [double]($_.Fanout.Qos1PubAckWriteP99Microseconds ?? 0) }))
         }
     }
 
@@ -296,6 +324,40 @@ function Write-RawMatrixSummary {
         }
     }
 
+    $brokerDiagnosticSummaries = @(
+        $summaries |
+            Where-Object { $_.BrokerQos1Count -gt 0 } |
+            Sort-Object Cell, Broker)
+    if ($brokerDiagnosticSummaries.Count -gt 0) {
+        $lines += ''
+        $lines += '## MQTTZero broker QoS1 acknowledgement timing'
+        $lines += ''
+        $lines += '| Cell | Broker | Samples | Decode p50/p95/p99 µs | Publish→inbound p50/p95/p99 µs | Inbound→submit p50/p95/p99 µs | PUBACK queue p50/p95/p99 µs | PUBACK write p50/p95/p99 µs |'
+        $lines += '|---|---|---:|---:|---:|---:|---:|---:|'
+        foreach ($summary in $brokerDiagnosticSummaries) {
+            $lines += (
+                '| {0} | {1} | {2:N0} | {3:N0}/{4:N0}/{5:N0} | {6:N0}/{7:N0}/{8:N0} | {9:N0}/{10:N0}/{11:N0} | {12:N0}/{13:N0}/{14:N0} | {15:N0}/{16:N0}/{17:N0} |' -f
+                $summary.Cell,
+                $summary.Broker,
+                $summary.BrokerQos1Count,
+                $summary.BrokerDecodeP50,
+                $summary.BrokerDecodeP95,
+                $summary.BrokerDecodeP99,
+                $summary.BrokerToInboundP50,
+                $summary.BrokerToInboundP95,
+                $summary.BrokerToInboundP99,
+                $summary.BrokerInboundToSubmitP50,
+                $summary.BrokerInboundToSubmitP95,
+                $summary.BrokerInboundToSubmitP99,
+                $summary.BrokerPubAckQueueP50,
+                $summary.BrokerPubAckQueueP95,
+                $summary.BrokerPubAckQueueP99,
+                $summary.BrokerPubAckWriteP50,
+                $summary.BrokerPubAckWriteP95,
+                $summary.BrokerPubAckWriteP99)
+        }
+    }
+
     $summaryMarkdown = Join-Path $CampaignDirectory 'summary.md'
     $lines | Set-Content -LiteralPath $summaryMarkdown -Encoding utf8
 }
@@ -335,6 +397,27 @@ function Read-ProcessSamples {
         PeakResidentBytes = $peakRss
         PeakPssBytes = $peakPss
     }
+}
+
+function Read-BrokerFanoutProbe {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Path
+    )
+
+    if (-not (Test-Path -LiteralPath $Path)) {
+        return $null
+    }
+
+    $line = Get-Content -LiteralPath $Path |
+        Where-Object { $_.StartsWith('FANOUT ', [StringComparison]::Ordinal) } |
+        Select-Object -Last 1
+    if ($null -eq $line) {
+        return $null
+    }
+
+    return $line.Substring('FANOUT '.Length) |
+        ConvertFrom-Json
 }
 
 function Get-Median {

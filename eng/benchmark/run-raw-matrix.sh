@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 18 ]]; then
-    echo "usage: $0 <publish-dir> <results-dir> <qos> <subscribers> <payload> <repetitions> <warmup> <seconds> <start-port> <publishers> <max-pending> <event-loop-shards> <io-queue-count> <enable-cpu-trace> <trace-seconds> <trace-profile> <enable-client-timing> <sample-script>" >&2
+if [[ $# -ne 20 ]]; then
+    echo "usage: $0 <publish-dir> <results-dir> <qos> <subscribers> <payload> <repetitions> <warmup> <seconds> <start-port> <publishers> <max-pending> <event-loop-shards> <io-queue-count> <enable-cpu-trace> <trace-seconds> <trace-profile> <enable-client-timing> <enable-broker-diagnostics> <fanout-probe-ms> <sample-script>" >&2
     exit 2
 fi
 
@@ -23,7 +23,9 @@ enable_cpu_trace=${14}
 trace_seconds=${15}
 trace_profile=${16}
 enable_client_timing=${17}
-sample_script=${18}
+enable_broker_diagnostics=${18}
+fanout_probe_ms=${19}
+sample_script=${20}
 trace_bin=${DOTNET_TRACE_BIN:-"$HOME/.dotnet/tools/dotnet-trace"}
 client_timing_value=false
 if [[ "$enable_client_timing" == "1" ]]; then
@@ -106,6 +108,13 @@ for ((repetition = 1; repetition <= repetitions; repetition++)); do
         fi
         if [[ "$io_queue_count" -gt 0 ]]; then
             broker_arguments+=(--io-queue-count "$io_queue_count")
+        fi
+        if [[ "$broker" == "mqttzero" &&
+            "$enable_broker_diagnostics" == "1" ]]; then
+            broker_arguments+=(
+                --diagnostics true
+                --fanout-probe-ms "$fanout_probe_ms"
+            )
         fi
 
         dotnet "$benchmark_dll" "${broker_arguments[@]}" \

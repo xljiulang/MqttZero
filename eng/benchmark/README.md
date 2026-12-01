@@ -9,7 +9,7 @@ mqttzero/mqttnet，采集 broker 的 CPU/RSS/PSS，回传结果并生成
 
 ```powershell
 pwsh -NoProfile -File ./eng/benchmark/run-raw-matrix.ps1 `
-    -SshConfigPath 'D:\ssh\my-tencent\linux-dev.json' `
+    -SshConfigPath 'D:\ssh\tencent\linux-dev.json' `
     -Qos 1,2 -Subscribers 100 -Payload 8192 `
     -Publishers 1 -Repetitions 3 -Warmup 5 -Seconds 20 `
     -StartPort 23100 -Campaign raw-matrix-formal
@@ -17,6 +17,18 @@ pwsh -NoProfile -File ./eng/benchmark/run-raw-matrix.ps1 `
 
 `-DryRun` 只打印参数；`-SkipPublish` 复用已有的
 `artifacts/publish-linux`。
+
+QoS1 单订阅归因可同时启用：
+
+```powershell
+-EnableClientTiming
+-EnableBrokerDiagnostics
+-FanoutProbeMilliseconds 5000
+```
+
+前两个选项会增加诊断开销，只用于阶段归因，不得与关闭诊断的吞吐或 p99
+结果混用。汇总文件会分别输出 Raw client acknowledgement timing 和
+MQTTZero broker QoS1 acknowledgement timing。
 
 ## 限制
 
