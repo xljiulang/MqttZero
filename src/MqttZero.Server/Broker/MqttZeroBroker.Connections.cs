@@ -113,7 +113,6 @@ public sealed partial class MqttZeroBroker
             ReadResult readResult = await ReadConnectionBufferAsync(context)
                 .ConfigureAwait(false);
             context.Buffer = readResult.Buffer;
-            context.Examined = readResult.Buffer.End;
 
             if (MqttPacketCodec.TryGetPacketLength(
                     context.Buffer,
@@ -138,7 +137,11 @@ public sealed partial class MqttZeroBroker
                 return;
             }
 
-            context.Input.AdvanceTo(context.Buffer.Start, context.Examined);
+            // consumed 与 examined 必须来自同一个未消费缓冲区：
+            // examined 用切片后的末尾，避免把 payload 标记成已检查。
+            context.Input.AdvanceTo(
+                context.Buffer.Start,
+                context.Buffer.End);
         }
     }
 

@@ -165,11 +165,6 @@ internal sealed class AcceptedConnectionContext : IDisposable
     public ReadOnlySequence<byte> Buffer { get; set; }
 
     /// <summary>
-    /// Examined 的值。
-    /// </summary>
-    public SequencePosition Examined { get; set; }
-
-    /// <summary>
     /// 当前连接报文。
     /// </summary>
     public MqttConnectPacket? CurrentConnectPacket { get; set; }
