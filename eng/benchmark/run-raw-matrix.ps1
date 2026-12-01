@@ -223,7 +223,18 @@ function Write-RawMatrixSummary {
             DeliveryP50 = Get-Median (@($group.Group | ForEach-Object { $_.Load.DeliveryLatencyP50Microseconds }))
             DeliveryP95 = Get-Median (@($group.Group | ForEach-Object { $_.Load.DeliveryLatencyP95Microseconds }))
             DeliveryP99 = Get-Median (@($group.Group | ForEach-Object { $_.Load.DeliveryLatencyP99Microseconds }))
+            CpuMilliseconds = Get-Median (@($sampleRows | ForEach-Object { $_.CpuMilliseconds }))
             CpuPercent = Get-Median (@($sampleRows | ForEach-Object { $_.CpuPercent }))
+            CpuMillisecondsPer1000Deliveries = Get-Median (@(
+                $group.Group |
+                    ForEach-Object {
+                        if ($null -eq $_.Sample -or
+                            $_.Load.EndToEndThroughputPerSecond -le 0) {
+                            return 0
+                        }
+                        $_.Sample.CpuMilliseconds /
+                            $_.Load.EndToEndThroughputPerSecond * 1000
+                    }))
             PeakRssMb = (Get-Median (@($sampleRows | ForEach-Object { $_.PeakResidentBytes }))) / 1MB
             PeakPssMb = (Get-Median (@($sampleRows | ForEach-Object { $_.PeakPssBytes }))) / 1MB
             ClientTimingCount = Get-Median (@($group.Group | ForEach-Object { [double]($_.Load.ClientAcknowledgementTiming.Count ?? 0) }))
@@ -261,12 +272,12 @@ function Write-RawMatrixSummary {
     $lines = @(
         '# Raw benchmark matrix',
         '',
-        '| Cell | Broker | Runs | Throughput | Publish p50/p95/p99 µs | Delivery p50/p95/p99 µs | CPU % | Peak RSS MB | Peak PSS MB |',
-        '|---|---|---:|---:|---:|---:|---:|---:|---:|'
+        '| Cell | Broker | Runs | Throughput | Publish p50/p95/p99 µs | Delivery p50/p95/p99 µs | CPU ms/1000 deliveries | CPU % | Peak RSS MB | Peak PSS MB |',
+        '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|'
     )
     foreach ($summary in $summaries | Sort-Object Cell, Broker) {
         $lines += (
-            '| {0} | {1} | {2} | {3:N2} | {4:N0}/{5:N0}/{6:N0} | {7:N0}/{8:N0}/{9:N0} | {10:N1} | {11:N1} | {12:N1} |' -f
+            '| {0} | {1} | {2} | {3:N2} | {4:N0}/{5:N0}/{6:N0} | {7:N0}/{8:N0}/{9:N0} | {10:N2} | {11:N1} | {12:N1} | {13:N1} |' -f
             $summary.Cell,
             $summary.Broker,
             $summary.Runs,
@@ -277,6 +288,7 @@ function Write-RawMatrixSummary {
             $summary.DeliveryP50,
             $summary.DeliveryP95,
             $summary.DeliveryP99,
+            $summary.CpuMillisecondsPer1000Deliveries,
             $summary.CpuPercent,
             $summary.PeakRssMb,
             $summary.PeakPssMb)
@@ -290,12 +302,32 @@ function Write-RawMatrixSummary {
             continue
         }
         $ratio = if ($net.Throughput -gt 0) { $zero.Throughput / $net.Throughput } else { 0 }
+        $cpuRatio = if ($zero.CpuMillisecondsPer1000Deliveries -gt 0 -and
+            $net.CpuMillisecondsPer1000Deliveries -gt 0) {
+            $zero.CpuMillisecondsPer1000Deliveries /
+                $net.CpuMillisecondsPer1000Deliveries
+        } else {
+            0
+        }
         $p99Ratio = if ($net.DeliveryP99 -gt 0) { $zero.DeliveryP99 / $net.DeliveryP99 } else { 0 }
+        $rssRatio = if ($net.PeakRssMb -gt 0) { $zero.PeakRssMb / $net.PeakRssMb } else { 0 }
+        $score = if ($ratio -gt 0 -and $cpuRatio -gt 0 -and
+            $p99Ratio -gt 0 -and $rssRatio -gt 0) {
+            [Math]::Pow($ratio, 0.35) *
+                [Math]::Pow(1 / $cpuRatio, 0.30) *
+                [Math]::Pow(1 / $p99Ratio, 0.20) *
+                [Math]::Pow(1 / $rssRatio, 0.15)
+        } else {
+            0
+        }
         $lines += (
-            '- {0}: throughput {1:N3}x, delivery p99 {2:N3}x' -f
+            '- {0}: throughput {1:N3}x, CPU/1000 deliveries {2:N3}x, delivery p99 {3:N3}x, RSS {4:N3}x, composite score {5:N3}' -f
             $cellGroup.Name,
             $ratio,
-            $p99Ratio)
+            $cpuRatio,
+            $p99Ratio,
+            $rssRatio,
+            $score)
     }
 
     $timedSummaries = @(
@@ -372,6 +404,7 @@ function Read-ProcessSamples {
     if ($rows.Count -lt 2) {
         return [pscustomobject]@{
             CpuPercent = 0
+            CpuMilliseconds = 0
             PeakResidentBytes = 0
             PeakPssBytes = 0
         }
@@ -394,6 +427,7 @@ function Read-ProcessSamples {
 
     return [pscustomobject]@{
         CpuPercent = $cpuPercent
+        CpuMilliseconds = $elapsedTicks / $clockTicks * 1000
         PeakResidentBytes = $peakRss
         PeakPssBytes = $peakPss
     }

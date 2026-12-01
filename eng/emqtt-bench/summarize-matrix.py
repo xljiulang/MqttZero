@@ -25,6 +25,34 @@ def resource_medians(
     return median(values)
 
 
+def ratio(numerator: float | None, denominator: float | None) -> float | None:
+    if numerator is None or denominator is None or denominator <= 0:
+        return None
+    return numerator / denominator
+
+
+def composite_score(
+    throughput_ratio: float | None,
+    cpu_delivery_ratio: float | None,
+    p99_ratio: float | None,
+    rss_ratio: float | None,
+) -> float | None:
+    values = (
+        throughput_ratio,
+        cpu_delivery_ratio,
+        p99_ratio,
+        rss_ratio,
+    )
+    if any(value is None or value <= 0 for value in values):
+        return None
+    return (
+        throughput_ratio**0.35
+        * (1.0 / cpu_delivery_ratio) ** 0.30
+        * (1.0 / p99_ratio) ** 0.20
+        * (1.0 / rss_ratio) ** 0.15
+    )
+
+
 def summarize_cell(
     mode: str,
     qos: int,
@@ -42,6 +70,30 @@ def summarize_cell(
         latency_complete = len(results) == repetitions and all(
             result.get("latencyValid", False) for result in results
         )
+        delivery_rate = median(
+            [result["deliveryRatePerSecond"] for result in results]
+        )
+        cpu_ms = resource_medians(
+            results,
+            "brokerResources",
+            "totalCpuMilliseconds",
+        )
+        explicit_cpu_per_1000 = resource_medians(
+            results,
+            "brokerResources",
+            "cpuMillisecondsPer1000Deliveries",
+        )
+        cpu_per_1000_deliveries = (
+            explicit_cpu_per_1000
+            if explicit_cpu_per_1000 is not None
+            else (
+                cpu_ms / delivery_rate * 1000.0
+                if cpu_ms is not None
+                and delivery_rate is not None
+                and delivery_rate > 0
+                else None
+            )
+        )
         brokers[broker] = {
             "runCount": len(results),
             "complete": complete,
@@ -49,9 +101,7 @@ def summarize_cell(
             "publishRatePerSecond": median(
                 [result["publishRatePerSecond"] for result in results]
             ),
-            "deliveryRatePerSecond": median(
-                [result["deliveryRatePerSecond"] for result in results]
-            ),
+            "deliveryRatePerSecond": delivery_rate,
             "latencyP50Milliseconds": median(
                 [
                     result["latencyP50Milliseconds"]
@@ -73,10 +123,9 @@ def summarize_cell(
                     if result.get("latencyP99Milliseconds") is not None
                 ]
             ),
-            "brokerCpuMilliseconds": resource_medians(
-                results,
-                "brokerResources",
-                "totalCpuMilliseconds",
+            "brokerCpuMilliseconds": cpu_ms,
+            "brokerCpuMillisecondsPer1000Deliveries": (
+                cpu_per_1000_deliveries
             ),
             "brokerAveragePercentOfOneCore": resource_medians(
                 results,
@@ -107,25 +156,25 @@ def summarize_cell(
 
     mqtt_zero = brokers["mqttzero"]
     mqtt_net = brokers["mqttnet"]
-    delivery_ratio = (
-        mqtt_zero["deliveryRatePerSecond"] / mqtt_net["deliveryRatePerSecond"]
-        if mqtt_zero["deliveryRatePerSecond"]
-        and mqtt_net["deliveryRatePerSecond"]
-        else None
+    delivery_ratio = ratio(
+        mqtt_zero["deliveryRatePerSecond"],
+        mqtt_net["deliveryRatePerSecond"],
     )
-    p99_ratio = (
-        mqtt_zero["latencyP99Milliseconds"]
-        / mqtt_net["latencyP99Milliseconds"]
-        if mqtt_zero["latencyP99Milliseconds"]
-        and mqtt_net["latencyP99Milliseconds"]
-        else None
+    cpu_delivery_ratio = ratio(
+        mqtt_zero["brokerCpuMillisecondsPer1000Deliveries"],
+        mqtt_net["brokerCpuMillisecondsPer1000Deliveries"],
     )
-    p95_ratio = (
-        mqtt_zero["latencyP95Milliseconds"]
-        / mqtt_net["latencyP95Milliseconds"]
-        if mqtt_zero["latencyP95Milliseconds"]
-        and mqtt_net["latencyP95Milliseconds"]
-        else None
+    rss_ratio = ratio(
+        mqtt_zero["brokerPeakResidentBytes"],
+        mqtt_net["brokerPeakResidentBytes"],
+    )
+    p99_ratio = ratio(
+        mqtt_zero["latencyP99Milliseconds"],
+        mqtt_net["latencyP99Milliseconds"],
+    )
+    p95_ratio = ratio(
+        mqtt_zero["latencyP95Milliseconds"],
+        mqtt_net["latencyP95Milliseconds"],
     )
     complete = mqtt_zero["complete"] and mqtt_net["complete"]
     latency_complete = (
@@ -160,8 +209,16 @@ def summarize_cell(
         "payloadBytes": payload,
         "mode": mode,
         "deliveryThroughputRatio": delivery_ratio,
+        "cpuPerDeliveryRatio": cpu_delivery_ratio,
+        "rssRatio": rss_ratio,
         "p95Ratio": p95_ratio,
         "p99Ratio": p99_ratio,
+        "compositeScore": composite_score(
+            delivery_ratio,
+            cpu_delivery_ratio,
+            p99_ratio,
+            rss_ratio,
+        ),
         "throughputGatePassed": throughput_gate_passed,
         "latencyGateEligible": latency_gate_eligible,
         "tailGatePassed": tail_gate_passed,
@@ -176,8 +233,8 @@ def write_markdown(path: str, mode: str, cells: list[dict[str, Any]]) -> None:
         "",
         "Development evidence on the current host; not a capacity claim.",
         "",
-        "| QoS | Subs | Payload | MQTTZero delivery/s | MQTTnet delivery/s | Ratio | MQTTZero p95 ms | MQTTnet p95 ms | P95 ratio (diagnostic) | MQTTZero p99 ms | MQTTnet p99 ms | P99 ratio | Broker CPU % (zero/net) | Broker peak RSS MB (zero/net) | Passed |",
-        "|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+        "| QoS | Subs | Payload | MQTTZero delivery/s | MQTTnet delivery/s | Ratio | CPU ms/1000 deliveries (zero/net) | CPU ratio | P95 ratio (diagnostic) | P99 ratio | RSS MB (zero/net) | RSS ratio | Score | Passed |",
+        "|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
     for cell in cells:
         zero = cell["brokers"]["mqttzero"]
@@ -186,8 +243,14 @@ def write_markdown(path: str, mode: str, cells: list[dict[str, Any]]) -> None:
         def format_value(value: float | None, digits: int) -> str:
             return "n/a" if value is None else f"{value:.{digits}f}"
 
-        cpu_zero = format_value(zero["brokerAveragePercentOfOneCore"], 1)
-        cpu_net = format_value(net["brokerAveragePercentOfOneCore"], 1)
+        cpu_zero = format_value(
+            zero["brokerCpuMillisecondsPer1000Deliveries"],
+            2,
+        )
+        cpu_net = format_value(
+            net["brokerCpuMillisecondsPer1000Deliveries"],
+            2,
+        )
         rss_zero = format_value(
             (
                 zero["brokerPeakResidentBytes"] / (1024 * 1024)
@@ -210,13 +273,13 @@ def write_markdown(path: str, mode: str, cells: list[dict[str, Any]]) -> None:
             f"{format_value(zero['deliveryRatePerSecond'], 1)} | "
             f"{format_value(net['deliveryRatePerSecond'], 1)} | "
             f"{format_value(cell['deliveryThroughputRatio'], 3)} | "
-            f"{format_value(zero['latencyP95Milliseconds'], 1)} | "
-            f"{format_value(net['latencyP95Milliseconds'], 1)} | "
+            f"{cpu_zero}/{cpu_net} | "
+            f"{format_value(cell['cpuPerDeliveryRatio'], 3)} | "
             f"{format_value(cell['p95Ratio'], 3)} | "
-            f"{format_value(zero['latencyP99Milliseconds'], 1)} | "
-            f"{format_value(net['latencyP99Milliseconds'], 1)} | "
             f"{format_value(cell['p99Ratio'], 3)} | "
-            f"{cpu_zero}/{cpu_net} | {rss_zero}/{rss_net} | "
+            f"{rss_zero}/{rss_net} | "
+            f"{format_value(cell['rssRatio'], 3)} | "
+            f"{format_value(cell['compositeScore'], 3)} | "
             f"{cell['gatePassed']} |"
         )
     Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
