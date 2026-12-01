@@ -60,3 +60,8 @@ perf/baseline/linux-dev-qos1-single-rtt-attribution-2026-12-01.md
 `--client-timing` 只在诊断时开启，记录 PUBLISH 写完成、PUBACK 被读到和发布
 调用恢复。`1 Shard / 1 IOQueue` 三轮结果中，写完成 p50 双方均为 `18 us`，
 恢复 p50 均为 `2-3 us`；剩余差异集中在写完成到 PUBACK 可观测之间。
+
+Broker 联测显示 MQTTZero 受管路径（解码、入站排队、PUBACK 提交、控制队列
+等待和写出）合计约 `11 us` p50。控制队列等待是最大 Broker 分段，但已完成
+的 PUBACK 直写实验没有带来端到端收益。剩余主要成本在 Kestrel、loopback 和
+线程调度，不据此新增生产优化。

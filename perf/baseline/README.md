@@ -282,7 +282,10 @@ The first resource-aware development run is recorded in
 - Raw client acknowledgement attribution now separates PUBLISH write, PUBACK
   observation and publish-call resume. At `1 Shard / 1 IOQueue`, write p50 is
   `18 us` for both brokers and resume p50 is `2-3 us`; the remaining gap is the
-  write-complete -> PUBACK-observed interval (`46 us` versus `37 us`).
+  write-complete -> PUBACK-observed interval (`46 us` versus `37 us`). Joint
+  Broker diagnostics account for only about `11 us` p50 inside MQTTZero, so the
+  remaining cost is primarily transport/thread scheduling rather than the
+  measured decode, route, acknowledgement-queue or write stages.
 - `codec-0.3.0-alpha.1.*`
 - `routing-0.3.0-alpha.1.*`
 - `memory-transport-0.3.0-alpha.1.*`

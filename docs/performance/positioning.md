@@ -301,3 +301,11 @@ task continuation: PUBLISH write p50 is `18 us` and publish-call resume p50 is
 `2-3 us` for both brokers. The remaining gap is PUBLISH-write-complete to
 PUBACK-observed, `46 us` for MQTTZero versus `37 us` for MQTTnet. The next
 measurement target is the Broker/Kestrel acknowledgement interval.
+
+Joint Broker and client diagnostics now account for only about `11 us` p50
+inside MQTTZero's measured managed path: decode, inbound enqueue,
+route/PUBACK submission, control-queue wait and PUBACK write. PUBACK queue wait
+is the largest broker component (`6 us` p50, `28 us` p99), but the previously
+rejected direct-write candidate means it is not a new production target. The
+majority of the remaining acknowledgement interval is transport/thread
+scheduling.

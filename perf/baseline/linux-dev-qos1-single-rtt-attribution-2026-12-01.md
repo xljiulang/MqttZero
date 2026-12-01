@@ -21,6 +21,10 @@ explains the complete `QoS1 / 1 Publisher / 1 Subscriber / 32 B` result:
   continuation as the main cause: publish-call resume p50 is `2-3 us` for both
   brokers. The gap remains in the PUBLISH write-complete -> PUBACK-observed
   interval.
+- Broker QoS1 diagnostics measure only about `11 us` p50 inside the managed
+  Broker path. Decode, inbound enqueue, routing/PUBACK submission, control-queue
+  wait and PUBACK write therefore do not explain most of the `46 us` client
+  acknowledgement interval.
 - The 15-second CPU traces do not place a MQTTZero-specific application method
   in the top ten exclusive samples. Thread-pool waits, Pipe waits, socket
   operations and their continuations dominate both brokers.
@@ -219,6 +223,51 @@ All runs had zero failed operations, missing deliveries, duplicate deliveries
 and sequence regressions. The smoke run used only to validate the summary
 layout is not a performance result.
 
+## Broker Acknowledgement Attribution
+
+The existing MQTTZero diagnostics were enabled together with Raw client timing
+for one 5-second warm-up / 20-second diagnostic run. Broker snapshots were
+written every five seconds. The FANOUT probe itself changes CPU and memory, so
+this round is used only for stage attribution and not for a performance gate.
+
+```powershell
+pwsh ./eng/benchmark/run-raw-matrix.ps1 `
+  -SshConfigPath D:\ssh\tencent\linux-dev.json `
+  -Qos 1 -Subscribers 1 -Payload 32 -Repetitions 1 `
+  -Warmup 5 -Seconds 20 -Publishers 1 -MaxPending 1024 `
+  -EventLoopShards 1 -IoQueueCount 1 `
+  -EnableClientTiming -EnableBrokerDiagnostics `
+  -FanoutProbeMilliseconds 5000
+```
+
+Client-side segments from the same diagnostic run:
+
+| Broker | Write p50 | Ack p50/p95/p99 | Resume p50/p95/p99 |
+|---|---:|---:|---:|
+| MQTTZero | 18 us | 46/85/126 us | 3/20/26 us |
+| MQTTnet | 18 us | 36/75/120 us | 2/18/25 us |
+
+MQTTZero Broker segments:
+
+| Stage | p50 | p95 | p99 |
+|---|---:|---:|---:|
+| PUBLISH decode | 1 us | 2 us | 4 us |
+| PUBLISH -> inbound queued | 3 us | 5 us | 12 us |
+| Inbound queued -> PUBACK submitted | 1 us | 2 us | 4 us |
+| PUBACK control queue wait | 6 us | 13 us | 28 us |
+| PUBACK write | 1 us | 2 us | 5 us |
+
+The sequential Broker approximation is `11/22/49 us` at p50/p95/p99. It is
+derived from separate percentiles, so it is not an exact latency sum. Even at
+p99, roughly `77 us` of the MQTTZero client's `126 us` acknowledgement interval
+is outside these managed Broker stages. PUBACK control-queue wait is the largest
+measured Broker component, but the direct-write experiment already showed that
+removing it does not improve this synchronous single-subscriber workload.
+
+This leaves Kestrel socket completion, loopback scheduling, connection read
+wake-up and test-client scheduling as the remaining mixed cost. There is no new
+production optimization justified by this round.
+
 ## Loopback Packet Capture
 
 The `2/2` workload was captured in plaintext on loopback:
@@ -280,6 +329,8 @@ artifacts/raw-matrix/qos1-s1-rtt-topology-2x1-retry/
 artifacts/raw-matrix/qos1-s1-rtt-cpu-trace-15-retry/
 artifacts/raw-matrix/qos1-s1-client-wakeup-20261201-retry/
 artifacts/raw-matrix/qos1-s1-client-timing-smoke-20261201/
+artifacts/raw-matrix/qos1-s1-joint-attribution-20261201-retry2/
+artifacts/raw-matrix/qos1-s1-joint-timing-smoke-20261201/
 ```
 
 In-memory RTT results:
