@@ -108,6 +108,22 @@ else if (mode == "ab")
         environment,
         runtimeConfiguration).ConfigureAwait(false);
 }
+else if (mode == "rtt")
+{
+    SingleSubscriberRttResult result =
+        await SingleSubscriberRttRunner.RunAsync(
+            new SingleSubscriberRttOptions(
+                GetInt(arguments, "payload", 32),
+                GetInt(arguments, "warmup", 1000),
+                GetInt(arguments, "count", 20_000),
+                GetInt(arguments, "event-loop-shards", 0)),
+            CancellationToken.None);
+    await BenchmarkOutputWriter.WriteAsync(
+        GetNullableValue(arguments, "output"),
+        result,
+        BrokerBenchmarkJsonContext.Default.SingleSubscriberRttResult,
+        CancellationToken.None);
+}
 else
 {
     throw new ArgumentException($"Unknown mode '{mode}'.");
@@ -273,6 +289,12 @@ static async Task ServeAsync(Dictionary<string, string> arguments)
                 port,
                 listen => listen.UseMqtt());
         });
+        if (topologyOptions.IoQueueCount > 0)
+        {
+            builder.Services.Configure<SocketTransportOptions>(
+                options => options.IOQueueCount =
+                    topologyOptions.IoQueueCount);
+        }
         await using WebApplication app = builder.Build();
         await app.StartAsync(lifetime.Token);
         Console.WriteLine("READY");
@@ -1083,7 +1105,17 @@ static async Task RunOutboundAsync(Dictionary<string, string> arguments)
         diagnosticsSnapshot.Qos1PubAckWriteCount,
         diagnosticsSnapshot.Qos1PubAckWriteP50Microseconds,
         diagnosticsSnapshot.Qos1PubAckWriteP95Microseconds,
-        diagnosticsSnapshot.Qos1PubAckWriteP99Microseconds);
+        diagnosticsSnapshot.Qos1PubAckWriteP99Microseconds,
+        diagnosticsSnapshot.Qos1PublishDecodeP50Microseconds,
+        diagnosticsSnapshot.Qos1PublishDecodeP95Microseconds,
+        diagnosticsSnapshot.Qos1PublishDecodeP99Microseconds,
+        diagnosticsSnapshot.Qos1DecodedToInboundQueuedP50Microseconds,
+        diagnosticsSnapshot.Qos1DecodedToInboundQueuedP95Microseconds,
+        diagnosticsSnapshot.Qos1DecodedToInboundQueuedP99Microseconds,
+        diagnosticsSnapshot.TransportAcceptedToFirstPublishDecodeCount,
+        diagnosticsSnapshot.TransportAcceptedToFirstPublishDecodeP50Microseconds,
+        diagnosticsSnapshot.TransportAcceptedToFirstPublishDecodeP95Microseconds,
+        diagnosticsSnapshot.TransportAcceptedToFirstPublishDecodeP99Microseconds);
     OutboundBenchmarkResult result = new(
         PublishedMessages: loopResult.PublishedMessages,
         ReceivedMessages: Interlocked.Read(ref receivedMessages),
@@ -1690,7 +1722,17 @@ static async Task RunControlProbeAsync(
             snapshot.Qos1PubAckWriteCount,
             snapshot.Qos1PubAckWriteP50Microseconds,
             snapshot.Qos1PubAckWriteP95Microseconds,
-            snapshot.Qos1PubAckWriteP99Microseconds);
+            snapshot.Qos1PubAckWriteP99Microseconds,
+            snapshot.Qos1PublishDecodeP50Microseconds,
+            snapshot.Qos1PublishDecodeP95Microseconds,
+            snapshot.Qos1PublishDecodeP99Microseconds,
+            snapshot.Qos1DecodedToInboundQueuedP50Microseconds,
+            snapshot.Qos1DecodedToInboundQueuedP95Microseconds,
+            snapshot.Qos1DecodedToInboundQueuedP99Microseconds,
+            snapshot.TransportAcceptedToFirstPublishDecodeCount,
+            snapshot.TransportAcceptedToFirstPublishDecodeP50Microseconds,
+            snapshot.TransportAcceptedToFirstPublishDecodeP95Microseconds,
+            snapshot.TransportAcceptedToFirstPublishDecodeP99Microseconds);
         Console.Error.WriteLine(
             Prefix + JsonSerializer.Serialize(
                 probe,
@@ -1968,7 +2010,17 @@ static async Task RunMemoryProbeAsync(
             fanout.Qos1PubAckWriteCount,
             fanout.Qos1PubAckWriteP50Microseconds,
             fanout.Qos1PubAckWriteP95Microseconds,
-            fanout.Qos1PubAckWriteP99Microseconds);
+            fanout.Qos1PubAckWriteP99Microseconds,
+            fanout.Qos1PublishDecodeP50Microseconds,
+            fanout.Qos1PublishDecodeP95Microseconds,
+            fanout.Qos1PublishDecodeP99Microseconds,
+            fanout.Qos1DecodedToInboundQueuedP50Microseconds,
+            fanout.Qos1DecodedToInboundQueuedP95Microseconds,
+            fanout.Qos1DecodedToInboundQueuedP99Microseconds,
+            fanout.TransportAcceptedToFirstPublishDecodeCount,
+            fanout.TransportAcceptedToFirstPublishDecodeP50Microseconds,
+            fanout.TransportAcceptedToFirstPublishDecodeP95Microseconds,
+            fanout.TransportAcceptedToFirstPublishDecodeP99Microseconds);
         Console.Error.WriteLine(
             Prefix + JsonSerializer.Serialize(
                 probe,

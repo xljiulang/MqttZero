@@ -301,6 +301,23 @@ public sealed partial class MqttZeroBroker
             return MqttZeroInboundBufferAction.NotHandled;
         }
 
+        long publishDecodedTimestampTicks =
+            publishReceivedTimestampTicks != 0
+                ? System.Diagnostics.Stopwatch.GetTimestamp()
+                : 0;
+        if (publishDecodedTimestampTicks != 0 &&
+            publishView.QualityOfServiceLevel ==
+                MqttQualityOfServiceLevel.AtLeastOnce &&
+            context.AcceptedTimestampTicks != 0 &&
+            context.FirstQos1PublishDecodedTimestampTicks == 0)
+        {
+            context.FirstQos1PublishDecodedTimestampTicks =
+                publishDecodedTimestampTicks;
+            _fanoutDiagnostics.RecordTransportAcceptedToFirstPublishDecode(
+                publishDecodedTimestampTicks -
+                context.AcceptedTimestampTicks);
+        }
+
         MqttZeroClientConnection connection = context.Connection;
         MqttZeroSessionState session = context.Session;
         ushort publishPacketIdentifier =
@@ -405,6 +422,7 @@ public sealed partial class MqttZeroBroker
                         connection,
                         candidate,
                         publishReceivedTimestampTicks,
+                        publishDecodedTimestampTicks,
                         context.ConnectionLifetime.Token)
                         .ConfigureAwait(false);
                 context.CurrentOwnedPublishLease = null;
@@ -527,6 +545,7 @@ public sealed partial class MqttZeroBroker
         MqttZeroClientConnection connection,
         MqttZeroMessageLease lease,
         long publishReceivedTimestampTicks,
+        long publishDecodedTimestampTicks,
         CancellationToken cancellationToken)
     {
         bool transferred = false;
@@ -538,6 +557,7 @@ public sealed partial class MqttZeroBroker
                     connection,
                     lease,
                     publishReceivedTimestampTicks,
+                    publishDecodedTimestampTicks,
                     cancellationToken).ConfigureAwait(false);
             transferred = result == PublishDispatchResult.Transferred;
             return result == PublishDispatchResult.Stop
@@ -588,6 +608,7 @@ public sealed partial class MqttZeroBroker
                     session,
                     connection,
                     lease,
+                    0,
                     0,
                     cancellationToken).ConfigureAwait(false);
                 transferred = result == PublishDispatchResult.Transferred;
@@ -845,6 +866,7 @@ public sealed partial class MqttZeroBroker
     /// <param name="connection">连接。</param>
     /// <param name="lease">租约。</param>
     /// <param name="publishReceivedTimestampTicks">PUBLISH 接收时间；0 表示未启用诊断。</param>
+    /// <param name="publishDecodedTimestampTicks">PUBLISH 解码完成时间；0 表示未启用诊断。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
     private async ValueTask<PublishDispatchResult> DispatchQosOnePublishAsync(
@@ -852,6 +874,7 @@ public sealed partial class MqttZeroBroker
         MqttZeroClientConnection connection,
         MqttZeroMessageLease lease,
         long publishReceivedTimestampTicks,
+        long publishDecodedTimestampTicks,
         CancellationToken cancellationToken)
     {
         MqttZeroPreparedPublish prepared =
@@ -953,6 +976,12 @@ public sealed partial class MqttZeroBroker
                     inboundQueuedTimestampTicks,
                     pubAckSubmittedTimestampTicks -
                     publishReceivedTimestampTicks);
+                _fanoutDiagnostics.RecordQos1PublishDecode(
+                    publishDecodedTimestampTicks -
+                    publishReceivedTimestampTicks);
+                _fanoutDiagnostics.RecordQos1DecodedToInboundQueued(
+                    inboundQueuedTimestampTicks -
+                    publishDecodedTimestampTicks);
             }
             catch
             {

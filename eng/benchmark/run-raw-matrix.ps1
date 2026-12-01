@@ -16,6 +16,14 @@ param(
     [int]$StartPort = 23000,
     [ValidateRange(1, 1000000)]
     [int]$MaxPending = 1024,
+    [ValidateRange(0, 256)]
+    [int]$EventLoopShards = 0,
+    [ValidateRange(0, 256)]
+    [int]$IoQueueCount = 0,
+    [switch]$EnableCpuTrace,
+    [ValidateRange(1, 600)]
+    [int]$CpuTraceSeconds = 30,
+    [string]$CpuTraceProfile = 'dotnet-sampled-thread-time',
     [string]$Campaign = (Get-Date -Format 'yyyyMMdd-HHmmss'),
     [switch]$SkipPublish,
     [switch]$DryRun
@@ -47,6 +55,11 @@ if ($DryRun) {
     "publishers=$Publishers"
     "startPort=$StartPort"
     "maxPending=$MaxPending"
+    "eventLoopShards=$EventLoopShards"
+    "ioQueueCount=$IoQueueCount"
+    "enableCpuTrace=$($EnableCpuTrace.IsPresent)"
+    "cpuTraceSeconds=$CpuTraceSeconds"
+    "cpuTraceProfile=$CpuTraceProfile"
     "publish=$publishDirectory"
     "results=$localCampaign"
     exit 0
@@ -126,6 +139,11 @@ foreach ($qosValue in $qosValues) {
         $startPort,
         $Publishers,
         $MaxPending,
+        $EventLoopShards,
+        $IoQueueCount,
+        $(if ($EnableCpuTrace) { 1 } else { 0 }),
+        $CpuTraceSeconds,
+        "'$CpuTraceProfile'",
         "'$remoteCampaign/sample-process.py'"
     ) -join ' '
     & ssh @sshArguments $target $remoteCommand

@@ -82,6 +82,12 @@ public sealed class MqttZeroConnectionHandler : ConnectionHandler
         {
             Input = connection.Transport.Input,
             Output = connection.Transport.Output,
+            AcceptedTimestampTicks = AppContext.TryGetSwitch(
+                MqttZeroFanoutDiagnostics.AppContextSwitchName,
+                out bool diagnosticsEnabled) &&
+                diagnosticsEnabled
+                    ? System.Diagnostics.Stopwatch.GetTimestamp()
+                    : 0,
             RemoteEndPoint = connection.RemoteEndPoint,
             IsSecure = isSecure,
             IsWebSocket = isWebSocket,

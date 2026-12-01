@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 12 ]]; then
-    echo "usage: $0 <publish-dir> <results-dir> <qos> <subscribers> <payload> <repetitions> <warmup> <seconds> <start-port> <publishers> <max-pending> <sample-script>" >&2
+if [[ $# -ne 17 ]]; then
+    echo "usage: $0 <publish-dir> <results-dir> <qos> <subscribers> <payload> <repetitions> <warmup> <seconds> <start-port> <publishers> <max-pending> <event-loop-shards> <io-queue-count> <enable-cpu-trace> <trace-seconds> <trace-profile> <sample-script>" >&2
     exit 2
 fi
 
@@ -17,7 +17,13 @@ seconds=$8
 start_port=$9
 publishers=${10}
 max_pending=${11}
-sample_script=${12}
+event_loop_shards=${12}
+io_queue_count=${13}
+enable_cpu_trace=${14}
+trace_seconds=${15}
+trace_profile=${16}
+sample_script=${17}
+trace_bin=${DOTNET_TRACE_BIN:-"$HOME/.dotnet/tools/dotnet-trace"}
 
 benchmark_dll="$publish_dir/MqttZero.BrokerBenchmarks.dll"
 if [[ ! -f "$benchmark_dll" ]]; then
@@ -85,15 +91,40 @@ for ((repetition = 1; repetition <= repetitions; repetition++)); do
         port=$((port + 1))
 
         echo "raw-matrix repetition=$repetition broker=$broker port=$port"
-        dotnet "$benchmark_dll" serve \
-            --broker "$broker" \
-            --port "$port" \
+        broker_arguments=(
+            serve
+            --broker "$broker"
+            --port "$port"
+        )
+        if [[ "$broker" == "mqttzero" && "$event_loop_shards" -gt 0 ]]; then
+            broker_arguments+=(--event-loop-shards "$event_loop_shards")
+        fi
+        if [[ "$io_queue_count" -gt 0 ]]; then
+            broker_arguments+=(--io-queue-count "$io_queue_count")
+        fi
+
+        dotnet "$benchmark_dll" "${broker_arguments[@]}" \
             >"$run_dir/broker.log" 2>&1 &
         broker_pid=$!
+        trace_pid=""
 
         if ! wait_for_ready "$run_dir/broker.log" "$broker_pid"; then
             stop_process "$broker_pid"
             exit 1
+        fi
+
+        if [[ "$enable_cpu_trace" == "1" ]]; then
+            trace_duration=$(printf '%02d:%02d:%02d' \
+                "$((trace_seconds / 3600))" \
+                "$(((trace_seconds % 3600) / 60))" \
+                "$((trace_seconds % 60))")
+            "$trace_bin" collect \
+                --profile "$trace_profile" \
+                --process-id "$broker_pid" \
+                --duration "$trace_duration" \
+                --output "$run_dir/broker-cpu.nettrace" \
+                >"$run_dir/broker-cpu-trace.log" 2>&1 &
+            trace_pid=$!
         fi
 
         python3 "$sample_script" \
@@ -126,6 +157,17 @@ for ((repetition = 1; repetition <= repetitions; repetition++)); do
         kill -INT "$sampler_pid" 2>/dev/null || true
         wait "$sampler_pid" 2>/dev/null || true
         stop_process "$broker_pid"
+        if [[ -n "$trace_pid" ]]; then
+            wait "$trace_pid" 2>/dev/null || true
+            if [[ -f "$run_dir/broker-cpu.nettrace" ]]; then
+                "$trace_bin" report \
+                    "$run_dir/broker-cpu.nettrace" \
+                    topN \
+                    -n 50 \
+                    >"$run_dir/broker-cpu-trace-top50.txt" \
+                    2>"$run_dir/broker-cpu-trace-report.log" || true
+            fi
+        fi
     done
 done
 

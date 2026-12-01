@@ -148,4 +148,14 @@ internal sealed record BrokerMemoryProbeSnapshot(
     long Qos1PubAckWriteCount,
     double Qos1PubAckWriteP50Microseconds,
     double Qos1PubAckWriteP95Microseconds,
-    double Qos1PubAckWriteP99Microseconds);
+    double Qos1PubAckWriteP99Microseconds,
+    double Qos1PublishDecodeP50Microseconds,
+    double Qos1PublishDecodeP95Microseconds,
+    double Qos1PublishDecodeP99Microseconds,
+    double Qos1DecodedToInboundQueuedP50Microseconds,
+    double Qos1DecodedToInboundQueuedP95Microseconds,
+    double Qos1DecodedToInboundQueuedP99Microseconds,
+    long TransportAcceptedToFirstPublishDecodeCount,
+    double TransportAcceptedToFirstPublishDecodeP50Microseconds,
+    double TransportAcceptedToFirstPublishDecodeP95Microseconds,
+    double TransportAcceptedToFirstPublishDecodeP99Microseconds);

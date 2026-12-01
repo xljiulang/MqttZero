@@ -49,6 +49,7 @@ internal sealed class AcceptedConnectionContext : IDisposable
         ClientCertificate = transport.ClientCertificate;
         AllowPacketFragmentation = transport.AllowPacketFragmentation;
         AcceptedConnectionId = _broker.NextAcceptedConnectionId();
+        AcceptedTimestampTicks = transport.AcceptedTimestampTicks;
         AcceptedCancellation =
             CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         ConnectionLifetime = CancellationTokenSource.CreateLinkedTokenSource(
@@ -113,6 +114,16 @@ internal sealed class AcceptedConnectionContext : IDisposable
     /// Accepted连接Id。
     /// </summary>
     public long AcceptedConnectionId { get; }
+
+    /// <summary>
+    /// 连接被受理时的时钟滴答；0 表示未启用诊断。
+    /// </summary>
+    public long AcceptedTimestampTicks { get; }
+
+    /// <summary>
+    /// 当前连接首条 QoS1 PUBLISH 解码完成时间；0 表示尚未完成或未启用诊断。
+    /// </summary>
+    public long FirstQos1PublishDecodedTimestampTicks { get; set; }
 
     /// <summary>
     /// Accepted取消。
