@@ -248,6 +248,11 @@ The first resource-aware development run is recorded in
   PUBACK), while MQTTnet reaches 116 msg/s. The throughput profile stays at a
   single publisher until the broker issue is understood. Evidence:
   `linux-dev-multi-publisher-2026-12-01.md`.
+- The 27-cell raw matrix plus a five-cell formal rerun shows QoS 0 ahead
+  everywhere (1.015–1.480x), QoS 1 32 B behind by 12–21% and QoS 2 32 B
+  delivery p99 behind by 1.5–1.9x. The matrix also exposed and fixed three
+  client issues: an unbounded pending byte budget, a warmup off-by-one and
+  cross-cell GC pressure. Evidence: `linux-dev-full-matrix-2026-12-01.md`.
 - `codec-0.3.0-alpha.1.*`
 - `routing-0.3.0-alpha.1.*`
 - `memory-transport-0.3.0-alpha.1.*`
