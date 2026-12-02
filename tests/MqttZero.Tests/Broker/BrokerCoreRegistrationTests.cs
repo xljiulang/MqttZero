@@ -3,6 +3,9 @@ using MqttZero.Server.Broker;
 using MqttZero.Server.Storage;
 using MqttZero.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using System.Reflection;
 
 namespace MqttZero.Tests.Broker;
 
@@ -12,7 +15,6 @@ public sealed class BrokerCoreRegistrationTests
     public async Task CoreRegistrationAddsDefaultInfrastructure()
     {
         ServiceCollection services = new();
-        services.AddLogging();
         services.AddMqttZeroBrokerCore(
             options => options.MaxPacketSize = 256);
         await using ServiceProvider provider = services.BuildServiceProvider();
@@ -24,6 +26,8 @@ public sealed class BrokerCoreRegistrationTests
 
         Assert.Same(concrete, broker);
         Assert.Equal(256, broker.MaximumPacketSize);
+        Assert.IsNotType<NullLogger<MqttZeroBroker>>(
+            provider.GetRequiredService<ILogger<MqttZeroBroker>>());
         Assert.Same(
             TimeProvider.System,
             provider.GetRequiredService<TimeProvider>());
@@ -35,6 +39,27 @@ public sealed class BrokerCoreRegistrationTests
             provider.GetRequiredService<IMqttZeroRetainedMessageStore>());
     }
 
+    [Fact]
+    public async Task HostLoggerRegisteredAfterCoreIsUsed()
+    {
+        ServiceCollection services = new();
+        services.AddMqttZeroBrokerCore();
+        services.AddLogging();
+        await using ServiceProvider provider = services.BuildServiceProvider();
+
+        MqttZeroBroker broker =
+            provider.GetRequiredService<MqttZeroBroker>();
+        ILogger<MqttZeroBroker> logger =
+            provider.GetRequiredService<ILogger<MqttZeroBroker>>();
+        FieldInfo? loggerField = typeof(MqttZeroBroker).GetField(
+                "_logger",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.NotNull(loggerField);
+
+        Assert.IsNotType<NullLogger<MqttZeroBroker>>(logger);
+        Assert.Same(logger, loggerField.GetValue(broker));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -43,7 +68,6 @@ public sealed class BrokerCoreRegistrationTests
     {
         TestSessionStore sessionStore = new();
         ServiceCollection services = new();
-        services.AddLogging();
         if (registerBeforeCore)
         {
             services.AddSingleton<IMqttZeroSessionStore>(sessionStore);
@@ -79,7 +103,6 @@ public sealed class BrokerCoreRegistrationTests
         InMemoryMessageStore messageStore = new();
         TestRetainedStore retainedStore = new();
         ServiceCollection services = new();
-        services.AddLogging();
         if (registerBeforeCore)
         {
             AddCustomStores();
