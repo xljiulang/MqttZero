@@ -70,6 +70,18 @@
 
 ## 已知仪表盲区
 
+### 2026-12-02 CPU 口径修正
+
+`QoS1 / 100 / 8 KiB` 的 `1.18x–1.64x` 每投递 CPU 比值不成立为稳态结论：
+
+- 同一进程内，两个 Broker 的 CPU/投递都在 5–15 秒冲高后回落；
+- `25–55 s` 稳态为 `64–66` 对 `62–64 ms/1000`（`1.027x`）；
+- 100 连接空载只占 `0.7%` 单核，`libclrjit` 占新进程 CPU 的 `23.2%`
+  （MQTTnet `17.6%`）。
+
+CPU 对比从本轮起统一用"同速率预热 ≥25 秒 + 稳态窗口 ≥30 秒"。
+证据：`perf/baseline/linux-dev-qos1-cpu-attribution-2026-12-02.md`。
+
 `AckWorkQueueTicks*` 在诊断轮里恒为 0：稳态 PUBACK 走 `MqttZeroAcknowledgementWork`
 队列，而 PUBREC/PUBREL/PUBCOMP 走同步分片命令，原来的仪表只覆盖前者。
 

@@ -248,13 +248,14 @@ The first resource-aware development run is recorded in
   10 subscribers), about 5x the single publisher rate, and deliveries equal
   publishes times subscribers. Evidence:
   `linux-dev-multi-publisher-2026-12-01.md`.
-- The benchmark integrity gate now divides deliveries by the messages that
-  were actually written (`MeasurementSentMessages`) instead of acknowledged
-  ones: the last publish of a measurement window is often written and
-  delivered while its PUBACK wait is already cancelled. Raw-client writes also
-  no longer follow the caller's cancellation (10 s write timeout), because a
-  cancelled flush can leave the `PipeWriter` mid-packet and stall the next
-  publish.
+- A benchmark window now stops only *starting* publishes: in-flight PUBLISHes
+  finish their acknowledgement inside a budget shared with the subscriber
+  drain (30 s by default), and a stage that exceeds it fails instead of being
+  counted. The delivery-integrity gate and the repetition policy therefore use
+  completed publishes (`PublishedMessages`); `MeasurementSentMessages` is
+  diagnostic only. Raw-client writes still do not follow the caller's
+  cancellation (10 s write timeout), because a cancelled flush can leave the
+  `PipeWriter` mid-packet and stall the next publish.
 - The QoS1 / 32 B replay with five publishers removes the old single-publisher
   interpretation: `100` subscribers is already `1.240x` MQTTnet, while `1` and
   `500` remain locally variable. PUBACK stage diagnostics account for only a
@@ -286,6 +287,14 @@ The first resource-aware development run is recorded in
   Broker diagnostics account for only about `11 us` p50 inside MQTTZero, so the
   remaining cost is primarily transport/thread scheduling rather than the
   measured decode, route, acknowledgement-queue or write stages.
+- The QoS1 / 100 / 8 KiB CPU ratio is window-sensitive. In one process at
+  20 publishes/s, CPU per 1,000 deliveries peaks around `10-15 s` at `128 ms`
+  (MQTTZero) and `101 ms` (MQTTnet), then settles to `64-66` and `62-64 ms`
+  over `25-55 s`, a `1.027x` ratio. `libclrjit` is `23.2%` of MQTTZero's
+  fresh-process CPU samples versus `17.6%` for MQTTnet, and 100 idle
+  connections cost `0.7%` of one core, so there is no idle spin. CPU
+  comparisons must warm up for at least 25 s and sample at least 30 s.
+  Evidence: `linux-dev-qos1-cpu-attribution-2026-12-02.md`.
 - `codec-0.3.0-alpha.1.*`
 - `routing-0.3.0-alpha.1.*`
 - `memory-transport-0.3.0-alpha.1.*`

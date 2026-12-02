@@ -326,7 +326,11 @@ yet have a universal performance lead at this scale.
 - QoS 2 small-packet closed-loop delivery p99 remains a cell-scoped gap, but the
   Raw value mixes two acknowledgement legs and client resume time.
 - Sustainable QoS 1 latency shows the clearest actionable gap at 100 and 500
-  subscribers with 8 KiB and 64 KiB, where CPU/delivery is `1.18x–1.64x`.
+  subscribers with 8 KiB and 64 KiB, where CPU/delivery is `1.18x–1.64x` in
+  short windows. The 8 KiB number is window-sensitive: after a 25-second
+  warmup the steady-state ratio is `1.027x`, so it is not a per-delivery
+  regression. See
+  `perf/baseline/linux-dev-qos1-cpu-attribution-2026-12-02.md`.
 
 The attribution does not justify another application hot-path candidate.
 Single-target Fanout is cold, Pending/Batch depth is one, and contiguous PUBACK

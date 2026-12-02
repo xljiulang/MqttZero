@@ -179,6 +179,10 @@ artifacts/emqtt-bench/current-master-throughput-500-64k/
 - 总 Egress Ready 等待明显，但 CPU trace 仍以运行时等待为主。
 - 可持续 p99 已与 MQTTnet 持平，主要损失转为 CPU/投递。
 - 结论：没有单一应用 CPU 热点；优先关闭 Batch 扩大和 Actor 多批次方向。
+- 后续复核表明该格的 `1.642x` CPU/投递是窗口效应：同一进程内 25–55 秒的
+  稳态比值是 `1.027x`，`libclrjit` 占新进程 CPU 的 `23.2%`。CPU 对比改用
+  “同速率预热 ≥25 秒 + 稳态窗口 ≥30 秒”，见
+  `linux-dev-qos1-cpu-attribution-2026-12-02.md`。
 
 ### 100/500 订阅 64 KiB
 
