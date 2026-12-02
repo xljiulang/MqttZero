@@ -1078,10 +1078,13 @@ public sealed partial class MqttZeroBroker
 
         if (!routeCompleted && CanDispatchInboundQos2)
         {
-            await EnqueueInboundAsync(
-                lease,
+            // 快路径已经在会话分片上：直接路由可以让订阅端先收到消息再写 PUBCOMP，
+            // 省掉一次“入站队列 -> 下一轮分片命令”的等待。跨分片投递本身由
+            // ScheduleFanoutAsync 以“只调度、不等待”的方式完成。
+            await RoutePreparedLeaseAsync(
                 session,
                 connection,
+                lease,
                 cancellationToken).ConfigureAwait(false);
             session.InboundQos2Messages.Remove(packetIdentifier);
             session.RoutedInboundQos2Messages.Remove(packetIdentifier);

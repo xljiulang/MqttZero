@@ -1,9 +1,13 @@
 using MqttZero.Protocol;
+using MqttZero.AspNetCore;
 using MqttZero.Server.Broker;
+using MqttZero.Server.Observers;
 using MqttZero.Server.Sessions;
+using Microsoft.AspNetCore.Hosting;
 using MQTTnet;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using System.Buffers;
 using System.Net;
 using System.Net.Sockets;
@@ -104,6 +108,134 @@ namespace MqttZero.Tests.Broker
                 MqttReasonCode.PacketIdentifierNotFound,
                 completion.ReasonCode);
             await app.StopAsync(TestContext.Current.CancellationToken);
+        }
+
+        [Fact(Timeout = 30_000)]
+        public async Task Qos2PubRelEnqueuesDeliveryOnceAndCompletes()
+        {
+            int port = GetFreePort();
+            WebApplicationBuilder builder = WebApplication.CreateBuilder();
+            builder.Logging.ClearProviders();
+            builder.WebHost.ConfigureKestrel(kestrel =>
+                kestrel.Listen(
+                    IPAddress.Loopback,
+                    port,
+                    listen => listen.UseMqttZero()));
+            builder.Services
+                .AddMqttZero(options => options.EventLoopShardCount = 1)
+                .AddDeliveryObserver<CountingDeliveryObserver>();
+            await using WebApplication app = builder.Build();
+            await app.StartAsync(TestContext.Current.CancellationToken);
+            CancellationToken cancellationToken =
+                TestContext.Current.CancellationToken;
+            CountingDeliveryObserver.Reset();
+
+            using TcpClient subscriber = new();
+            await subscriber.ConnectAsync(
+                IPAddress.Loopback,
+                port,
+                cancellationToken);
+            NetworkStream subscriberStream = subscriber.GetStream();
+            await ConnectRawSubscriberAsync(
+                subscriberStream,
+                "order-qos2-subscriber",
+                "order/qos2",
+                MqttQualityOfServiceLevel.ExactlyOnce,
+                cancellationToken);
+
+            using TcpClient publisher = new();
+            await publisher.ConnectAsync(
+                IPAddress.Loopback,
+                port,
+                cancellationToken);
+            NetworkStream publisherStream = publisher.GetStream();
+            await SendPacketAsync(
+                publisherStream,
+                new MqttConnectPacket
+                {
+                    ClientId = new ReadOnlySequence<byte>(
+                        "order-qos2-publisher"u8.ToArray()),
+                    ProtocolVersion = MqttProtocolVersion.V500
+                },
+                cancellationToken);
+            _ = Assert.IsType<MqttConnAckPacket>(
+                await ReadPacketAsync(publisherStream, cancellationToken));
+
+            await SendPacketAsync(
+                publisherStream,
+                new MqttPublishPacket
+                {
+                    TopicName = new ReadOnlySequence<byte>(
+                        "order/qos2"u8.ToArray()),
+                    Payload = new ReadOnlySequence<byte>("value"u8.ToArray()),
+                    QualityOfServiceLevel =
+                        MqttQualityOfServiceLevel.ExactlyOnce,
+                    PacketIdentifier = 7
+                },
+                cancellationToken);
+            _ = Assert.IsType<MqttPubRecPacket>(
+                await ReadPacketAsync(publisherStream, cancellationToken));
+
+            await SendPacketAsync(
+                publisherStream,
+                new MqttPubRelPacket
+                {
+                    PacketIdentifier = 7,
+                    ReasonCode = MqttReasonCode.Success
+                },
+                cancellationToken);
+            MqttPubCompPacket pubComp = Assert.IsType<MqttPubCompPacket>(
+                await ReadPacketAsync(publisherStream, cancellationToken));
+
+            Assert.Equal(MqttReasonCode.Success, pubComp.ReasonCode);
+            Assert.Equal(1, CountingDeliveryObserver.EnqueuedCount);
+        }
+
+        private sealed class CountingDeliveryObserver : IMqttZeroDeliveryObserver
+        {
+            private static int EnqueuedTotal;
+
+            public static int EnqueuedCount
+            {
+                get
+                {
+                    return Volatile.Read(ref EnqueuedTotal);
+                }
+            }
+
+            public static void Reset()
+            {
+                Volatile.Write(ref EnqueuedTotal, 0);
+            }
+
+            public ValueTask OnMessageEnqueuedAsync(
+                MqttZeroMessageEnqueuedContext context,
+                CancellationToken cancellationToken)
+            {
+                Interlocked.Increment(ref EnqueuedTotal);
+                return ValueTask.CompletedTask;
+            }
+
+            public ValueTask OnMessageDroppedAsync(
+                MqttZeroMessageDroppedContext context,
+                CancellationToken cancellationToken)
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            public ValueTask OnQueueMessageOverwrittenAsync(
+                MqttZeroQueueMessageOverwrittenContext context,
+                CancellationToken cancellationToken)
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            public ValueTask OnMessageNotConsumedAsync(
+                MqttZeroMessageNotConsumedContext context,
+                CancellationToken cancellationToken)
+            {
+                return ValueTask.CompletedTask;
+            }
         }
 
         [Fact(Timeout = 30_000)]
