@@ -311,6 +311,14 @@ The first resource-aware development run is recorded in
   changes nothing and `IOQueueCount=1` is slightly worse, so the remaining
   ~130 µs sits between the Broker write and the subscriber read (Kestrel pipe to
   socket callback plus loopback), outside the application code.
+- Non-persistent sessions now deliver QoS 2 on the first PUBLISH instead of
+  waiting for PUBREL, with duplicate PUBLISH still answering PUBREC only and
+  retained or stored messages keeping the old path. Single-subscriber delivery
+  p99 falls from `277` to `159 µs` (`1.12x` MQTTnet, was `1.93x`) and
+  100-subscriber p99 from `7,527` to `4,846 µs` (`0.98x`), with zero
+  regressions, duplicates or missing deliveries. Single-subscriber throughput
+  stays at `0.89x` because the publish call still waits for the PUBREL/PUBCOMP
+  leg.
 - `codec-0.3.0-alpha.1.*`
 - `routing-0.3.0-alpha.1.*`
 - `memory-transport-0.3.0-alpha.1.*`

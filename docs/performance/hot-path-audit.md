@@ -91,7 +91,10 @@ CPU 对比从本轮起统一用"同速率预热 ≥25 秒 + 稳态窗口 ≥30 �
   `2/6/11 µs`、ACK 跨分片等待 `3/19/25 µs`；差距落在订阅端读取。PUBREL
   直路由只回收约 `14 µs`（p99）。补测订阅端回执后（`3/20/29 µs`，与 MQTTnet
   相同），并把分片数、IO 队列都各降一档验证无效，残余约 `130 µs` 落在
-  “Broker 写出 → 订阅端读到”之间，归属 Kestrel 管道回调与内核回环，不再改 Broker。
+  “Broker 写出 → 订阅端读到”之间。后续确认这是投递时机差异：MQTTZero 等 PUBREL，
+  MQTTnet 在 PUBREC 前后就投递。非持久化快路径改为首次 PUBLISH 即投递后，单订阅
+  交付 p99 从 `277` 降到 `159 µs`（`1.12x`），100 订阅从 `7,527` 降到
+  `4,846 µs`（`0.98x`）；吞吐仍受 PUBREL/PUBCOMP 往返限制。
 
 证据：`perf/baseline/linux-dev-tail-latency-attribution-2026-12-02.md`。
 
