@@ -156,6 +156,42 @@ public sealed partial class MqttZeroBroker
             }
         }
 
+        // 非持久化快路径在首次收到 PUBLISH 时就投递：去重仍按 packet id 保持
+        // exactly-once，PUBREL 只清理状态并回 PUBCOMP。带 retain 的消息继续等
+        // PUBREL，避免把保留消息的存储写进 PUBREC 的等待路径。
+        if (CanDispatchInboundQos2 && !storedLease.RetainFlag)
+        {
+            try
+            {
+                await RoutePreparedLeaseAsync(
+                    session,
+                    connection,
+                    storedLease,
+                    cancellationToken).ConfigureAwait(false);
+                session.RoutedInboundQos2Messages[packetIdentifier] =
+                    MqttReasonCode.Success;
+            }
+            catch
+            {
+                if (session.InboundQos2Messages.TryGetValue(
+                        packetIdentifier,
+                        out MqttZeroMessageLease? stored) &&
+                    ReferenceEquals(stored, storedLease))
+                {
+                    session.InboundQos2Messages.Remove(packetIdentifier);
+                    session.RoutedInboundQos2Messages.Remove(packetIdentifier);
+                }
+
+                if (releaseSourceLease &&
+                    !prepared.UsesSourceLease)
+                {
+                    storedLease.Release();
+                }
+
+                throw;
+            }
+        }
+
         if (releaseSourceLease &&
             !prepared.UsesSourceLease)
         {

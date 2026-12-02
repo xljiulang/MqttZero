@@ -11,6 +11,7 @@ using MqttZero.Server.Routing;
 using MqttZero.Server.Scheduling;
 using MqttZero.Server.Sessions;
 using MqttZero.Server.Storage;
+using System.Diagnostics;
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.IO.Pipelines;
@@ -187,8 +188,21 @@ namespace MqttZero.Tests.Broker
                         second,
                         TestContext.Current.CancellationToken);
 
+                    // 第二条入队可能晚于路由调用返回（egress 仍在处理第一条），
+                    // 等计数稳定后再取快照，避免负载高时读到只含第一条的中间状态。
+                    long deadline = Stopwatch.GetTimestamp() +
+                        (long)(Stopwatch.Frequency * 2.0);
                     MqttZeroFanoutDiagnosticsSnapshot snapshot =
                         broker.GetFanoutDiagnosticsForTest();
+                    while (snapshot.PendingQueueDepthAtEnqueueCount < 2 &&
+                        Stopwatch.GetTimestamp() < deadline)
+                    {
+                        await Task.Delay(
+                            TimeSpan.FromMilliseconds(5),
+                            TestContext.Current.CancellationToken);
+                        snapshot = broker.GetFanoutDiagnosticsForTest();
+                    }
+
                     Assert.Equal(
                         2,
                         snapshot.PendingQueueDepthAtEnqueueCount);

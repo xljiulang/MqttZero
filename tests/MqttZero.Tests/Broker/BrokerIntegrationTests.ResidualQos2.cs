@@ -191,6 +191,161 @@ namespace MqttZero.Tests.Broker
             Assert.Equal(1, CountingDeliveryObserver.EnqueuedCount);
         }
 
+        [Fact(Timeout = 30_000)]
+        public async Task DeliversQos2OnFirstPublishBeforePubRel()
+        {
+            int port = GetFreePort();
+            await using WebApplication app = await StartTcpBrokerAsync(port);
+            CancellationToken cancellationToken =
+                TestContext.Current.CancellationToken;
+            MqttClientFactory factory = new();
+            using MQTTnet.IMqttClient subscriber = factory.CreateMqttClient();
+            TaskCompletionSource<bool> delivered = new(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            int deliveries = 0;
+            subscriber.ApplicationMessageReceivedAsync += _ =>
+            {
+                Interlocked.Increment(ref deliveries);
+                delivered.TrySetResult(true);
+                return Task.CompletedTask;
+            };
+            await subscriber.ConnectAsync(
+                CreateClientOptions(port, "early-qos2-subscriber"),
+                cancellationToken);
+            await subscriber.SubscribeAsync(
+                new MQTTnet.MqttClientSubscribeOptionsBuilder()
+                    .WithTopicFilter("early/qos2")
+                    .Build(),
+                cancellationToken);
+
+            using TcpClient publisher = new();
+            await publisher.ConnectAsync(
+                IPAddress.Loopback,
+                port,
+                cancellationToken);
+            NetworkStream stream = publisher.GetStream();
+            await SendPacketAsync(
+                stream,
+                new MqttConnectPacket
+                {
+                    ClientId = new ReadOnlySequence<byte>(
+                        "early-qos2-publisher"u8.ToArray()),
+                    CleanStart = true
+                },
+                cancellationToken);
+            _ = Assert.IsType<MqttConnAckPacket>(
+                await ReadPacketAsync(stream, cancellationToken));
+
+            await SendPacketAsync(
+                stream,
+                new MqttPublishPacket
+                {
+                    TopicName = new ReadOnlySequence<byte>(
+                        "early/qos2"u8.ToArray()),
+                    Payload = new ReadOnlySequence<byte>("early"u8.ToArray()),
+                    QualityOfServiceLevel =
+                        MqttQualityOfServiceLevel.ExactlyOnce,
+                    PacketIdentifier = 42
+                },
+                cancellationToken);
+            _ = Assert.IsType<MqttPubRecPacket>(
+                await ReadPacketAsync(stream, cancellationToken));
+
+            _ = await delivered.Task.WaitAsync(
+                TimeSpan.FromSeconds(5),
+                cancellationToken);
+
+            await SendPacketAsync(
+                stream,
+                new MqttPubRelPacket
+                {
+                    PacketIdentifier = 42,
+                    ReasonCode = MqttReasonCode.Success
+                },
+                cancellationToken);
+            _ = Assert.IsType<MqttPubCompPacket>(
+                await ReadPacketAsync(stream, cancellationToken));
+            await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken);
+            Assert.Equal(1, Volatile.Read(ref deliveries));
+        }
+
+        [Fact(Timeout = 30_000)]
+        public async Task RetainedQos2WaitsForPubRelBeforeDelivery()
+        {
+            int port = GetFreePort();
+            await using WebApplication app = await StartTcpBrokerAsync(port);
+            CancellationToken cancellationToken =
+                TestContext.Current.CancellationToken;
+            MqttClientFactory factory = new();
+            using MQTTnet.IMqttClient subscriber = factory.CreateMqttClient();
+            TaskCompletionSource<bool> delivered = new(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            subscriber.ApplicationMessageReceivedAsync += _ =>
+            {
+                delivered.TrySetResult(true);
+                return Task.CompletedTask;
+            };
+            await subscriber.ConnectAsync(
+                CreateClientOptions(port, "retained-qos2-subscriber"),
+                cancellationToken);
+            await subscriber.SubscribeAsync(
+                new MQTTnet.MqttClientSubscribeOptionsBuilder()
+                    .WithTopicFilter("retained/qos2")
+                    .Build(),
+                cancellationToken);
+
+            using TcpClient publisher = new();
+            await publisher.ConnectAsync(
+                IPAddress.Loopback,
+                port,
+                cancellationToken);
+            NetworkStream stream = publisher.GetStream();
+            await SendPacketAsync(
+                stream,
+                new MqttConnectPacket
+                {
+                    ClientId = new ReadOnlySequence<byte>(
+                        "retained-qos2-publisher"u8.ToArray()),
+                    CleanStart = true
+                },
+                cancellationToken);
+            _ = Assert.IsType<MqttConnAckPacket>(
+                await ReadPacketAsync(stream, cancellationToken));
+
+            await SendPacketAsync(
+                stream,
+                new MqttPublishPacket
+                {
+                    TopicName = new ReadOnlySequence<byte>(
+                        "retained/qos2"u8.ToArray()),
+                    Payload = new ReadOnlySequence<byte>("retained"u8.ToArray()),
+                    QualityOfServiceLevel =
+                        MqttQualityOfServiceLevel.ExactlyOnce,
+                    Retain = true,
+                    PacketIdentifier = 43
+                },
+                cancellationToken);
+            _ = Assert.IsType<MqttPubRecPacket>(
+                await ReadPacketAsync(stream, cancellationToken));
+
+            await Task.Delay(TimeSpan.FromMilliseconds(300), cancellationToken);
+            Assert.False(delivered.Task.IsCompleted);
+
+            await SendPacketAsync(
+                stream,
+                new MqttPubRelPacket
+                {
+                    PacketIdentifier = 43,
+                    ReasonCode = MqttReasonCode.Success
+                },
+                cancellationToken);
+            _ = Assert.IsType<MqttPubCompPacket>(
+                await ReadPacketAsync(stream, cancellationToken));
+            _ = await delivered.Task.WaitAsync(
+                TimeSpan.FromSeconds(5),
+                cancellationToken);
+        }
+
         private sealed class CountingDeliveryObserver : IMqttZeroDeliveryObserver
         {
             private static int EnqueuedTotal;
