@@ -53,6 +53,70 @@ public sealed class BenchmarkGateEvaluatorTests
     }
 
     [Fact]
+    public void CompletenessUsesCompletedPublishesRatherThanWrittenPublishes()
+    {
+        BrokerComparisonResult[] results =
+        [
+            Create(
+                "mqttzero",
+                throughput: 101,
+                p99: 99,
+                failures: 0,
+                publishedMessages: 10,
+                subscribers: 2,
+                receivedMessages: 20,
+                sentMessages: 11),
+            Create(
+                "mqttnet",
+                throughput: 100,
+                p99: 100,
+                failures: 0,
+                publishedMessages: 10,
+                subscribers: 2,
+                receivedMessages: 20,
+                sentMessages: 10)
+        ];
+
+        BenchmarkGateResult gate = BenchmarkGateEvaluator.Evaluate(results);
+
+        Assert.True(gate.Passed);
+        Assert.Null(Assert.Single(gate.Summaries).FailureReason);
+    }
+
+    [Fact]
+    public void CompletenessStillRejectsMissingDeliveries()
+    {
+        BrokerComparisonResult[] results =
+        [
+            Create(
+                "mqttzero",
+                throughput: 101,
+                p99: 99,
+                failures: 0,
+                publishedMessages: 10,
+                subscribers: 2,
+                receivedMessages: 19,
+                sentMessages: 10),
+            Create(
+                "mqttnet",
+                throughput: 100,
+                p99: 100,
+                failures: 0,
+                publishedMessages: 10,
+                subscribers: 2,
+                receivedMessages: 20,
+                sentMessages: 10)
+        ];
+
+        BenchmarkGateResult gate = BenchmarkGateEvaluator.Evaluate(results);
+
+        Assert.False(gate.Passed);
+        Assert.Contains(
+            "received messages",
+            Assert.Single(gate.Summaries).FailureReason);
+    }
+
+    [Fact]
     public void RankingComparisonCanBeDisabledForSmokeRuns()
     {
         BrokerComparisonResult[] results =
@@ -230,36 +294,7 @@ public sealed class BenchmarkGateEvaluatorTests
     }
 
     [Fact]
-    public void GateAcceptsTheInFlightTailThatWasSentButNotAcknowledged()
-    {
-        BrokerComparisonResult[] results =
-        [
-            Create(
-                "mqttzero",
-                throughput: 101,
-                p99: 99,
-                failures: 0,
-                publishedMessages: 10,
-                receivedMessages: 11,
-                sentMessages: 11),
-            Create(
-                "mqttnet",
-                throughput: 100,
-                p99: 100,
-                failures: 0,
-                publishedMessages: 10,
-                receivedMessages: 11,
-                sentMessages: 11)
-        ];
-
-        BenchmarkGateResult gate = BenchmarkGateEvaluator.Evaluate(results);
-
-        Assert.True(gate.Passed);
-        Assert.Null(Assert.Single(gate.Summaries).FailureReason);
-    }
-
-    [Fact]
-    public void GateRejectsDeliveriesBeyondTheSentMessages()
+    public void GateRejectsDeliveriesBeyondTheCompletedPublishes()
     {
         BrokerComparisonResult[] results =
         [
@@ -285,7 +320,7 @@ public sealed class BenchmarkGateEvaluatorTests
 
         Assert.False(gate.Passed);
         Assert.Contains(
-            "sent messages",
+            "completed publishes",
             Assert.Single(gate.Summaries).FailureReason);
     }
 

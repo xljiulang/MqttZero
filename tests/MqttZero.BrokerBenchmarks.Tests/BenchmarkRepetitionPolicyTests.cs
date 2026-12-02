@@ -54,11 +54,28 @@ public sealed class BenchmarkRepetitionPolicyTests
                 results));
     }
 
+    [Fact]
+    public void WrittenButUnfinishedPublishDoesNotInvalidateTheRun()
+    {
+        BrokerComparisonResult[] results =
+        [
+            Create("mqttzero", repetition: 1, throughput: 100, sentMessages: 2),
+            Create("mqttzero", repetition: 2, throughput: 101, sentMessages: 2),
+            Create("mqttnet", repetition: 1, throughput: 90, sentMessages: 2),
+            Create("mqttnet", repetition: 2, throughput: 91, sentMessages: 2)
+        ];
+
+        Assert.False(
+            BenchmarkRepetitionPolicy.RequiresThirdRepetition(
+                results));
+    }
+
     private static BrokerComparisonResult Create(
         string broker,
         int repetition,
         double throughput,
-        long receivedMessages = 100)
+        long receivedMessages = 100,
+        long sentMessages = 1)
     {
         return new BrokerComparisonResult
         {
@@ -76,7 +93,7 @@ public sealed class BenchmarkRepetitionPolicyTests
             {
                 PublishedMessages = 1,
                 MeasurementReceivedMessages = receivedMessages,
-                MeasurementSentMessages = 1,
+                MeasurementSentMessages = sentMessages,
                 EndToEndThroughputPerSecond = throughput,
                 LoadObservation = new BenchmarkLoadObservation(
                     0,

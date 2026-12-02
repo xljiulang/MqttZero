@@ -184,7 +184,13 @@ internal static class BenchmarkLoadRunner
             ReportProgress("connected", 0);
             using CancellationTokenSource warmup = new(
                 TimeSpan.FromSeconds(options.WarmupSeconds));
-            await RunPublishersAsync(
+            using CancellationTokenSource warmupTail =
+                CancellationTokenSource.CreateLinkedTokenSource(
+                    cancellationToken);
+            warmupTail.CancelAfter(
+                TimeSpan.FromSeconds(options.WarmupSeconds) +
+                effectiveDrainTimeout);
+            int warmupAbandonedPublishes = await RunPublishersAsync(
                 publisherClients,
                 payloads,
                 qualityOfServiceLevel,
@@ -200,8 +206,21 @@ internal static class BenchmarkLoadRunner
                 () => Interlocked.Increment(ref publishedMessages),
                 NextSequence,
                 messageExpiryInterval,
-                warmup.Token)
+                warmup.Token,
+                warmupTail.Token)
                 .ConfigureAwait(false);
+            if (warmupAbandonedPublishes > 0 &&
+                !cancellationToken.IsCancellationRequested)
+            {
+                throw new TimeoutException(
+                    $"Publisher warmup tail timed out. " +
+                    $"Abandoned={warmupAbandonedPublishes}, " +
+                    $"Published={Interlocked.Read(ref publishedMessages)}, " +
+                    $"Subscribers={options.Subscribers}, " +
+                    $"Qos={options.Qos}, " +
+                    $"Payload={options.PayloadSize}.");
+            }
+
             long warmupPublishingCompleted = Stopwatch.GetTimestamp();
             long warmupDrainStarted = Stopwatch.GetTimestamp();
             try
@@ -211,8 +230,7 @@ internal static class BenchmarkLoadRunner
                         Interlocked.Read(ref publishedMessages),
                         options.Subscribers),
                     CountReceived,
-                    effectiveDrainTimeout,
-                    cancellationToken).ConfigureAwait(false);
+                    warmupTail.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
                 when (!cancellationToken.IsCancellationRequested)
@@ -255,13 +273,30 @@ internal static class BenchmarkLoadRunner
                     : null;
             timingPublisher?.ResetAcknowledgementTiming();
             long measuredPublishes = 0;
+            long windowPublishes = 0;
+            long windowEnded = 0;
+            int windowOpen = 1;
             BenchmarkLoadSnapshot loadBeforeMeasurement =
                 BenchmarkObservationCapture.CreateLoadSnapshot();
             ReportProgress("measurement-start", 0);
             long measurementStarted = Stopwatch.GetTimestamp();
-            Stopwatch measurement = Stopwatch.StartNew();
-            using CancellationTokenSource measurementCancellation = new(
+            using CancellationTokenSource measurementStop = new(
                 TimeSpan.FromSeconds(options.MeasurementSeconds));
+            using CancellationTokenSource measurementTail =
+                CancellationTokenSource.CreateLinkedTokenSource(
+                    cancellationToken);
+            measurementTail.CancelAfter(
+                TimeSpan.FromSeconds(options.MeasurementSeconds) +
+                effectiveDrainTimeout);
+            using CancellationTokenRegistration windowClosed =
+                measurementStop.Token.Register(() =>
+                {
+                    Volatile.Write(ref windowOpen, 0);
+                    Volatile.Write(ref windowEnded, Stopwatch.GetTimestamp());
+                    Volatile.Write(
+                        ref windowPublishes,
+                        Interlocked.Read(ref measuredPublishes));
+                });
             using CancellationTokenSource progressCancellation = new();
             Task progressTask = progress == null
                 ? Task.CompletedTask
@@ -271,26 +306,56 @@ internal static class BenchmarkLoadRunner
                     CountReceived,
                     () => Interlocked.Read(ref failedOperations),
                     progressCancellation.Token);
+
+            void RecordMeasurementLatency(long ticks)
+            {
+                if (Volatile.Read(ref windowOpen) == 1)
+                {
+                    latencyHistogram.RecordTicks(ticks);
+                }
+            }
+
+            void RecordMeasurementPublish()
+            {
+                Interlocked.Increment(ref measuredPublishes);
+                if (Volatile.Read(ref windowOpen) == 1)
+                {
+                    Interlocked.Increment(ref windowPublishes);
+                }
+            }
+
             try
             {
-                await RunPublishersAsync(
+                int abandonedPublishes = await RunPublishersAsync(
                     publisherClients,
                     payloads,
                     qualityOfServiceLevel,
                     () => ShouldPause(
                         Interlocked.Read(ref measuredPublishes)),
                     CountReceived,
-                    latencyHistogram.RecordTicks,
+                    RecordMeasurementLatency,
                     exception =>
                     {
                         Interlocked.Increment(ref failedOperations);
                         errors.Enqueue(exception.ToString());
                     },
-                    () => Interlocked.Increment(ref measuredPublishes),
+                    RecordMeasurementPublish,
                     NextSequence,
                     messageExpiryInterval,
-                    measurementCancellation.Token)
+                    measurementStop.Token,
+                    measurementTail.Token)
                     .ConfigureAwait(false);
+                if (abandonedPublishes > 0 &&
+                    !cancellationToken.IsCancellationRequested)
+                {
+                    throw new TimeoutException(
+                        $"Publisher measurement tail timed out. " +
+                        $"Abandoned={abandonedPublishes}, " +
+                        $"Published={Interlocked.Read(ref measuredPublishes)}, " +
+                        $"Subscribers={options.Subscribers}, " +
+                        $"Qos={options.Qos}, " +
+                        $"Payload={options.PayloadSize}.");
+                }
             }
             finally
             {
@@ -310,7 +375,17 @@ internal static class BenchmarkLoadRunner
                 }
             }
 
-            measurement.Stop();
+            long measurementWindowEnded = Volatile.Read(ref windowEnded);
+            if (measurementWindowEnded == 0)
+            {
+                measurementWindowEnded = Stopwatch.GetTimestamp();
+            }
+
+            double measurementWindowSeconds = Stopwatch.GetElapsedTime(
+                measurementStarted,
+                measurementWindowEnded).TotalSeconds;
+            long measurementWindowPublishes =
+                Interlocked.Read(ref windowPublishes);
             long measuredSent = CountSent();
             long measurementReceived = CountReceived();
             ReportProgress(
@@ -324,8 +399,7 @@ internal static class BenchmarkLoadRunner
                         measuredPublishes,
                         options.Subscribers),
                     CountReceived,
-                    effectiveDrainTimeout,
-                    cancellationToken).ConfigureAwait(false);
+                    measurementTail.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
                 when (!cancellationToken.IsCancellationRequested)
@@ -388,8 +462,6 @@ internal static class BenchmarkLoadRunner
                 FailedOperations = Interlocked.Read(ref failedOperations),
                 WarmupPublishedMessages = warmupPublishedMessages,
                 WarmupReceivedMessages = warmupReceivedMessages,
-                PublishWindowThroughputPerSecond =
-                    measuredPublishes / measurement.Elapsed.TotalSeconds,
                 EndToEndThroughputPerSecond =
                     endToEndSeconds > 0
                         ? measuredPublishes / endToEndSeconds
@@ -429,7 +501,13 @@ internal static class BenchmarkLoadRunner
                 WarmupMilliseconds = Stopwatch.GetElapsedTime(
                     warmupStarted,
                     warmupPublishingCompleted).TotalMilliseconds,
-                MeasurementMilliseconds = measurement.Elapsed.TotalMilliseconds,
+                MeasurementMilliseconds =
+                    measurementWindowSeconds * 1000,
+                PublishWindowThroughputPerSecond =
+                    measurementWindowSeconds > 0
+                        ? measurementWindowPublishes /
+                            measurementWindowSeconds
+                        : 0,
                 WarmupDrainMilliseconds = Stopwatch.GetElapsedTime(
                     warmupDrainStarted,
                     warmupDrainCompleted).TotalMilliseconds,
@@ -451,7 +529,9 @@ internal static class BenchmarkLoadRunner
         }
     }
 
-    internal static async ValueTask RunPublishersAsync(
+    // stopToken 只停止发起新发布（窗口到期），cancellationToken 是外部取消与尾部预算。
+    // 返回值是未完成的在途发布数量，调用方据此把超预算的阶段判为无效。
+    internal static async ValueTask<int> RunPublishersAsync(
         List<IBenchmarkMqttClient> publishers,
         byte[][] payloads,
         MqttQualityOfServiceLevel qualityOfServiceLevel,
@@ -462,8 +542,10 @@ internal static class BenchmarkLoadRunner
         Action recordPublish,
         Func<long> nextSequence,
         uint? messageExpiryInterval,
+        CancellationToken stopToken,
         CancellationToken cancellationToken)
     {
+        int abandonedPublishes = 0;
         Task[] tasks = new Task[publishers.Count];
         for (int index = 0; index < publishers.Count; index++)
         {
@@ -472,15 +554,28 @@ internal static class BenchmarkLoadRunner
             tasks[index] = Task.Run(
                 async () =>
                 {
-                    while (!cancellationToken.IsCancellationRequested)
+                    while (!stopToken.IsCancellationRequested)
                     {
-                        while (!cancellationToken.IsCancellationRequested &&
+                        while (!stopToken.IsCancellationRequested &&
                             shouldPause())
                         {
                             _ = getReceivedMessages();
-                            await Task.Delay(
-                                TimeSpan.FromMilliseconds(1),
-                                cancellationToken).ConfigureAwait(false);
+                            try
+                            {
+                                await Task.Delay(
+                                    TimeSpan.FromMilliseconds(1),
+                                    stopToken).ConfigureAwait(false);
+                            }
+                            catch (OperationCanceledException)
+                                when (stopToken.IsCancellationRequested)
+                            {
+                                return;
+                            }
+                        }
+
+                        if (stopToken.IsCancellationRequested)
+                        {
+                            return;
                         }
 
                         BenchmarkDeliveryEnvelope.Write(
@@ -503,6 +598,7 @@ internal static class BenchmarkLoadRunner
                         catch (OperationCanceledException)
                             when (cancellationToken.IsCancellationRequested)
                         {
+                            Interlocked.Increment(ref abandonedPublishes);
                             return;
                         }
                         catch (Exception exception)
@@ -522,6 +618,8 @@ internal static class BenchmarkLoadRunner
             when (cancellationToken.IsCancellationRequested)
         {
         }
+
+        return abandonedPublishes;
     }
 
     private static async Task MonitorMeasurementProgressAsync(
@@ -546,18 +644,13 @@ internal static class BenchmarkLoadRunner
     private static async Task WaitForSubscriberDrainAsync(
         long advertisedMessages,
         Func<long> getReceivedMessages,
-        TimeSpan drainTimeout,
-        CancellationToken cancellationToken)
+        CancellationToken deadlineToken)
     {
-        using CancellationTokenSource timeout =
-            CancellationTokenSource.CreateLinkedTokenSource(
-                cancellationToken);
-        timeout.CancelAfter(drainTimeout);
         while (getReceivedMessages() < advertisedMessages)
         {
             await Task.Delay(
                 TimeSpan.FromMilliseconds(1),
-                timeout.Token).ConfigureAwait(false);
+                deadlineToken).ConfigureAwait(false);
         }
     }
 

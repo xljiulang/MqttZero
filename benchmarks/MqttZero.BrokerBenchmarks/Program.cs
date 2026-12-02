@@ -2344,7 +2344,7 @@ static void WriteProgress(
             $"end-to-end={result.EndToEndThroughputPerSecond:F2} msg/s, " +
             $"publish-p99={result.PublishCallLatencyP99Microseconds:F1} us, " +
             $"received={result.MeasurementReceivedMessages}/" +
-            $"{result.MeasurementSentMessages * subscribers}, " +
+            $"{result.PublishedMessages * subscribers}, " +
             $"drain={result.MeasurementDrainMilliseconds:F1} ms, " +
             $"failed={result.FailedOperations}";
     FormattableString line = $"[{currentRun}/{totalRuns}] {progress.Stage} broker={broker} qos={qos} subscribers={subscribers} payload={payloadSize} {details}";

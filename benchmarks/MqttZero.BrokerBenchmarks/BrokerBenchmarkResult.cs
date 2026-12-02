@@ -17,7 +17,7 @@ internal sealed class BrokerBenchmarkResult
     public long MeasurementReceivedMessages { get; init; }
 
     /// <summary>
-    /// 获取测量窗口内已写出、但可能尚未收到确认的 PUBLISH 数量。
+    /// 获取测量窗口内写出的 PUBLISH 数量，仅用于诊断写出行与完成行是否一致。
     /// </summary>
     public long MeasurementSentMessages { get; init; }
 
