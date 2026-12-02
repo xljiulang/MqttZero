@@ -22,7 +22,7 @@ public sealed class MqttZeroTransportConnection
     /// <summary>
     /// 获取传输被 Broker 受理时的时钟滴答；0 表示未启用诊断。
     /// </summary>
-    internal long AcceptedTimestampTicks { get; init; }
+    public long AcceptedTimestampTicks { get; init; }
 
     /// <summary>
     /// 获取可选的远端网络地址。

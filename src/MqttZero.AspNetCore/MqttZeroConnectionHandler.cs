@@ -83,7 +83,7 @@ public sealed class MqttZeroConnectionHandler : ConnectionHandler
             Input = connection.Transport.Input,
             Output = connection.Transport.Output,
             AcceptedTimestampTicks = AppContext.TryGetSwitch(
-                MqttZeroFanoutDiagnostics.AppContextSwitchName,
+                MqttZeroBrokerDiagnostics.FanoutAppContextSwitchName,
                 out bool diagnosticsEnabled) &&
                 diagnosticsEnabled
                     ? System.Diagnostics.Stopwatch.GetTimestamp()

@@ -1,7 +1,6 @@
 using MqttZero.AspNetCore.Transport;
 using MqttZero.Server;
 using MqttZero.Server.Broker;
-using MqttZero.Server.Storage;
 using Microsoft.AspNetCore.Connections;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -30,18 +29,7 @@ public static class MqttZeroServiceCollectionExtensions
         services.AddOptions();
         services.AddConnections();
         services.AddOptions<MqttZeroKestrelMemoryPoolOptions>();
-        if (configure != null)
-        {
-            services.Configure(configure);
-        }
-
-        services.TryAddSingleton(TimeProvider.System);
-        services.TryAddSingleton<IMqttZeroSessionStore, MqttZeroNoopSessionStore>();
-        services.TryAddSingleton<IMqttZeroMessageStore, MqttZeroNoopMessageStore>();
-        services.TryAddSingleton<IMqttZeroRetainedMessageStore, MqttZeroNoopRetainedMessageStore>();
-        services.TryAddSingleton<MqttZeroBroker>();
-        services.TryAddSingleton<IMqttZeroBroker>(
-            static provider => provider.GetRequiredService<MqttZeroBroker>());
+        services.AddMqttZeroBrokerCore(configure);
         services.TryAddSingleton<MqttZeroConnectionHandler>();
         bool useKestrelMemoryPool = true;
         if (AppContext.TryGetSwitch(

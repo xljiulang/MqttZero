@@ -7,8 +7,6 @@ namespace MqttZero.Server.Broker;
 /// </summary>
 internal sealed class MqttZeroFanoutDiagnostics : IDisposable
 {
-    public const string AppContextSwitchName = "MqttZero.FanoutDiagnostics";
-
     private readonly bool _enabled;
     private readonly MqttZeroMicrosecondHistogram? _egressAsynchronousFlushHistogram;
     private readonly MqttZeroMicrosecondHistogram? _egressBatchMessagesHistogram;
@@ -131,7 +129,7 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     /// </summary>
     public MqttZeroFanoutDiagnostics()
         : this(AppContext.TryGetSwitch(
-            AppContextSwitchName,
+            MqttZeroBrokerDiagnostics.FanoutAppContextSwitchName,
             out bool enabled) && enabled)
     {
     }

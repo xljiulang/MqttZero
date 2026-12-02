@@ -114,10 +114,10 @@ namespace MqttZero.Tests.Broker
         public async Task DiagnosticsTrackPendingArrivalAndSignalDepths()
         {
             bool hadSwitch = AppContext.TryGetSwitch(
-                MqttZeroFanoutDiagnostics.AppContextSwitchName,
+                MqttZeroBrokerDiagnostics.FanoutAppContextSwitchName,
                 out bool originalSwitch);
             AppContext.SetSwitch(
-                MqttZeroFanoutDiagnostics.AppContextSwitchName,
+                MqttZeroBrokerDiagnostics.FanoutAppContextSwitchName,
                 true);
             try
             {
@@ -226,7 +226,7 @@ namespace MqttZero.Tests.Broker
             finally
             {
                 AppContext.SetSwitch(
-                    MqttZeroFanoutDiagnostics.AppContextSwitchName,
+                    MqttZeroBrokerDiagnostics.FanoutAppContextSwitchName,
                     hadSwitch && originalSwitch);
             }
         }
@@ -418,10 +418,10 @@ namespace MqttZero.Tests.Broker
         public async Task UnknownQosOnePubAckWithoutPendingRecordsEmptySignal()
         {
             bool hadSwitch = AppContext.TryGetSwitch(
-                MqttZeroFanoutDiagnostics.AppContextSwitchName,
+                MqttZeroBrokerDiagnostics.FanoutAppContextSwitchName,
                 out bool originalSwitch);
             AppContext.SetSwitch(
-                MqttZeroFanoutDiagnostics.AppContextSwitchName,
+                MqttZeroBrokerDiagnostics.FanoutAppContextSwitchName,
                 true);
             try
             {
@@ -487,7 +487,7 @@ namespace MqttZero.Tests.Broker
             finally
             {
                 AppContext.SetSwitch(
-                    MqttZeroFanoutDiagnostics.AppContextSwitchName,
+                    MqttZeroBrokerDiagnostics.FanoutAppContextSwitchName,
                     hadSwitch && originalSwitch);
             }
         }
@@ -600,10 +600,10 @@ namespace MqttZero.Tests.Broker
         public async Task MessageStoreDisabledSkipsPersistenceCalls()
         {
             bool hadSwitch = AppContext.TryGetSwitch(
-                MqttZeroFanoutDiagnostics.AppContextSwitchName,
+                MqttZeroBrokerDiagnostics.FanoutAppContextSwitchName,
                 out bool originalSwitch);
             AppContext.SetSwitch(
-                MqttZeroFanoutDiagnostics.AppContextSwitchName,
+                MqttZeroBrokerDiagnostics.FanoutAppContextSwitchName,
                 true);
             try
             {
@@ -703,7 +703,7 @@ namespace MqttZero.Tests.Broker
             finally
             {
                 AppContext.SetSwitch(
-                    MqttZeroFanoutDiagnostics.AppContextSwitchName,
+                    MqttZeroBrokerDiagnostics.FanoutAppContextSwitchName,
                     hadSwitch && originalSwitch);
             }
         }

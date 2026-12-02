@@ -25,8 +25,8 @@ string mode = GetValue(arguments, "mode", args.FirstOrDefault() ?? "compare");
 if (GetBool(arguments, "diagnostics", false))
 {
     AppContext.SetSwitch(
-        MqttZero.Server.Broker.MqttZeroFanoutDiagnostics
-            .AppContextSwitchName,
+        MqttZero.Server.Broker.MqttZeroBrokerDiagnostics
+            .FanoutAppContextSwitchName,
         true);
 }
 BenchmarkRuntimeConfiguration runtimeConfiguration =
@@ -279,7 +279,8 @@ static async Task ServeAsync(Dictionary<string, string> arguments)
         Console.WriteLine("READY");
         await WaitForCancellationAsync(lifetime.Token);
         if (AppContext.TryGetSwitch(
-                MqttZeroFanoutDiagnostics.AppContextSwitchName,
+                MqttZero.Server.Broker.MqttZeroBrokerDiagnostics
+                    .FanoutAppContextSwitchName,
                 out bool fanoutDiagnosticsEnabled) &&
             fanoutDiagnosticsEnabled)
         {
