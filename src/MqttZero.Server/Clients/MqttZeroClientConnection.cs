@@ -713,9 +713,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttReasonCode reasonCode,
         CancellationToken cancellationToken)
     {
-        ArgumentOutOfRangeException.ThrowIfZero(packetIdentifier);
-        return SendAckDirectAsync(
-            MqttPacketHeader.GetFirstByte(MqttPacketType.PubAck),
+        return SendAcknowledgementAsync(
+            MqttPacketType.PubAck,
             packetIdentifier,
             reasonCode,
             cancellationToken,
@@ -738,9 +737,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         long inboundQueuedTimestampTicks,
         CancellationToken cancellationToken)
     {
-        ArgumentOutOfRangeException.ThrowIfZero(packetIdentifier);
-        return SendAckDirectAsync(
-            MqttPacketHeader.GetFirstByte(MqttPacketType.PubAck),
+        return SendAcknowledgementAsync(
+            MqttPacketType.PubAck,
             packetIdentifier,
             reasonCode,
             cancellationToken,
@@ -763,9 +761,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttReasonCode reasonCode,
         CancellationToken cancellationToken)
     {
-        ArgumentOutOfRangeException.ThrowIfZero(packetIdentifier);
-        return SendAckDirectAsync(
-            MqttPacketHeader.GetFirstByte(MqttPacketType.PubRec),
+        return SendAcknowledgementAsync(
+            MqttPacketType.PubRec,
             packetIdentifier,
             reasonCode,
             cancellationToken);
@@ -783,9 +780,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttReasonCode reasonCode,
         CancellationToken cancellationToken)
     {
-        ArgumentOutOfRangeException.ThrowIfZero(packetIdentifier);
-        return SendAckDirectAsync(
-            MqttPacketHeader.GetFirstByte(MqttPacketType.PubRel),
+        return SendAcknowledgementAsync(
+            MqttPacketType.PubRel,
             packetIdentifier,
             reasonCode,
             cancellationToken,
@@ -802,9 +798,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         ushort packetIdentifier,
         CancellationToken cancellationToken)
     {
-        ArgumentOutOfRangeException.ThrowIfZero(packetIdentifier);
-        return SendAckDirectAsync(
-            MqttPacketHeader.GetFirstByte(MqttPacketType.PubRel),
+        return SendAcknowledgementAsync(
+            MqttPacketType.PubRel,
             packetIdentifier,
             MqttReasonCode.Success,
             cancellationToken,
@@ -824,13 +819,46 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttReasonCode reasonCode,
         CancellationToken cancellationToken)
     {
-        ArgumentOutOfRangeException.ThrowIfZero(packetIdentifier);
-        return SendAckDirectAsync(
-            MqttPacketHeader.GetFirstByte(MqttPacketType.PubComp),
+        return SendAcknowledgementAsync(
+            MqttPacketType.PubComp,
             packetIdentifier,
             reasonCode,
             cancellationToken,
             coalesceOnShard: true);
+    }
+
+    /// <summary>
+    /// 发送一条确认报文。
+    /// </summary>
+    /// <param name="packetType">报文类型。</param>
+    /// <param name="packetIdentifier">报文标识符，不能为 0。</param>
+    /// <param name="reasonCode">原因代码。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <param name="waitForWrite">是否等待写出。</param>
+    /// <param name="coalesceOnShard">是否在分片上合并。</param>
+    /// <param name="publishReceivedTimestampTicks">PUBLISH 接收时间。</param>
+    /// <param name="inboundQueuedTimestampTicks">入站入队时间。</param>
+    /// <returns>表示异步操作的任务。</returns>
+    private ValueTask SendAcknowledgementAsync(
+        MqttPacketType packetType,
+        ushort packetIdentifier,
+        MqttReasonCode reasonCode,
+        CancellationToken cancellationToken,
+        bool waitForWrite = true,
+        bool coalesceOnShard = false,
+        long publishReceivedTimestampTicks = 0,
+        long inboundQueuedTimestampTicks = 0)
+    {
+        ArgumentOutOfRangeException.ThrowIfZero(packetIdentifier);
+        return SendAckDirectAsync(
+            MqttPacketHeader.GetFirstByte(packetType),
+            packetIdentifier,
+            reasonCode,
+            cancellationToken,
+            waitForWrite,
+            coalesceOnShard,
+            publishReceivedTimestampTicks,
+            inboundQueuedTimestampTicks);
     }
 
     /// <summary>
