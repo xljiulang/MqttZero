@@ -691,26 +691,17 @@ public sealed partial class MqttZeroBroker
             nameof(DeletePersistedMessageAsync),
             message.ClientId,
             (Store: _messageStore, Message: message),
-            DeleteAsync,
+            static (state, token) =>
+                state.Message.Kind == MqttZeroPersistedMessageKind.InboundQos2
+                    ? state.Store.DeleteInboundQos2Async(
+                        state.Message.ClientId,
+                        state.Message.PacketIdentifier,
+                        token)
+                    : state.Store.DeleteMessageAsync(
+                        state.Message.ClientId,
+                        state.Message.MessageId,
+                        token),
             cancellationToken).ConfigureAwait(false);
-
-        static ValueTask DeleteAsync(
-            (IMqttZeroMessageStore Store, MqttZeroPersistedMessage Message) state,
-            CancellationToken token)
-        {
-            if (state.Message.Kind == MqttZeroPersistedMessageKind.InboundQos2)
-            {
-                return state.Store.DeleteInboundQos2Async(
-                    state.Message.ClientId,
-                    state.Message.PacketIdentifier,
-                    token);
-            }
-
-            return state.Store.DeleteMessageAsync(
-                state.Message.ClientId,
-                state.Message.MessageId,
-                token);
-        }
     }
 
     /// <summary>
@@ -923,15 +914,8 @@ public sealed partial class MqttZeroBroker
             nameof(IMqttZeroSessionStore.SaveAsync),
             session.ClientId,
             (Store: _sessionStore, Session: persisted),
-            SaveAsync,
+            static (state, token) => state.Store.SaveAsync(state.Session, token),
             cancellationToken).ConfigureAwait(false);
-
-        static ValueTask SaveAsync(
-            (IMqttZeroSessionStore Store, MqttZeroPersistedSession Session) state,
-            CancellationToken token)
-        {
-            return state.Store.SaveAsync(state.Session, token);
-        }
     }
 
     /// <summary>
@@ -963,15 +947,8 @@ public sealed partial class MqttZeroBroker
             nameof(IMqttZeroRetainedMessageStore.SaveAsync),
             Encoding.UTF8.GetString(lease.Topic.Span),
             (Store: _retainedMessageStore, Message: persisted),
-            SaveAsync,
+            static (state, token) => state.Store.SaveAsync(state.Message, token),
             cancellationToken).ConfigureAwait(false);
-
-        static ValueTask SaveAsync(
-            (IMqttZeroRetainedMessageStore Store, MqttZeroPersistedRetainedMessage Message) state,
-            CancellationToken token)
-        {
-            return state.Store.SaveAsync(state.Message, token);
-        }
     }
 
     /// <summary>
@@ -998,19 +975,9 @@ public sealed partial class MqttZeroBroker
         await PersistAsync(
             "SaveQueuedAsync",
             clientId,
-            (Store: _messageStore, Message: persisted, ClientId: clientId),
-            SaveAsync,
+            (Store: _messageStore, Message: persisted),
+            static (state, token) => state.Store.SaveAsync(state.Message, token),
             cancellationToken).ConfigureAwait(false);
-
-        static ValueTask SaveAsync(
-            (
-                IMqttZeroMessageStore Store,
-                MqttZeroPersistedMessage Message,
-                string ClientId) state,
-            CancellationToken token)
-        {
-            return state.Store.SaveAsync(state.Message, token);
-        }
     }
 
     /// <summary>
@@ -1038,15 +1005,8 @@ public sealed partial class MqttZeroBroker
             "SaveOutboundAsync",
             clientId,
             (Store: _messageStore, Message: persisted),
-            SaveAsync,
+            static (state, token) => state.Store.SaveAsync(state.Message, token),
             cancellationToken).ConfigureAwait(false);
-
-        static ValueTask SaveAsync(
-            (IMqttZeroMessageStore Store, MqttZeroPersistedMessage Message) state,
-            CancellationToken token)
-        {
-            return state.Store.SaveAsync(state.Message, token);
-        }
     }
 
     /// <summary>
@@ -1074,15 +1034,8 @@ public sealed partial class MqttZeroBroker
             "SaveInboundQos2Async",
             clientId,
             (Store: _messageStore, Message: persisted),
-            SaveAsync,
+            static (state, token) => state.Store.SaveAsync(state.Message, token),
             cancellationToken).ConfigureAwait(false);
-
-        static ValueTask SaveAsync(
-            (IMqttZeroMessageStore Store, MqttZeroPersistedMessage Message) state,
-            CancellationToken token)
-        {
-            return state.Store.SaveAsync(state.Message, token);
-        }
     }
 
     /// <summary>
@@ -1113,15 +1066,8 @@ public sealed partial class MqttZeroBroker
             "SaveInboundDispatchAsync",
             sender.ClientId,
             (Store: _messageStore, Message: persisted),
-            SaveAsync,
+            static (state, token) => state.Store.SaveAsync(state.Message, token),
             cancellationToken).ConfigureAwait(false);
-
-        static ValueTask SaveAsync(
-            (IMqttZeroMessageStore Store, MqttZeroPersistedMessage Message) state,
-            CancellationToken token)
-        {
-            return state.Store.SaveAsync(state.Message, token);
-        }
     }
 
     /// <summary>
@@ -1145,21 +1091,11 @@ public sealed partial class MqttZeroBroker
             "DeleteInboundDispatchAsync",
             clientId,
             (Store: _messageStore, ClientId: clientId, MessageId: messageId),
-            DeleteAsync,
-            cancellationToken).ConfigureAwait(false);
-
-        static ValueTask DeleteAsync(
-            (
-                IMqttZeroMessageStore Store,
-                string ClientId,
-                long MessageId) state,
-            CancellationToken token)
-        {
-            return state.Store.DeleteMessageAsync(
+            static (state, token) => state.Store.DeleteMessageAsync(
                 state.ClientId,
                 state.MessageId,
-                token);
-        }
+                token),
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -1192,23 +1128,12 @@ public sealed partial class MqttZeroBroker
                 ClientId: clientId,
                 MessageId: message.MessageId,
                 Message: persisted),
-            TransitionAsync,
-            cancellationToken).ConfigureAwait(false);
-
-        static ValueTask TransitionAsync(
-            (
-                IMqttZeroMessageStore Store,
-                string ClientId,
-                long MessageId,
-                MqttZeroPersistedMessage Message) state,
-            CancellationToken token)
-        {
-            return state.Store.TransitionQueuedToOutboundAsync(
+            static (state, token) => state.Store.TransitionQueuedToOutboundAsync(
                 state.ClientId,
                 state.MessageId,
                 state.Message,
-                token);
-        }
+                token),
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -1242,23 +1167,12 @@ public sealed partial class MqttZeroBroker
                 ClientId: clientId,
                 ReplacedMessageId: replacedMessageId,
                 Message: persisted),
-            ReplaceAsync,
-            cancellationToken).ConfigureAwait(false);
-
-        static ValueTask ReplaceAsync(
-            (
-                IMqttZeroMessageStore Store,
-                string ClientId,
-                long ReplacedMessageId,
-                MqttZeroPersistedMessage Message) state,
-            CancellationToken token)
-        {
-            return state.Store.ReplaceQueuedAsync(
+            static (state, token) => state.Store.ReplaceQueuedAsync(
                 state.ClientId,
                 state.ReplacedMessageId,
                 state.Message,
-                token);
-        }
+                token),
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -1283,21 +1197,11 @@ public sealed partial class MqttZeroBroker
             nameof(IMqttZeroMessageStore.DeleteMessageAsync),
             clientId,
             (Store: _messageStore, ClientId: clientId, MessageId: messageId),
-            DeleteAsync,
-            cancellationToken).ConfigureAwait(false);
-
-        static ValueTask DeleteAsync(
-            (
-                IMqttZeroMessageStore Store,
-                string ClientId,
-                long MessageId) state,
-            CancellationToken token)
-        {
-            return state.Store.DeleteMessageAsync(
+            static (state, token) => state.Store.DeleteMessageAsync(
                 state.ClientId,
                 state.MessageId,
-                token);
-        }
+                token),
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -1324,21 +1228,11 @@ public sealed partial class MqttZeroBroker
                 Store: _messageStore,
                 ClientId: clientId,
                 PacketIdentifier: packetIdentifier),
-            DeleteAsync,
-            cancellationToken).ConfigureAwait(false);
-
-        static ValueTask DeleteAsync(
-            (
-                IMqttZeroMessageStore Store,
-                string ClientId,
-                ushort PacketIdentifier) state,
-            CancellationToken token)
-        {
-            return state.Store.DeleteInboundQos2Async(
+            static (state, token) => state.Store.DeleteInboundQos2Async(
                 state.ClientId,
                 state.PacketIdentifier,
-                token);
-        }
+                token),
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -1360,15 +1254,10 @@ public sealed partial class MqttZeroBroker
             nameof(IMqttZeroMessageStore.DeleteByClientAsync),
             clientId,
             (Store: _messageStore, ClientId: clientId),
-            DeleteAsync,
+            static (state, token) => state.Store.DeleteByClientAsync(
+                state.ClientId,
+                token),
             cancellationToken).ConfigureAwait(false);
-
-        static ValueTask DeleteAsync(
-            (IMqttZeroMessageStore Store, string ClientId) state,
-            CancellationToken token)
-        {
-            return state.Store.DeleteByClientAsync(state.ClientId, token);
-        }
     }
 
     /// <summary>
@@ -1390,15 +1279,10 @@ public sealed partial class MqttZeroBroker
             nameof(IMqttZeroSessionStore.DeleteAsync),
             clientId,
             (Store: _sessionStore, ClientId: clientId),
-            DeleteAsync,
+            static (state, token) => state.Store.DeleteAsync(
+                state.ClientId,
+                token),
             cancellationToken).ConfigureAwait(false);
-
-        static ValueTask DeleteAsync(
-            (IMqttZeroSessionStore Store, string ClientId) state,
-            CancellationToken token)
-        {
-            return state.Store.DeleteAsync(state.ClientId, token);
-        }
     }
 
     /// <summary>
@@ -1420,15 +1304,10 @@ public sealed partial class MqttZeroBroker
             nameof(IMqttZeroRetainedMessageStore.DeleteAsync),
             topic,
             (Store: _retainedMessageStore, Topic: topic),
-            DeleteAsync,
+            static (state, token) => state.Store.DeleteAsync(
+                state.Topic,
+                token),
             cancellationToken).ConfigureAwait(false);
-
-        static ValueTask DeleteAsync(
-            (IMqttZeroRetainedMessageStore Store, string Topic) state,
-            CancellationToken token)
-        {
-            return state.Store.DeleteAsync(state.Topic, token);
-        }
     }
 
     /// <summary>
@@ -1443,27 +1322,73 @@ public sealed partial class MqttZeroBroker
         string clientId,
         MqttZeroPersistedMessageKind kind)
     {
+        MqttZeroPersistedDeliveryState state = message.State switch
+        {
+            MqttZeroOutboundState.AwaitPubComp =>
+                MqttZeroPersistedDeliveryState.AwaitPubComp,
+            MqttZeroOutboundState.AwaitPubRec =>
+                MqttZeroPersistedDeliveryState.AwaitPubRec,
+            _ => MqttZeroPersistedDeliveryState.AwaitPubAck
+        };
+        return CreatePersistedMessage(
+            clientId,
+            message.MessageId,
+            message.PacketIdentifier,
+            kind,
+            state,
+            message.Topic,
+            message.Properties,
+            message.Payload,
+            message.QualityOfServiceLevel,
+            message.Retain,
+            message.SubscriptionIdentifiers,
+            message.ExpiresAt);
+    }
+
+    /// <summary>
+    /// 创建持久化消息。
+    /// </summary>
+    /// <param name="clientId">客户端标识。</param>
+    /// <param name="messageId">消息标识。</param>
+    /// <param name="packetIdentifier">报文标识符。</param>
+    /// <param name="kind">消息类别。</param>
+    /// <param name="state">投递状态。</param>
+    /// <param name="topic">主题。</param>
+    /// <param name="properties">属性。</param>
+    /// <param name="payload">负载。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
+    /// <param name="retain">是否保留。</param>
+    /// <param name="subscriptionIdentifiers">订阅标识符。</param>
+    /// <param name="expiresAt">过期时间。</param>
+    /// <returns>持久化消息。</returns>
+    private static MqttZeroPersistedMessage CreatePersistedMessage(
+        string clientId,
+        long messageId,
+        ushort packetIdentifier,
+        MqttZeroPersistedMessageKind kind,
+        MqttZeroPersistedDeliveryState state,
+        ReadOnlyMemory<byte> topic,
+        ReadOnlyMemory<byte> properties,
+        ReadOnlyMemory<byte> payload,
+        MqttQualityOfServiceLevel qualityOfServiceLevel,
+        bool retain,
+        ReadOnlyMemory<uint> subscriptionIdentifiers,
+        DateTimeOffset? expiresAt)
+    {
         return new MqttZeroPersistedMessage
         {
             ClientId = clientId,
-            MessageId = message.MessageId,
-            PacketIdentifier = message.PacketIdentifier,
+            MessageId = messageId,
+            PacketIdentifier = packetIdentifier,
             Kind = kind,
-            State = message.State switch
-            {
-                MqttZeroOutboundState.AwaitPubComp =>
-                    MqttZeroPersistedDeliveryState.AwaitPubComp,
-                MqttZeroOutboundState.AwaitPubRec =>
-                    MqttZeroPersistedDeliveryState.AwaitPubRec,
-                _ => MqttZeroPersistedDeliveryState.AwaitPubAck
-            },
-            Topic = message.Topic,
-            Properties = message.Properties,
-            Payload = message.Payload,
-            QualityOfServiceLevel = message.QualityOfServiceLevel,
-            Retain = message.Retain,
-            SubscriptionIdentifiers = message.SubscriptionIdentifiers,
-            ExpiresAt = message.ExpiresAt
+            State = state,
+            Topic = topic,
+            Properties = properties,
+            Payload = payload,
+            QualityOfServiceLevel = qualityOfServiceLevel,
+            Retain = retain,
+            SubscriptionIdentifiers = subscriptionIdentifiers,
+            ExpiresAt = expiresAt
         };
     }
 
@@ -1479,20 +1404,19 @@ public sealed partial class MqttZeroBroker
         string clientId,
         ushort packetIdentifier)
     {
-        return new MqttZeroPersistedMessage
-        {
-            ClientId = clientId,
-            MessageId = packetIdentifier,
-            PacketIdentifier = packetIdentifier,
-            Kind = MqttZeroPersistedMessageKind.InboundQos2,
-            State = MqttZeroPersistedDeliveryState.Queued,
-            Topic = lease.Topic,
-            Properties = lease.Properties,
-            Payload = lease.Payload,
-            QualityOfServiceLevel = lease.QualityOfServiceLevel,
-            Retain = lease.RetainFlag,
-            ExpiresAt = lease.ExpiresAt
-        };
+        return CreatePersistedMessage(
+            clientId,
+            packetIdentifier,
+            packetIdentifier,
+            MqttZeroPersistedMessageKind.InboundQos2,
+            MqttZeroPersistedDeliveryState.Queued,
+            lease.Topic,
+            lease.Properties,
+            lease.Payload,
+            lease.QualityOfServiceLevel,
+            lease.RetainFlag,
+            default,
+            lease.ExpiresAt);
     }
 
     /// <summary>
@@ -1507,20 +1431,19 @@ public sealed partial class MqttZeroBroker
         string clientId,
         long messageId)
     {
-        return new MqttZeroPersistedMessage
-        {
-            ClientId = clientId,
-            MessageId = messageId,
-            PacketIdentifier = lease.PacketIdentifier,
-            Kind = MqttZeroPersistedMessageKind.InboundDispatch,
-            State = MqttZeroPersistedDeliveryState.Queued,
-            Topic = lease.Topic,
-            Properties = lease.Properties,
-            Payload = lease.Payload,
-            QualityOfServiceLevel = lease.QualityOfServiceLevel,
-            Retain = lease.RetainFlag,
-            ExpiresAt = lease.ExpiresAt
-        };
+        return CreatePersistedMessage(
+            clientId,
+            messageId,
+            lease.PacketIdentifier,
+            MqttZeroPersistedMessageKind.InboundDispatch,
+            MqttZeroPersistedDeliveryState.Queued,
+            lease.Topic,
+            lease.Properties,
+            lease.Payload,
+            lease.QualityOfServiceLevel,
+            lease.RetainFlag,
+            default,
+            lease.ExpiresAt);
     }
 
     /// <summary>
