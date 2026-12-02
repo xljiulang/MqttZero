@@ -8,7 +8,7 @@ namespace MqttZero.AspNetCore.Transport;
 /// </summary>
 internal sealed class MqttZeroKestrelByteArrayBucket : IDisposable
 {
-    private const int ArrayLength = 4096;
+    private const int ArrayLength = 8192;
 
     private byte[]?[] _arrays;
     private readonly MqttZeroKestrelMemoryPoolBudget _budget;

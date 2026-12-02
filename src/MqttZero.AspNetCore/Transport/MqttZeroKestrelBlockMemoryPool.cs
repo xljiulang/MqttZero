@@ -7,7 +7,7 @@ namespace MqttZero.AspNetCore.Transport;
 /// </summary>
 internal sealed class MqttZeroKestrelBlockMemoryPool : MemoryPool<byte>
 {
-    private const int BlockSize = 4096;
+    private const int BlockSize = 8192;
 
     private readonly MqttZeroKestrelByteArrayBucket _arrays;
     private readonly MqttZeroKestrelMemoryPoolBlockBucket _blocks;
