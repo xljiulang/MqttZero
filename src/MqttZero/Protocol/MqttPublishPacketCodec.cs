@@ -225,18 +225,7 @@ internal static class MqttPublishPacketCodec
         }
 
         MqttZeroPublishPacketBuffer buffer = EncodeHeader(view, headerWriter);
-        if (view.Payload.IsSingleSegment)
-        {
-            Span<byte> destination = writer.GetSpan(buffer.Length);
-            buffer.Header.Span.CopyTo(destination);
-            view.Payload.FirstSpan.CopyTo(destination[buffer.Header.Length..]);
-            writer.Advance(buffer.Length);
-            return buffer.Length;
-        }
-
-        Span<byte> header = writer.GetSpan(buffer.Header.Length);
-        buffer.Header.Span.CopyTo(header);
-        writer.Advance(buffer.Header.Length);
+        WriteMemory(writer, buffer.Header);
         WriteSequence(writer, view.Payload);
         return buffer.Length;
     }
@@ -748,9 +737,33 @@ internal static class MqttPublishPacketCodec
     {
         foreach (ReadOnlyMemory<byte> segment in value)
         {
-            Span<byte> destination = writer.GetSpan(segment.Length);
-            segment.Span.CopyTo(destination);
-            writer.Advance(segment.Length);
+            WriteMemory(writer, segment);
+        }
+    }
+
+    /// <summary>
+    /// 按缓冲区写入器当前选择的 Span 分块写入内存。
+    /// </summary>
+    /// <param name="writer">写入器。</param>
+    /// <param name="value">值。</param>
+    private static void WriteMemory(
+        IBufferWriter<byte> writer,
+        ReadOnlyMemory<byte> value)
+    {
+        ReadOnlySpan<byte> remaining = value.Span;
+        while (!remaining.IsEmpty)
+        {
+            Span<byte> destination = writer.GetSpan();
+            if (destination.IsEmpty)
+            {
+                throw new InvalidOperationException(
+                    "The buffer writer returned an empty span.");
+            }
+
+            int length = Math.Min(remaining.Length, destination.Length);
+            remaining[..length].CopyTo(destination);
+            writer.Advance(length);
+            remaining = remaining[length..];
         }
     }
 
