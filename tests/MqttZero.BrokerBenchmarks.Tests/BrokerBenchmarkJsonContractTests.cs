@@ -141,8 +141,25 @@ public sealed class BrokerBenchmarkJsonContractTests
                                 FanoutScheduledBatchCount: 0,
                                 AcknowledgementWorkCount: 0,
                                 AcknowledgementShardWorkCount: 0,
-                                ControlPostWorkCount: 0)))
-            ]);
+                                ControlPostWorkCount: 0))),
+            ],
+            new MemoryRunInfo(
+                Mode: "tcp",
+                BrokerAssembly: null,
+                BrokerCommit: null,
+                BufferQuotaBytes: 0,
+                ProbeMilliseconds: 100,
+                Qos: 1,
+                Subscribers: 100,
+                PayloadSize: 65536,
+                MessagesPerWave: 100,
+                PeakBufferCommittedBytes: 0,
+                PeakManagedHeapBytes: 0,
+                PeakWorkingSetBytes: 0,
+                KestrelMemoryPool: new BenchmarkKestrelMemoryPoolInfo(
+                    Enabled: true,
+                    IdleCacheCapacityBytes: 64L * 1024 * 1024,
+                    ArrayCount: 8192)));
 
         string json = JsonSerializer.Serialize(
             result,
@@ -151,12 +168,24 @@ public sealed class BrokerBenchmarkJsonContractTests
         JsonElement root = document.RootElement;
         JsonElement wave = root.GetProperty("Waves")[0];
         JsonElement snapshot = wave.GetProperty("Snapshot");
+        JsonElement kestrelMemoryPool = root
+            .GetProperty("Run")
+            .GetProperty("KestrelMemoryPool");
 
         Assert.True(snapshot.TryGetProperty("BufferCommittedBytes", out _));
         Assert.True(snapshot.TryGetProperty("RoutePlanRetainedBytes", out _));
         Assert.True(snapshot.TryGetProperty("ManagedHeapBytes", out _));
         Assert.True(snapshot.TryGetProperty("PrivateMemoryBytes", out _));
         Assert.True(snapshot.TryGetProperty("ObjectPools", out _));
+        Assert.True(kestrelMemoryPool.GetProperty("Enabled").GetBoolean());
+        Assert.Equal(
+            64L * 1024 * 1024,
+            kestrelMemoryPool
+                .GetProperty("IdleCacheCapacityBytes")
+                .GetInt64());
+        Assert.Equal(
+            8192,
+            kestrelMemoryPool.GetProperty("ArrayCount").GetInt32());
     }
 
     [Fact]

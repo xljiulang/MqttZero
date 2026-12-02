@@ -121,7 +121,7 @@ public sealed class ConnectionApiSurfaceTests
             "ResetStatistics",
             PublicInstance));
         Assert.DoesNotContain(
-            typeof(MqttZeroBuilderInterceptorExtensions).GetMethods(
+            typeof(MqttZeroBuilderExtensions).GetMethods(
                 BindingFlags.Public | BindingFlags.Static),
             static method => method.Name == "AddPublishInterceptor");
         Assert.Null(serverAssembly.GetType(

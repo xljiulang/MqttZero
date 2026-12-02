@@ -231,6 +231,34 @@ namespace MqttZero.Tests
         }
 
         [Fact]
+        public void KestrelTransportDoesNotUseBrokerBufferPool()
+        {
+            string repositoryRoot = FindRepositoryRoot();
+            string transportDirectory = Path.Combine(
+                repositoryRoot,
+                "src",
+                "MqttZero.AspNetCore",
+                "Transport");
+            string[] offenders = Directory
+                .EnumerateFiles(
+                    transportDirectory,
+                    "*.cs",
+                    SearchOption.AllDirectories)
+                .Where(static path =>
+                    File.ReadAllText(path).Contains(
+                        "MqttZeroBufferPool",
+                        StringComparison.Ordinal))
+                .Select(Path.GetFileName)
+                .Order(StringComparer.Ordinal)
+                .ToArray()!;
+
+            Assert.True(
+                offenders.Length == 0,
+                "Kestrel transport must not depend on the Broker buffer pool: " +
+                string.Join(", ", offenders));
+        }
+
+        [Fact]
         public void CommonProjectRootContainsOnlyApprovedSharedTypes()
         {
             string repositoryRoot = FindRepositoryRoot();
