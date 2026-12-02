@@ -5,4 +5,5 @@ internal sealed record BrokerAbVariantInfo(
     string AssemblyPath,
     string? Commit,
     BenchmarkTopologyOptions? Topology = null,
-    BenchmarkEgressOptions? Egress = null);
+    BenchmarkEgressOptions? Egress = null,
+    BenchmarkKestrelMemoryPoolInfo? KestrelMemoryPool = null);

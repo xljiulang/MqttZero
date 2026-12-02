@@ -9,8 +9,27 @@ namespace MqttZero.AspNetCore;
 /// <summary>
 /// 注册 MQTTZero 的管线扩展。
 /// </summary>
-public static class MqttZeroBuilderInterceptorExtensions
+public static class MqttZeroBuilderExtensions
 {
+    /// <summary>
+    /// 配置 Kestrel Block 池的空闲缓存预算。
+    /// </summary>
+    /// <param name="builder">The MQTTZero builder.</param>
+    /// <param name="configure">可选的配置回调。</param>
+    /// <returns>The same builder.</returns>
+    public static IMqttZeroBuilder ConfigureKestrelMemoryPool(
+        this IMqttZeroBuilder builder,
+        Action<MqttZeroKestrelMemoryPoolOptions>? configure)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        if (configure != null)
+        {
+            builder.Services.Configure(configure);
+        }
+
+        return builder;
+    }
+
     /// <summary>
     /// 注册 MQTT 发布拦截器。
     /// </summary>

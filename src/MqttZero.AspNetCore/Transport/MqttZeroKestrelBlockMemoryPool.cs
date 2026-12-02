@@ -3,69 +3,44 @@ using System.Buffers;
 namespace MqttZero.AspNetCore.Transport;
 
 /// <summary>
-/// 将共享 ByteArrayPool 适配为 Kestrel MemoryPool。
+/// 将 MQTTZero Block Buffer 池适配为 Kestrel MemoryPool。
 /// </summary>
 internal sealed class MqttZeroKestrelBlockMemoryPool : MemoryPool<byte>
 {
-    private readonly MqttZeroKestrelByteArrayPool _arrays;
-    private readonly MqttZeroKestrelMemoryPoolBlockBucket _blocks = new();
-    private readonly int _blockSize;
+    private readonly MqttZeroKestrelBlockBufferPool _buffers;
+    private readonly MqttZeroKestrelBlockOwnerPool _owners;
     private int _disposed;
 
     /// <summary>
-    /// 初始化 Kestrel 固定块池。
+    /// 初始化 Kestrel Block MemoryPool wrapper。
     /// </summary>
-    /// <param name="arrays">Factory 共享的字节数组池。</param>
-    /// <param name="blockSize">块大小。</param>
+    /// <param name="buffers">Factory 共享的 Buffer 池。</param>
+    /// <param name="arrayCount">固定缓存容量。</param>
     public MqttZeroKestrelBlockMemoryPool(
-        MqttZeroKestrelByteArrayPool arrays,
-        int blockSize)
+        MqttZeroKestrelBlockBufferPool buffers,
+        int arrayCount)
     {
-        _arrays = arrays;
-        _blockSize = blockSize;
+        _buffers = buffers;
+        _owners = new MqttZeroKestrelBlockOwnerPool(buffers, arrayCount);
     }
 
     /// <summary>
-    /// 获取最大缓冲区大小。
+    /// 获取首选最大缓冲区大小。
     /// </summary>
-    public override int MaxBufferSize => _blockSize;
+    public override int MaxBufferSize =>
+        MqttZeroKestrelBlockBufferBucket.BlockSize;
 
     /// <summary>
-    /// 租用固定大小内存块。
+    /// 租用 Kestrel Block Owner。
     /// </summary>
     /// <param name="size">请求大小。</param>
-    /// <returns>内存块所有者。</returns>
+    /// <returns>Block Owner。</returns>
     public override IMemoryOwner<byte> Rent(int size = -1)
     {
         ObjectDisposedException.ThrowIf(
             Volatile.Read(ref _disposed) != 0,
             this);
-        if (size > _blockSize)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(size),
-                size,
-                $"The maximum Kestrel transfer block size is {_blockSize} bytes.");
-        }
-
-        MqttZeroKestrelMemoryPoolBlock? block = _blocks.Take();
-        block ??= new MqttZeroKestrelMemoryPoolBlock(this);
-        block.Activate(_arrays.Rent());
-        return block;
-    }
-
-    /// <summary>
-    /// 接收已归还内存块。
-    /// </summary>
-    /// <param name="block">内存块。</param>
-    public void ReturnBlock(MqttZeroKestrelMemoryPoolBlock block)
-    {
-        byte[] buffer = block.Detach();
-        _arrays.Return(buffer);
-        if (Volatile.Read(ref _disposed) == 0)
-        {
-            _blocks.Add(block);
-        }
+        return _owners.Rent(size);
     }
 
     /// <summary>
@@ -74,9 +49,10 @@ internal sealed class MqttZeroKestrelBlockMemoryPool : MemoryPool<byte>
     /// <param name="disposing">是否释放托管资源。</param>
     protected override void Dispose(bool disposing)
     {
-        if (disposing)
+        if (disposing &&
+            Interlocked.Exchange(ref _disposed, 1) == 0)
         {
-            Interlocked.Exchange(ref _disposed, 1);
+            _owners.Stop();
         }
     }
 }

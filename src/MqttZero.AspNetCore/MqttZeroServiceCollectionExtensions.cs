@@ -29,6 +29,7 @@ public static class MqttZeroServiceCollectionExtensions
         services.AddLogging();
         services.AddOptions();
         services.AddConnections();
+        services.AddOptions<MqttZeroKestrelMemoryPoolOptions>();
         if (configure != null)
         {
             services.Configure(configure);
@@ -52,18 +53,8 @@ public static class MqttZeroServiceCollectionExtensions
 
         if (useKestrelMemoryPool)
         {
-            int blockSize =
-                MqttZeroKestrelMemoryPoolFactory.DefaultBlockSize;
-            if (AppContext.GetData(
-                    MqttZeroKestrelMemoryPoolFactory
-                        .AppContextBlockSizeName) is string value &&
-                int.TryParse(value, out int configuredBlockSize))
-            {
-                blockSize = configuredBlockSize;
-            }
-
-            services.TryAddSingleton(_ =>
-                new MqttZeroKestrelMemoryPoolFactory(blockSize));
+            services.TryAddSingleton<
+                MqttZeroKestrelMemoryPoolFactory>();
             services.Replace(
                 ServiceDescriptor.Singleton<IMemoryPoolFactory<byte>>(
                     static provider => provider.GetRequiredService<

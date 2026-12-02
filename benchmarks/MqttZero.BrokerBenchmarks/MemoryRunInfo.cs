@@ -16,4 +16,5 @@ internal sealed record MemoryRunInfo(
     long PeakBufferCommittedBytes,
     long PeakManagedHeapBytes,
     long PeakWorkingSetBytes,
-    BenchmarkMemorySnapshot? IdleSnapshot = null);
+    BenchmarkMemorySnapshot? IdleSnapshot = null,
+    BenchmarkKestrelMemoryPoolInfo? KestrelMemoryPool = null);

@@ -1,90 +1,77 @@
 using Microsoft.AspNetCore.Connections;
+using Microsoft.Extensions.Options;
 using System.Buffers;
 
 namespace MqttZero.AspNetCore.Transport;
 
 /// <summary>
-/// 为所有 Kestrel IOQueue 提供共享字节数组池。
+/// 为所有 Kestrel IOQueue 提供共享 Block Buffer 池。
 /// </summary>
 internal sealed class MqttZeroKestrelMemoryPoolFactory :
-    IMemoryPoolFactory<byte>,
-    IDisposable
+    IMemoryPoolFactory<byte>
 {
     /// <summary>
     /// 启用实验池的 AppContext 开关。
     /// </summary>
     public const string AppContextSwitchName = "MqttZero.KestrelMemoryPool";
 
-    /// <summary>
-    /// 配置实验块大小的 AppContext 数据键。
-    /// </summary>
-    public const string AppContextBlockSizeName = "MqttZero.KestrelBlockBytes";
+    private readonly MqttZeroKestrelBlockBufferPool _buffers;
+    private readonly int _arrayCount;
+    private readonly long _idleCacheCapacityBytes;
 
     /// <summary>
-    /// 默认 Kestrel 块大小。
+    /// 初始化 Kestrel Block Buffer Factory。
     /// </summary>
-    public const int DefaultBlockSize = 8192;
-
-    private readonly MqttZeroKestrelByteArrayPool _arrays;
-    private readonly int _blockSize;
-    private int _disposed;
-
-    /// <summary>
-    /// 初始化使用默认块大小的工厂。
-    /// </summary>
-    public MqttZeroKestrelMemoryPoolFactory()
-        : this(DefaultBlockSize)
+    /// <param name="options">缓存预算选项。</param>
+    public MqttZeroKestrelMemoryPoolFactory(
+        IOptions<MqttZeroKestrelMemoryPoolOptions> options)
     {
+        ArgumentNullException.ThrowIfNull(options);
+        MqttZeroKestrelMemoryPoolOptions value =
+            options.Value ?? throw new ArgumentNullException(nameof(options));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
+            value.IdleCacheCapacityBytes);
+        _idleCacheCapacityBytes = value.IdleCacheCapacityBytes;
+        _arrayCount = CalculateArrayCount(
+            _idleCacheCapacityBytes);
+        _buffers = new MqttZeroKestrelBlockBufferPool(_arrayCount);
     }
 
     /// <summary>
-    /// 初始化共享 Kestrel 字节数组池。
+    /// 获取配置的空闲缓存容量。
     /// </summary>
-    /// <param name="blockSize">块大小。</param>
-    public MqttZeroKestrelMemoryPoolFactory(int blockSize)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(blockSize);
-        if (blockSize is not (4096 or 8192))
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(blockSize),
-                blockSize,
-                "The Kestrel block size must be 4096 or 8192 bytes.");
-        }
-
-        _blockSize = blockSize;
-        _arrays = new MqttZeroKestrelByteArrayPool(blockSize);
-    }
+    public long IdleCacheCapacityBytes => _idleCacheCapacityBytes;
 
     /// <summary>
-    /// 获取线程槽和共享桶中的缓存数组数。
+    /// 获取自动计算的固定缓存 Buffer 数。
     /// </summary>
-    public int CachedArrayCountForTest =>
-        _arrays.CachedArrayCountForTest;
+    public int ArrayCountForTest => _arrayCount;
 
     /// <summary>
-    /// 创建使用共享 ByteArrayPool 的 Kestrel wrapper。
+    /// 创建使用共享 Buffer 池的 Kestrel wrapper。
     /// </summary>
     /// <param name="options">所有者选项。</param>
-    /// <returns>Kestrel 内存池 wrapper。</returns>
+    /// <returns>Kestrel MemoryPool wrapper。</returns>
     public MemoryPool<byte> Create(MemoryPoolOptions? options = null)
     {
-        ObjectDisposedException.ThrowIf(
-            Volatile.Read(ref _disposed) != 0,
-            this);
         return new MqttZeroKestrelBlockMemoryPool(
-            _arrays,
-            _blockSize);
+            _buffers,
+            _arrayCount);
     }
 
     /// <summary>
-    /// 释放共享数组池。
+    /// 将空闲缓存字节数换算为固定 8 KiB buffer 数。
     /// </summary>
-    public void Dispose()
+    /// <param name="idleCacheCapacityBytes">空闲缓存容量。</param>
+    /// <returns>固定 buffer 数。</returns>
+    public static int CalculateArrayCount(long idleCacheCapacityBytes)
     {
-        if (Interlocked.Exchange(ref _disposed, 1) == 0)
-        {
-            _arrays.Dispose();
-        }
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
+            idleCacheCapacityBytes);
+        long count =
+            (idleCacheCapacityBytes +
+                MqttZeroKestrelBlockBufferBucket.BlockSize - 1) /
+            MqttZeroKestrelBlockBufferBucket.BlockSize;
+        return checked((int)count);
     }
 }
