@@ -42,10 +42,15 @@ public static class MqttZeroServiceCollectionExtensions
         services.TryAddSingleton<IMqttZeroBroker>(
             static provider => provider.GetRequiredService<MqttZeroBroker>());
         services.TryAddSingleton<MqttZeroConnectionHandler>();
+        bool useKestrelMemoryPool = true;
         if (AppContext.TryGetSwitch(
-                MqttZeroKestrelMemoryPoolFactory.AppContextSwitchName,
-                out bool useKestrelMemoryPool) &&
-            useKestrelMemoryPool)
+            MqttZeroKestrelMemoryPoolFactory.AppContextSwitchName,
+            out bool configuredKestrelMemoryPool))
+        {
+            useKestrelMemoryPool = configuredKestrelMemoryPool;
+        }
+
+        if (useKestrelMemoryPool)
         {
             int blockSize =
                 MqttZeroKestrelMemoryPoolFactory.DefaultBlockSize;

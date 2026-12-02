@@ -23,7 +23,7 @@ internal sealed class MqttZeroKestrelMemoryPoolFactory :
     /// <summary>
     /// 默认 Kestrel 块大小。
     /// </summary>
-    public const int DefaultBlockSize = 4096;
+    public const int DefaultBlockSize = 8192;
 
     private readonly MqttZeroKestrelByteArrayPool _arrays;
     private readonly int _blockSize;

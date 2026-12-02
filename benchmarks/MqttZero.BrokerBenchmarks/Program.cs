@@ -150,13 +150,13 @@ static async Task ServeAsync(Dictionary<string, string> arguments)
         arguments,
         "kestrel-memory-pool",
         false);
+    AppContext.SetSwitch(
+        MqttZero.AspNetCore.Transport
+            .MqttZeroKestrelMemoryPoolFactory
+            .AppContextSwitchName,
+        useKestrelMemoryPool);
     if (useKestrelMemoryPool)
     {
-        AppContext.SetSwitch(
-            MqttZero.AspNetCore.Transport
-                .MqttZeroKestrelMemoryPoolFactory
-                .AppContextSwitchName,
-            true);
         AppContext.SetData(
             MqttZero.AspNetCore.Transport
                 .MqttZeroKestrelMemoryPoolFactory
