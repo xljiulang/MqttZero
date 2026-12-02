@@ -11,6 +11,12 @@ evidence and must not be mixed with eMQTT-Bench numbers.
 The first resource-aware development run is recorded in
 `emqtt-bench-2026-11-27.md`.
 
+The restoration of Kestrel-selected Pipe spans is recorded in
+`linux-dev-kestrel-span-buffer-pool-2026-12-02.md`. A shared 8-KiB
+ByteArrayPool reduced 500-subscriber 64-KiB managed allocation from about
+49.9 KiB to 788 B and peak RSS from about 207.8 MB to 183.7 MB. The final
+100-subscriber target retained `0.988x` throughput with a `0.950x` p99 ratio.
+
 `0.3.0-alpha.1`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1` 均使用 BenchmarkDotNet 采集，不作为跨硬件容量承诺。0.4 仅进行目录和 namespace 重构，保留 0.3 结果用于对照。
 
 ## 环境

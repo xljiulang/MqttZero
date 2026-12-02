@@ -341,3 +341,22 @@ closed until a new transport-stage measurement changes that evidence.
 
 Full results:
 `perf/baseline/linux-dev-current-master-performance-2026-12-02.md`.
+
+## 2026-12-02 Kestrel Pipe Span And Shared ByteArrayPool
+
+The historical Kestrel-selected Pipe span behavior was restored: fragmented
+PUBLISH payload writes now consume `PipeWriter.GetSpan(0)` chunks instead of
+requesting a payload-sized span.
+
+One 8-KiB ByteArrayPool is shared by every Kestrel IOQueue wrapper created by a
+host. ByteArrayPool keeps one array per thread in a trackable ThreadLocal slot
+and falls through to a scalable LIFO ByteArrayBucket. The transport has no
+additional byte cap or ArrayPool fallback.
+
+The final three-run target against `master@cc9b7ee` retained `0.988x`
+throughput with a `0.950x` delivery-p99 ratio. The 500-subscriber 64-KiB cell
+reduced managed allocation from about 49.9 KiB to 788 B per delivery and peak
+RSS from about 207.8 MB to 183.7 MB.
+
+Evidence:
+`perf/baseline/linux-dev-kestrel-span-buffer-pool-2026-12-02.md`.

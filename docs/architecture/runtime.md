@@ -42,8 +42,11 @@ Kestrel 监听（TCP / TLS / WebSocket）
 
 ## 内存所有权
 
-- `MqttZeroBufferPool` 以 `ArrayPool<byte>` 为底层来源执行全局字节预算（`MaxBufferedBytes`）；
-  预算耗尽时暂停读取并等待归还，不静默回退到普通数组。
+- `MqttZeroBufferPool` 只服务 Broker Payload；以 `ArrayPool<byte>` 为底层来源执行
+  `MaxBufferedBytes` 预算，预算耗尽时暂停读取并等待归还。
+- Kestrel Socket Pipe 使用每个 Host 一个共享 `MqttZeroKestrelByteArrayPool`：
+  每线程一个数组快槽，共享 scalable ByteArrayBucket，默认块大小为 8 KiB，
+  不设置额外 transport 内存上限。
 - `MqttZeroMessageLease` 是引用计数的消息所有权单元：Topic、Properties、Payload 以
   `ReadOnlySequence<byte>` 暴露，在线投递、离线队列、Inflight 与 Retained 共享同一份内存。
 - `BorrowFrom` 借用的租约指向调用方内存，跨异步步骤保留前必须 `EnsureOwned()`；
