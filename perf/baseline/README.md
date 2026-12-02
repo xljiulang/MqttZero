@@ -319,6 +319,10 @@ The first resource-aware development run is recorded in
   regressions, duplicates or missing deliveries. Single-subscriber throughput
   stays at `0.89x` because the publish call still waits for the PUBREL/PUBCOMP
   leg.
+- Writing PUBCOMP directly when the egress is idle (instead of forcing the
+  coalescing queue) moved 145k→296k control frames onto the direct path but left
+  publish p50 at `145-149 µs` and throughput at `6,342/s`, so the remaining
+  PUBREL/PUBCOMP cost is kernel/client round-trip time. The change was reverted.
 - `codec-0.3.0-alpha.1.*`
 - `routing-0.3.0-alpha.1.*`
 - `memory-transport-0.3.0-alpha.1.*`
