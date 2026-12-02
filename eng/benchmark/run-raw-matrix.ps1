@@ -252,11 +252,25 @@ function Write-RawMatrixSummary {
                 $group.Group |
                     ForEach-Object {
                         if ($null -eq $_.Sample -or
-                            $_.Load.EndToEndThroughputPerSecond -le 0) {
+                            $_.Sample.ElapsedSeconds -le 0 -or
+                            $_.Load.EndToEndThroughputPerSecond -le 0 -or
+                            $_.Load.PublishedMessages -le 0) {
                             return 0
                         }
-                        $_.Sample.CpuMilliseconds /
-                            $_.Load.EndToEndThroughputPerSecond * 1000
+
+                        $deliveriesPerPublish =
+                            $_.Load.MeasurementReceivedMessages /
+                                $_.Load.PublishedMessages
+                        $deliveriesPerSecond =
+                            $_.Load.EndToEndThroughputPerSecond *
+                                $deliveriesPerPublish
+                        if ($deliveriesPerSecond -le 0) {
+                            return 0
+                        }
+
+                        ($_.Sample.CpuMilliseconds /
+                            $_.Sample.ElapsedSeconds) /
+                            $deliveriesPerSecond * 1000
                     }))
             PeakRssMb = (Get-Median (@($sampleRows | ForEach-Object { $_.PeakResidentBytes }))) / 1MB
             PeakPssMb = (Get-Median (@($sampleRows | ForEach-Object { $_.PeakPssBytes }))) / 1MB
@@ -428,6 +442,7 @@ function Read-ProcessSamples {
         return [pscustomobject]@{
             CpuPercent = 0
             CpuMilliseconds = 0
+            ElapsedSeconds = 0
             PeakResidentBytes = 0
             PeakPssBytes = 0
         }
@@ -451,6 +466,7 @@ function Read-ProcessSamples {
     return [pscustomobject]@{
         CpuPercent = $cpuPercent
         CpuMilliseconds = $elapsedTicks / $clockTicks * 1000
+        ElapsedSeconds = $elapsedSeconds
         PeakResidentBytes = $peakRss
         PeakPssBytes = $peakPss
     }
