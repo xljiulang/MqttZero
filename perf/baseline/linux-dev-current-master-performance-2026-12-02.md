@@ -197,6 +197,9 @@ artifacts/emqtt-bench/current-master-throughput-500-64k/
   理论减少队列项少于 1%。
 - 结论：批量合并 PUBACK 没有足够收益；下一步必须研究跨 100/500 连接的
   传输发送调度，而不是继续修改单条 Ack 路径。
+- 复核（12-02 当晚，同一 100/64 KiB 口径三轮）：交付 p50/p95/p99 为
+  `15/22/26 ms`，MQTTnet 为 `14/22/27 ms`，此前的 `25/33` 对 `21/25` 未能重现。
+  该格不再作为待办差距。证据：`linux-dev-tail-latency-attribution-2026-12-02.md`。
 
 ## 关闭的方向
 

@@ -82,6 +82,17 @@
 CPU 对比从本轮起统一用"同速率预热 ≥25 秒 + 稳态窗口 ≥30 秒"。
 证据：`perf/baseline/linux-dev-qos1-cpu-attribution-2026-12-02.md`。
 
+### 2026-12-02 尾延迟复核
+
+- `100 订阅 / 64 KiB` 的 p95/p99 差距没有重现：三轮是 `22/26 ms` 对
+  `22/27 ms`。批次恒为 1、Flush 并发峰值 100 个会话，属于正常扇出排队，
+  该格不再列为差距。
+- `QoS 2 / 32 B` 的交付差距仍在，但 Broker 侧 `PUBLISH → PUBREC` 只有
+  `2/6/11 µs`、ACK 跨分片等待 `3/19/25 µs`；差距落在订阅端读取。PUBREL
+  直路由只回收约 `14 µs`（p99），未达到验收线，记为客户端侧。
+
+证据：`perf/baseline/linux-dev-tail-latency-attribution-2026-12-02.md`。
+
 `AckWorkQueueTicks*` 在诊断轮里恒为 0：稳态 PUBACK 走 `MqttZeroAcknowledgementWork`
 队列，而 PUBREC/PUBREL/PUBCOMP 走同步分片命令，原来的仪表只覆盖前者。
 

@@ -295,6 +295,18 @@ The first resource-aware development run is recorded in
   connections cost `0.7%` of one core, so there is no idle spin. CPU
   comparisons must warm up for at least 25 s and sample at least 30 s.
   Evidence: `linux-dev-qos1-cpu-attribution-2026-12-02.md`.
+- The 64 KiB tail-latency gap did not reproduce: three fresh rounds at
+  `100 subscribers / 64 KiB` give `p50/p95/p99 = 15/22/26 ms` against MQTTnet's
+  `14/22/27 ms`. The earlier `25/33` versus `21/25` sample is retired. Egress
+  batching stays at one message and the flush queue peaks at 100 sessions, so
+  the fan-out is queueing normally. Evidence:
+  `linux-dev-tail-latency-attribution-2026-12-02.md`.
+- The QoS 2 / 32 B gap reproduces only on the delivery side: Broker
+  `PUBLISH → PUBREC` is `2/6/11 µs`, acknowledgement shard wait is `3/19/25 µs`
+  and the outbound write is `2/5/6 µs`, yet the subscriber sees the message at
+  `149/263 µs` against MQTTnet's `74/136 µs`. Routing PUBREL inline instead of
+  re-queuing it removes about `14 µs` at p99; the rest is client-side and is
+  left open with that evidence.
 - `codec-0.3.0-alpha.1.*`
 - `routing-0.3.0-alpha.1.*`
 - `memory-transport-0.3.0-alpha.1.*`
