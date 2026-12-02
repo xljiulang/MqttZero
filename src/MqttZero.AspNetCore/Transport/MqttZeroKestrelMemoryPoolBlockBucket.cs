@@ -8,18 +8,17 @@ namespace MqttZero.AspNetCore.Transport;
 /// </summary>
 internal sealed class MqttZeroKestrelMemoryPoolBlockBucket
 {
-    private readonly MqttZeroKestrelMemoryPoolBlock?[] _blocks;
+    private MqttZeroKestrelMemoryPoolBlock?[] _blocks;
     private SpinLock _lock = new(Debugger.IsAttached);
     private int _index;
 
     /// <summary>
     /// 初始化固定容量块桶。
     /// </summary>
-    /// <param name="capacity">最大缓存块数。</param>
-    public MqttZeroKestrelMemoryPoolBlockBucket(int capacity)
+    public MqttZeroKestrelMemoryPoolBlockBucket()
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
-        _blocks = new MqttZeroKestrelMemoryPoolBlock[capacity];
+        _blocks = new MqttZeroKestrelMemoryPoolBlock[
+            Environment.ProcessorCount];
     }
 
     /// <summary>
@@ -65,7 +64,7 @@ internal sealed class MqttZeroKestrelMemoryPoolBlockBucket
             _lock.Enter(ref lockTaken);
             if (_index >= _blocks.Length)
             {
-                return false;
+                Array.Resize(ref _blocks, checked(_blocks.Length * 2));
             }
 
             _blocks[_index++] = block;

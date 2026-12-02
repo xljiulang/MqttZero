@@ -15,12 +15,9 @@ internal sealed class MqttZeroKestrelMemoryPoolFactory :
     /// </summary>
     public const string AppContextSwitchName = "MqttZero.KestrelMemoryPool";
 
-    private const int MaximumPoolCapacity = 32 * 1024;
-
     private readonly MqttZeroKestrelMemoryPoolBudget _budget;
     private readonly HashSet<MqttZeroKestrelBlockMemoryPool> _pools = [];
     private readonly object _gate = new();
-    private readonly int _poolCapacity;
     private int _disposed;
 
     /// <summary>
@@ -38,9 +35,6 @@ internal sealed class MqttZeroKestrelMemoryPoolFactory :
     public MqttZeroKestrelMemoryPoolFactory(long maximumBytes)
     {
         _budget = new MqttZeroKestrelMemoryPoolBudget(maximumBytes);
-        _poolCapacity = (int)Math.Min(
-            MaximumPoolCapacity,
-            Math.Max(1, maximumBytes / 4096));
     }
 
     /// <summary>
@@ -60,8 +54,7 @@ internal sealed class MqttZeroKestrelMemoryPoolFactory :
             this);
         MqttZeroKestrelBlockMemoryPool pool = new(
             this,
-            _budget,
-            _poolCapacity);
+            _budget);
         lock (_gate)
         {
             _pools.Add(pool);

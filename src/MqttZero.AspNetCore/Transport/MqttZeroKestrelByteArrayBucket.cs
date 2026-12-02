@@ -10,7 +10,7 @@ internal sealed class MqttZeroKestrelByteArrayBucket : IDisposable
 {
     private const int ArrayLength = 4096;
 
-    private readonly byte[]?[] _arrays;
+    private byte[]?[] _arrays;
     private readonly MqttZeroKestrelMemoryPoolBudget _budget;
     private SpinLock _lock = new(Debugger.IsAttached);
     private int _index;
@@ -20,14 +20,11 @@ internal sealed class MqttZeroKestrelByteArrayBucket : IDisposable
     /// 初始化固定容量字节数组桶。
     /// </summary>
     /// <param name="budget">共享字节预算。</param>
-    /// <param name="capacity">最大缓存数组数。</param>
     public MqttZeroKestrelByteArrayBucket(
-        MqttZeroKestrelMemoryPoolBudget budget,
-        int capacity)
+        MqttZeroKestrelMemoryPoolBudget budget)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
         _budget = budget;
-        _arrays = new byte[capacity][];
+        _arrays = new byte[Environment.ProcessorCount][];
     }
 
     /// <summary>
@@ -131,7 +128,7 @@ internal sealed class MqttZeroKestrelByteArrayBucket : IDisposable
             _lock.Enter(ref lockTaken);
             if (_index >= _arrays.Length)
             {
-                return false;
+                Array.Resize(ref _arrays, checked(_arrays.Length * 2));
             }
 
             _arrays[_index++] = array;

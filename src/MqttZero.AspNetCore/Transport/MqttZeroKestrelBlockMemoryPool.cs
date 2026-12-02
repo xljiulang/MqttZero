@@ -20,16 +20,14 @@ internal sealed class MqttZeroKestrelBlockMemoryPool : MemoryPool<byte>
     /// </summary>
     /// <param name="factory">创建该池的工厂。</param>
     /// <param name="budget">共享预算。</param>
-    /// <param name="capacity">最大缓存块数。</param>
     public MqttZeroKestrelBlockMemoryPool(
         MqttZeroKestrelMemoryPoolFactory factory,
-        MqttZeroKestrelMemoryPoolBudget budget,
-        int capacity)
+        MqttZeroKestrelMemoryPoolBudget budget)
     {
         _factory = factory;
         _budget = budget;
-        _arrays = new MqttZeroKestrelByteArrayBucket(budget, capacity);
-        _blocks = new MqttZeroKestrelMemoryPoolBlockBucket(capacity);
+        _arrays = new MqttZeroKestrelByteArrayBucket(budget);
+        _blocks = new MqttZeroKestrelMemoryPoolBlockBucket();
     }
 
     /// <summary>
