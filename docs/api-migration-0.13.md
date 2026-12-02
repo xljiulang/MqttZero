@@ -81,7 +81,6 @@ foreach (MqttZeroPersistedRetainedMessage message
 访问权限。Server 新增公开核心注册入口：
 
 ```csharp
-services.AddLogging();
 services.AddMqttZeroBrokerCore(options =>
 {
     options.MaxPacketSize = 1024 * 1024;
@@ -89,8 +88,9 @@ services.AddMqttZeroBrokerCore(options =>
 ```
 
 该入口使用 `TryAddSingleton` 注册默认 Noop Store、`TimeProvider`、
-`MqttZeroBroker` 和 `IMqttZeroBroker`。自定义 Store 可以注册在调用之前或之后，
-也可以只覆盖其中一个接口。
+`MqttZeroBroker` 和 `IMqttZeroBroker`，并调用 `AddLogging()` 保证
+`ILogger<MqttZeroBroker>` 可以安全解析。自定义 Store 可以注册在调用之前或之后，
+也可以只覆盖其中一个接口；后续调用 `AddLogging()` 仍可为该实例追加 Provider。
 
 传输适配器除了公开的 `MqttZeroTransportConnection` 外，可使用公开的
 `AcceptedTimestampTicks` 传递诊断时间戳，并通过

@@ -8,19 +8,19 @@
       "mqttzero.aspnetcore": {
         "type": "Project",
         "dependencies": {
-          "MqttZero.Server": "[0.11.0-alpha.1, )"
+          "MqttZero.Server": "[0.13.0-alpha.1, )"
         }
       },
       "mqttzero.aspnetcore.dashboard": {
         "type": "Project",
         "dependencies": {
-          "MqttZero.AspNetCore": "[0.11.0-alpha.1, )"
+          "MqttZero.AspNetCore": "[0.13.0-alpha.1, )"
         }
       },
       "mqttzero.server": {
         "type": "Project",
         "dependencies": {
-          "MqttZero": "[0.11.0-alpha.1, )"
+          "MqttZero": "[0.13.0-alpha.1, )"
         }
       }
     }

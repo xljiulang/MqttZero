@@ -8,7 +8,7 @@
       "mqttzero.server": {
         "type": "Project",
         "dependencies": {
-          "MqttZero": "[0.12.0-alpha.1, )"
+          "MqttZero": "[0.13.0-alpha.1, )"
         }
       }
     }

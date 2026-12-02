@@ -25,7 +25,6 @@ public static class MqttZeroServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        services.AddLogging();
         services.AddOptions();
         services.AddConnections();
         services.AddOptions<MqttZeroKestrelMemoryPoolOptions>();

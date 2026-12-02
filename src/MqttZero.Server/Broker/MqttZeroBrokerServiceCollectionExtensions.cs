@@ -21,6 +21,7 @@ public static class MqttZeroBrokerServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
+        services.AddLogging();
         services.AddOptions();
         if (configure != null)
         {
