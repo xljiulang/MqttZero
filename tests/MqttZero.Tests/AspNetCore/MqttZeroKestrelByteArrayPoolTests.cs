@@ -38,14 +38,14 @@ public sealed class MqttZeroKestrelByteArrayPoolTests
     [Fact]
     public void WrappersShareOneBudgetAndFallBack()
     {
-        using MqttZeroKestrelMemoryPoolFactory factory = new(4096);
+        using MqttZeroKestrelMemoryPoolFactory factory = new(8192);
         using MemoryPool<byte> first = factory.Create();
         using MemoryPool<byte> second = factory.Create();
         using IMemoryOwner<byte> firstOwner = first.Rent(4096);
         using IMemoryOwner<byte> secondOwner = second.Rent(4096);
 
-        Assert.Equal(4096, first.MaxBufferSize);
-        Assert.Equal(4096, second.MaxBufferSize);
+        Assert.Equal(8192, first.MaxBufferSize);
+        Assert.Equal(8192, second.MaxBufferSize);
         Assert.True(firstOwner.Memory.Length >= 4096);
         Assert.True(secondOwner.Memory.Length >= 4096);
         Assert.Equal(1, factory.FallbackCount);
