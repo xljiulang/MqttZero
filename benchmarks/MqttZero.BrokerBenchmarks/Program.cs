@@ -146,19 +146,6 @@ static async Task ServeAsync(Dictionary<string, string> arguments)
         arguments,
         "fragmentation",
         true);
-    bool useKestrelMemoryPool = GetBool(
-        arguments,
-        "kestrel-memory-pool",
-        false);
-    if (useKestrelMemoryPool)
-    {
-        AppContext.SetSwitch(
-            MqttZero.AspNetCore.Transport
-                .MqttZeroKestrelMemoryPoolFactory
-                .AppContextSwitchName,
-            true);
-    }
-
     BenchmarkTopologyOptions topologyOptions =
         BenchmarkTopologyOptions.Parse(arguments);
     BenchmarkEgressOptions egressOptions =
@@ -668,14 +655,6 @@ static async Task RunAbAsync(
     List<BrokerAbRoundResult> results = [];
     int port = startPort;
     bool diagnostics = GetBool(arguments, "diagnostics", false);
-    bool baselineKestrelMemoryPool = GetBool(
-        baselineArguments,
-        "kestrel-memory-pool",
-        false);
-    bool candidateKestrelMemoryPool = GetBool(
-        candidateArguments,
-        "kestrel-memory-pool",
-        false);
     int controlProbeMilliseconds = diagnostics
         ? Math.Max(100, GetInt(arguments, "control-probe-ms", 1000))
         : 0;
@@ -699,10 +678,7 @@ static async Task RunAbAsync(
                 variant.Topology!,
                 variant.Egress!,
                 controlProbeMilliseconds: controlProbeMilliseconds,
-                diagnostics: diagnostics,
-                kestrelMemoryPool: variant.Name == "baseline"
-                    ? baselineKestrelMemoryPool
-                    : candidateKestrelMemoryPool);
+                diagnostics: diagnostics);
             long started = Stopwatch.GetTimestamp();
             try
             {
@@ -1436,11 +1412,7 @@ static async Task RunExternalMemoryAsync(
         topologyOptions,
         egressOptions,
         bufferQuota,
-        probeMilliseconds,
-        kestrelMemoryPool: GetBool(
-            arguments,
-            "kestrel-memory-pool",
-            false));
+        probeMilliseconds);
     BenchmarkMemoryProbeCollector collector = new();
     using CancellationTokenSource probeLifetime = new();
     Task probeTask = ReadProbeLinesAsync(
@@ -2202,8 +2174,7 @@ static Process StartServerProcess(
     long maxBufferedBytes = 0,
     int memoryProbeMilliseconds = 0,
     int controlProbeMilliseconds = 0,
-    bool diagnostics = false,
-    bool kestrelMemoryPool = false)
+    bool diagnostics = false)
 {
     ProcessStartInfo startInfo = new()
     {
@@ -2266,9 +2237,6 @@ static Process StartServerProcess(
 
     startInfo.ArgumentList.Add("--diagnostics");
     startInfo.ArgumentList.Add(diagnostics ? "true" : "false");
-    startInfo.ArgumentList.Add("--kestrel-memory-pool");
-    startInfo.ArgumentList.Add(
-        kestrelMemoryPool ? "true" : "false");
 
     foreach (KeyValuePair<string, string> variable in
         runtimeConfiguration.CreateBrokerEnvironmentVariables())
