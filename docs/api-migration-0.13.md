@@ -75,6 +75,22 @@ foreach (MqttZeroPersistedRetainedMessage message
 
 `IsEnabled`、`LoadAllAsync`、`SaveAsync`、`DeleteAsync` 不变。
 
+## Kestrel Socket MemoryPool
+
+`AddMqttZero` 现在默认替换整个 Host 的 Kestrel Socket
+`IMemoryPoolFactory<byte>`。MQTT、WebSocket、Dashboard 和普通 HTTP 端点共享
+固定的 8 KiB buffer 池，超过 8 KiB 的请求回退 `ArrayPool<byte>.Shared`。
+
+空闲缓存默认 `32 MiB`，不会限制活跃租用。需要调整时：
+
+```csharp
+builder.Services.AddMqttZero()
+    .ConfigureKestrelMemoryPool(options =>
+        options.IdleCacheCapacityBytes = 32L * 1024 * 1024);
+```
+
+该改动不改变 MQTT wire、Dashboard 契约或 `MqttZeroOptions`。
+
 ## 未包含在本轮的改动
 
 `MqttZeroPersistedMessage.Kind` 与 `MqttZeroPersistedDeliveryState` 仍有语义重叠

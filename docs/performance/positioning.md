@@ -360,3 +360,28 @@ RSS from about 207.8 MB to 183.7 MB.
 
 Evidence:
 `perf/baseline/linux-dev-kestrel-span-buffer-pool-2026-12-02.md`.
+
+## 2026-12-03 Fixed 8-KiB Kestrel Buffer Pool
+
+The scalable 8-KiB transport pool was replaced by one fixed block size. Every
+Kestrel request up to 8 KiB uses a pinned 8-KiB block; larger requests fall
+back to `ArrayPool<byte>.Shared`. A process-wide shared buffer pool is paired
+with a per-wrapper owner stack, and the public idle-cache setting defaults to
+32 MiB.
+
+On the two-vCPU Linux development host, the selected 32-MiB configuration
+reached `209.98 msg/s` against default Kestrel's `202.13 msg/s` (`+3.9%`) with
+a `0.960x` delivery-p99 ratio and `0.94x` broker CPU per 1,000 deliveries.
+Against scalable 8 KiB it measured `204.79` versus `207.62 msg/s` (`-1.4%`)
+with a `0.925x` delivery-p99 ratio and `0.977x` peak RSS. The 500-subscriber
+64-KiB probe reduced median peak managed heap from `88.60 MB` to `76.05 MB`
+and peak Broker buffer commitment from `652,544 B` to `521,472 B`.
+
+Against `master@cc9b7ee`, the target cell measured `209.77` versus
+`205.90 msg/s` with a `1.046x` delivery-p99 ratio, passing the final
+`>=0.97x` / `<=1.10x` gate. All completed runs had zero failures, missing
+deliveries, duplicates or sequence regressions. These are development-grade
+results on two vCPUs, not a capacity claim.
+
+Evidence:
+`perf/baseline/linux-dev-kestrel-fixed-buffer-pool-2026-12-03.md`.

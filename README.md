@@ -102,12 +102,23 @@ dotnet run --project samples/MqttZero.Sample
 | `OutboundBatchMessages` / `OutboundBatchBytes` / `OutboundBatchDuration` | `128` / `512 KiB` / `500 µs` | 单批出站组批预算 |
 | `MaxPacketSize` | `1 MiB` | 接受的单个 MQTT 报文上限 |
 | `MaxBufferedBytes` | `512 MiB` | 池化字节总预算 |
+| `MqttZeroKestrelMemoryPoolOptions.IdleCacheCapacityBytes` | `32 MiB` | Kestrel Socket 固定 8 KiB buffer 的空闲缓存上限 |
 | `MaxRetainedMessages` / `MaxRetainedBytes` | `0`（不限数量）/ `256 MiB` | Retained 预算 |
 | `ConnectTimeout` / `IncompletePacketTimeout` | `15 s` / `30 s` | CONNECT 与半包等待上限 |
 | `KeepAliveCheckInterval` | `500 ms` | 同时驱动 KeepAlive、Will、Session 与 Retained 到期 |
 
 `EventLoopShardCount=0` 表示使用逻辑处理器数（上限 256）；该值只影响 Broker 分片，
 Kestrel 的 `IOQueueCount` 仍由宿主按 `SocketTransportOptions` 自行配置。
+
+`AddMqttZero` 默认替换整个 Host 的 Kestrel Socket
+`IMemoryPoolFactory<byte>`。该设置同时影响 MQTT、WebSocket、Dashboard 和普通 HTTP
+端点；固定 8 KiB 池之外的请求回退 `ArrayPool<byte>.Shared`。如需调整空闲缓存：
+
+```csharp
+builder.Services.AddMqttZero()
+    .ConfigureKestrelMemoryPool(options =>
+        options.IdleCacheCapacityBytes = 32L * 1024 * 1024);
+```
 
 `ActiveConnectionCount` 表示已接受、尚未完成清理的 TCP/TLS/WebSocket 连接数（含尚未完成
 CONNECT 的连接）；`ConnectedClientCount` 只表示已完成 CONNECT/CONNACK 的在线客户端数。

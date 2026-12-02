@@ -1,5 +1,9 @@
 # Kestrel `GetSpan(0)` 与共享 ByteArrayPool 验证（2026-12-02）
 
+> 后续 fixed 8 KiB / 32 MiB 选择见
+> [`linux-dev-kestrel-fixed-buffer-pool-2026-12-03.md`](linux-dev-kestrel-fixed-buffer-pool-2026-12-03.md)。
+> 本文保留 scalable 8 KiB 阶段的历史结果，不覆盖原始数据。
+
 ## 结论
 
 从 `master@cc9b7ee` 创建 `perf/kestrel-span-buffer-pool`，恢复历史

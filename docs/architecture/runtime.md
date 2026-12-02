@@ -44,9 +44,17 @@ Kestrel 监听（TCP / TLS / WebSocket）
 
 - `MqttZeroBufferPool` 只服务 Broker Payload；以 `ArrayPool<byte>` 为底层来源执行
   `MaxBufferedBytes` 预算，预算耗尽时暂停读取并等待归还。
-- Kestrel Socket Pipe 使用每个 Host 一个共享 `MqttZeroKestrelByteArrayPool`：
-  每线程一个数组快槽，共享 scalable ByteArrayBucket，默认块大小为 8 KiB，
-  不设置额外 transport 内存上限。
+- `AddMqttZero` 通过公开 `IMemoryPoolFactory<byte>` 替换整个 Host 的 Kestrel Socket
+  MemoryPool。MQTT、WebSocket、Dashboard 和普通 HTTP 端点共享一个固定 8 KiB
+  `MqttZeroKestrelBlockBufferPool`。
+- 每个线程保留一个固定块快槽，其余空闲块进入固定容量 LIFO bucket；默认
+  `IdleCacheCapacityBytes=32 MiB`，对应 4096 个块。空闲缓存满后归还块直接丢弃，
+  活跃块没有数量上限。
+- 每次 `Create()` 返回独立 `MqttZeroKestrelBlockMemoryPool` 和 Owner 栈，但全部 wrapper
+  共享底层 buffer。请求超过 8 KiB 时使用 `ArrayPool<byte>.Shared`，不会向 Kestrel
+  抛出大小异常。
+- Kestrel transport 不依赖 Broker 的 `MqttZeroBufferPool`，也不占用
+  `MaxBufferedBytes` 预算。
 - `MqttZeroMessageLease` 是引用计数的消息所有权单元：Topic、Properties、Payload 以
   `ReadOnlySequence<byte>` 暴露，在线投递、离线队列、Inflight 与 Retained 共享同一份内存。
 - `BorrowFrom` 借用的租约指向调用方内存，跨异步步骤保留前必须 `EnsureOwned()`；

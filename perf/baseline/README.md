@@ -17,6 +17,13 @@ ByteArrayPool reduced 500-subscriber 64-KiB managed allocation from about
 49.9 KiB to 788 B and peak RSS from about 207.8 MB to 183.7 MB. The final
 100-subscriber target retained `0.988x` throughput with a `0.950x` p99 ratio.
 
+The follow-up fixed-pool selection is recorded in
+`linux-dev-kestrel-fixed-buffer-pool-2026-12-03.md`. The production default
+now uses one 8-KiB block size with a 32-MiB idle cache. Against default
+Kestrel it reached `+3.9%` target-cell throughput, a `0.960x` delivery-p99
+ratio and `0.94x` broker CPU per 1,000 deliveries on the two-vCPU development
+host.
+
 `0.3.0-alpha.1`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1` 均使用 BenchmarkDotNet 采集，不作为跨硬件容量承诺。0.4 仅进行目录和 namespace 重构，保留 0.3 结果用于对照。
 
 ## 环境
