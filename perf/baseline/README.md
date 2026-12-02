@@ -306,7 +306,11 @@ The first resource-aware development run is recorded in
   and the outbound write is `2/5/6 µs`, yet the subscriber sees the message at
   `149/263 µs` against MQTTnet's `74/136 µs`. Routing PUBREL inline instead of
   re-queuing it removes about `14 µs` at p99; the rest is client-side and is
-  left open with that evidence.
+  left open with that evidence. A follow-up client histogram shows the
+  subscriber answers PUBREC in `3/20/29 µs` for both brokers, `EventLoopShards=1`
+  changes nothing and `IOQueueCount=1` is slightly worse, so the remaining
+  ~130 µs sits between the Broker write and the subscriber read (Kestrel pipe to
+  socket callback plus loopback), outside the application code.
 - `codec-0.3.0-alpha.1.*`
 - `routing-0.3.0-alpha.1.*`
 - `memory-transport-0.3.0-alpha.1.*`
