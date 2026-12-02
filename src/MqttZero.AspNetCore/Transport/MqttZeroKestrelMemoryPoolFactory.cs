@@ -4,7 +4,7 @@ using System.Buffers;
 namespace MqttZero.AspNetCore.Transport;
 
 /// <summary>
-/// 创建共享预算的 Kestrel 固定块内存池。
+/// 为所有 Kestrel IOQueue 提供共享字节数组池。
 /// </summary>
 internal sealed class MqttZeroKestrelMemoryPoolFactory :
     IMemoryPoolFactory<byte>,
@@ -15,85 +15,76 @@ internal sealed class MqttZeroKestrelMemoryPoolFactory :
     /// </summary>
     public const string AppContextSwitchName = "MqttZero.KestrelMemoryPool";
 
-    private readonly MqttZeroKestrelMemoryPoolBudget _budget;
-    private readonly HashSet<MqttZeroKestrelBlockMemoryPool> _pools = [];
-    private readonly object _gate = new();
+    /// <summary>
+    /// 配置实验块大小的 AppContext 数据键。
+    /// </summary>
+    public const string AppContextBlockSizeName = "MqttZero.KestrelBlockBytes";
+
+    /// <summary>
+    /// 默认 Kestrel 块大小。
+    /// </summary>
+    public const int DefaultBlockSize = 4096;
+
+    private readonly MqttZeroKestrelByteArrayPool _arrays;
+    private readonly int _blockSize;
     private int _disposed;
 
     /// <summary>
-    /// 初始化使用默认预算的工厂。
+    /// 初始化使用默认块大小的工厂。
     /// </summary>
     public MqttZeroKestrelMemoryPoolFactory()
-        : this(512L * 1024 * 1024)
+        : this(DefaultBlockSize)
     {
     }
 
     /// <summary>
-    /// 初始化 Kestrel 固定块池工厂。
+    /// 初始化共享 Kestrel 字节数组池。
     /// </summary>
-    /// <param name="maximumBytes">最大字节预算。</param>
-    public MqttZeroKestrelMemoryPoolFactory(long maximumBytes)
+    /// <param name="blockSize">块大小。</param>
+    public MqttZeroKestrelMemoryPoolFactory(int blockSize)
     {
-        _budget = new MqttZeroKestrelMemoryPoolBudget(maximumBytes);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(blockSize);
+        if (blockSize is not (4096 or 8192))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(blockSize),
+                blockSize,
+                "The Kestrel block size must be 4096 or 8192 bytes.");
+        }
+
+        _blockSize = blockSize;
+        _arrays = new MqttZeroKestrelByteArrayPool(blockSize);
     }
 
     /// <summary>
-    /// 获取预算耗尽后的回退次数。
+    /// 获取线程槽和共享桶中的缓存数组数。
     /// </summary>
-    public long FallbackCount => _budget.FallbackCount;
+    public int CachedArrayCountForTest =>
+        _arrays.CachedArrayCountForTest;
 
     /// <summary>
-    /// 创建固定块池。
+    /// 创建使用共享 ByteArrayPool 的 Kestrel wrapper。
     /// </summary>
     /// <param name="options">所有者选项。</param>
-    /// <returns>固定块池。</returns>
+    /// <returns>Kestrel 内存池 wrapper。</returns>
     public MemoryPool<byte> Create(MemoryPoolOptions? options = null)
     {
         ObjectDisposedException.ThrowIf(
             Volatile.Read(ref _disposed) != 0,
             this);
-        MqttZeroKestrelBlockMemoryPool pool = new(
-            this,
-            _budget);
-        lock (_gate)
-        {
-            _pools.Add(pool);
-        }
-
-        return pool;
+        return new MqttZeroKestrelBlockMemoryPool(
+            _arrays,
+            _blockSize);
     }
 
     /// <summary>
-    /// 注销已释放的池。
-    /// </summary>
-    /// <param name="pool">已释放的池。</param>
-    public void Unregister(MqttZeroKestrelBlockMemoryPool pool)
-    {
-        lock (_gate)
-        {
-            _pools.Remove(pool);
-        }
-    }
-
-    /// <summary>
-    /// 释放全部池。
+    /// 释放共享数组池。
     /// </summary>
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        if (Interlocked.Exchange(ref _disposed, 1) == 0)
         {
-            return;
-        }
-
-        MqttZeroKestrelBlockMemoryPool[] pools;
-        lock (_gate)
-        {
-            pools = [.. _pools];
-        }
-
-        foreach (MqttZeroKestrelBlockMemoryPool pool in pools)
-        {
-            pool.Dispose();
+            _arrays.Dispose();
         }
     }
 }

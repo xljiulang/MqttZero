@@ -4,72 +4,85 @@ using System.Threading;
 namespace MqttZero.AspNetCore.Transport;
 
 /// <summary>
-/// 按固定容量和 LIFO 索引缓存 pinned 字节数组。
+/// 按 scalable LIFO 索引缓存 pinned 字节数组。
 /// </summary>
 internal sealed class MqttZeroKestrelByteArrayBucket : IDisposable
 {
-    private const int ArrayLength = 8192;
-
     private byte[]?[] _arrays;
-    private readonly MqttZeroKestrelMemoryPoolBudget _budget;
     private SpinLock _lock = new(Debugger.IsAttached);
+    private readonly int _arrayLength;
     private int _index;
     private int _disposed;
 
     /// <summary>
-    /// 初始化固定容量字节数组桶。
+    /// 初始化可扩展字节数组桶。
     /// </summary>
-    /// <param name="budget">共享字节预算。</param>
-    public MqttZeroKestrelByteArrayBucket(
-        MqttZeroKestrelMemoryPoolBudget budget)
+    /// <param name="arrayLength">数组长度。</param>
+    public MqttZeroKestrelByteArrayBucket(int arrayLength)
     {
-        _budget = budget;
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(arrayLength);
+        _arrayLength = arrayLength;
         _arrays = new byte[Environment.ProcessorCount][];
     }
 
     /// <summary>
-    /// 尝试租用固定长度数组。
+    /// 获取当前缓存数组数。
     /// </summary>
-    /// <param name="array">字节数组。</param>
-    /// <returns>成功时为 <see langword="true"/>。</returns>
-    public bool TryRent(out byte[] array)
+    public int Count => Volatile.Read(ref _index);
+
+    /// <summary>
+    /// 从桶中租用一个 pinned 数组。
+    /// </summary>
+    /// <returns>字节数组。</returns>
+    public byte[] Rent()
     {
         ObjectDisposedException.ThrowIf(
             Volatile.Read(ref _disposed) != 0,
             this);
-        if (TryTake(out array))
+        if (TryTake(out byte[] array))
         {
-            return true;
+            return array;
         }
 
-        if (!_budget.TryReserve(ArrayLength))
-        {
-            array = [];
-            return false;
-        }
-
-        array = GC.AllocateUninitializedArray<byte>(
-            ArrayLength,
+        return GC.AllocateUninitializedArray<byte>(
+            _arrayLength,
             pinned: true);
-        return true;
     }
 
     /// <summary>
-    /// 归还固定长度数组。
+    /// 归还数组到 scalable 桶。
     /// </summary>
     /// <param name="array">字节数组。</param>
     public void Return(byte[] array)
     {
         ArgumentNullException.ThrowIfNull(array);
-        if (Volatile.Read(ref _disposed) != 0 ||
-            !TryAdd(array))
+        if (Volatile.Read(ref _disposed) != 0)
         {
-            _budget.Release(array.Length);
+            return;
+        }
+
+        bool lockTaken = false;
+        try
+        {
+            _lock.Enter(ref lockTaken);
+            if (_index >= _arrays.Length)
+            {
+                Array.Resize(ref _arrays, checked(_arrays.Length * 2));
+            }
+
+            _arrays[_index++] = array;
+        }
+        finally
+        {
+            if (lockTaken)
+            {
+                _lock.Exit(false);
+            }
         }
     }
 
     /// <summary>
-    /// 清空缓存数组并释放预算。
+    /// 清空所有缓存数组。
     /// </summary>
     public void Dispose()
     {
@@ -78,14 +91,13 @@ internal sealed class MqttZeroKestrelByteArrayBucket : IDisposable
             return;
         }
 
-        while (TryTake(out byte[] array))
+        while (TryTake(out _))
         {
-            _budget.Release(array.Length);
         }
     }
 
     /// <summary>
-    /// 从固定容量数组栈取出缓冲区。
+    /// 从 scalable LIFO 栈取出数组。
     /// </summary>
     /// <param name="array">字节数组。</param>
     /// <returns>成功时为 <see langword="true"/>。</returns>
@@ -105,34 +117,6 @@ internal sealed class MqttZeroKestrelByteArrayBucket : IDisposable
             array = _arrays[position] ?? [];
             _arrays[position] = null;
             return array.Length != 0;
-        }
-        finally
-        {
-            if (lockTaken)
-            {
-                _lock.Exit(false);
-            }
-        }
-    }
-
-    /// <summary>
-    /// 将缓冲区放入固定容量数组栈。
-    /// </summary>
-    /// <param name="array">字节数组。</param>
-    /// <returns>成功时为 <see langword="true"/>。</returns>
-    private bool TryAdd(byte[] array)
-    {
-        bool lockTaken = false;
-        try
-        {
-            _lock.Enter(ref lockTaken);
-            if (_index >= _arrays.Length)
-            {
-                Array.Resize(ref _arrays, checked(_arrays.Length * 2));
-            }
-
-            _arrays[_index++] = array;
-            return true;
         }
         finally
         {

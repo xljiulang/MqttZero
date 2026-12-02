@@ -4,7 +4,7 @@ using System.Threading;
 namespace MqttZero.AspNetCore.Transport;
 
 /// <summary>
-/// 按固定容量和 LIFO 索引缓存 Kestrel 内存块 owner。
+/// 按 scalable LIFO 索引缓存 Kestrel 内存块 owner。
 /// </summary>
 internal sealed class MqttZeroKestrelMemoryPoolBlockBucket
 {
@@ -13,7 +13,7 @@ internal sealed class MqttZeroKestrelMemoryPoolBlockBucket
     private int _index;
 
     /// <summary>
-    /// 初始化固定容量块桶。
+    /// 初始化可扩展块 owner 桶。
     /// </summary>
     public MqttZeroKestrelMemoryPoolBlockBucket()
     {
@@ -22,7 +22,7 @@ internal sealed class MqttZeroKestrelMemoryPoolBlockBucket
     }
 
     /// <summary>
-    /// 从固定容量块栈取出 owner。
+    /// 从 scalable LIFO 栈取出 owner。
     /// </summary>
     /// <returns>内存块或 <see langword="null"/>。</returns>
     public MqttZeroKestrelMemoryPoolBlock? Take()
@@ -52,11 +52,10 @@ internal sealed class MqttZeroKestrelMemoryPoolBlockBucket
     }
 
     /// <summary>
-    /// 将 owner 放入固定容量块栈。
+    /// 将 owner 放入 scalable LIFO 栈。
     /// </summary>
     /// <param name="block">内存块。</param>
-    /// <returns>成功时为 <see langword="true"/>。</returns>
-    public bool TryAdd(MqttZeroKestrelMemoryPoolBlock block)
+    public void Add(MqttZeroKestrelMemoryPoolBlock block)
     {
         bool lockTaken = false;
         try
@@ -68,7 +67,6 @@ internal sealed class MqttZeroKestrelMemoryPoolBlockBucket
             }
 
             _blocks[_index++] = block;
-            return true;
         }
         finally
         {

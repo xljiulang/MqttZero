@@ -3,40 +3,35 @@ using System.Buffers;
 namespace MqttZero.AspNetCore.Transport;
 
 /// <summary>
-/// 将固定容量 ByteArrayBucket 适配为 Kestrel MemoryPool。
+/// 将共享 ByteArrayPool 适配为 Kestrel MemoryPool。
 /// </summary>
 internal sealed class MqttZeroKestrelBlockMemoryPool : MemoryPool<byte>
 {
-    private const int BlockSize = 8192;
-
-    private readonly MqttZeroKestrelByteArrayBucket _arrays;
-    private readonly MqttZeroKestrelMemoryPoolBlockBucket _blocks;
-    private readonly MqttZeroKestrelMemoryPoolBudget _budget;
-    private readonly MqttZeroKestrelMemoryPoolFactory _factory;
+    private readonly MqttZeroKestrelByteArrayPool _arrays;
+    private readonly MqttZeroKestrelMemoryPoolBlockBucket _blocks = new();
+    private readonly int _blockSize;
     private int _disposed;
 
     /// <summary>
     /// 初始化 Kestrel 固定块池。
     /// </summary>
-    /// <param name="factory">创建该池的工厂。</param>
-    /// <param name="budget">共享预算。</param>
+    /// <param name="arrays">Factory 共享的字节数组池。</param>
+    /// <param name="blockSize">块大小。</param>
     public MqttZeroKestrelBlockMemoryPool(
-        MqttZeroKestrelMemoryPoolFactory factory,
-        MqttZeroKestrelMemoryPoolBudget budget)
+        MqttZeroKestrelByteArrayPool arrays,
+        int blockSize)
     {
-        _factory = factory;
-        _budget = budget;
-        _arrays = new MqttZeroKestrelByteArrayBucket(budget);
-        _blocks = new MqttZeroKestrelMemoryPoolBlockBucket();
+        _arrays = arrays;
+        _blockSize = blockSize;
     }
 
     /// <summary>
     /// 获取最大缓冲区大小。
     /// </summary>
-    public override int MaxBufferSize => BlockSize;
+    public override int MaxBufferSize => _blockSize;
 
     /// <summary>
-    /// 租用固定 4 KiB 内存块。
+    /// 租用固定大小内存块。
     /// </summary>
     /// <param name="size">请求大小。</param>
     /// <returns>内存块所有者。</returns>
@@ -45,25 +40,17 @@ internal sealed class MqttZeroKestrelBlockMemoryPool : MemoryPool<byte>
         ObjectDisposedException.ThrowIf(
             Volatile.Read(ref _disposed) != 0,
             this);
-        if (size > BlockSize)
+        if (size > _blockSize)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(size),
                 size,
-                $"The maximum Kestrel transfer block size is {BlockSize} bytes.");
+                $"The maximum Kestrel transfer block size is {_blockSize} bytes.");
         }
 
         MqttZeroKestrelMemoryPoolBlock? block = _blocks.Take();
         block ??= new MqttZeroKestrelMemoryPoolBlock(this);
-        bool isFallback = false;
-        if (!_arrays.TryRent(out byte[] buffer))
-        {
-            buffer = ArrayPool<byte>.Shared.Rent(BlockSize);
-            _budget.RecordFallbackRent(buffer.Length);
-            isFallback = true;
-        }
-
-        block.Activate(buffer, isFallback);
+        block.Activate(_arrays.Rent());
         return block;
     }
 
@@ -73,36 +60,23 @@ internal sealed class MqttZeroKestrelBlockMemoryPool : MemoryPool<byte>
     /// <param name="block">内存块。</param>
     public void ReturnBlock(MqttZeroKestrelMemoryPoolBlock block)
     {
-        block.Detach(out byte[] buffer, out bool isFallback);
-        if (isFallback)
+        byte[] buffer = block.Detach();
+        _arrays.Return(buffer);
+        if (Volatile.Read(ref _disposed) == 0)
         {
-            _budget.RecordFallbackReturn(buffer.Length);
-            ArrayPool<byte>.Shared.Return(buffer);
+            _blocks.Add(block);
         }
-        else if (buffer.Length != 0)
-        {
-            _arrays.Return(buffer);
-        }
-
-        if (Volatile.Read(ref _disposed) != 0)
-        {
-            return;
-        }
-
-        _blocks.TryAdd(block);
     }
 
     /// <summary>
-    /// 释放池缓存。
+    /// 释放 wrapper。
     /// </summary>
     /// <param name="disposing">是否释放托管资源。</param>
     protected override void Dispose(bool disposing)
     {
-        if (disposing &&
-            Interlocked.Exchange(ref _disposed, 1) == 0)
+        if (disposing)
         {
-            _arrays.Dispose();
-            _factory.Unregister(this);
+            Interlocked.Exchange(ref _disposed, 1);
         }
     }
 }

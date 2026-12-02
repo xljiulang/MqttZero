@@ -47,8 +47,18 @@ public static class MqttZeroServiceCollectionExtensions
                 out bool useKestrelMemoryPool) &&
             useKestrelMemoryPool)
         {
+            int blockSize =
+                MqttZeroKestrelMemoryPoolFactory.DefaultBlockSize;
+            if (AppContext.GetData(
+                    MqttZeroKestrelMemoryPoolFactory
+                        .AppContextBlockSizeName) is string value &&
+                int.TryParse(value, out int configuredBlockSize))
+            {
+                blockSize = configuredBlockSize;
+            }
+
             services.TryAddSingleton(_ =>
-                new MqttZeroKestrelMemoryPoolFactory());
+                new MqttZeroKestrelMemoryPoolFactory(blockSize));
             services.Replace(
                 ServiceDescriptor.Singleton<IMemoryPoolFactory<byte>>(
                     static provider => provider.GetRequiredService<

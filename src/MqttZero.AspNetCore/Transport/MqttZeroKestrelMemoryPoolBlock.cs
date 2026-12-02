@@ -9,7 +9,6 @@ internal sealed class MqttZeroKestrelMemoryPoolBlock : IMemoryOwner<byte>
 {
     private readonly MqttZeroKestrelBlockMemoryPool _pool;
     private byte[] _buffer = [];
-    private bool _isFallback;
     private int _disposed;
 
     /// <summary>
@@ -31,25 +30,21 @@ internal sealed class MqttZeroKestrelMemoryPoolBlock : IMemoryOwner<byte>
     /// 激活内存块。
     /// </summary>
     /// <param name="buffer">底层数组。</param>
-    /// <param name="isFallback">是否来自回退池。</param>
-    public void Activate(byte[] buffer, bool isFallback)
+    public void Activate(byte[] buffer)
     {
         _buffer = buffer;
-        _isFallback = isFallback;
         Volatile.Write(ref _disposed, 0);
     }
 
     /// <summary>
     /// 分离当前数组。
     /// </summary>
-    /// <param name="buffer">底层数组。</param>
-    /// <param name="isFallback">是否来自回退池。</param>
-    public void Detach(out byte[] buffer, out bool isFallback)
+    /// <returns>底层数组。</returns>
+    public byte[] Detach()
     {
-        buffer = _buffer;
-        isFallback = _isFallback;
+        byte[] buffer = _buffer;
         _buffer = [];
-        _isFallback = false;
+        return buffer;
     }
 
     /// <summary>
