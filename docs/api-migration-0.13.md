@@ -75,6 +75,27 @@ foreach (MqttZeroPersistedRetainedMessage message
 
 `IsEnabled`、`LoadAllAsync`、`SaveAsync`、`DeleteAsync` 不变。
 
+## AspNetCore 与 Server 的项目边界
+
+`MqttZero.AspNetCore` 不再获得 `MqttZero` 或 `MqttZero.Server` 的 internal
+访问权限。Server 新增公开核心注册入口：
+
+```csharp
+services.AddLogging();
+services.AddMqttZeroBrokerCore(options =>
+{
+    options.MaxPacketSize = 1024 * 1024;
+});
+```
+
+该入口使用 `TryAddSingleton` 注册默认 Noop Store、`TimeProvider`、
+`MqttZeroBroker` 和 `IMqttZeroBroker`。自定义 Store 可以注册在调用之前或之后，
+也可以只覆盖其中一个接口。
+
+传输适配器除了公开的 `MqttZeroTransportConnection` 外，可使用公开的
+`AcceptedTimestampTicks` 传递诊断时间戳，并通过
+`MqttZeroBrokerDiagnostics.FanoutAppContextSwitchName` 读取稳定开关名。
+
 ## Kestrel Socket MemoryPool
 
 `AddMqttZero` 现在默认替换整个 Host 的 Kestrel Socket

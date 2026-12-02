@@ -25,6 +25,17 @@ Kestrel 监听（TCP / TLS / WebSocket）
 - CONNECT 完成前和最终关闭阶段的少量写入由连接自身完成；附着 Session 后，控制报文与
   PUBLISH 数据都由该 Session 的 `MqttZeroSessionEgress` 串行写入，避免并发写者。
 
+## 项目边界与注册
+
+- `MqttZero.AspNetCore` 是普通上层消费者，不通过 `InternalsVisibleTo` 读取
+  `MqttZero` 或 `MqttZero.Server` 的内部类型。
+- `MqttZero.Server.Broker.AddMqttZeroBrokerCore` 是核心服务的公开注册入口；它注册
+  `TimeProvider`、默认 Noop Store、`MqttZeroBroker` 和 `IMqttZeroBroker`。
+- Noop Store 实现仍为 Server internal。调用方可以注册任意一个、两个或三个自定义
+  Store，未注册的接口继续由 Server 默认实现补齐。
+- AspNetCore 只负责 Kestrel 接入、连接处理器、HostedService、Kestrel MemoryPool
+  和端点注册。
+
 ## 路由
 
 - 订阅变更在分片上串行提交，成功后发布新的 `MqttZeroRouteEpoch`；读路径只读快照，不加全局锁。

@@ -78,6 +78,10 @@ dotnet run --project samples/MqttZero.Sample
 | `MqttZero.AspNetCore` | Kestrel TCP/TLS/WebSocket 接入、健康检查与依赖注入入口 | `MqttZero.AspNetCore` |
 | `MqttZero.AspNetCore.Dashboard` | 可选管理面板（Vue 3 资源内嵌在程序集中） | `MqttZero.AspNetCore.Dashboard` |
 
+`MqttZero.AspNetCore` 是普通上层集成项目，不依赖 `MqttZero` 或
+`MqttZero.Server` 的 internal 成员。Server 通过公开
+`AddMqttZeroBrokerCore` 注册 Broker、默认 Store、TimeProvider 和接口别名。
+
 当前通过源码引用（项目引用）使用，仓库尚未提供独立的客户端 SDK。
 
 ### 架构概览
