@@ -621,12 +621,15 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
 
                     if (MqttPacketCodec.TryGetPacketLength(
                             remaining,
-                            out _,
+                            out long packetLength,
                             out bool complete) &&
                         complete)
                     {
                         throw new InvalidOperationException(
-                            "The broker sent a malformed MQTT packet.");
+                            $"The broker sent a malformed MQTT packet. " +
+                            $"length={remaining.Length}, " +
+                            $"packetLength={packetLength}, " +
+                            $"head={Convert.ToHexString(remaining.Slice(0, Math.Min(32, (int)remaining.Length)).ToArray())}");
                     }
 
                     break;

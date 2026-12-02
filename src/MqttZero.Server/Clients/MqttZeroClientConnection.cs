@@ -713,6 +713,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttReasonCode reasonCode,
         CancellationToken cancellationToken)
     {
+        ArgumentOutOfRangeException.ThrowIfZero(packetIdentifier);
         return SendAckDirectAsync(
             MqttPacketHeader.GetFirstByte(MqttPacketType.PubAck),
             packetIdentifier,
@@ -737,6 +738,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         long inboundQueuedTimestampTicks,
         CancellationToken cancellationToken)
     {
+        ArgumentOutOfRangeException.ThrowIfZero(packetIdentifier);
         return SendAckDirectAsync(
             MqttPacketHeader.GetFirstByte(MqttPacketType.PubAck),
             packetIdentifier,
@@ -761,6 +763,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttReasonCode reasonCode,
         CancellationToken cancellationToken)
     {
+        ArgumentOutOfRangeException.ThrowIfZero(packetIdentifier);
         return SendAckDirectAsync(
             MqttPacketHeader.GetFirstByte(MqttPacketType.PubRec),
             packetIdentifier,
@@ -780,6 +783,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttReasonCode reasonCode,
         CancellationToken cancellationToken)
     {
+        ArgumentOutOfRangeException.ThrowIfZero(packetIdentifier);
         return SendAckDirectAsync(
             MqttPacketHeader.GetFirstByte(MqttPacketType.PubRel),
             packetIdentifier,
@@ -798,6 +802,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         ushort packetIdentifier,
         CancellationToken cancellationToken)
     {
+        ArgumentOutOfRangeException.ThrowIfZero(packetIdentifier);
         return SendAckDirectAsync(
             MqttPacketHeader.GetFirstByte(MqttPacketType.PubRel),
             packetIdentifier,
@@ -819,6 +824,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttReasonCode reasonCode,
         CancellationToken cancellationToken)
     {
+        ArgumentOutOfRangeException.ThrowIfZero(packetIdentifier);
         return SendAckDirectAsync(
             MqttPacketHeader.GetFirstByte(MqttPacketType.PubComp),
             packetIdentifier,

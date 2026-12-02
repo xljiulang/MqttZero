@@ -72,6 +72,7 @@ namespace MqttZero.Tests.Broker
                 null,
                 null,
                 pool);
+            borrowed.PacketIdentifier = 1;
             try
             {
                 await broker.RoutePublishLeaseAsync(

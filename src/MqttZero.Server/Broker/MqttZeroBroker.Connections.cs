@@ -877,6 +877,9 @@ public sealed partial class MqttZeroBroker
         long publishDecodedTimestampTicks,
         CancellationToken cancellationToken)
     {
+        // 入站工作项可能在下面的释放之后把租约引用计数降到 0，
+        // Reset 会把 PacketIdentifier 清成 0；ACK 的 id 必须在任何释放之前取好。
+        ushort ackPacketIdentifier = lease.PacketIdentifier;
         MqttZeroPreparedPublish prepared =
             await PreparePublishForDispatchAsync(
                 session,
@@ -897,7 +900,7 @@ public sealed partial class MqttZeroBroker
             prepared.Lease == null)
         {
             await connection.SendPubAckAsync(
-                lease.PacketIdentifier,
+                ackPacketIdentifier,
                 prepared.ReasonCode,
                 cancellationToken).ConfigureAwait(false);
             return PublishDispatchResult.NotTransferred;
@@ -962,7 +965,7 @@ public sealed partial class MqttZeroBroker
             try
             {
                 await connection.SendPubAckWithDiagnosticsAsync(
-                    lease.PacketIdentifier,
+                    ackPacketIdentifier,
                     MqttReasonCode.Success,
                     publishReceivedTimestampTicks,
                     inboundQueuedTimestampTicks,
@@ -992,7 +995,7 @@ public sealed partial class MqttZeroBroker
         else
         {
             await connection.SendPubAckAsync(
-                lease.PacketIdentifier,
+                ackPacketIdentifier,
                 MqttReasonCode.Success,
                 cancellationToken).ConfigureAwait(false);
         }
