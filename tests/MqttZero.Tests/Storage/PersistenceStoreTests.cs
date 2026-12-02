@@ -46,6 +46,53 @@ namespace MqttZero.Tests.Storage
         }
 
         [Fact]
+        public async Task SaveAsyncRoundTripsEveryPersistedMessageKind()
+        {
+            TestMessageStore store = new();
+            CancellationToken cancellationToken =
+                TestContext.Current.CancellationToken;
+            MqttZeroPersistedMessage[] messages =
+            [
+                CreateKindMessage(
+                    1,
+                    MqttZeroPersistedMessageKind.Queued,
+                    MqttZeroPersistedDeliveryState.AwaitPubAck),
+                CreateKindMessage(
+                    2,
+                    MqttZeroPersistedMessageKind.Outbound,
+                    MqttZeroPersistedDeliveryState.AwaitPubRec),
+                CreateKindMessage(
+                    3,
+                    MqttZeroPersistedMessageKind.InboundQos2,
+                    MqttZeroPersistedDeliveryState.Queued),
+                CreateKindMessage(
+                    4,
+                    MqttZeroPersistedMessageKind.InboundDispatch,
+                    MqttZeroPersistedDeliveryState.Queued)
+            ];
+
+            foreach (MqttZeroPersistedMessage message in messages)
+            {
+                await store.SaveAsync(message, cancellationToken);
+            }
+
+            IReadOnlyList<MqttZeroPersistedMessage> loaded =
+                await store.LoadAllAsync(cancellationToken);
+            Assert.Equal(messages.Length, loaded.Count);
+            foreach (MqttZeroPersistedMessage expected in messages)
+            {
+                MqttZeroPersistedMessage actual = Assert.Single(
+                    loaded,
+                    message => message.MessageId == expected.MessageId);
+                Assert.Equal(expected.Kind, actual.Kind);
+                Assert.Equal(expected.State, actual.State);
+                Assert.Equal(
+                    expected.PacketIdentifier,
+                    actual.PacketIdentifier);
+            }
+        }
+
+        [Fact]
         public async Task RestoreEnforcesLimitsAndReturnsSkippedLeasesToPool()
         {
             TestSessionStore sessionStore = new();
@@ -249,6 +296,24 @@ namespace MqttZero.Tests.Storage
             };
         }
 
+        private static MqttZeroPersistedMessage CreateKindMessage(
+            long messageId,
+            MqttZeroPersistedMessageKind kind,
+            MqttZeroPersistedDeliveryState state)
+        {
+            return new MqttZeroPersistedMessage
+            {
+                ClientId = "round-trip",
+                MessageId = messageId,
+                PacketIdentifier = (ushort)messageId,
+                Kind = kind,
+                State = state,
+                Topic = "round-trip/topic"u8.ToArray(),
+                Payload = new byte[64],
+                QualityOfServiceLevel = MqttQualityOfServiceLevel.AtLeastOnce
+            };
+        }
+
         private static MqttZeroPersistedMessage CreateInboundMessage(
             ushort packetIdentifier)
         {
@@ -335,19 +400,7 @@ namespace MqttZero.Tests.Storage
                     Messages.ToArray());
             }
 
-            public ValueTask SaveQueuedAsync(MqttZeroPersistedMessage message, CancellationToken cancellationToken)
-            {
-                ReplaceMessage(message);
-                return ValueTask.CompletedTask;
-            }
-
-            public ValueTask SaveOutboundAsync(MqttZeroPersistedMessage message, CancellationToken cancellationToken)
-            {
-                ReplaceMessage(message);
-                return ValueTask.CompletedTask;
-            }
-
-            public ValueTask SaveInboundQos2Async(MqttZeroPersistedMessage message, CancellationToken cancellationToken)
+            public ValueTask SaveAsync(MqttZeroPersistedMessage message, CancellationToken cancellationToken)
             {
                 ReplaceMessage(message);
                 return ValueTask.CompletedTask;
@@ -467,11 +520,6 @@ namespace MqttZero.Tests.Storage
                 return ValueTask.CompletedTask;
             }
 
-            public ValueTask ClearAsync(CancellationToken cancellationToken)
-            {
-                Messages.Clear();
-                return ValueTask.CompletedTask;
-            }
         }
     }
 }

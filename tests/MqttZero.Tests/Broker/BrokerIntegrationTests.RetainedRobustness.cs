@@ -161,10 +161,6 @@ namespace MqttZero.Tests.Broker
                     .ConfigureAwait(false);
             }
 
-            public ValueTask ClearAsync(CancellationToken cancellationToken)
-            {
-                return ValueTask.CompletedTask;
-            }
         }
 
         private sealed class InvalidPropertiesRetainedStore :
@@ -226,10 +222,6 @@ namespace MqttZero.Tests.Broker
                 return ValueTask.CompletedTask;
             }
 
-            public ValueTask ClearAsync(CancellationToken cancellationToken)
-            {
-                return ValueTask.CompletedTask;
-            }
         }
     }
 }

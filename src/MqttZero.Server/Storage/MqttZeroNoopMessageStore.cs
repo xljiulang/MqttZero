@@ -26,34 +26,12 @@ internal sealed class MqttZeroNoopMessageStore : IMqttZeroMessageStore
     }
 
     /// <summary>
-    /// 保存Queued。
+    /// 保存消息。
     /// </summary>
     /// <param name="message">消息。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
-    public ValueTask SaveQueuedAsync(MqttZeroPersistedMessage message, CancellationToken cancellationToken)
-    {
-        return ValueTask.CompletedTask;
-    }
-
-    /// <summary>
-    /// 保存出站。
-    /// </summary>
-    /// <param name="message">消息。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
-    /// <returns>表示异步操作的任务。</returns>
-    public ValueTask SaveOutboundAsync(MqttZeroPersistedMessage message, CancellationToken cancellationToken)
-    {
-        return ValueTask.CompletedTask;
-    }
-
-    /// <summary>
-    /// 保存入站Qos2。
-    /// </summary>
-    /// <param name="message">消息。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
-    /// <returns>表示异步操作的任务。</returns>
-    public ValueTask SaveInboundQos2Async(MqttZeroPersistedMessage message, CancellationToken cancellationToken)
+    public ValueTask SaveAsync(MqttZeroPersistedMessage message, CancellationToken cancellationToken)
     {
         return ValueTask.CompletedTask;
     }

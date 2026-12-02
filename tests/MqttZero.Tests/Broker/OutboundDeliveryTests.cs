@@ -2182,21 +2182,7 @@ namespace MqttZero.Tests.Broker
                     IReadOnlyList<MqttZeroPersistedMessage>>([]);
             }
 
-            public ValueTask SaveQueuedAsync(
-                MqttZeroPersistedMessage message,
-                CancellationToken cancellationToken)
-            {
-                return ValueTask.CompletedTask;
-            }
-
-            public ValueTask SaveOutboundAsync(
-                MqttZeroPersistedMessage message,
-                CancellationToken cancellationToken)
-            {
-                return ValueTask.CompletedTask;
-            }
-
-            public ValueTask SaveInboundQos2Async(
+            public ValueTask SaveAsync(
                 MqttZeroPersistedMessage message,
                 CancellationToken cancellationToken)
             {

@@ -500,23 +500,7 @@ namespace MqttZero.Tests.Broker
                     Messages.Values.ToArray());
             }
 
-            public ValueTask SaveQueuedAsync(
-                MqttZeroPersistedMessage message,
-                CancellationToken cancellationToken)
-            {
-                Messages[message.MessageId] = message;
-                return ValueTask.CompletedTask;
-            }
-
-            public ValueTask SaveOutboundAsync(
-                MqttZeroPersistedMessage message,
-                CancellationToken cancellationToken)
-            {
-                Messages[message.MessageId] = message;
-                return ValueTask.CompletedTask;
-            }
-
-            public ValueTask SaveInboundQos2Async(
+            public ValueTask SaveAsync(
                 MqttZeroPersistedMessage message,
                 CancellationToken cancellationToken)
             {

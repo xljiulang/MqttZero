@@ -175,10 +175,5 @@ public sealed class RetainedTopicTrieBrokerTests
             return ValueTask.CompletedTask;
         }
 
-        public ValueTask ClearAsync(CancellationToken cancellationToken)
-        {
-            Messages.Clear();
-            return ValueTask.CompletedTask;
-        }
     }
 }

@@ -9,25 +9,10 @@ public interface IMqttZeroMessageStore
     bool IsEnabled { get; }
     /// <summary>加载全部持久化消息。</summary>
     ValueTask<IReadOnlyList<MqttZeroPersistedMessage>> LoadAllAsync(CancellationToken cancellationToken);
-    /// <summary>保存一条排队消息。</summary>
-    ValueTask SaveQueuedAsync(MqttZeroPersistedMessage message, CancellationToken cancellationToken);
-    /// <summary>保存一条出站在途消息。</summary>
-    ValueTask SaveOutboundAsync(MqttZeroPersistedMessage message, CancellationToken cancellationToken);
-    /// <summary>保存一条入站 QoS 2 消息。</summary>
-    ValueTask SaveInboundQos2Async(MqttZeroPersistedMessage message, CancellationToken cancellationToken);
-    /// <summary>保存一条已受理的入站待分发消息。</summary>
-    ValueTask SaveInboundDispatchAsync(MqttZeroPersistedMessage message, CancellationToken cancellationToken)
-    {
-        return SaveQueuedAsync(message, cancellationToken);
-    }
-    /// <summary>删除一条已受理的入站待分发消息。</summary>
-    ValueTask DeleteInboundDispatchAsync(
-        string clientId,
-        long messageId,
-        CancellationToken cancellationToken)
-    {
-        return DeleteMessageAsync(clientId, messageId, cancellationToken);
-    }
+    /// <summary>
+    /// 保存一条持久化消息，类别由 <see cref="MqttZeroPersistedMessage.Kind"/> 决定。
+    /// </summary>
+    ValueTask SaveAsync(MqttZeroPersistedMessage message, CancellationToken cancellationToken);
     /// <summary>把一条排队消息原子地提升为出站在途状态。</summary>
     ValueTask TransitionQueuedToOutboundAsync(
         string clientId,

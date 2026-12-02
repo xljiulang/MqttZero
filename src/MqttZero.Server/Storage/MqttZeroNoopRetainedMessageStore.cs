@@ -47,13 +47,4 @@ internal sealed class MqttZeroNoopRetainedMessageStore : IMqttZeroRetainedMessag
         return ValueTask.CompletedTask;
     }
 
-    /// <summary>
-    /// 清空。
-    /// </summary>
-    /// <param name="cancellationToken">取消令牌。</param>
-    /// <returns>表示异步操作的任务。</returns>
-    public ValueTask ClearAsync(CancellationToken cancellationToken)
-    {
-        return ValueTask.CompletedTask;
-    }
 }

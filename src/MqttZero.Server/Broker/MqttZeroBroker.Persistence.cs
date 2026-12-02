@@ -996,7 +996,7 @@ public sealed partial class MqttZeroBroker
             clientId,
             MqttZeroPersistedMessageKind.Queued);
         await PersistAsync(
-            nameof(IMqttZeroMessageStore.SaveQueuedAsync),
+            "SaveQueuedAsync",
             clientId,
             (Store: _messageStore, Message: persisted, ClientId: clientId),
             SaveAsync,
@@ -1009,7 +1009,7 @@ public sealed partial class MqttZeroBroker
                 string ClientId) state,
             CancellationToken token)
         {
-            return state.Store.SaveQueuedAsync(state.Message, token);
+            return state.Store.SaveAsync(state.Message, token);
         }
     }
 
@@ -1035,7 +1035,7 @@ public sealed partial class MqttZeroBroker
             clientId,
             MqttZeroPersistedMessageKind.Outbound);
         await PersistAsync(
-            nameof(IMqttZeroMessageStore.SaveOutboundAsync),
+            "SaveOutboundAsync",
             clientId,
             (Store: _messageStore, Message: persisted),
             SaveAsync,
@@ -1045,7 +1045,7 @@ public sealed partial class MqttZeroBroker
             (IMqttZeroMessageStore Store, MqttZeroPersistedMessage Message) state,
             CancellationToken token)
         {
-            return state.Store.SaveOutboundAsync(state.Message, token);
+            return state.Store.SaveAsync(state.Message, token);
         }
     }
 
@@ -1071,7 +1071,7 @@ public sealed partial class MqttZeroBroker
         MqttZeroPersistedMessage persisted =
             CreateInboundPersistedMessage(lease, clientId, packetIdentifier);
         await PersistAsync(
-            nameof(IMqttZeroMessageStore.SaveInboundQos2Async),
+            "SaveInboundQos2Async",
             clientId,
             (Store: _messageStore, Message: persisted),
             SaveAsync,
@@ -1081,7 +1081,7 @@ public sealed partial class MqttZeroBroker
             (IMqttZeroMessageStore Store, MqttZeroPersistedMessage Message) state,
             CancellationToken token)
         {
-            return state.Store.SaveInboundQos2Async(state.Message, token);
+            return state.Store.SaveAsync(state.Message, token);
         }
     }
 
@@ -1110,7 +1110,7 @@ public sealed partial class MqttZeroBroker
                 sender.ClientId,
                 messageId);
         await PersistAsync(
-            nameof(IMqttZeroMessageStore.SaveInboundDispatchAsync),
+            "SaveInboundDispatchAsync",
             sender.ClientId,
             (Store: _messageStore, Message: persisted),
             SaveAsync,
@@ -1120,7 +1120,7 @@ public sealed partial class MqttZeroBroker
             (IMqttZeroMessageStore Store, MqttZeroPersistedMessage Message) state,
             CancellationToken token)
         {
-            return state.Store.SaveInboundDispatchAsync(state.Message, token);
+            return state.Store.SaveAsync(state.Message, token);
         }
     }
 
@@ -1142,7 +1142,7 @@ public sealed partial class MqttZeroBroker
         }
 
         await PersistAsync(
-            nameof(IMqttZeroMessageStore.DeleteInboundDispatchAsync),
+            "DeleteInboundDispatchAsync",
             clientId,
             (Store: _messageStore, ClientId: clientId, MessageId: messageId),
             DeleteAsync,
@@ -1155,7 +1155,7 @@ public sealed partial class MqttZeroBroker
                 long MessageId) state,
             CancellationToken token)
         {
-            return state.Store.DeleteInboundDispatchAsync(
+            return state.Store.DeleteMessageAsync(
                 state.ClientId,
                 state.MessageId,
                 token);

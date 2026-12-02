@@ -34,13 +34,7 @@ namespace MqttZero.Tests.Storage
             Assert.False(store.IsEnabled);
             Assert.Empty(await store.LoadAllAsync(
                 TestContext.Current.CancellationToken));
-            await store.SaveQueuedAsync(
-                message,
-                TestContext.Current.CancellationToken);
-            await store.SaveOutboundAsync(
-                message,
-                TestContext.Current.CancellationToken);
-            await store.SaveInboundQos2Async(
+            await store.SaveAsync(
                 message,
                 TestContext.Current.CancellationToken);
             await store.TransitionQueuedToOutboundAsync(
@@ -84,7 +78,6 @@ namespace MqttZero.Tests.Storage
             await store.DeleteAsync(
                 "topic",
                 TestContext.Current.CancellationToken);
-            await store.ClearAsync(TestContext.Current.CancellationToken);
         }
 
         private static MqttZeroPersistedMessage CreateMessage()

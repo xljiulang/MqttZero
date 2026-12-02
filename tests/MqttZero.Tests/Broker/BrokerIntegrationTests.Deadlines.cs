@@ -146,10 +146,6 @@ namespace MqttZero.Tests.Broker
                 return ValueTask.CompletedTask;
             }
 
-            public ValueTask ClearAsync(CancellationToken cancellationToken)
-            {
-                return ValueTask.CompletedTask;
-            }
         }
     }
 }

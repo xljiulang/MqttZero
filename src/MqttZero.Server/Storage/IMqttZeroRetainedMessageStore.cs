@@ -13,6 +13,4 @@ public interface IMqttZeroRetainedMessageStore
     ValueTask SaveAsync(MqttZeroPersistedRetainedMessage message, CancellationToken cancellationToken);
     /// <summary>删除一条保留消息。</summary>
     ValueTask DeleteAsync(string topic, CancellationToken cancellationToken);
-    /// <summary>删除全部保留消息。</summary>
-    ValueTask ClearAsync(CancellationToken cancellationToken);
 }
