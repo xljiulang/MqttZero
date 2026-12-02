@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Connections;
 using Microsoft.Extensions.DependencyInjection;
 using System.Buffers;
+using System.Runtime.InteropServices;
 
 namespace MqttZero.Tests.AspNetCore;
 
@@ -35,26 +36,52 @@ public sealed class MqttZeroKestrelByteArrayPoolTests
         }
     }
 
-    [Fact]
-    public void WrappersShareOneBudgetAndFallBack()
+    [Theory]
+    [InlineData(4096)]
+    [InlineData(8192)]
+    public void WrappersShareTheFactoryByteArrayPool(int blockSize)
     {
-        using MqttZeroKestrelMemoryPoolFactory factory = new(8192);
+        using MqttZeroKestrelMemoryPoolFactory factory = new(blockSize);
         using MemoryPool<byte> first = factory.Create();
         using MemoryPool<byte> second = factory.Create();
-        using IMemoryOwner<byte> firstOwner = first.Rent(4096);
-        using IMemoryOwner<byte> secondOwner = second.Rent(4096);
+        IMemoryOwner<byte> firstOwner = first.Rent(blockSize);
+        MemoryMarshal.TryGetArray<byte>(
+            firstOwner.Memory,
+            out ArraySegment<byte> firstSegment);
+        firstOwner.Dispose();
+        using IMemoryOwner<byte> secondOwner = second.Rent(blockSize);
+        MemoryMarshal.TryGetArray<byte>(
+            secondOwner.Memory,
+            out ArraySegment<byte> secondSegment);
 
-        Assert.Equal(8192, first.MaxBufferSize);
-        Assert.Equal(8192, second.MaxBufferSize);
-        Assert.True(firstOwner.Memory.Length >= 4096);
-        Assert.True(secondOwner.Memory.Length >= 4096);
-        Assert.Equal(1, factory.FallbackCount);
+        Assert.Equal(blockSize, first.MaxBufferSize);
+        Assert.Equal(blockSize, second.MaxBufferSize);
+        Assert.Same(firstSegment.Array, secondSegment.Array);
+    }
+
+    [Fact]
+    public void ByteArrayPoolIsNotLimited()
+    {
+        using MqttZeroKestrelMemoryPoolFactory factory = new(4096);
+        using MemoryPool<byte> pool = factory.Create();
+        IMemoryOwner<byte>[] owners = new IMemoryOwner<byte>[
+            Environment.ProcessorCount + 32];
+        for (int index = 0; index < owners.Length; index++)
+        {
+            owners[index] = pool.Rent(4096);
+            Assert.True(owners[index].Memory.Length >= 4096);
+        }
+
+        foreach (IMemoryOwner<byte> owner in owners)
+        {
+            owner.Dispose();
+        }
     }
 
     [Fact]
     public void RentAndReturnAreAllocationFreeAfterWarmup()
     {
-        using MqttZeroKestrelMemoryPoolFactory factory = new();
+        using MqttZeroKestrelMemoryPoolFactory factory = new(4096);
         using MemoryPool<byte> pool = factory.Create();
         using (IMemoryOwner<byte> warmup = pool.Rent(4096))
         {
@@ -72,17 +99,19 @@ public sealed class MqttZeroKestrelByteArrayPoolTests
     }
 
     [Fact]
-    public void RepeatedDisposeAndRentAfterDisposeAreSafe()
+    public void DisposeClearsThreadSlotsAndRejectsNewRents()
     {
-        MqttZeroKestrelMemoryPoolFactory factory = new();
+        MqttZeroKestrelMemoryPoolFactory factory = new(4096);
         MemoryPool<byte> pool = factory.Create();
         using (IMemoryOwner<byte> owner = pool.Rent(4096))
         {
         }
 
+        Assert.True(factory.CachedArrayCountForTest > 0);
         factory.Dispose();
         factory.Dispose();
 
+        Assert.Equal(0, factory.CachedArrayCountForTest);
         Assert.Throws<ObjectDisposedException>(
             () => pool.Rent(4096));
     }
