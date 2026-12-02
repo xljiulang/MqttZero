@@ -323,6 +323,13 @@ The first resource-aware development run is recorded in
   coalescing queue) moved 145k→296k control frames onto the direct path but left
   publish p50 at `145-149 µs` and throughput at `6,342/s`, so the remaining
   PUBREL/PUBCOMP cost is kernel/client round-trip time. The change was reverted.
+- An intermittent `malformed MQTT packet` in the QoS1 / 32 B smoke cell was a
+  PUBACK with packet identifier 0: `DispatchQosOnePublishAsync` released the
+  lease before reading `lease.PacketIdentifier`, and the in-flight work item
+  could drop the last reference first, zeroing the identifier. The identifier is
+  now captured at entry, acknowledgement senders reject 0, and 30 concurrent
+  plus 5 single smoke runs pass. Evidence:
+  `linux-dev-qos1-ack-identity-2026-12-02.md`.
 - `codec-0.3.0-alpha.1.*`
 - `routing-0.3.0-alpha.1.*`
 - `memory-transport-0.3.0-alpha.1.*`
