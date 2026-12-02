@@ -17,7 +17,7 @@ public sealed class MqttZeroKestrelBufferPoolTests
     {
         MqttZeroKestrelMemoryPoolOptions options = new();
 
-        Assert.Equal(64L * 1024 * 1024, options.IdleCacheCapacityBytes);
+        Assert.Equal(32L * 1024 * 1024, options.IdleCacheCapacityBytes);
     }
 
     [Fact]
