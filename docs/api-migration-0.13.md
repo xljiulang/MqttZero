@@ -1,0 +1,82 @@
+# 0.13 公开接口变更与升级指引
+
+> 上级索引：[文档目录](README.md)
+
+0.13 收敛了存储接口的公开面：`IMqttZeroMessageStore` 从 12 个成员降到 8 个，
+`IMqttZeroRetainedMessageStore` 从 4 个降到 3 个。这是一次破坏性变更，
+不提供兼容层；按下面的对照表改一次即可。
+
+## 消息存储：`IMqttZeroMessageStore`
+
+### 合并的 Save 方法
+
+四个 Save 方法的参数形状完全相同，真正的区别在 `MqttZeroPersistedMessage.Kind`。
+现在统一为：
+
+```csharp
+ValueTask SaveAsync(
+    MqttZeroPersistedMessage message,
+    CancellationToken cancellationToken);
+```
+
+对照表：
+
+| 旧成员 | 新写法 |
+|---|---|
+| `SaveQueuedAsync(message, ct)` | `SaveAsync(message, ct)`，`Kind = Queued` |
+| `SaveOutboundAsync(message, ct)` | `SaveAsync(message, ct)`，`Kind = Outbound` |
+| `SaveInboundQos2Async(message, ct)` | `SaveAsync(message, ct)`，`Kind = InboundQos2` |
+| `SaveInboundDispatchAsync(message, ct)` | `SaveAsync(message, ct)`，`Kind = InboundDispatch` |
+
+如果实现里原来按方法分表，改成按 `Kind` 分支：
+
+```csharp
+public ValueTask SaveAsync(
+    MqttZeroPersistedMessage message,
+    CancellationToken cancellationToken)
+{
+    return message.Kind switch
+    {
+        MqttZeroPersistedMessageKind.InboundQos2
+            => SaveInboundQos2Async(message, cancellationToken),
+        _ => SaveQueuedOrOutboundAsync(message, cancellationToken)
+    };
+}
+```
+
+### 删除的别名
+
+| 旧成员 | 替代 |
+|---|---|
+| `DeleteInboundDispatchAsync(clientId, messageId, ct)` | `DeleteMessageAsync(clientId, messageId, ct)` |
+
+`DeleteInboundDispatchAsync` 的默认实现本来就是转调 `DeleteMessageAsync`，
+键空间完全一致，删除不影响任何行为。
+
+### 保留的成员
+
+`IsEnabled`、`LoadAllAsync`、`TransitionQueuedToOutboundAsync`、
+`ReplaceQueuedAsync`、`DeleteMessageAsync`、`DeleteInboundQos2Async`、
+`DeleteByClientAsync` 不变。`MqttZeroPersistedMessageKind.InboundDispatch`
+仍然保留，它描述消息类别，不描述存储操作。
+
+## 保留消息存储：`IMqttZeroRetainedMessageStore`
+
+删除了 `ClearAsync(CancellationToken)`：仓库内没有生产调用方。如果外部代码需要
+清空，按下面的方式用现有成员组合：
+
+```csharp
+foreach (MqttZeroPersistedRetainedMessage message
+    in await store.LoadAllAsync(cancellationToken))
+{
+    await store.DeleteAsync(message.Topic, cancellationToken);
+}
+```
+
+`IsEnabled`、`LoadAllAsync`、`SaveAsync`、`DeleteAsync` 不变。
+
+## 未包含在本轮的改动
+
+`MqttZeroPersistedMessage.Kind` 与 `MqttZeroPersistedDeliveryState` 仍有语义重叠
+（例如 `InboundQos2` 恒为 `Queued`，`Queued` 恒为 `AwaitPubAck`）。合并它们会改变
+落盘格式，留作后续版本单独评估。
