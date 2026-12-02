@@ -108,6 +108,10 @@ QoS2/32 B 的闭环交付尾延迟仍是明确差距，但 Raw 闭环同时包�
 QoS2/1/64 KiB 的重跑再次出现一次序号回退。按门禁规则该格无效，不外推性能
 结论，也不隐藏这一异常。
 
+基准边界修复后的复核（两轮、每轮 5 s 预热 + 20 s 测量）：四份结果全部满足
+`Published = Sent = Received`，序号回退、丢失与失败均为 0。历史数据没有保留
+订阅端序号取证，因此这里只记为"未复现"，不宣称回退已经修复。
+
 ## 多 Publisher
 
 5 Publisher、QoS1、32 B、三轮中位数：
@@ -219,17 +223,24 @@ artifacts/emqtt-bench/current-master-throughput-500-64k/
 另外新增内部连续 PUBACK 前瞻计数，仅在 FANOUT 诊断开启时执行；普通生产
 路径不读取时钟、不更新计数。
 
+后续补充（分支 tip）：
+
+4. 测量窗口到期不再取消在途发布：已写出的 PUBLISH 在共享的排空预算内完成确认，
+   超预算的阶段直接判无效。完整性门禁与重跑判定改用已完成发布数。
+5. `run-raw-matrix.ps1` 的 CPU/1000 投递少除了采样窗口时长，绝对值为真值的
+   约 27 倍；已按"窗口内 CPU 速率 ÷ 投递速率"修正，跨 Broker 比值不受影响。
+
 ## 验证
 
 最终门禁在分支 `perf/current-master-performance-closure` 上执行：
 
 - Release 全解决构建：0 warning，0 error。
 - 核心测试：864/864。
-- Broker Benchmark 测试：92/92。
+- Broker Benchmark 测试：97/97。
 - 分配哨兵：24/24。
 - eMQTT Python 测试：19/19，另有 1 项 Linux-only `/proc` 用例在 Windows 跳过。
 - `dotnet format --verify-no-changes --no-restore`：通过。
-- 文档链接：40 个目标、153 个文件通过。
+- 文档链接：41 个目标、159 个文件通过。
 - NuGet 四个包和两个仓库外消费者：通过。
 - 漏洞和弃用包扫描：无发现。
 
