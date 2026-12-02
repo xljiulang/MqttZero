@@ -11,6 +11,7 @@ using MqttZero.Server.Routing;
 using MqttZero.Server.Scheduling;
 using MqttZero.Server.Sessions;
 using MqttZero.Server.Storage;
+using MqttZero.Tests.Support;
 using System.Diagnostics;
 using System.Buffers;
 using System.Collections.Concurrent;
@@ -2140,11 +2141,9 @@ namespace MqttZero.Tests.Broker
             }
         }
 
-        private sealed class CountingMessageStore : IMqttZeroMessageStore
+        private sealed class CountingMessageStore : InMemoryMessageStore
         {
             private readonly bool _enabled;
-            private int _deleteCalls;
-            private int _transitionCalls;
 
             public CountingMessageStore(bool enabled)
             {
@@ -2155,81 +2154,16 @@ namespace MqttZero.Tests.Broker
             {
                 get
                 {
-                    return Volatile.Read(ref _deleteCalls);
+                    return DeleteAttempts;
                 }
             }
 
-            public bool IsEnabled
+            public override bool IsEnabled
             {
                 get
                 {
                     return _enabled;
                 }
-            }
-
-            public int TransitionCalls
-            {
-                get
-                {
-                    return Volatile.Read(ref _transitionCalls);
-                }
-            }
-
-            public ValueTask<IReadOnlyList<MqttZeroPersistedMessage>> LoadAllAsync(
-                CancellationToken cancellationToken)
-            {
-                return ValueTask.FromResult<
-                    IReadOnlyList<MqttZeroPersistedMessage>>([]);
-            }
-
-            public ValueTask SaveAsync(
-                MqttZeroPersistedMessage message,
-                CancellationToken cancellationToken)
-            {
-                return ValueTask.CompletedTask;
-            }
-
-            public ValueTask TransitionQueuedToOutboundAsync(
-                string clientId,
-                long messageId,
-                MqttZeroPersistedMessage message,
-                CancellationToken cancellationToken)
-            {
-                Interlocked.Increment(ref _transitionCalls);
-                return ValueTask.CompletedTask;
-            }
-
-            public ValueTask DeleteMessageAsync(
-                string clientId,
-                long messageId,
-                CancellationToken cancellationToken)
-            {
-                Interlocked.Increment(ref _deleteCalls);
-                return ValueTask.CompletedTask;
-            }
-
-            public ValueTask DeleteInboundQos2Async(
-                string clientId,
-                ushort packetIdentifier,
-                CancellationToken cancellationToken)
-            {
-                return ValueTask.CompletedTask;
-            }
-
-            public ValueTask DeleteByClientAsync(
-                string clientId,
-                CancellationToken cancellationToken)
-            {
-                return ValueTask.CompletedTask;
-            }
-
-            public ValueTask ReplaceQueuedAsync(
-                string clientId,
-                long replacedMessageId,
-                MqttZeroPersistedMessage message,
-                CancellationToken cancellationToken)
-            {
-                return ValueTask.CompletedTask;
             }
         }
 

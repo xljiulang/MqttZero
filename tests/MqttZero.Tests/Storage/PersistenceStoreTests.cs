@@ -5,6 +5,7 @@ using MqttZero.Server.Broker;
 using MqttZero.Protocol;
 using MqttZero.Server.Sessions;
 using MqttZero.Server.Storage;
+using MqttZero.Tests.Support;
 using MqttZero.Memory;
 using System.Buffers;
 using System.Reflection;
@@ -372,102 +373,8 @@ namespace MqttZero.Tests.Storage
             }
         }
 
-        private sealed class TestMessageStore : IMqttZeroMessageStore
+        private sealed class TestMessageStore : InMemoryMessageStore
         {
-            public List<MqttZeroPersistedMessage> Messages { get; } = [];
-
-            public HashSet<long> DeletedMessageIds { get; } = [];
-
-            public Exception? LoadException { get; init; }
-
-            public bool IsEnabled
-            {
-                get
-                {
-                    return true;
-                }
-            }
-
-            public ValueTask<IReadOnlyList<MqttZeroPersistedMessage>> LoadAllAsync(
-                CancellationToken cancellationToken)
-            {
-                if (LoadException != null)
-                {
-                    throw LoadException;
-                }
-
-                return ValueTask.FromResult<IReadOnlyList<MqttZeroPersistedMessage>>(
-                    Messages.ToArray());
-            }
-
-            public ValueTask SaveAsync(MqttZeroPersistedMessage message, CancellationToken cancellationToken)
-            {
-                ReplaceMessage(message);
-                return ValueTask.CompletedTask;
-            }
-
-            public ValueTask TransitionQueuedToOutboundAsync(
-                string clientId,
-                long messageId,
-                MqttZeroPersistedMessage message,
-                CancellationToken cancellationToken)
-            {
-                Messages.RemoveAll(item =>
-                    item.ClientId == clientId &&
-                    item.MessageId == messageId);
-                Messages.Add(message);
-                return ValueTask.CompletedTask;
-            }
-
-            public ValueTask DeleteMessageAsync(
-                string clientId,
-                long messageId,
-                CancellationToken cancellationToken)
-            {
-                DeletedMessageIds.Add(messageId);
-                Messages.RemoveAll(item =>
-                    item.ClientId == clientId &&
-                    item.MessageId == messageId);
-                return ValueTask.CompletedTask;
-            }
-
-            public ValueTask DeleteInboundQos2Async(string clientId, ushort packetIdentifier, CancellationToken cancellationToken)
-            {
-                Messages.RemoveAll(item =>
-                    item.ClientId == clientId &&
-                    item.Kind == MqttZeroPersistedMessageKind.InboundQos2 &&
-                    item.PacketIdentifier == packetIdentifier);
-                return ValueTask.CompletedTask;
-            }
-
-            public ValueTask DeleteByClientAsync(
-                string clientId,
-                CancellationToken cancellationToken)
-            {
-                Messages.RemoveAll(item => item.ClientId == clientId);
-                return ValueTask.CompletedTask;
-            }
-
-            public ValueTask ReplaceQueuedAsync(
-                string clientId,
-                long replacedMessageId,
-                MqttZeroPersistedMessage message,
-                CancellationToken cancellationToken)
-            {
-                Messages.RemoveAll(item =>
-                    item.ClientId == clientId &&
-                    item.MessageId == replacedMessageId);
-                Messages.Add(message);
-                return ValueTask.CompletedTask;
-            }
-
-            private void ReplaceMessage(MqttZeroPersistedMessage message)
-            {
-                Messages.RemoveAll(item =>
-                    item.ClientId == message.ClientId &&
-                    item.MessageId == message.MessageId);
-                Messages.Add(message);
-            }
         }
 
         private sealed class TestRetainedStore : IMqttZeroRetainedMessageStore

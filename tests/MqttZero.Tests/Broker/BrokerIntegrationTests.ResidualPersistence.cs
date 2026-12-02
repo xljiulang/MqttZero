@@ -4,6 +4,7 @@ using MqttZero.Server.Broker;
 using MqttZero.Server.Interceptors;
 using MqttZero.Server.Sessions;
 using MqttZero.Server.Storage;
+using MqttZero.Tests.Support;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
@@ -81,7 +82,7 @@ namespace MqttZero.Tests.Broker
                 cancellationToken);
 
             MqttZeroPersistedMessage persisted =
-                Assert.Single(messageStore.Messages.Values);
+                Assert.Single(messageStore.Messages);
             Assert.Equal(new uint[] { 17, 23 }, persisted.SubscriptionIdentifiers.ToArray());
             Assert.True(MqttPublishPropertiesCodec.TryDecode(
                 new ReadOnlySequence<byte>(persisted.Properties),
@@ -162,10 +163,10 @@ namespace MqttZero.Tests.Broker
                 item => item.ClientId == "transition-client");
             Assert.Equal(1, session.PendingMessageCount);
             Assert.Equal(0, session.InflightMessageCount);
-            Assert.Single(messageStore.Messages.Values);
+            Assert.Single(messageStore.Messages);
             Assert.Equal(
                 MqttZeroPersistedMessageKind.Queued,
-                messageStore.Messages.Values.Single().Kind);
+                messageStore.Messages.Single().Kind);
             await app.StopAsync(cancellationToken);
         }
 
@@ -286,7 +287,7 @@ namespace MqttZero.Tests.Broker
             await Task.Delay(TimeSpan.FromMilliseconds(250), cancellationToken);
             Assert.Equal(["once"], received.ToArray());
             Assert.DoesNotContain(
-                messageStore.Messages.Values,
+                messageStore.Messages,
                 message => message.Kind == MqttZeroPersistedMessageKind.InboundQos2);
             await subscriber.DisconnectAsync(cancellationToken: cancellationToken);
             await app.StopAsync(cancellationToken);
@@ -410,7 +411,7 @@ namespace MqttZero.Tests.Broker
                 cancellationToken);
             await WaitUntilAsync(
                 () => messageStore.Messages.Count == 1 &&
-                    messageStore.Messages.Values.Single().Kind ==
+                    messageStore.Messages.Single().Kind ==
                         MqttZeroPersistedMessageKind.Queued,
                 cancellationToken);
             messageStore.FailNextDeleteMessage = true;
@@ -427,157 +428,13 @@ namespace MqttZero.Tests.Broker
                 broker.GetSessionSnapshots(),
                 item => item.ClientId == "expired-delete-client");
             Assert.Equal(0, restored.PendingMessageCount);
-            Assert.Empty(messageStore.Messages.Values);
+            Assert.Empty(messageStore.Messages);
             await publisher.DisconnectAsync(cancellationToken: cancellationToken);
             await app.StopAsync(cancellationToken);
         }
 
-        private sealed class ControllableMessageStore : IMqttZeroMessageStore
+        private sealed class ControllableMessageStore : InMemoryMessageStore
         {
-            private int _failTransition;
-            private int _failDeleteInbound;
-            private int _failNextDeleteMessage;
-            private int _deleteAttempts;
-
-            public bool FailTransition
-            {
-                get
-                {
-                    return Volatile.Read(ref _failTransition) != 0;
-                }
-                set
-                {
-                    Volatile.Write(ref _failTransition, value ? 1 : 0);
-                }
-            }
-
-            public bool FailDeleteInbound
-            {
-                get
-                {
-                    return Volatile.Read(ref _failDeleteInbound) != 0;
-                }
-                set
-                {
-                    Volatile.Write(ref _failDeleteInbound, value ? 1 : 0);
-                }
-            }
-
-            public bool FailNextDeleteMessage
-            {
-                get
-                {
-                    return Volatile.Read(ref _failNextDeleteMessage) != 0;
-                }
-                set
-                {
-                    Volatile.Write(ref _failNextDeleteMessage, value ? 1 : 0);
-                }
-            }
-
-            public int DeleteAttempts
-            {
-                get
-                {
-                    return Volatile.Read(ref _deleteAttempts);
-                }
-            }
-
-            public Dictionary<long, MqttZeroPersistedMessage> Messages { get; } = [];
-
-            public bool IsEnabled
-            {
-                get
-                {
-                    return true;
-                }
-            }
-
-            public ValueTask<IReadOnlyList<MqttZeroPersistedMessage>> LoadAllAsync(
-                CancellationToken cancellationToken)
-            {
-                return ValueTask.FromResult<IReadOnlyList<MqttZeroPersistedMessage>>(
-                    Messages.Values.ToArray());
-            }
-
-            public ValueTask SaveAsync(
-                MqttZeroPersistedMessage message,
-                CancellationToken cancellationToken)
-            {
-                Messages[message.MessageId] = message;
-                return ValueTask.CompletedTask;
-            }
-
-            public ValueTask TransitionQueuedToOutboundAsync(
-                string clientId,
-                long messageId,
-                MqttZeroPersistedMessage message,
-                CancellationToken cancellationToken)
-            {
-                if (FailTransition)
-                {
-                    throw new InvalidOperationException("Transition failed.");
-                }
-
-                Messages.Remove(messageId);
-                Messages[message.MessageId] = message;
-                return ValueTask.CompletedTask;
-            }
-
-            public ValueTask DeleteMessageAsync(
-                string clientId,
-                long messageId,
-                CancellationToken cancellationToken)
-            {
-                Interlocked.Increment(ref _deleteAttempts);
-                if (Interlocked.Exchange(ref _failNextDeleteMessage, 0) != 0)
-                {
-                    throw new InvalidOperationException("Message delete failed.");
-                }
-
-                Messages.Remove(messageId);
-                return ValueTask.CompletedTask;
-            }
-
-            public ValueTask DeleteInboundQos2Async(
-                string clientId,
-                ushort packetIdentifier,
-                CancellationToken cancellationToken)
-            {
-                if (FailDeleteInbound)
-                {
-                    throw new InvalidOperationException("Delete failed.");
-                }
-
-                Messages.Remove(packetIdentifier);
-                return ValueTask.CompletedTask;
-            }
-
-            public ValueTask DeleteByClientAsync(
-                string clientId,
-                CancellationToken cancellationToken)
-            {
-                foreach (long messageId in Messages
-                    .Where(pair => pair.Value.ClientId == clientId)
-                    .Select(pair => pair.Key)
-                    .ToArray())
-                {
-                    Messages.Remove(messageId);
-                }
-
-                return ValueTask.CompletedTask;
-            }
-
-            public ValueTask ReplaceQueuedAsync(
-                string clientId,
-                long replacedMessageId,
-                MqttZeroPersistedMessage message,
-                CancellationToken cancellationToken)
-            {
-                Messages.Remove(replacedMessageId);
-                Messages[message.MessageId] = message;
-                return ValueTask.CompletedTask;
-            }
         }
 
         private sealed class FailOnceWillInterceptor : IMqttZeroPublishInterceptor
