@@ -61,7 +61,7 @@ public sealed class SingleSubscriberRttRunnerTests
                 new SingleSubscriberRttOptions(
                     PayloadBytes: 32,
                     WarmupMessages: 0,
-                    MeasuredMessages: 1,
+                    MeasuredMessages: 50_000,
                     Timeout: TimeSpan.FromMilliseconds(1)),
                 TestContext.Current.CancellationToken);
 

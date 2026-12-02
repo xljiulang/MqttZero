@@ -104,6 +104,7 @@ internal static class SingleSubscriberRttRunner
             index < options.WarmupMessages;
             index++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             await PublishAndWaitAsync(
                 publisher,
                 publish,
@@ -120,6 +121,7 @@ internal static class SingleSubscriberRttRunner
             index < options.MeasuredMessages;
             index++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             long messageStarted = Stopwatch.GetTimestamp();
             await PublishAndWaitAsync(
                 publisher,
