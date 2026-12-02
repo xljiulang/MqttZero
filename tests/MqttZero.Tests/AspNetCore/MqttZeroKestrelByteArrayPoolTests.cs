@@ -12,7 +12,7 @@ namespace MqttZero.Tests.AspNetCore;
 public sealed class MqttZeroKestrelByteArrayPoolTests
 {
     [Fact]
-    public void AppContextSwitchRegistersTheExperimentalFactory()
+    public void AddMqttZeroRegistersTheSharedFactoryByDefault()
     {
         AppContext.SetSwitch(
             MqttZeroKestrelMemoryPoolFactory.AppContextSwitchName,
@@ -26,13 +26,41 @@ public sealed class MqttZeroKestrelByteArrayPoolTests
             IMemoryPoolFactory<byte> factory = app.Services
                 .GetRequiredService<IMemoryPoolFactory<byte>>();
 
-            Assert.IsType<MqttZeroKestrelMemoryPoolFactory>(factory);
+            MqttZeroKestrelMemoryPoolFactory shared =
+                Assert.IsType<MqttZeroKestrelMemoryPoolFactory>(factory);
+            using MemoryPool<byte> pool = shared.Create();
+            Assert.Equal(8192, pool.MaxBufferSize);
         }
         finally
         {
             AppContext.SetSwitch(
                 MqttZeroKestrelMemoryPoolFactory.AppContextSwitchName,
-                false);
+                true);
+        }
+    }
+
+    [Fact]
+    public void AppContextSwitchCanDisableTheSharedFactory()
+    {
+        AppContext.SetSwitch(
+            MqttZeroKestrelMemoryPoolFactory.AppContextSwitchName,
+            false);
+        try
+        {
+            WebApplicationBuilder builder = WebApplication.CreateBuilder();
+            builder.Services.AddMqttZero();
+            using WebApplication app = builder.Build();
+
+            IMemoryPoolFactory<byte> factory = app.Services
+                .GetRequiredService<IMemoryPoolFactory<byte>>();
+
+            Assert.IsNotType<MqttZeroKestrelMemoryPoolFactory>(factory);
+        }
+        finally
+        {
+            AppContext.SetSwitch(
+                MqttZeroKestrelMemoryPoolFactory.AppContextSwitchName,
+                true);
         }
     }
 
