@@ -78,4 +78,11 @@ internal sealed class BrokerBenchmarkResult
     public RawMqttClientQos2TurnaroundSnapshot?
         ClientQos2TurnaroundTiming
     { get; init; }
+
+    /// <summary>
+    /// 获取发布端 QoS 2 发布调用的分段耗时。
+    /// </summary>
+    public RawMqttClientPublishTimingSnapshot?
+        ClientQos2PublishTiming
+    { get; init; }
 }

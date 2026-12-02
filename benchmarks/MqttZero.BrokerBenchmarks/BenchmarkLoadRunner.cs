@@ -285,6 +285,12 @@ internal static class BenchmarkLoadRunner
                     ? publisherClients[0] as RawMqttClient
                     : null;
             timingPublisher?.ResetAcknowledgementTiming();
+            using RawMqttClientPublishTiming qos2PublishTiming = new();
+            if (options.Qos == 2)
+            {
+                timingPublisher?.AttachPublishTiming(qos2PublishTiming);
+            }
+
             long measuredPublishes = 0;
             long windowPublishes = 0;
             long windowEnded = 0;
@@ -385,6 +391,7 @@ internal static class BenchmarkLoadRunner
                     }
                 }
 
+                timingPublisher?.AttachPublishTiming(null);
                 progressCancellation.Cancel();
                 try
                 {
@@ -549,6 +556,8 @@ internal static class BenchmarkLoadRunner
                                 .GetPercentileMicroseconds(0.99),
                             qos2TurnaroundHistogram.MaxMicroseconds)
                         : null,
+                ClientQos2PublishTiming =
+                    qos2PublishTiming.GetSnapshot(),
                 FirstError = errors.TryPeek(out string? firstError)
                     ? firstError
                     : null

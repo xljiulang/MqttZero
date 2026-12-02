@@ -242,6 +242,35 @@ public sealed class RawMqttClientTests
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task RawClientRecordsQosTwoPublishTiming()
+    {
+        await using TestBrokerHost broker = await TestBrokerHost.StartAsync();
+        await using RawMqttClient publisher = broker.CreateRawClient();
+        using RawMqttClientPublishTiming timing = new();
+        CancellationToken cancellationToken =
+            TestContext.Current.CancellationToken;
+        publisher.AttachPublishTiming(timing);
+
+        await publisher.ConnectAsync("raw-publish-timing", cancellationToken);
+        await publisher.PublishAsync(
+            "bench/publish-timing",
+            new byte[32],
+            MqttQualityOfServiceLevel.ExactlyOnce,
+            cancellationToken);
+
+        RawMqttClientPublishTimingSnapshot snapshot =
+            Assert.IsType<RawMqttClientPublishTimingSnapshot>(
+                timing.GetSnapshot());
+        Assert.Equal(1, snapshot.Count);
+        Assert.True(snapshot.LockWaitP50Microseconds >= 0);
+        Assert.True(snapshot.WriteP50Microseconds >= 0);
+        Assert.True(snapshot.AckWaitP50Microseconds >= 0);
+        Assert.True(
+            snapshot.TotalP50Microseconds >=
+            snapshot.AckWaitP50Microseconds);
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task RawClientLeavesAcknowledgementTimingDisabledByDefault()
     {
         await using TestBrokerHost broker = await TestBrokerHost.StartAsync();

@@ -31,6 +31,7 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
     private MqttZeroLatencyHistogram? _publishWriteTiming;
     private MqttZeroLatencyHistogram? _resumeTiming;
     private MqttZeroLatencyHistogram? _qos2Turnaround;
+    private RawMqttClientPublishTiming? _publishTiming;
     private CancellationTokenSource? _lifetime;
     private TaskCompletionSource<MqttConnAckPacket>? _connectCompletion;
     private TaskCompletionSource? _pauseConfirmed;
@@ -177,6 +178,15 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
             histogram.MaxMicroseconds);
     }
 
+    /// <summary>
+    /// 挂接 QoS 2 发布分段计时，传 <see langword="null"/> 停止采集。
+    /// </summary>
+    /// <param name="timing">由调用方持有并释放的计时器。</param>
+    internal void AttachPublishTiming(RawMqttClientPublishTiming? timing)
+    {
+        Volatile.Write(ref _publishTiming, timing);
+    }
+
     public async ValueTask ConnectAsync(
         string clientId,
         CancellationToken cancellationToken)
@@ -319,6 +329,11 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
             return;
         }
 
+        RawMqttClientPublishTiming? publishTiming =
+            qualityOfServiceLevel == MqttQualityOfServiceLevel.ExactlyOnce
+                ? Volatile.Read(ref _publishTiming)
+                : null;
+        publishTiming?.RecordEnter();
         ushort packetIdentifier = RentPacketIdentifier();
         TaskCompletionSource<MqttPacket> completion =
             CreateCompletion<MqttPacket>();
@@ -342,7 +357,8 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                     QualityOfServiceLevel = qualityOfServiceLevel,
                     PacketIdentifier = packetIdentifier
                 },
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken,
+                publishTiming).ConfigureAwait(false);
             if (publishStarted != 0)
             {
                 long written = Stopwatch.GetTimestamp();
@@ -354,6 +370,7 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
             MqttPacket result = await completion.Task
                 .WaitAsync(cancellationToken)
                 .ConfigureAwait(false);
+            publishTiming?.RecordAck();
             if (qualityOfServiceLevel == MqttQualityOfServiceLevel.AtLeastOnce)
             {
                 long resumed = Stopwatch.GetTimestamp();
@@ -749,7 +766,8 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
 
     private async ValueTask SendPacketAsync(
         MqttPacket packet,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        RawMqttClientPublishTiming? timing = null)
     {
         // 取消只作用于等待写锁与等待确认：正在进行的写出若被取消，
         // PipeWriter 可能停在半途，后续写入会直接失败或永远挂起。
@@ -763,6 +781,7 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
             await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
+                timing?.RecordLocked();
                 ArrayBufferWriter<byte> buffer = new(8192);
                 MqttPacketCodec.Encode(packet, buffer);
                 await stream.WriteAsync(
@@ -770,6 +789,7 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                     writeToken).ConfigureAwait(false);
                 await stream.FlushAsync(writeToken)
                     .ConfigureAwait(false);
+                timing?.RecordWritten();
             }
             finally
             {
@@ -785,9 +805,11 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
         await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            timing?.RecordLocked();
             MqttPacketCodec.Encode(packet, writer);
             FlushResult result = await writer.FlushAsync(writeToken)
                 .ConfigureAwait(false);
+            timing?.RecordWritten();
             if (result.IsCompleted)
             {
                 throw new IOException(
