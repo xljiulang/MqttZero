@@ -262,9 +262,22 @@ internal static class BenchmarkLoadRunner
 
             using MqttZeroLatencyHistogram latencyHistogram = new();
             using MqttZeroLatencyHistogram deliveryHistogram = new();
+            using MqttZeroLatencyHistogram qos2TurnaroundHistogram = new();
             foreach (BenchmarkDeliveryTracker tracker in subscriberTrackers)
             {
                 tracker.AttachLatency(deliveryHistogram);
+            }
+
+            if (options.Qos == 2)
+            {
+                foreach (IBenchmarkMqttClient subscriber in subscriberClients)
+                {
+                    if (subscriber is RawMqttClient rawSubscriber)
+                    {
+                        rawSubscriber.AttachQos2Turnaround(
+                            qos2TurnaroundHistogram);
+                    }
+                }
             }
 
             RawMqttClient? timingPublisher =
@@ -362,6 +375,14 @@ internal static class BenchmarkLoadRunner
                 foreach (BenchmarkDeliveryTracker tracker in subscriberTrackers)
                 {
                     tracker.AttachLatency(null);
+                }
+
+                foreach (IBenchmarkMqttClient subscriber in subscriberClients)
+                {
+                    if (subscriber is RawMqttClient rawSubscriber)
+                    {
+                        rawSubscriber.AttachQos2Turnaround(null);
+                    }
                 }
 
                 progressCancellation.Cancel();
@@ -516,6 +537,18 @@ internal static class BenchmarkLoadRunner
                     measurementDrainCompleted).TotalMilliseconds,
                 ClientAcknowledgementTiming =
                     timingPublisher?.GetAcknowledgementTimingSnapshot(),
+                ClientQos2TurnaroundTiming =
+                    qos2TurnaroundHistogram.Count > 0
+                        ? new RawMqttClientQos2TurnaroundSnapshot(
+                            qos2TurnaroundHistogram.Count,
+                            qos2TurnaroundHistogram
+                                .GetPercentileMicroseconds(0.50),
+                            qos2TurnaroundHistogram
+                                .GetPercentileMicroseconds(0.95),
+                            qos2TurnaroundHistogram
+                                .GetPercentileMicroseconds(0.99),
+                            qos2TurnaroundHistogram.MaxMicroseconds)
+                        : null,
                 FirstError = errors.TryPeek(out string? firstError)
                     ? firstError
                     : null

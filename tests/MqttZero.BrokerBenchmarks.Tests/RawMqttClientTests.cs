@@ -205,6 +205,43 @@ public sealed class RawMqttClientTests
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task RawClientRecordsQosTwoSubscriberTurnaround()
+    {
+        await using TestBrokerHost broker = await TestBrokerHost.StartAsync();
+        await using RawMqttClient subscriber = broker.CreateRawClient();
+        await using RawMqttClient publisher = broker.CreateRawClient();
+        using MqttZeroLatencyHistogram histogram = new();
+        CancellationToken cancellationToken =
+            TestContext.Current.CancellationToken;
+        subscriber.AttachQos2Turnaround(histogram);
+
+        await subscriber.ConnectAsync("raw-turnaround-subscriber", cancellationToken);
+        await subscriber.SubscribeAsync(
+            "bench/turnaround",
+            MqttQualityOfServiceLevel.ExactlyOnce,
+            cancellationToken);
+        await publisher.ConnectAsync("raw-turnaround-publisher", cancellationToken);
+        await publisher.PublishAsync(
+            "bench/turnaround",
+            new byte[32],
+            MqttQualityOfServiceLevel.ExactlyOnce,
+            cancellationToken);
+
+        await TestBrokerHost.WaitUntilAsync(
+            () => subscriber.GetQos2TurnaroundSnapshot() is { Count: 1 },
+            TimeSpan.FromSeconds(5),
+            cancellationToken);
+        RawMqttClientQos2TurnaroundSnapshot snapshot =
+            Assert.IsType<RawMqttClientQos2TurnaroundSnapshot>(
+                subscriber.GetQos2TurnaroundSnapshot());
+        Assert.Equal(1, snapshot.Count);
+        Assert.True(snapshot.P50Microseconds >= 0);
+
+        subscriber.AttachQos2Turnaround(null);
+        Assert.Null(subscriber.GetQos2TurnaroundSnapshot());
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task RawClientLeavesAcknowledgementTimingDisabledByDefault()
     {
         await using TestBrokerHost broker = await TestBrokerHost.StartAsync();

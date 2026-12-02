@@ -71,4 +71,11 @@ internal sealed class BrokerBenchmarkResult
     public RawMqttClientAcknowledgementTimingSnapshot?
         ClientAcknowledgementTiming
     { get; init; }
+
+    /// <summary>
+    /// 获取订阅端读到 QoS 2 PUBLISH 到写出 PUBREC 的耗时分布。
+    /// </summary>
+    public RawMqttClientQos2TurnaroundSnapshot?
+        ClientQos2TurnaroundTiming
+    { get; init; }
 }

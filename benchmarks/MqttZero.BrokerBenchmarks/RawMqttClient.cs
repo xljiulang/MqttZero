@@ -30,6 +30,7 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
     private MqttZeroLatencyHistogram? _acknowledgementTiming;
     private MqttZeroLatencyHistogram? _publishWriteTiming;
     private MqttZeroLatencyHistogram? _resumeTiming;
+    private MqttZeroLatencyHistogram? _qos2Turnaround;
     private CancellationTokenSource? _lifetime;
     private TaskCompletionSource<MqttConnAckPacket>? _connectCompletion;
     private TaskCompletionSource? _pauseConfirmed;
@@ -144,6 +145,36 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
             _pendingWriteTimestamps.Clear();
             _pendingAcknowledgementTimestamps.Clear();
         }
+    }
+
+    /// <summary>
+    /// 挂接 QoS 2 订阅端回执耗时直方图，传 <see langword="null"/> 停止采集。
+    /// </summary>
+    /// <param name="histogram">由调用方持有的直方图。</param>
+    internal void AttachQos2Turnaround(MqttZeroLatencyHistogram? histogram)
+    {
+        Volatile.Write(ref _qos2Turnaround, histogram);
+    }
+
+    /// <summary>
+    /// 获取 QoS 2 订阅端回执耗时快照。
+    /// </summary>
+    /// <returns>未采集到样本时返回 <see langword="null"/>。</returns>
+    internal RawMqttClientQos2TurnaroundSnapshot? GetQos2TurnaroundSnapshot()
+    {
+        MqttZeroLatencyHistogram? histogram =
+            Volatile.Read(ref _qos2Turnaround);
+        if (histogram == null || histogram.Count == 0)
+        {
+            return null;
+        }
+
+        return new RawMqttClientQos2TurnaroundSnapshot(
+            histogram.Count,
+            histogram.GetPercentileMicroseconds(0.50),
+            histogram.GetPercentileMicroseconds(0.95),
+            histogram.GetPercentileMicroseconds(0.99),
+            histogram.MaxMicroseconds);
     }
 
     public async ValueTask ConnectAsync(
@@ -667,6 +698,11 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                 }
                 else
                 {
+                    MqttZeroLatencyHistogram? turnaround =
+                        Volatile.Read(ref _qos2Turnaround);
+                    long readAt = turnaround == null
+                        ? 0
+                        : Stopwatch.GetTimestamp();
                     bool firstDelivery = _inboundQos2.TryAdd(
                         publish.PacketIdentifier,
                         0);
@@ -684,6 +720,11 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                             ReasonCode = MqttReasonCode.Success
                         },
                         cancellationToken).ConfigureAwait(false);
+                    if (turnaround != null)
+                    {
+                        turnaround.RecordTicks(
+                            Stopwatch.GetTimestamp() - readAt);
+                    }
                 }
 
                 break;
