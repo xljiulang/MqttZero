@@ -18,7 +18,7 @@ namespace MqttZero.Tests
             Assert.Equal(20_000, options.MaxSessions);
             Assert.Equal(1_000, options.MaxSubscriptionsPerSession);
             Assert.Equal(32, options.MaxInflight);
-            Assert.Equal(100, options.MaxAwaitingRel);
+            Assert.Equal(100, options.MaxAwaitingPubRel);
             Assert.Equal(1_000, options.MaxMessageQueueLength);
             Assert.True(options.StoreQos0InQueue);
             Assert.Equal(1024 * 1024, options.MaxPacketSize);

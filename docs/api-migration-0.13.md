@@ -81,7 +81,7 @@ foreach (MqttZeroPersistedRetainedMessage message
 访问权限。Server 新增公开核心注册入口：
 
 ```csharp
-services.AddMqttZeroBrokerCore(options =>
+services.AddMqttZeroBroker(options =>
 {
     options.MaxPacketSize = 1024 * 1024;
 });
@@ -102,18 +102,52 @@ services.AddMqttZeroBrokerCore(options =>
 `IMemoryPoolFactory<byte>`。MQTT、WebSocket、Dashboard 和普通 HTTP 端点共享
 固定的 8 KiB buffer 池，超过 8 KiB 的请求回退 `ArrayPool<byte>.Shared`。
 
-空闲缓存默认 `32 MiB`，不会限制活跃租用。需要调整时：
+空闲缓存默认保留 `4096` 个 `8 KiB` 块（32 MiB），不会限制活跃租用。需要调整时：
 
 ```csharp
 builder.Services.AddMqttZero()
     .ConfigureKestrelMemoryPool(options =>
-        options.IdleCacheCapacityBytes = 32L * 1024 * 1024);
+    {
+        options.BlockSizeBytes = 8 * 1024;
+        options.MaxCachedBlockCount = 4096;
+    });
 ```
 
 该改动不改变 MQTT wire、Dashboard 契约或 `MqttZeroOptions`。
+
+## 成员改名
+
+以下成员只是改名，语义与默认值不变：
+
+| 旧成员 | 新成员 |
+|---|---|
+| `MqttZeroOptions.MaxAwaitingRel` | `MqttZeroOptions.MaxAwaitingPubRel` |
+| `MqttZeroOptions.DisconnectClientWhenReadingPayload` | `MqttZeroOptions.EnforceKeepAliveWhileReadingPayload` |
+| `MqttZeroAcceptedSocketOptions.AcceptedReuseAddress` | `MqttZeroAcceptedSocketOptions.ReuseAddress` |
+
+`MqttZeroKestrelMemoryPoolOptions` 不再提供派生属性：可写的只有
+`BlockSizeBytes` 与 `MaxCachedBlockCount`，保留缓存的字节数是两者的乘积。
+
+## TLS 交给 Kestrel
+
+`MqttZeroTlsOptions` 与 `MqttZeroEndpointOptions.Tls` 已移除。TLS 由 ASP.NET Core 的
+`UseHttps` 中间件负责，迁移写法：
+
+```csharp
+kestrel.Listen(IPAddress.Any, 8883, listen => listen.UseHttps(
+    new HttpsConnectionAdapterOptions
+    {
+        ServerCertificate = certificate,
+        SslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13
+    }).UseMqttZero());
+```
+
+`MqttZeroTransportInfo.IsSecure` 与客户端证书改从连接上的 `ITlsConnectionFeature`
+读取，因此自定义 `UseHttps` 的 TCP 监听也能正确上报。
 
 ## 未包含在本轮的改动
 
 `MqttZeroPersistedMessage.Kind` 与 `MqttZeroPersistedDeliveryState` 仍有语义重叠
 （例如 `InboundQos2` 恒为 `Queued`，`Queued` 恒为 `AwaitPubAck`）。合并它们会改变
 落盘格式，留作后续版本单独评估。
+

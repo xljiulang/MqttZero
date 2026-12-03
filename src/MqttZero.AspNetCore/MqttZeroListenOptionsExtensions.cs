@@ -24,11 +24,6 @@ public static class MqttZeroListenOptionsExtensions
         ArgumentNullException.ThrowIfNull(listenOptions);
         MqttZeroEndpointOptions endpointOptions = new();
         configure?.Invoke(endpointOptions);
-        if (endpointOptions.Tls != null)
-        {
-            listenOptions.UseHttps(endpointOptions.Tls.CreateKestrelOptions());
-        }
-
         listenOptions.Use(
             next => connection =>
             {

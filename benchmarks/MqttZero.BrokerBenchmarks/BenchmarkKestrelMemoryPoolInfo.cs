@@ -5,6 +5,6 @@ namespace MqttZero.BrokerBenchmarks;
 /// </summary>
 internal sealed record BenchmarkKestrelMemoryPoolInfo(
     bool Enabled,
-    long IdleCacheCapacityBytes,
-    int ArrayCount,
-    int BlockSizeBytes);
+    int BlockSizeBytes,
+    int MaxCachedBlockCount,
+    long MaxCachedCapacityBytes);

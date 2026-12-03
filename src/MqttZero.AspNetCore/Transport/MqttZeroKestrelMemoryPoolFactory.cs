@@ -18,12 +18,12 @@ internal sealed class MqttZeroKestrelMemoryPoolFactory :
     private readonly MqttZeroKestrelBlockBufferPool _buffers;
     private readonly int _arrayCount;
     private readonly int _blockSize;
-    private readonly long _idleCacheCapacityBytes;
+    private readonly long _maxCachedCapacityBytes;
 
     /// <summary>
     /// 初始化 Kestrel Block Buffer Factory。
     /// </summary>
-    /// <param name="options">缓存预算选项。</param>
+    /// <param name="options">块大小与缓存块数选项。</param>
     public MqttZeroKestrelMemoryPoolFactory(
         IOptions<MqttZeroKestrelMemoryPoolOptions> options)
     {
@@ -31,21 +31,19 @@ internal sealed class MqttZeroKestrelMemoryPoolFactory :
         MqttZeroKestrelMemoryPoolOptions value =
             options.Value ?? throw new ArgumentNullException(nameof(options));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
-            value.IdleCacheCapacityBytes);
-        _idleCacheCapacityBytes = value.IdleCacheCapacityBytes;
+            value.MaxCachedBlockCount);
         _blockSize = ValidateBlockSize(value.BlockSizeBytes);
-        _arrayCount = CalculateArrayCount(
-            _idleCacheCapacityBytes,
-            _blockSize);
+        _arrayCount = value.MaxCachedBlockCount;
+        _maxCachedCapacityBytes = (long)_blockSize * _arrayCount;
         _buffers = new MqttZeroKestrelBlockBufferPool(
             _arrayCount,
             _blockSize);
     }
 
     /// <summary>
-    /// 获取配置的空闲缓存容量。
+    /// 获取缓存块数上限对应的字节数。
     /// </summary>
-    public long IdleCacheCapacityBytes => _idleCacheCapacityBytes;
+    internal long MaxCachedCapacityBytes => _maxCachedCapacityBytes;
 
     /// <summary>
     /// 获取自动计算的固定缓存 Buffer 数。
@@ -67,26 +65,6 @@ internal sealed class MqttZeroKestrelMemoryPoolFactory :
         return new MqttZeroKestrelBlockMemoryPool(
             _buffers,
             _arrayCount);
-    }
-
-    /// <summary>
-    /// 将空闲缓存字节数换算为固定大小 buffer 数。
-    /// </summary>
-    /// <param name="idleCacheCapacityBytes">空闲缓存容量。</param>
-    /// <param name="blockSizeBytes">固定块大小。</param>
-    /// <returns>固定 buffer 数。</returns>
-    public static int CalculateArrayCount(
-        long idleCacheCapacityBytes,
-        int blockSizeBytes)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
-            idleCacheCapacityBytes);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(blockSizeBytes);
-        long count =
-            (idleCacheCapacityBytes +
-                blockSizeBytes - 1) /
-            blockSizeBytes;
-        return checked((int)count);
     }
 
     /// <summary>

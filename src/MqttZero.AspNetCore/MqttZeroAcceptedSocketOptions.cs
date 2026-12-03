@@ -46,7 +46,7 @@ public sealed class MqttZeroAcceptedSocketOptions
     /// <summary>
     /// 获取或设置已受理套接字是否允许地址复用。
     /// </summary>
-    public bool? AcceptedReuseAddress { get; set; }
+    public bool? ReuseAddress { get; set; }
 
     /// <summary>
     /// 获取或设置在应用标准选项之后执行的回调。
@@ -97,12 +97,12 @@ public sealed class MqttZeroAcceptedSocketOptions
             }
         }
 
-        if (AcceptedReuseAddress.HasValue)
+        if (ReuseAddress.HasValue)
         {
             socket.SetSocketOption(
                 SocketOptionLevel.Socket,
                 SocketOptionName.ReuseAddress,
-                AcceptedReuseAddress.Value);
+                ReuseAddress.Value);
         }
 
         Configure?.Invoke(socket, remoteEndPoint);

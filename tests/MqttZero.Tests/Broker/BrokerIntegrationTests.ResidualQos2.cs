@@ -17,7 +17,7 @@ namespace MqttZero.Tests.Broker
     public sealed partial class BrokerIntegrationTests
     {
         [Fact(Timeout = 30_000)]
-        public async Task MaxAwaitingRelIsIndependentFromOutboundInflight()
+        public async Task MaxAwaitingPubRelIsIndependentFromOutboundInflight()
         {
             int port = GetFreePort();
             await using WebApplication app = await StartTcpBrokerAsync(
@@ -25,7 +25,7 @@ namespace MqttZero.Tests.Broker
                 options =>
                 {
                     options.MaxInflight = 100;
-                    options.MaxAwaitingRel = 1;
+                    options.MaxAwaitingPubRel = 1;
                 });
             using TcpClient client = new();
             await client.ConnectAsync(

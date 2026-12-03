@@ -1,8 +1,6 @@
 using MqttZero.AspNetCore;
-using Microsoft.AspNetCore.Server.Kestrel.Https;
 using System.Net;
 using System.Net.Sockets;
-using System.Security.Authentication;
 
 namespace MqttZero.Tests.AspNetCore
 {
@@ -91,7 +89,7 @@ namespace MqttZero.Tests.AspNetCore
             {
                 NoDelay = true,
                 KeepAlive = true,
-                AcceptedReuseAddress = true,
+                ReuseAddress = true,
                 DualMode = true,
                 Configure = (configuredSocket, endpoint) =>
                 {
@@ -131,42 +129,5 @@ namespace MqttZero.Tests.AspNetCore
                 () => options.Apply(socket, null));
         }
 
-        [Fact]
-        public void TlsOptionsExposeDocumentedDefaults()
-        {
-            MqttZeroTlsOptions options = new();
-
-            Assert.Null(options.ServerCertificate);
-            Assert.Equal(SslProtocols.None, options.SslProtocols);
-            Assert.Equal(
-                ClientCertificateMode.NoCertificate,
-                options.ClientCertificateMode);
-            Assert.True(options.CheckCertificateRevocation);
-        }
-
-        [Fact]
-        public void TlsOptionsRequireCertificateOrSelector()
-        {
-            MqttZeroTlsOptions options = new();
-
-            Assert.Throws<InvalidOperationException>(
-                () => options.CreateKestrelOptions());
-        }
-
-        [Fact]
-        public void TlsCallbackCanProvideCertificateSelector()
-        {
-            MqttZeroTlsOptions options = new()
-            {
-                Configure = configured =>
-                    configured.ServerCertificateSelector =
-                        static (_, _) => null
-            };
-
-            HttpsConnectionAdapterOptions kestrel =
-                options.CreateKestrelOptions();
-
-            Assert.NotNull(kestrel.ServerCertificateSelector);
-        }
     }
 }

@@ -118,6 +118,11 @@ IMqttZeroBuilder ConfigureKestrelMemoryPool(
 MQTT、WebSocket、Dashboard 和普通 HTTP 端点共享这一预算。因此它不是
 MQTT-only 设置。
 
+> 说明：同一未发布周期内，该选项在块大小扫描中被拆分并更名为
+> `BlockSizeBytes`（默认 8 KiB）与 `MaxCachedBlockCount`（默认 4096），
+> 字节数改为派生值；本文保留当时的 API 形态作为实验记录，新写法见
+> [`linux-dev-kestrel-block-size-2026-12-03.md`](linux-dev-kestrel-block-size-2026-12-03.md)。
+
 ## 主机与命令
 
 | 项目 | 值 |

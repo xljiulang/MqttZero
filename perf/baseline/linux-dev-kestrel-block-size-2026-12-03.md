@@ -28,19 +28,19 @@ A/B 比较 8 / 16 / 32 KiB。**没有采用更大块**：
 | 内存 | QoS 1，500 订阅，64 KiB，每波 100 条 × 3 波，`memory-probe-ms 100` |
 | 性质 | 开发级证据，不作为容量声明 |
 
-所有臂的 `IdleCacheCapacityBytes` 默认 `32 MiB`，块数随块大小派生
+所有臂默认把保留缓存固定为 `32 MiB`，因此块数随块大小变化
 （8 KiB = 4096、16 KiB = 2048、32 KiB = 1024）；额外增加一臂
-`16 KiB + 64 MiB`（4096 块）用于分离"段数变少"和"缓存块数变少"。
+`16 KiB × 4096 块`（64 MiB）用于分离"段数变少"和"缓存块数变少"。
 
 ## 主格结果
 
-三轮中位数，baseline 固定 8 KiB / 32 MiB：
+三轮中位数，baseline 固定 8 KiB × 4096 块（32 MiB）：
 
 | 对照 | 吞吐 | 吞吐变化 | 发布 p99 比 | 交付 p99 比 |
 |---|---:|---:|---:|---:|
-| 16 KiB / 32 MiB | 209.4 → 214.0 msg/s | +2.17% | 0.928 | **0.910** |
-| 16 KiB / 64 MiB | 211.2 → 215.9 msg/s | +2.21% | 0.924 | 1.000 |
-| 32 KiB / 32 MiB | 210.3 → 210.9 msg/s | +0.32% | 0.952 | 0.999 |
+| 16 KiB × 2048 块（32 MiB） | 209.4 → 214.0 msg/s | +2.17% | 0.928 | **0.910** |
+| 16 KiB × 4096 块（64 MiB） | 211.2 → 215.9 msg/s | +2.21% | 0.924 | 1.000 |
+| 32 KiB × 1024 块（32 MiB） | 210.3 → 210.9 msg/s | +0.32% | 0.952 | 0.999 |
 
 16 KiB 两臂的逐轮吞吐（baseline / candidate）：
 
@@ -69,25 +69,26 @@ QoS 1、500 订阅、64 KiB、每波 100 条 × 3 波：
 
 | 配置 | 峰值托管堆 | 峰值工作集 | Broker Buffer Committed |
 |---|---:|---:|---:|
-| 8 KiB / 32 MiB | 71.5 MB | 168.3 MB | 652,544 B |
-| 16 KiB / 32 MiB | 76.3 MB（+6.7%） | 177.5 MB（+5.5%） | 652,544 B |
+| 8 KiB × 4096 块（32 MiB） | 71.5 MB | 168.3 MB | 652,544 B |
+| 16 KiB × 2048 块（32 MiB） | 76.3 MB（+6.7%） | 177.5 MB（+5.5%） | 652,544 B |
 
 16 KiB 让每条连接常驻的当前段变大，块数减半并不抵消这部分占用，因此内存
 超出 `+5%` 门槛。
 
 ## 实现
 
-- `MqttZeroKestrelMemoryPoolOptions.BlockSizeBytes`（默认 `8192`），校验为
-  2 的幂且位于 `[1024, 1048576]`，非法值在构造
-  `MqttZeroKestrelMemoryPoolFactory` 时抛 `ArgumentOutOfRangeException`。
+- `MqttZeroKestrelMemoryPoolOptions.BlockSizeBytes`（默认 `8192`）与
+  `MaxCachedBlockCount`（默认 `4096`）；块大小校验为 2 的幂且位于
+  `[1024, 1048576]`，非法值在构造 `MqttZeroKestrelMemoryPoolFactory` 时抛
+  `ArgumentOutOfRangeException`。缓存字节数由两个值派生，不单独配置。
 - `MqttZeroKestrelBlockBufferBucket` / `MqttZeroKestrelBlockBufferPool` /
   `MqttZeroKestrelBlockOwnerPool` / `MqttZeroKestrelBlockMemoryPool` 由固定
   常量改为实例块大小：块池按配置分配 pinned 数组，`size > blockSize` 才回退
   `ArrayPool<byte>.Shared`，`MaxBufferSize` 返回配置值。
 - 跨块大小的归还（例如 8 KiB 数组归入 16 KiB 池）会被丢弃，不会污染块池。
-- 基准：`serve` / `memory` 增加 `--kestrel-block-bytes`，`ab` 支持
-  `--baseline-kestrel-block-bytes` / `--candidate-kestrel-block-bytes`，
-  `BenchmarkKestrelMemoryPoolInfo` 增加 `BlockSizeBytes` 字段。
+- 基准：`serve` / `memory` 增加 `--kestrel-block-bytes` 与
+  `--kestrel-block-count`，`ab` 支持对应的 `--baseline-*` / `--candidate-*`
+  变体；`BenchmarkKestrelMemoryPoolInfo` 同时报告块大小、块数与派生字节数。
 
 ## 命令
 
@@ -98,10 +99,10 @@ dotnet MqttZero.BrokerBenchmarks.dll ab \
   --baseline-broker MqttZero.BrokerBenchmarks.dll \
   --candidate-broker MqttZero.BrokerBenchmarks.dll \
   --baseline-kestrel-memory-pool true \
-  --baseline-kestrel-cache-bytes 33554432 \
+  --baseline-kestrel-block-count 4096 \
   --baseline-kestrel-block-bytes 8192 \
   --candidate-kestrel-memory-pool true \
-  --candidate-kestrel-cache-bytes 33554432 \
+  --candidate-kestrel-block-count 2048 \
   --candidate-kestrel-block-bytes 16384 \
   --qos 1 --subscribers 100 --payload 65536 --publishers 1 \
   --warmup 5 --seconds 20 --rounds 3 --max-pending 1024 \
@@ -113,7 +114,7 @@ dotnet MqttZero.BrokerBenchmarks.dll ab \
 ```bash
 dotnet MqttZero.BrokerBenchmarks.dll memory \
   --broker-assembly MqttZero.BrokerBenchmarks.dll \
-  --kestrel-memory-pool true --kestrel-cache-bytes 33554432 \
+  --kestrel-memory-pool true --kestrel-block-count 2048 \
   --kestrel-block-bytes 16384 \
   --qos 1 --subscribers 500 --payload 65536 \
   --messages 100 --waves 3 --memory-probe-ms 100

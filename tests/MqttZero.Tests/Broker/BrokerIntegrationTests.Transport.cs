@@ -13,6 +13,7 @@ using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Server.Kestrel.Https;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
@@ -73,10 +74,12 @@ namespace MqttZero.Tests.Broker
         }
 
         [Fact(Timeout = 30_000)]
-        public async Task RoutesMessagesUsingStaticMqttZeroTlsOptions()
+        public async Task RoutesMessagesUsingKestrelHttpsOptions()
         {
             int port = GetFreePort();
             using X509Certificate2 certificate = CreateServerCertificate();
+            TaskCompletionSource<MqttZeroTransportInfo> selected = new(
+                TaskCreationOptions.RunContinuationsAsynchronously);
             WebApplicationBuilder builder = WebApplication.CreateBuilder();
             builder.Logging.ClearProviders();
             builder.WebHost.ConfigureKestrel(kestrel =>
@@ -84,14 +87,21 @@ namespace MqttZero.Tests.Broker
                 kestrel.Listen(
                     IPAddress.Loopback,
                     port,
-                    listen => listen.UseMqttZero(options =>
-                    {
-                        options.Tls = new MqttZeroTlsOptions
+                    listen => listen.UseHttps(
+                        new HttpsConnectionAdapterOptions
                         {
                             ServerCertificate = certificate,
                             SslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13
-                        };
-                    }));
+                        })
+                        .UseMqttZero(options =>
+                        {
+                            options.AllowPacketFragmentationSelector =
+                                transport =>
+                                {
+                                    selected.TrySetResult(transport);
+                                    return true;
+                                };
+                        }));
             });
             builder.Services.AddMqttZero();
 
@@ -116,6 +126,12 @@ namespace MqttZero.Tests.Broker
             await publisher.ConnectAsync(
                 CreateTlsClientOptions(port, "tls-options-publisher"),
                 cancellationToken);
+            MqttZeroTransportInfo transportInfo =
+                await selected.Task.WaitAsync(
+                    TimeSpan.FromSeconds(5),
+                    cancellationToken);
+            Assert.True(transportInfo.IsSecure);
+            Assert.False(transportInfo.IsWebSocket);
             await subscriber.SubscribeAsync(
                 new MqttClientSubscribeOptionsBuilder()
                     .WithTopicFilter("tls/options")
@@ -135,30 +151,6 @@ namespace MqttZero.Tests.Broker
             await publisher.DisconnectAsync(cancellationToken: cancellationToken);
             await subscriber.DisconnectAsync(cancellationToken: cancellationToken);
             await app.StopAsync(cancellationToken);
-        }
-
-        [Fact]
-        public async Task TlsConfigurationRequiresACertificate()
-        {
-            WebApplicationBuilder builder = WebApplication.CreateBuilder();
-            builder.Logging.ClearProviders();
-            builder.WebHost.ConfigureKestrel(kestrel =>
-            {
-                kestrel.Listen(
-                    IPAddress.Loopback,
-                    GetFreePort(),
-                    listen => listen.UseMqttZero(options =>
-                    {
-                        options.Tls = new MqttZeroTlsOptions();
-                    }));
-            });
-            builder.Services.AddMqttZero();
-
-            Assert.Throws<InvalidOperationException>(
-                () =>
-                {
-                    using WebApplication app = builder.Build();
-                });
         }
 
         [Fact(Timeout = 30_000)]

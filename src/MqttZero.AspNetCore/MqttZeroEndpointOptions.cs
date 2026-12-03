@@ -1,7 +1,7 @@
 namespace MqttZero.AspNetCore;
 
 /// <summary>
-/// TCP 或 TLS 监听端点配置。
+/// MQTTZero 监听端点配置。
 /// </summary>
 public sealed class MqttZeroEndpointOptions
 {
@@ -9,11 +9,6 @@ public sealed class MqttZeroEndpointOptions
     /// 获取已受理套接字的选项。
     /// </summary>
     public MqttZeroAcceptedSocketOptions AcceptedSockets { get; } = new();
-
-    /// <summary>
-    /// 获取或设置静态 TLS 配置；为空表示不启用 MQTTZero 的 TLS 配置。
-    /// </summary>
-    public MqttZeroTlsOptions? Tls { get; set; }
 
     /// <summary>
     /// 获取或设置按连接决定报文分片的回调；为空表示允许分片。

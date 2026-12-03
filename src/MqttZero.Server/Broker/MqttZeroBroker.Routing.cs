@@ -51,7 +51,7 @@ public sealed partial class MqttZeroBroker
             duplicate = true;
         }
         else if (session.InboundQos2Messages.Count >=
-            _options.MaxAwaitingRel)
+            _options.MaxAwaitingPubRel)
         {
             receiveMaximumExceeded = true;
         }
@@ -104,7 +104,7 @@ public sealed partial class MqttZeroBroker
 
         MqttZeroMessageLease storedLease = prepared.Lease;
         bool inserted =
-            session.InboundQos2Messages.Count < _options.MaxAwaitingRel &&
+            session.InboundQos2Messages.Count < _options.MaxAwaitingPubRel &&
             session.InboundQos2Messages.TryAdd(packetIdentifier, storedLease);
         if (inserted)
         {

@@ -45,7 +45,7 @@ internal static class MqttZeroOptionsValidator
                 "MqttZeroOptions.OutboundBatchBytes cannot exceed MaxBufferedBytes.");
         }
 
-        ValidatePositive(options.MaxAwaitingRel, nameof(options.MaxAwaitingRel));
+        ValidatePositive(options.MaxAwaitingPubRel, nameof(options.MaxAwaitingPubRel));
         ValidatePositive(
             options.MaxMessageQueueLength,
             nameof(options.MaxMessageQueueLength));

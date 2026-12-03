@@ -49,8 +49,9 @@ public sealed class MqttZeroConnectionHandler : ConnectionHandler
         }
 
         Microsoft.AspNetCore.Http.HttpContext? httpContext = connection.GetHttpContext();
+        ITlsConnectionFeature? tlsFeature = connection.Features.Get<ITlsConnectionFeature>();
         bool isWebSocket = httpContext?.WebSockets.IsWebSocketRequest == true;
-        bool isSecure = httpContext?.Request.IsHttps == true;
+        bool isSecure = httpContext?.Request.IsHttps == true || tlsFeature != null;
         MqttZeroTransportInfo transportInfo = new()
         {
             RemoteEndPoint = connection.RemoteEndPoint,
@@ -74,9 +75,7 @@ public sealed class MqttZeroConnectionHandler : ConnectionHandler
         bool allowPacketFragmentation = webSocketOptions != null
             ? webSocketOptions.ResolveAllowPacketFragmentation(transportInfo)
             : endpointOptions.ResolveAllowPacketFragmentation(transportInfo);
-        X509Certificate2? clientCertificate =
-            connection.Features.Get<ITlsConnectionFeature>()
-                ?.ClientCertificate;
+        X509Certificate2? clientCertificate = tlsFeature?.ClientCertificate;
 
         MqttZeroTransportConnection transport = new()
         {

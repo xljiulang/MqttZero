@@ -13,20 +13,21 @@ namespace MqttZero.Tests.AspNetCore;
 public sealed class MqttZeroKestrelBufferPoolTests
 {
     [Fact]
-    public void OptionsExposeTheDefaultIdleCacheCapacity()
+    public void OptionsExposeTheDefaultBlockSizeAndCachedBlockCount()
     {
         MqttZeroKestrelMemoryPoolOptions options = new();
 
-        Assert.Equal(32L * 1024 * 1024, options.IdleCacheCapacityBytes);
+        Assert.Equal(8 * 1024, options.BlockSizeBytes);
+        Assert.Equal(4096, options.MaxCachedBlockCount);
     }
 
     [Fact]
-    public void BuilderConfiguresTheIdleCacheCapacity()
+    public void BuilderConfiguresTheCachedBlockCount()
     {
         WebApplicationBuilder builder = WebApplication.CreateBuilder();
         builder.Services.AddMqttZero()
             .ConfigureKestrelMemoryPool(options =>
-                options.IdleCacheCapacityBytes = 64 * 1024);
+                options.MaxCachedBlockCount = 8);
         using WebApplication app = builder.Build();
 
         MqttZeroKestrelMemoryPoolOptions options = app.Services
@@ -36,20 +37,20 @@ public sealed class MqttZeroKestrelBufferPoolTests
         MqttZeroKestrelMemoryPoolFactory factory = app.Services
             .GetRequiredService<MqttZeroKestrelMemoryPoolFactory>();
 
-        Assert.Equal(64 * 1024, options.IdleCacheCapacityBytes);
+        Assert.Equal(8, options.MaxCachedBlockCount);
         Assert.Equal(8, factory.ArrayCountForTest);
     }
 
     [Theory]
     [InlineData(-1)]
     [InlineData(0)]
-    public void InvalidCacheCapacityIsRejected(long cacheBytes)
+    public void InvalidCachedBlockCountIsRejected(int blockCount)
     {
         Assert.Throws<ArgumentOutOfRangeException>(
             () => new MqttZeroKestrelMemoryPoolFactory(
                 Options.Create(new MqttZeroKestrelMemoryPoolOptions
                 {
-                    IdleCacheCapacityBytes = cacheBytes
+                    MaxCachedBlockCount = blockCount
                 })));
     }
 
@@ -146,20 +147,19 @@ public sealed class MqttZeroKestrelBufferPoolTests
     }
 
     [Theory]
-    [InlineData(8192, 1)]
-    [InlineData(8193, 2)]
-    [InlineData(64 * 1024, 8)]
-    public void CacheCapacityControlsTheFixedArrayCount(
-        long cacheBytes,
-        int expectedArrayCount)
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(4096)]
+    public void BlockCountControlsTheFixedArrayCount(
+        int blockCount)
     {
         MqttZeroKestrelMemoryPoolFactory factory = new(
             Options.Create(new MqttZeroKestrelMemoryPoolOptions
             {
-                IdleCacheCapacityBytes = cacheBytes
+                MaxCachedBlockCount = blockCount
             }));
 
-        Assert.Equal(expectedArrayCount, factory.ArrayCountForTest);
+        Assert.Equal(blockCount, factory.ArrayCountForTest);
     }
 
     [Theory]
@@ -182,12 +182,12 @@ public sealed class MqttZeroKestrelBufferPoolTests
     }
 
     [Fact]
-    public void ActiveRentalsAreNotLimitedByTheIdleCacheCapacity()
+    public void ActiveRentalsAreNotLimitedByTheCachedBlockCount()
     {
         MqttZeroKestrelMemoryPoolFactory factory = new(
             Options.Create(new MqttZeroKestrelMemoryPoolOptions
             {
-                IdleCacheCapacityBytes = 8192
+                MaxCachedBlockCount = 1
             }));
         using MemoryPool<byte> pool = factory.Create();
         List<IMemoryOwner<byte>> owners =
@@ -243,7 +243,7 @@ public sealed class MqttZeroKestrelBufferPoolTests
             MqttZeroKestrelMemoryPoolFactory factory = new(
                 Options.Create(new MqttZeroKestrelMemoryPoolOptions
                 {
-                    IdleCacheCapacityBytes = 8192
+                    MaxCachedBlockCount = 1
                 }));
             using MemoryPool<byte> pool = factory.Create();
             IMemoryOwner<byte> first = pool.Rent(8192);
@@ -312,17 +312,18 @@ public sealed class MqttZeroKestrelBufferPoolTests
     }
 
     [Fact]
-    public void CacheCapacityIsConvertedWithTheConfiguredBlockSize()
+    public void CachedCapacityIsDerivedFromTheConfiguredBlockSize()
     {
         MqttZeroKestrelMemoryPoolFactory factory = new(
             Options.Create(new MqttZeroKestrelMemoryPoolOptions
             {
-                IdleCacheCapacityBytes = 32L * 1024 * 1024,
+                MaxCachedBlockCount = 2048,
                 BlockSizeBytes = 16 * 1024
             }));
 
         Assert.Equal(2048, factory.ArrayCountForTest);
         Assert.Equal(16 * 1024, factory.BlockSize);
+        Assert.Equal(32L * 1024 * 1024, factory.MaxCachedCapacityBytes);
     }
 
     [Fact]

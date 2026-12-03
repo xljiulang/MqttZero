@@ -11,7 +11,7 @@ namespace MqttZero.Tests.Broker
         [InlineData(nameof(MqttZeroOptions.MaxSessions))]
         [InlineData(nameof(MqttZeroOptions.MaxSubscriptionsPerSession))]
         [InlineData(nameof(MqttZeroOptions.MaxInflight))]
-        [InlineData(nameof(MqttZeroOptions.MaxAwaitingRel))]
+        [InlineData(nameof(MqttZeroOptions.MaxAwaitingPubRel))]
         [InlineData(nameof(MqttZeroOptions.MaxMessageQueueLength))]
         [InlineData(nameof(MqttZeroOptions.MaxPacketSize))]
         public void RejectsNonPositiveIntegerLimits(string propertyName)

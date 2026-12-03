@@ -470,7 +470,7 @@ public sealed partial class MqttZeroBroker
         }
 
         bool applyKeepAlive =
-            _options.DisconnectClientWhenReadingPayload ||
+            _options.EnforceKeepAliveWhileReadingPayload ||
             !connection.IsReadingIncompletePacket;
         if (!applyKeepAlive)
         {

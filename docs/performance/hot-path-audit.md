@@ -62,7 +62,7 @@
 | `TryReadMessageProperties` | 168 | 同 `TryReadConnAck` |
 | `RoutePublishLeaseCoreAsync` | 142 | 与 `RoutePublishLeaseFastAsync` 共享租约与确认顺序 |
 | `TryReadConnect` | 139 | 同 `TryReadConnAck` |
-| `AcceptInboundQos2Async` | 136 | 去重、`MaxAwaitingRel`、存储回滚三者在同一临界顺序里，拆分会让回滚责任边界模糊 |
+| `AcceptInboundQos2Async` | 136 | 去重、`MaxAwaitingPubRel`、存储回滚三者在同一临界顺序里，拆分会让回滚责任边界模糊 |
 | `RoutePublishAsync` | 109 | 拦截器与 Topic 别名解析耦合在一次调用里，拆开需要额外传参 |
 | `UpdateNode` | 109 | 持久化哈希映射的节点更新按节点类型分派，拆开会让「不可变替换」的单一出口变成三个 |
 

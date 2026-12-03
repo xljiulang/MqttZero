@@ -143,7 +143,7 @@ namespace MqttZero.Tests.Storage
         }
 
         [Fact]
-        public async Task RestoreLimitsInboundQos2ByMaxAwaitingRel()
+        public async Task RestoreLimitsInboundQos2ByMaxAwaitingPubRel()
         {
             TestSessionStore sessionStore = new();
             sessionStore.Sessions["awaiting"] = new MqttZeroPersistedSession
@@ -161,7 +161,7 @@ namespace MqttZero.Tests.Storage
             services.AddMqttZero(options =>
             {
                 options.MaxInflight = 100;
-                options.MaxAwaitingRel = 1;
+                options.MaxAwaitingPubRel = 1;
             });
             await using ServiceProvider provider = services.BuildServiceProvider();
             MqttZeroBroker broker = provider.GetRequiredService<MqttZeroBroker>();

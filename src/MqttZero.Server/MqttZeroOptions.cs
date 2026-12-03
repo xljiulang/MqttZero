@@ -48,7 +48,7 @@ public sealed class MqttZeroOptions
     /// <summary>
     /// 获取或设置入站 QoS 2 中等待 PUBREL 的消息上限。
     /// </summary>
-    public int MaxAwaitingRel { get; set; } = 100;
+    public int MaxAwaitingPubRel { get; set; } = 100;
 
     /// <summary>
     /// 获取或设置单个会话的排队消息上限。
@@ -101,9 +101,9 @@ public sealed class MqttZeroOptions
     public TimeSpan KeepAliveCheckInterval { get; set; } = TimeSpan.FromMilliseconds(500);
 
     /// <summary>
-    /// 获取或设置正在读取负载的客户端是否允许超过保活期限。
+    /// 获取或设置读取半包期间是否仍执行保活判定；为 <see langword="false"/> 时暂缓判定。
     /// </summary>
-    public bool DisconnectClientWhenReadingPayload { get; set; }
+    public bool EnforceKeepAliveWhileReadingPayload { get; set; }
 
     /// <summary>
     /// 获取或设置向客户端宣告的主题别名上限。

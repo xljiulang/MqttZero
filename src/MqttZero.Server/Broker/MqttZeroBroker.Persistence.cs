@@ -295,7 +295,7 @@ public sealed partial class MqttZeroBroker
         CancellationToken cancellationToken)
     {
         if (session.InboundQos2Messages.ContainsKey(persisted.PacketIdentifier) ||
-            session.InboundQos2Messages.Count >= _options.MaxAwaitingRel)
+            session.InboundQos2Messages.Count >= _options.MaxAwaitingPubRel)
         {
             await DeletePersistedMessageAsync(persisted, cancellationToken).ConfigureAwait(false);
             return;

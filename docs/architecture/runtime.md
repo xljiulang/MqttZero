@@ -29,7 +29,7 @@ Kestrel 监听（TCP / TLS / WebSocket）
 
 - `MqttZero.AspNetCore` 是普通上层消费者，不通过 `InternalsVisibleTo` 读取
   `MqttZero` 或 `MqttZero.Server` 的内部类型。
-- `MqttZero.Server.Broker.AddMqttZeroBrokerCore` 是核心服务的公开注册入口；它注册
+- `MqttZero.Server.Broker.AddMqttZeroBroker` 是核心服务的公开注册入口；它注册
   `TimeProvider`、默认 Noop Store、`MqttZeroBroker` 和 `IMqttZeroBroker`。
 - Noop Store 实现仍为 Server internal。调用方可以注册任意一个、两个或三个自定义
   Store，未注册的接口继续由 Server 默认实现补齐。
@@ -59,8 +59,8 @@ Kestrel 监听（TCP / TLS / WebSocket）
   MemoryPool。MQTT、WebSocket、Dashboard 和普通 HTTP 端点共享一个固定 8 KiB
   `MqttZeroKestrelBlockBufferPool`。
 - 每个线程保留一个固定块快槽，其余空闲块进入固定容量 LIFO bucket；默认
-  `IdleCacheCapacityBytes=32 MiB`，对应 4096 个块。空闲缓存满后归还块直接丢弃，
-  活跃块没有数量上限。
+  `MaxCachedBlockCount=4096` 个 8 KiB 块（32 MiB）。空闲缓存满后归还块直接丢弃，
+  活跃块没有数量上限，因此该值只限制保留量、不是内存硬上限。
 - 每次 `Create()` 返回独立 `MqttZeroKestrelBlockMemoryPool` 和 Owner 栈，但全部 wrapper
   共享底层 buffer。请求超过 8 KiB 时使用 `ArrayPool<byte>.Shared`，不会向 Kestrel
   抛出大小异常。
@@ -114,3 +114,4 @@ Kestrel 监听（TCP / TLS / WebSocket）
 - [`../performance/ab-harness.md`](../performance/ab-harness.md)：同机 A/B 基准口径与命令。
 - `perf/baseline/README.md`：所有历史基准记录索引。
 - `CONTRIBUTING.md`：代码规范、测试与提交流程。
+

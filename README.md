@@ -80,7 +80,7 @@ dotnet run --project samples/MqttZero.Sample
 
 `MqttZero.AspNetCore` 是普通上层集成项目，不依赖 `MqttZero` 或
 `MqttZero.Server` 的 internal 成员。Server 通过公开
-`AddMqttZeroBrokerCore` 注册 Broker、默认 Store、TimeProvider 和接口别名。
+`AddMqttZeroBroker` 注册 Broker、默认 Store、TimeProvider 和接口别名。
 
 当前通过源码引用（项目引用）使用，仓库尚未提供独立的客户端 SDK。
 
@@ -179,17 +179,16 @@ builder.Services.AddMqttZero()
 ### 传输与安全
 
 ```csharp
-kestrel.Listen(IPAddress.Any, 8883, listen => listen.UseMqttZero(options =>
-{
-    options.Tls = new MqttZeroTlsOptions
+kestrel.Listen(IPAddress.Any, 8883, listen => listen.UseHttps(
+    new HttpsConnectionAdapterOptions
     {
         ServerCertificate = certificate,
         SslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13
-    };
-}));
+    }).UseMqttZero());
 ```
 
-- 证书在监听器启动时使用，不支持热替换。
+- TLS 完全由 ASP.NET Core 的 `UseHttps` 中间件负责：证书、协议版本、客户端证书与
+  热替换都走 Kestrel 自己的配置；需要按 SNI 选择证书时用 `ServerCertificateSelector`。
 - WebSocket 默认禁止 PUBLISH 分片以保持单帧语义（`AllowPacketFragmentationSelector` 可按连接放开），
   TCP/TLS 默认允许分片。
 - Dashboard 必须显式 `MapMqttZeroDashboard` 并配置读写授权策略，写操作要求 Antiforgery Token；
@@ -247,3 +246,4 @@ npm run build
 - [`docs/performance/ab-harness.md`](docs/performance/ab-harness.md)：同机 A/B 基准口径。
 - [`perf/baseline/README.md`](perf/baseline/README.md)：历史基准记录索引。
 - [`CONTRIBUTING.md`](CONTRIBUTING.md)：代码规范与开发流程。
+
