@@ -4,6 +4,7 @@
 
 ## 架构
 
+- [`architecture/client.md`](architecture/client.md)：客户端传输缝、消息分发、QoS 与重连语义。
 - [`architecture/runtime.md`](architecture/runtime.md)：运行时结构、内存所有权、已否决方案与当前状态。
 - [`architecture/sharded-actor-plan.md`](architecture/sharded-actor-plan.md)：Shard 所有权重构的完整阶段记录与验收目标。
 

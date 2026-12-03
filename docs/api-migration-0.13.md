@@ -6,6 +6,27 @@
 `IMqttZeroRetainedMessageStore` 从 4 个降到 3 个。这是一次破坏性变更，
 不提供兼容层；按下面的对照表改一次即可。
 
+## 新增包：`MqttZero.Client`
+
+0.13 同时新增 MQTT 5.0 / 3.1.1 客户端：
+
+```csharp
+services
+    .AddMqttZeroClient("edge", options =>
+    {
+        options.EndPoint = new Uri("mqtt://localhost:1883");
+        options.ProtocolVersion = MqttProtocolVersion.V500;
+    })
+    .AddHandler<TelemetryHandler>("devices/#");
+```
+
+- 连接按名字注册为 keyed singleton：`[FromKeyedServices("edge")] IMqttZeroClient`；
+  不带名字的重载注册默认客户端。
+- `MqttZeroClientOptions.ProtocolVersion` 没有默认值，必须显式指定。
+- handler 用 `AddHandler<T>(topicFilter, ...)` 或委托重载显式注册，不扫描程序集、不读特性。
+
+细节见 [`architecture/client.md`](architecture/client.md)。
+
 ## 消息存储：`IMqttZeroMessageStore`
 
 ### 合并的 Save 方法

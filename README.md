@@ -69,11 +69,32 @@ dotnet run --project samples/MqttZero.Sample
 端口可用配置覆盖，例如系统已占用 1883 时设置
 `$env:SampleEndpoints__MqttPort = "11883"` 再启动示例。
 
+客户端示例（Host + keyed 客户端 + 显式 handler）：
+
+```csharp
+using MqttZero.Client;
+using MqttZero.Client.DependencyInjection;
+using MqttZero.Protocol;
+
+builder.Services
+    .AddMqttZeroClient("edge", options =>
+    {
+        options.EndPoint = new Uri("mqtt://localhost:1883");
+        options.ProtocolVersion = MqttProtocolVersion.V500;
+    })
+    .AddHandler<TelemetryHandler>("devices/#");
+```
+
+```powershell
+dotnet run --project samples/MqttZero.Client.Sample
+```
+
 ### 项目与命名空间
 
 | 项目 | 职责 | 命名空间 |
 |---|---|---|
 | `MqttZero` | MQTT 5 协议、发布消息与池化内存基础设施 | `MqttZero.Protocol`、`MqttZero.Publishing`、`MqttZero.Memory` |
+| `MqttZero.Client` | MQTT 5.0 / 3.1.1 客户端：TCP/TLS/WebSocket 传输、QoS 0/1/2、遗嘱、保留与共享订阅 | `MqttZero.Client.*` |
 | `MqttZero.Server` | Broker、会话、路由、拦截器、Observer 与持久化 Store | `MqttZero.Server.*` |
 | `MqttZero.AspNetCore` | Kestrel TCP/TLS/WebSocket 接入、健康检查与依赖注入入口 | `MqttZero.AspNetCore` |
 | `MqttZero.AspNetCore.Dashboard` | 可选管理面板（Vue 3 资源内嵌在程序集中） | `MqttZero.AspNetCore.Dashboard` |
@@ -82,7 +103,9 @@ dotnet run --project samples/MqttZero.Sample
 `MqttZero.Server` 的 internal 成员。Server 通过公开
 `AddMqttZeroBroker` 注册 Broker、默认 Store、TimeProvider 和接口别名。
 
-当前通过源码引用（项目引用）使用，仓库尚未提供独立的客户端 SDK。
+`MqttZero.Client` 通过 keyed 依赖注入注册连接，传输统一抽象为 `IDuplexPipe`，
+消息由显式注册的 handler 处理；细节见
+[`docs/architecture/client.md`](docs/architecture/client.md)。
 
 ### 架构概览
 
@@ -231,8 +254,9 @@ npm run build
 
 ### 已知限制
 
-- 支持 MQTT 5.0 与 MQTT 3.1.1 客户端；不支持 MQTT 5 增强认证（AUTH）、自动出站 Topic Alias、
-  MQTT 3.1（`MQIsdp`）、集群与桥接，也不提供客户端 SDK。
+- 支持 MQTT 5.0 与 MQTT 3.1.1；不支持 MQTT 5 增强认证（AUTH）、自动出站 Topic Alias、
+  MQTT 3.1（`MQIsdp`）、集群与桥接。
+- 客户端只做内存会话恢复：没有磁盘持久化与离线队列，断开期间 `PublishAsync` 直接失败。
 - 只提供持久化接口与内存实现：默认 Noop Store 下会话、Will、QoS 1/2 队列与 QoS 2 握手状态
   在进程重启后丢失；Dashboard 的 Live Events 尚未实现。
 - Egress 发送闭环仍在收敛中；每分片时间轮与分片去锁已完成，见
