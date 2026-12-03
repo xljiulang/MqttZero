@@ -20,9 +20,10 @@ public sealed class MqttZeroClientOptions
     public string? ClientId { get; set; }
 
     /// <summary>
-    /// 获取或设置连接使用的协议版本；必须显式指定，不能是 <see cref="MqttProtocolVersion.Unknown"/>。
+    /// 获取或设置连接使用的协议版本；默认 MQTT 5.0，不能是
+    /// <see cref="MqttProtocolVersion.Unknown"/>。
     /// </summary>
-    public MqttProtocolVersion ProtocolVersion { get; set; }
+    public MqttProtocolVersion ProtocolVersion { get; set; } = MqttProtocolVersion.V500;
 
     /// <summary>
     /// 获取或设置用户名。

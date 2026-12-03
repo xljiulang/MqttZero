@@ -5,6 +5,14 @@ namespace MqttZero.Client.Tests;
 public sealed class MqttZeroClientOptionsTests
 {
     [Fact]
+    public void DefaultsToMqtt5()
+    {
+        MqttZeroClientOptions options = new();
+
+        Assert.Equal(MqttProtocolVersion.V500, options.ProtocolVersion);
+    }
+
+    [Fact]
     public void AcceptsAValidConfiguration()
     {
         MqttZeroClientOptionsValidator.Validate(CreateValid());

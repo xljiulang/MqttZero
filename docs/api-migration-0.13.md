@@ -22,7 +22,8 @@ services
 
 - 连接配置使用 named `MqttZeroClientOptions`：name 不是 DI serviceKey；
   不带名字的重载使用 `Options.DefaultName`。
-- `MqttZeroClientOptions.ProtocolVersion` 没有默认值，必须显式指定。
+- `MqttZeroClientOptions.ProtocolVersion` 默认使用 MQTT 5.0；连接 MQTT 3.1.1 Broker 时
+  显式设置为 `MqttProtocolVersion.V311`。
 - handler 用 `AddHandler<T>(topicFilter, ...)` 或委托重载显式注册，不扫描程序集、不读特性。
 
 细节见 [`architecture/client.md`](architecture/client.md)。
