@@ -81,7 +81,7 @@ public sealed class MqttZeroTopicFilter :
     /// <returns>匹配时为 <see langword="true"/>。</returns>
     public bool Matches(ReadOnlySpan<char> topic)
     {
-        if (!IsValidTopicName(topic))
+        if (!MqttZeroProtocolValidator.IsValidTopicName(topic))
         {
             return false;
         }
@@ -337,7 +337,10 @@ public sealed class MqttZeroTopicFilter :
     {
         matchStart = 0;
         sharedGroup = null;
-        if (!IsValidMqttUtf16(value))
+        if (!MqttZeroProtocolValidator.TryGetUtf8ByteCount(
+                value,
+                out int byteCount) ||
+            byteCount > ushort.MaxValue)
         {
             return false;
         }
@@ -400,35 +403,4 @@ public sealed class MqttZeroTopicFilter :
         }
     }
 
-    /// <summary>
-    /// 校验可作为 MQTT 主题名的 UTF-16 文本。
-    /// </summary>
-    private static bool IsValidTopicName(ReadOnlySpan<char> topic)
-    {
-        return !topic.IsEmpty &&
-            topic.IndexOfAny('+', '#') < 0 &&
-            IsValidMqttUtf16(topic);
-    }
-
-    /// <summary>
-    /// 校验 MQTT UTF-8 编码文本在 UTF-16 表示中的约束。
-    /// </summary>
-    private static bool IsValidMqttUtf16(ReadOnlySpan<char> value)
-    {
-        while (!value.IsEmpty)
-        {
-            if (value[0] == '\0' ||
-                Rune.DecodeFromUtf16(
-                    value,
-                    out _,
-                    out int consumed) != System.Buffers.OperationStatus.Done)
-            {
-                return false;
-            }
-
-            value = value[consumed..];
-        }
-
-        return true;
-    }
 }

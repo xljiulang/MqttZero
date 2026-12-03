@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Text;
+using System.Text.Unicode;
 
 namespace MqttZero.Protocol;
 
@@ -17,33 +18,65 @@ internal static class MqttZeroProtocolValidator
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     public static bool IsValidTopicName(ReadOnlySequence<byte> topic)
     {
+        if (topic.IsEmpty || topic.Length > ushort.MaxValue)
+        {
+            return false;
+        }
+
+        if (topic.IsSingleSegment)
+        {
+            return IsValidTopicNameBuffer(topic.FirstSpan);
+        }
+
+        int length = checked((int)topic.Length);
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(length);
+        try
+        {
+            topic.CopyTo(buffer);
+            return IsValidTopicNameBuffer(buffer.AsSpan(0, length));
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    /// <summary>
+    /// 判断字符串是否为合法且可编码到 MQTT UTF-8 字段的主题名。
+    /// </summary>
+    /// <param name="topic">主题名。</param>
+    /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
+    public static bool IsValidTopicName(ReadOnlySpan<char> topic)
+    {
+        return !topic.IsEmpty &&
+            topic.IndexOfAny('+', '#') < 0 &&
+            TryGetUtf8ByteCount(topic, out int byteCount) &&
+            byteCount <= ushort.MaxValue;
+    }
+
+    /// <summary>
+    /// 判断字符串是否为合法且可编码到 MQTT UTF-8 字段的主题名。
+    /// </summary>
+    /// <param name="topic">主题名。</param>
+    /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
+    public static bool IsValidTopicName(string? topic)
+    {
+        return topic != null && IsValidTopicName(topic.AsSpan());
+    }
+
+    /// <summary>
+    /// 校验单个 UTF-8 主题名缓冲区。
+    /// </summary>
+    /// <param name="topic">主题名。</param>
+    /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
+    private static bool IsValidTopicNameBuffer(ReadOnlySpan<byte> topic)
+    {
         if (topic.IsEmpty || !IsValidUtf8(topic))
         {
             return false;
         }
 
-        foreach (ReadOnlyMemory<byte> segment in topic)
-        {
-            if (segment.Span.IndexOfAny((byte)'+', (byte)'#') >= 0)
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /// <summary>
-    /// 判断是否Valid主题名称。
-    /// </summary>
-    /// <param name="topic">主题。</param>
-    /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
-    public static bool IsValidTopicName(string? topic)
-    {
-        return topic != null &&
-            TryGetUtf8ByteCount(topic, out int byteCount) &&
-            byteCount is > 0 and <= ushort.MaxValue &&
-            topic.AsSpan().IndexOfAny('+', '#') < 0;
+        return topic.IndexOfAny((byte)'+', (byte)'#') < 0;
     }
 
     /// <summary>
@@ -189,9 +222,15 @@ internal static class MqttZeroProtocolValidator
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     public static bool IsValidTopicFilter(ReadOnlySequence<byte> topicFilter)
     {
-        if (topicFilter.IsEmpty || !IsValidUtf8(topicFilter))
+        if (topicFilter.IsEmpty ||
+            topicFilter.Length > ushort.MaxValue)
         {
             return false;
+        }
+
+        if (topicFilter.IsSingleSegment)
+        {
+            return IsValidTopicFilterBuffer(topicFilter.FirstSpan);
         }
 
         int length = checked((int)topicFilter.Length);
@@ -338,6 +377,11 @@ internal static class MqttZeroProtocolValidator
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     private static bool IsValidTopicFilterBuffer(ReadOnlySpan<byte> topicFilter)
     {
+        if (!IsValidUtf8(topicFilter))
+        {
+            return false;
+        }
+
         if (topicFilter.StartsWith("$share/"u8))
         {
             ReadOnlySpan<byte> remainder = topicFilter["$share/".Length..];
@@ -405,31 +449,34 @@ internal static class MqttZeroProtocolValidator
             return true;
         }
 
+        if (value.IsSingleSegment)
+        {
+            return IsValidUtf8(value.FirstSpan);
+        }
+
         int length = checked((int)value.Length);
         byte[] buffer = ArrayPool<byte>.Shared.Rent(Math.Max(length, 1));
         try
         {
             Span<byte> bytes = buffer.AsSpan(0, length);
             value.CopyTo(bytes);
-            if (bytes.IndexOf((byte)0) >= 0)
-            {
-                return false;
-            }
-
-            try
-            {
-                _ = StrictUtf8.GetCharCount(bytes);
-                return true;
-            }
-            catch (DecoderFallbackException)
-            {
-                return false;
-            }
+            return IsValidUtf8(bytes);
         }
         finally
         {
             ArrayPool<byte>.Shared.Return(buffer);
         }
+    }
+
+    /// <summary>
+    /// 判断单个缓冲区是否可编码为 MQTT UTF-8 字符串。
+    /// </summary>
+    /// <param name="value">UTF-8 字节。</param>
+    /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
+    public static bool IsValidUtf8(ReadOnlySpan<byte> value)
+    {
+        return value.IndexOf((byte)0) < 0 &&
+            Utf8.IsValid(value);
     }
 
     /// <summary>
@@ -442,12 +489,25 @@ internal static class MqttZeroProtocolValidator
         string value,
         out int byteCount)
     {
+        return TryGetUtf8ByteCount(value.AsSpan(), out byteCount);
+    }
+
+    /// <summary>
+    /// 使用 BCL 严格解码 UTF-16，并返回对应 UTF-8 的字节数。
+    /// </summary>
+    /// <param name="value">字符串。</param>
+    /// <param name="byteCount">UTF-8 字节数。</param>
+    /// <returns>字符串不含 NUL 且是合法 Unicode 时为 <see langword="true"/>。</returns>
+    public static bool TryGetUtf8ByteCount(
+        ReadOnlySpan<char> value,
+        out int byteCount)
+    {
         byteCount = 0;
         int offset = 0;
         while (offset < value.Length)
         {
             OperationStatus status = Rune.DecodeFromUtf16(
-                value.AsSpan(offset),
+                value[offset..],
                 out Rune rune,
                 out int consumed);
             if (status != OperationStatus.Done ||
