@@ -24,6 +24,7 @@ internal sealed class MqttZeroBufferPool : IDisposable
     private readonly SemaphoreSlim _capacityReleased = new(0, int.MaxValue);
     private readonly long _maximumBytes;
     private readonly ArrayPool<byte> _source;
+    private int _activeReturns;
     private int _capacityWaiters;
     private long _committedBytes;
     private long _rentedBytes;
@@ -187,11 +188,33 @@ internal sealed class MqttZeroBufferPool : IDisposable
             return;
         }
 
+        Interlocked.Increment(ref _activeReturns);
+        try
+        {
+            if (Volatile.Read(ref _disposed) != 0)
+            {
+                _source.Return(buffer);
+                return;
+            }
+
+            ReturnCore(buffer);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _activeReturns);
+        }
+    }
+
+    /// <summary>
+    /// 归还一个非空缓冲区并更新池统计。
+    /// </summary>
+    /// <param name="buffer">缓冲区。</param>
+    private void ReturnCore(byte[] buffer)
+    {
         Interlocked.Add(ref _rentedBytes, -buffer.Length);
 
         int bucketIndex = GetBucketIndex(buffer.Length);
-        if (Volatile.Read(ref _disposed) == 0 &&
-            Interlocked.Increment(ref _cachedCounts[bucketIndex]) <=
+        if (Interlocked.Increment(ref _cachedCounts[bucketIndex]) <=
                 MaximumCachedBuffersPerBucket)
         {
             Interlocked.Add(
@@ -219,6 +242,12 @@ internal sealed class MqttZeroBufferPool : IDisposable
             return;
         }
 
+        SpinWait spinWait = new();
+        while (Volatile.Read(ref _activeReturns) != 0)
+        {
+            spinWait.SpinOnce();
+        }
+
         foreach (ConcurrentQueue<byte[]> bucket in _buckets)
         {
             while (bucket.TryDequeue(out byte[]? buffer))
@@ -229,6 +258,7 @@ internal sealed class MqttZeroBufferPool : IDisposable
 
         Array.Clear(_cachedCounts);
         Array.Clear(_cachedBucketBytes);
+        Volatile.Write(ref _rentedBytes, 0);
         Volatile.Write(ref _committedBytes, 0);
         _capacityReleased.Dispose();
     }
@@ -324,7 +354,8 @@ internal sealed class MqttZeroBufferPool : IDisposable
     private void SignalCapacityRelease()
     {
         Interlocked.Increment(ref _returnGeneration);
-        if (Volatile.Read(ref _capacityWaiters) > 0)
+        if (Volatile.Read(ref _disposed) == 0 &&
+            Volatile.Read(ref _capacityWaiters) > 0)
         {
             _capacityReleased.Release();
         }

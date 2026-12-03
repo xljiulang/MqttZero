@@ -15,6 +15,7 @@ internal sealed class MqttZeroBoundedObjectPool<T>
     public static int DefaultCapacity { get; } = Math.Clamp(Environment.ProcessorCount * 256, 1_024, 4_096);
 
     private readonly ConcurrentQueue<T> _items = new();
+    private int _count;
 
     /// <summary>
     /// 初始化 MqttZeroBoundedObjectPool 的新实例。
@@ -38,7 +39,7 @@ internal sealed class MqttZeroBoundedObjectPool<T>
     {
         get
         {
-            return _items.Count;
+            return Volatile.Read(ref _count);
         }
     }
 
@@ -51,6 +52,7 @@ internal sealed class MqttZeroBoundedObjectPool<T>
     {
         if (_items.TryDequeue(out item))
         {
+            Interlocked.Decrement(ref _count);
             return true;
         }
 
@@ -66,12 +68,13 @@ internal sealed class MqttZeroBoundedObjectPool<T>
     public bool Return(T item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        if (_items.Count < Capacity)
+        if (Interlocked.Increment(ref _count) > Capacity)
         {
-            _items.Enqueue(item);
-            return true;
+            Interlocked.Decrement(ref _count);
+            return false;
         }
 
-        return false;
+        _items.Enqueue(item);
+        return true;
     }
 }

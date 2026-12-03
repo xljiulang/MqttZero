@@ -8,6 +8,7 @@ namespace MqttZero.Server.Routing;
 internal sealed class MqttZeroRoutePlanBufferPool : IDisposable
 {
     private readonly ConcurrentQueue<MqttZeroRoutePlanBuffer> _buffers = new();
+    private readonly object _lifecycleGate = new();
     private readonly int _maximumBufferCount;
     private readonly long _maximumRetainedBytes;
     private readonly int _shardCount;
@@ -139,25 +140,39 @@ internal sealed class MqttZeroRoutePlanBufferPool : IDisposable
     {
         ArgumentNullException.ThrowIfNull(buffer);
         Interlocked.Decrement(ref _inUseCount);
-        long retainedBytes = Volatile.Read(ref _retainedBytes);
         long bufferBytes = buffer.GetRetainedByteEstimate();
-        if (Volatile.Read(ref _disposed) != 0 ||
-            !ShouldRetainBuffer(
-                AvailableCount,
-                retainedBytes,
-                bufferBytes,
-                _maximumBufferCount,
-                _maximumRetainedBytes))
+        bool retained = false;
+        if (Interlocked.Increment(ref _availableCount) <=
+            _maximumBufferCount)
         {
-            Interlocked.Add(
+            long retainedBytes = Interlocked.Add(
                 ref _retainedBytes,
-                -bufferBytes);
-            buffer.Dispose();
-            return;
+                bufferBytes);
+            if (retainedBytes <= _maximumRetainedBytes)
+            {
+                lock (_lifecycleGate)
+                {
+                    if (Volatile.Read(ref _disposed) == 0)
+                    {
+                        _buffers.Enqueue(buffer);
+                        retained = true;
+                    }
+                }
+            }
+
+            if (!retained)
+            {
+                Interlocked.Add(
+                    ref _retainedBytes,
+                    -bufferBytes);
+            }
         }
 
-        _buffers.Enqueue(buffer);
-        Interlocked.Increment(ref _availableCount);
+        if (!retained)
+        {
+            Interlocked.Decrement(ref _availableCount);
+            buffer.Dispose();
+        }
     }
 
     /// <summary>
@@ -165,18 +180,21 @@ internal sealed class MqttZeroRoutePlanBufferPool : IDisposable
     /// </summary>
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        lock (_lifecycleGate)
         {
-            return;
-        }
+            if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            {
+                return;
+            }
 
-        while (_buffers.TryDequeue(out MqttZeroRoutePlanBuffer? buffer))
-        {
-            Interlocked.Decrement(ref _availableCount);
-            Interlocked.Add(
-                ref _retainedBytes,
-                -buffer.GetRetainedByteEstimate());
-            buffer.Dispose();
+            while (_buffers.TryDequeue(out MqttZeroRoutePlanBuffer? buffer))
+            {
+                Interlocked.Decrement(ref _availableCount);
+                Interlocked.Add(
+                    ref _retainedBytes,
+                    -buffer.GetRetainedByteEstimate());
+                buffer.Dispose();
+            }
         }
     }
 }

@@ -14,6 +14,7 @@ internal sealed class MqttZeroEgressControlFramePool : IDisposable
 
     private readonly MqttZeroBufferPool _bufferPool;
     private readonly ConcurrentQueue<MqttZeroEgressControlFrame> _frames = new();
+    private int _activeReturns;
     private int _disposed;
     private int _retainedCount;
 
@@ -72,21 +73,29 @@ internal sealed class MqttZeroEgressControlFramePool : IDisposable
     public void Return(MqttZeroEgressControlFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
-        if (Volatile.Read(ref _disposed) != 0)
+        Interlocked.Increment(ref _activeReturns);
+        try
         {
-            frame.Dispose();
-            return;
-        }
+            if (Volatile.Read(ref _disposed) != 0)
+            {
+                frame.Dispose();
+                return;
+            }
 
-        if (Interlocked.Increment(ref _retainedCount) >
-            MaximumRetainedFrameCount)
+            if (Interlocked.Increment(ref _retainedCount) >
+                MaximumRetainedFrameCount)
+            {
+                Interlocked.Decrement(ref _retainedCount);
+                frame.Dispose();
+                return;
+            }
+
+            _frames.Enqueue(frame);
+        }
+        finally
         {
-            Interlocked.Decrement(ref _retainedCount);
-            frame.Dispose();
-            return;
+            Interlocked.Decrement(ref _activeReturns);
         }
-
-        _frames.Enqueue(frame);
     }
 
     /// <summary>
@@ -97,6 +106,12 @@ internal sealed class MqttZeroEgressControlFramePool : IDisposable
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
         {
             return;
+        }
+
+        SpinWait spinWait = new();
+        while (Volatile.Read(ref _activeReturns) != 0)
+        {
+            spinWait.SpinOnce();
         }
 
         while (_frames.TryDequeue(out MqttZeroEgressControlFrame? frame))
