@@ -1,12 +1,47 @@
 using Microsoft.Extensions.DependencyInjection;
 using MqttZero.Client.Tests.Support;
 using MqttZero.Protocol;
+using System.Buffers;
 using System.Collections.Concurrent;
 
 namespace MqttZero.Client.Tests;
 
 public sealed class MqttZeroClientLifecycleConcurrencyTests
 {
+    [Fact(Timeout = 10_000)]
+    public async Task DisposeFailsInflightPublishBeforeCompleting()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        ScriptedClientTransport transport = new();
+        await using ServiceProvider provider = ClientTestHost.Build(
+            1883,
+            MqttProtocolVersion.V500,
+            topicFilter: null,
+            transport: transport);
+        IMqttZeroClient client = provider.CreateClient("edge");
+        await ConnectAsync(transport, client, cancellationToken);
+        Task<MqttZeroClientPublishResult> publishing = client.PublishAsync(
+            new MqttZeroPublishMessage
+            {
+                Topic = "inflight",
+                Payload = new ReadOnlySequence<byte>("payload"u8.ToArray()),
+                QualityOfServiceLevel = MqttQualityOfServiceLevel.AtLeastOnce
+            },
+            cancellationToken).AsTask();
+        _ = await transport.ReadAsync(
+            MqttProtocolVersion.V500,
+            TimeSpan.FromSeconds(5),
+            cancellationToken);
+
+        await client.DisposeAsync();
+
+        await Assert.ThrowsAsync<MqttZeroClientException>(
+            () => publishing.WaitAsync(
+                TimeSpan.FromSeconds(2),
+                cancellationToken));
+        Assert.Equal(MqttZeroClientState.Stopped, client.State);
+    }
+
     [Fact(Timeout = 10_000)]
     public async Task ConcurrentDisposeCallsWaitForTheSameCompletion()
     {
@@ -55,6 +90,46 @@ public sealed class MqttZeroClientLifecycleConcurrencyTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => disconnecting);
         Assert.Equal(MqttZeroClientState.Stopped, client.State);
+    }
+
+    [Fact(Timeout = 10_000)]
+    public async Task ConnectionMonitorStartsBeforeConnectedObserversComplete()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        ControlledClientTransport transport = new();
+        BlockingConnectedObserver observer = new();
+        await using ServiceProvider provider = ClientTestHost.Build(
+            1883,
+            MqttProtocolVersion.V500,
+            topicFilter: null,
+            transport: transport,
+            configure: builder => builder.AddConnectionObserver(observer));
+        await using IMqttZeroClient client = provider.CreateClient("edge");
+
+        Task connecting = client.ConnectAsync(cancellationToken).AsTask();
+        _ = Assert.IsType<MqttConnectPacket>(
+            await transport.ReadAsync(
+                MqttProtocolVersion.V500,
+                TimeSpan.FromSeconds(5),
+                cancellationToken));
+        await transport.SendAsync(
+            new MqttConnAckPacket { ReasonCode = MqttReasonCode.Success },
+            MqttProtocolVersion.V500,
+            cancellationToken);
+        await observer.ConnectedStarted.Task.WaitAsync(cancellationToken);
+
+        transport.AbortInput();
+        await WaitForStateAsync(
+            client,
+            MqttZeroClientState.Stopped,
+            cancellationToken).WaitAsync(
+                TimeSpan.FromSeconds(1),
+                cancellationToken);
+
+        observer.ReleaseConnected();
+        await connecting;
+        await observer.Disconnected.Task.WaitAsync(cancellationToken);
+        Assert.Equal(["connected", "disconnected"], observer.Events);
     }
 
     [Fact(Timeout = 30_000)]
@@ -182,6 +257,24 @@ public sealed class MqttZeroClientLifecycleConcurrencyTests
         await connecting;
     }
 
+    private static async Task ConnectAsync(
+        ScriptedClientTransport transport,
+        IMqttZeroClient client,
+        CancellationToken cancellationToken)
+    {
+        Task connecting = client.ConnectAsync(cancellationToken).AsTask();
+        _ = Assert.IsType<MqttConnectPacket>(
+            await transport.ReadAsync(
+                MqttProtocolVersion.V500,
+                TimeSpan.FromSeconds(5),
+                cancellationToken));
+        await transport.SendAsync(
+            new MqttConnAckPacket { ReasonCode = MqttReasonCode.Success },
+            MqttProtocolVersion.V500,
+            cancellationToken);
+        await connecting;
+    }
+
     private sealed class RecordingObserver(
         ConcurrentQueue<MqttZeroClientConnectedContext> connected)
         : IMqttZeroClientConnectionObserver
@@ -199,6 +292,55 @@ public sealed class MqttZeroClientLifecycleConcurrencyTests
             CancellationToken cancellationToken)
         {
             return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class BlockingConnectedObserver
+        : IMqttZeroClientConnectionObserver
+    {
+        private readonly TaskCompletionSource _release =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource ConnectedStarted { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Disconnected { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public List<string> Events { get; } = [];
+
+        public async ValueTask OnConnectedAsync(
+            MqttZeroClientConnectedContext context,
+            CancellationToken cancellationToken)
+        {
+            Events.Add("connected");
+            ConnectedStarted.TrySetResult();
+            await _release.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        public ValueTask OnDisconnectedAsync(
+            MqttZeroClientDisconnectedContext context,
+            CancellationToken cancellationToken)
+        {
+            Events.Add("disconnected");
+            Disconnected.TrySetResult();
+            return ValueTask.CompletedTask;
+        }
+
+        public void ReleaseConnected()
+        {
+            _release.TrySetResult();
+        }
+    }
+
+    private static async Task WaitForStateAsync(
+        IMqttZeroClient client,
+        MqttZeroClientState expected,
+        CancellationToken cancellationToken)
+    {
+        while (client.State != expected)
+        {
+            await Task.Delay(10, cancellationToken);
         }
     }
 }

@@ -264,7 +264,11 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
 
         SemaphoreSlim window = _publishWindow ??
             throw new MqttZeroClientException("The MQTT client is not connected.");
-        await window.WaitAsync(cancellationToken).ConfigureAwait(false);
+        using CancellationTokenSource windowCancellation =
+            CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken,
+                _lifetime.Token);
+        await window.WaitAsync(windowCancellation.Token).ConfigureAwait(false);
         long started = Stopwatch.GetTimestamp();
         try
         {
@@ -561,6 +565,14 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         _writeLock.Dispose();
         _publishWindow?.Dispose();
         _lifetime.Dispose();
+    }
+
+    /// <summary>
+    /// 停止当前连接，但不释放仍可能被公开操作使用的同步对象。
+    /// </summary>
+    public void BeginClose()
+    {
+        Close("the client closed the connection");
     }
 
     /// <summary>

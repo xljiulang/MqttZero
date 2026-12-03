@@ -114,6 +114,11 @@ internal sealed class ControlledClientTransport : IMqttZeroClientTransport
         }
     }
 
+    public void AbortInput()
+    {
+        _inbound.Writer.Complete();
+    }
+
     private async ValueTask<FlushResult> FlushAsync(
         PipeWriter inner,
         CancellationToken cancellationToken)

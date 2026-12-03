@@ -3,6 +3,7 @@ using MqttZero.Protocol;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using System.IO.Pipelines;
+using System.Runtime.ExceptionServices;
 
 namespace MqttZero.Client;
 
@@ -26,8 +27,14 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     private readonly MqttZeroClientDiagnostics _diagnostics = new();
     private readonly MqttZeroClientSession _session = new();
     private readonly SemaphoreSlim _lifecycleLock = new(1, 1);
+    private readonly object _disposeGate = new();
+    private readonly object _operationGate = new();
     private MqttZeroClientConnection? _connection;
     private Task? _monitorTask;
+    private Task? _disposeTask;
+    private TaskCompletionSource? _operationsDrained;
+    private int _activeOperations;
+    private bool _operationsClosed;
     private int _state;
     private int _disposed;
 
@@ -187,6 +194,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
                     .ConfigureAwait(false);
 
                 Volatile.Write(ref _connection, connection);
+                OpenOperations();
                 SetState(MqttZeroClientState.Connected);
                 connectedContext = CreateConnectedContext(connection);
                 connection = null;
@@ -209,8 +217,8 @@ internal sealed class MqttZeroClient : IMqttZeroClient
             _lifecycleLock.Release();
         }
 
-        await NotifyConnectedAsync(connectedContext, cancellationToken)
-            .ConfigureAwait(false);
+        TaskCompletionSource connectedNotifications =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
         await _lifecycleLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         try
         {
@@ -218,12 +226,24 @@ internal sealed class MqttZeroClient : IMqttZeroClient
             if (connection != null &&
                 State == MqttZeroClientState.Connected)
             {
-                _monitorTask = MonitorConnectionAsync(connection);
+                _monitorTask = MonitorConnectionAsync(
+                    connection,
+                    connectedNotifications.Task);
             }
         }
         finally
         {
             _lifecycleLock.Release();
+        }
+
+        try
+        {
+            await NotifyConnectedAsync(connectedContext, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            connectedNotifications.TrySetResult();
         }
     }
 
@@ -234,15 +254,18 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     {
         ThrowIfDisposed();
         MqttZeroClientDisconnectedContext? disconnectedContext = null;
+        Exception? propagatedFailure = null;
         await _lifecycleLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             ThrowIfDisposed();
+            CloseOperations();
             MqttZeroClientConnection? connection =
                 Interlocked.Exchange(ref _connection, null);
             if (connection == null)
             {
                 SetState(MqttZeroClientState.Stopped);
+                OpenOperations();
                 return;
             }
 
@@ -259,8 +282,12 @@ internal sealed class MqttZeroClient : IMqttZeroClient
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
                 failure = exception;
+                propagatedFailure = exception;
             }
 
+            connection.BeginClose();
+            CompleteDisconnected(failure);
+            await WaitForOperationsAsync().ConfigureAwait(false);
             await DisposeConnectionAsync(connection).ConfigureAwait(false);
             await AwaitMonitorAsync().ConfigureAwait(false);
             disconnectedContext = CreateDisconnectedContext(
@@ -272,10 +299,18 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         finally
         {
             _lifecycleLock.Release();
+            if (Volatile.Read(ref _disposed) == 0)
+            {
+                OpenOperations();
+            }
         }
 
         await NotifyDisconnectedAsync(disconnectedContext, cancellationToken)
             .ConfigureAwait(false);
+        if (propagatedFailure != null)
+        {
+            ExceptionDispatchInfo.Capture(propagatedFailure).Throw();
+        }
     }
 
     /// <inheritdoc />
@@ -285,9 +320,17 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(message);
-        MqttZeroClientConnection connection = GetConnection();
-        return await connection.PublishAsync(message, cancellationToken)
-            .ConfigureAwait(false);
+        EnterOperation();
+        try
+        {
+            MqttZeroClientConnection connection = GetConnection();
+            return await connection.PublishAsync(message, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            ExitOperation();
+        }
     }
 
     /// <inheritdoc />
@@ -302,12 +345,20 @@ internal sealed class MqttZeroClient : IMqttZeroClient
             ValidateSubscription(subscription);
         }
 
-        MqttZeroClientConnection connection = GetConnection();
-        MqttZeroClientSubscribeResult result = await connection
-            .SubscribeAsync(subscriptions, cancellationToken)
-            .ConfigureAwait(false);
-        _subscriptions.ApplySubscribeResults(subscriptions, result.Reasons);
-        return result;
+        EnterOperation();
+        try
+        {
+            MqttZeroClientConnection connection = GetConnection();
+            MqttZeroClientSubscribeResult result = await connection
+                .SubscribeAsync(subscriptions, cancellationToken)
+                .ConfigureAwait(false);
+            _subscriptions.ApplySubscribeResults(subscriptions, result.Reasons);
+            return result;
+        }
+        finally
+        {
+            ExitOperation();
+        }
     }
 
     /// <inheritdoc />
@@ -318,12 +369,20 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(topicFilters);
-        MqttZeroClientConnection connection = GetConnection();
-        IReadOnlyList<MqttZeroClientUnsubscribeResult> results =
-            await connection.UnsubscribeAsync(topicFilters, cancellationToken)
-                .ConfigureAwait(false);
-        _subscriptions.ApplyUnsubscribeResults(results);
-        return results;
+        EnterOperation();
+        try
+        {
+            MqttZeroClientConnection connection = GetConnection();
+            IReadOnlyList<MqttZeroClientUnsubscribeResult> results =
+                await connection.UnsubscribeAsync(topicFilters, cancellationToken)
+                    .ConfigureAwait(false);
+            _subscriptions.ApplyUnsubscribeResults(results);
+            return results;
+        }
+        finally
+        {
+            ExitOperation();
+        }
     }
 
     /// <inheritdoc />
@@ -335,13 +394,25 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     }
 
     /// <inheritdoc />
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        Task disposeTask;
+        lock (_disposeGate)
         {
-            return;
+            _disposeTask ??= DisposeCoreAsync();
+            disposeTask = _disposeTask;
         }
 
+        return new ValueTask(disposeTask);
+    }
+
+    /// <summary>
+    /// 执行一次客户端释放。
+    /// </summary>
+    private async Task DisposeCoreAsync()
+    {
+        Interlocked.Exchange(ref _disposed, 1);
+        CloseOperations();
         await _lifecycleLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         MqttZeroClientConnection? connection = null;
         MqttZeroClientDisconnectedContext? disconnectedContext = null;
@@ -367,6 +438,9 @@ internal sealed class MqttZeroClient : IMqttZeroClient
                     failure = exception;
                 }
 
+                connection.BeginClose();
+                CompleteDisconnected(failure);
+                await WaitForOperationsAsync().ConfigureAwait(false);
                 await DisposeConnectionAsync(connection).ConfigureAwait(false);
                 disconnectedContext = CreateDisconnectedContext(
                     connection,
@@ -421,7 +495,9 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     /// <summary>
     /// 监视当前连接结束。
     /// </summary>
-    private async Task MonitorConnectionAsync(MqttZeroClientConnection connection)
+    private async Task MonitorConnectionAsync(
+        MqttZeroClientConnection connection,
+        Task connectedNotifications)
     {
         await connection.Completion.ConfigureAwait(false);
         if (Interlocked.CompareExchange(
@@ -433,12 +509,15 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         }
 
         SetState(MqttZeroClientState.Stopped);
+        CloseOperations();
         _subscriptions.ClearActive();
         Exception exception = connection.CloseException ??
             new MqttZeroClientException(
                 connection.CloseReason ?? "The MQTT connection closed.");
         CompleteDisconnected(exception);
+        await WaitForOperationsAsync().ConfigureAwait(false);
         await DisposeConnectionAsync(connection).ConfigureAwait(false);
+        await connectedNotifications.ConfigureAwait(false);
         await NotifyDisconnectedAsync(CreateDisconnectedContext(
             connection,
             graceful: false,
@@ -654,6 +733,98 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     private void SetState(MqttZeroClientState state)
     {
         Volatile.Write(ref _state, (int)state);
+    }
+
+    /// <summary>
+    /// 开始一次客户端操作。
+    /// </summary>
+    private void EnterOperation()
+    {
+        lock (_operationGate)
+        {
+            ThrowIfDisposed();
+            if (_operationsClosed)
+            {
+                throw new MqttZeroClientException(
+                    $"The MQTT client '{_name}' is disconnecting.");
+            }
+
+            _activeOperations++;
+        }
+    }
+
+    /// <summary>
+    /// 结束一次客户端操作。
+    /// </summary>
+    private void ExitOperation()
+    {
+        lock (_operationGate)
+        {
+            _activeOperations--;
+            if (_activeOperations == 0)
+            {
+                _operationsDrained?.TrySetResult();
+            }
+        }
+    }
+
+    /// <summary>
+    /// 阻止新的公开操作进入。
+    /// </summary>
+    private void CloseOperations()
+    {
+        lock (_operationGate)
+        {
+            _operationsClosed = true;
+            if (_activeOperations == 0)
+            {
+                _operationsDrained ??= new TaskCompletionSource(
+                    TaskCreationOptions.RunContinuationsAsynchronously);
+                _operationsDrained.TrySetResult();
+            }
+            else
+            {
+                _operationsDrained ??= new TaskCompletionSource(
+                    TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 允许公开操作进入。
+    /// </summary>
+    private void OpenOperations()
+    {
+        lock (_operationGate)
+        {
+            if (_activeOperations == 0)
+            {
+                _operationsDrained = null;
+            }
+
+            _operationsClosed = false;
+        }
+    }
+
+    /// <summary>
+    /// 等待已进入的操作退出。
+    /// </summary>
+    private async ValueTask WaitForOperationsAsync()
+    {
+        Task drainedTask;
+        lock (_operationGate)
+        {
+            if (_activeOperations == 0)
+            {
+                return;
+            }
+
+            _operationsDrained ??= new TaskCompletionSource(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            drainedTask = _operationsDrained.Task;
+        }
+
+        await drainedTask.ConfigureAwait(false);
     }
 
     /// <summary>
