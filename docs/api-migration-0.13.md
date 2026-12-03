@@ -27,6 +27,38 @@ services
 
 细节见 [`architecture/client.md`](architecture/client.md)。
 
+### 客户端从 keyed services 迁移到工厂
+
+客户端不再使用 keyed 注册，构造器也保持 internal；唯一构造入口是
+`MqttZeroClientFactory`：
+
+| 旧写法 | 新写法 |
+|---|---|
+| `[FromKeyedServices("edge")] IMqttZeroClient` | `IMqttZeroClientFactory.GetClient("edge")` |
+| `.AddHandler<T>(filter)` | `.AddMessageHandler<T>(filter)` |
+| `.AddPublishInterceptor<T>()` | `.AddPublishInterceptor(new T())` |
+| `.UseTransport<T>()` | `.UseTransport(new T())` |
+| 默认客户端注入 `IMqttZeroClient` | 不变（内部走工厂） |
+
+非 DI 用法：`new MqttZeroClientFactory(scopeFactory?, loggerFactory?, timeProvider?)`
+后调用 `AddClient(name, configure)` 或 `AddDefaultClient(configure)`。
+
+### 共享类型下移
+
+以下类型从 `MqttZero` 移到 `MqttZero.Server`：
+
+| 旧位置 | 新位置 |
+|---|---|
+| `MqttZero.Memory.MqttZeroMessageLease` | `MqttZero.Server.Memory` |
+| `MqttZero.Memory.MqttZeroBufferPool` 及相关快照/异常 | `MqttZero.Server.Memory` |
+| `MqttZero.Memory.MqttZeroPooledBufferWriter` | `MqttZero.Server.Memory` |
+| `MqttZero.Memory.MqttZeroNoCacheArrayPool` | `MqttZero.Server.Memory` |
+| `MqttZero.MqttZeroPooledTopicAlias` | `MqttZero.Server.Clients` |
+
+`MqttZero` 保留协议类型、`MqttZeroPublishMessage`、`MqttZeroPayloadOwner*`、
+`MqttZeroLimitedPipeWriter`、`MqttZeroBoundedObjectPool`，并新增公开的
+`MqttZero.Protocol.MqttZeroTopicFilter`（主题与过滤器匹配工具）。
+
 ## 消息存储：`IMqttZeroMessageStore`
 
 ### 合并的 Save 方法

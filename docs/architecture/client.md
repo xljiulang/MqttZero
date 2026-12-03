@@ -33,32 +33,65 @@ builder.Services
         options.ClientId = "edge-01";
         options.ProtocolVersion = MqttProtocolVersion.V500;
     })
-    .AddHandler<TelemetryHandler>("devices/+/state")
-    .AddPublishInterceptor<AuditInterceptor>();
+    .AddMessageHandler<TelemetryHandler>("devices/+/state")
+    .AddPublishInterceptor(new AuditInterceptor());
 ```
 
-- 连接以 keyed singleton 注册：`[FromKeyedServices("edge")] IMqttZeroClient`；不带名字的
-  `AddMqttZeroClient(configure)` 注册默认客户端，可直接注入 `IMqttZeroClient`。
+- 注册只登记描述，实例由 `IMqttZeroClientFactory` 首次 `GetClient` 时创建并长期持有：
+  `factory.GetClient("edge")` 每次返回同一条连接。不带名字的 `AddMqttZeroClient(configure)`
+  注册默认客户端，可直接注入 `IMqttZeroClient`（内部走 `factory.GetClient()`）。
+- 非 DI 场景直接用公开工厂：
+
+  ```csharp
+  await using MqttZeroClientFactory factory = new();
+  factory.AddDefaultClient(options =>
+      {
+          options.EndPoint = new Uri("mqtt://localhost:1883");
+          options.ProtocolVersion = MqttProtocolVersion.V500;
+      })
+      .AddMessageHandler("devices/#", static (context, token) => ValueTask.CompletedTask);
+  IMqttZeroClient client = factory.GetClient();
+  ```
+
+  typed handler 需要传入 `IServiceScopeFactory`（把 handler 注册到自己的 provider），
+  实例与委托 handler 不需要。
 - `MqttZeroClientHostedService` 在宿主启动时连接所有 `ConnectOnStart = true` 的客户端，
   停止时逐个发送 DISCONNECT（10 秒上限）。
 - 配置在客户端解析时校验：缺端点、`ProtocolVersion = Unknown`、`CleanStart = false`
   却没有 `ClientId` 都会让宿主启动失败。
+- `MqttZeroClientFactory` 实现 `IAsyncDisposable`，释放时断开它创建过的所有客户端。
 
 ## 订阅与消息分发
 
 订阅是显式注册的，不扫描程序集、不读特性，AOT 分析器可以完整验证：
 
 ```csharp
-.AddHandler<TelemetryHandler>("devices/+/state", MqttQualityOfServiceLevel.AtLeastOnce)
-.AddHandler("devices/+/state", static (context, cancellationToken) => ValueTask.CompletedTask);
+.AddMessageHandler<TelemetryHandler>("devices/+/state", MqttQualityOfServiceLevel.AtLeastOnce)
+.AddMessageHandler("devices/+/state", static (context, cancellationToken) => ValueTask.CompletedTask);
 ```
 
-- 类 handler 以 keyed scoped 注册，每条消息新建 DI scope 解析，处理完释放 scope；
+- 类 handler 以 scoped 注册，每条消息新建 DI scope 解析，处理完释放 scope；
   同一条消息命中同一 handler 的多个过滤器只调用一次。
 - 分发在同一连接内串行、按到达顺序执行；handler 不应同步阻塞，长任务自行投递。
   handler 抛出的非取消异常会记录日志与计数，消息仍按 QoS 语义确认，不重投。
 - `MqttZeroClientMessageContext.Payload` 是分发前复制的 `ReadOnlyMemory<byte>`；
   发布侧 `MqttZeroClientPublishMessage.Payload` 是 `ReadOnlySequence<byte>`，多段负载原样编码。
+- 业务侧可以用公开的 `MqttZeroTopicFilter` 复用同一套匹配语义：
+  `MqttZeroTopicFilter.Matches("devices/+/state", topic)`、`IsShared`、`Normalize`。
+
+## 发布扩展
+
+`MqttZeroClientExtensions` 提供与服务端一致的便捷重载，均返回
+`ValueTask<MqttZeroClientPublishResult>`：
+
+```csharp
+await client.PublishAsync("devices/a", payload, MqttQualityOfServiceLevel.AtLeastOnce);
+await client.PublishAsync("devices/a", writer => writer.WriteAsync(payload, token), qos);
+await client.PublishAsync("devices/a", stream, qos);
+```
+
+工厂与 Stream 版本复用 `MqttZeroPayloadOwnerFactory` 生成池化多段负载，并按
+`client.MaximumPacketSize` 限流。
 
 ## 连接、QoS 与重连
 

@@ -82,12 +82,15 @@ builder.Services
         options.EndPoint = new Uri("mqtt://localhost:1883");
         options.ProtocolVersion = MqttProtocolVersion.V500;
     })
-    .AddHandler<TelemetryHandler>("devices/#");
+    .AddMessageHandler<TelemetryHandler>("devices/#");
 ```
 
 ```powershell
 dotnet run --project samples/MqttZero.Client.Sample
 ```
+
+连接由 `IMqttZeroClientFactory` 持有：`factory.GetClient("edge")` 返回同一条长连接；
+非 DI 场景可直接 `new MqttZeroClientFactory()` 后 `AddClient/AddDefaultClient` 注册。
 
 ### 项目与命名空间
 
