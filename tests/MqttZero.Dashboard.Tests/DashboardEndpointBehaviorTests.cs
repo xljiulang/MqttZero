@@ -336,7 +336,7 @@ namespace MqttZero.Dashboard.Tests
                 return false;
             }
 
-            public ValueTask<bool> DisconnectClientAsync(
+            public ValueTask<bool> TryDisconnectClientAsync(
                 string clientId,
                 MqttReasonCode reasonCode,
                 CancellationToken cancellationToken = default)
@@ -346,3 +346,4 @@ namespace MqttZero.Dashboard.Tests
         }
     }
 }
+

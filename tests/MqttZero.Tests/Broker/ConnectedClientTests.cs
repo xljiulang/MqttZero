@@ -143,7 +143,7 @@ namespace MqttZero.Tests.Broker
             Assert.Equal(
                 MqttReasonCode.NoSubscriptionExisted,
                 Assert.Single(missingSubscription).ReasonCode);
-            Assert.True(await connected.DisconnectAsync(
+            Assert.True(await connected.TryDisconnectAsync(
                 cancellationToken: TestContext.Current.CancellationToken));
             await app.StopAsync(TestContext.Current.CancellationToken);
         }
@@ -186,7 +186,7 @@ namespace MqttZero.Tests.Broker
                     Payload = new ReadOnlySequence<byte>("value"u8.ToArray())
                 },
                 TestContext.Current.CancellationToken));
-            Assert.False(await connected.DisconnectAsync(
+            Assert.False(await connected.TryDisconnectAsync(
                 cancellationToken: TestContext.Current.CancellationToken));
             await Assert.ThrowsAsync<InvalidOperationException>(async () =>
                 await connected.SubscribeAsync(
@@ -246,3 +246,4 @@ namespace MqttZero.Tests.Broker
         }
     }
 }
+

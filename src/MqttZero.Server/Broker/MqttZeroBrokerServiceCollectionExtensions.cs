@@ -15,7 +15,7 @@ public static class MqttZeroBrokerServiceCollectionExtensions
     /// <param name="services">服务集合。</param>
     /// <param name="configure">可选的 Broker 配置回调。</param>
     /// <returns>原始服务集合。</returns>
-    public static IServiceCollection AddMqttZeroBrokerCore(
+    public static IServiceCollection AddMqttZeroBroker(
         this IServiceCollection services,
         Action<MqttZeroOptions>? configure = null)
     {
@@ -45,3 +45,4 @@ public static class MqttZeroBrokerServiceCollectionExtensions
         return services;
     }
 }
+

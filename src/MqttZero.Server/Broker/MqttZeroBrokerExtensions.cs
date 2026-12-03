@@ -63,7 +63,7 @@ public static class MqttZeroBrokerExtensions
         ArgumentNullException.ThrowIfNull(payloadFactory);
 
         await using MqttZeroPayloadOwner owner =
-            await MqttZeroPayloadOwnerFactory.CreateMultipleSegmentAsync(
+            await MqttZeroPayloadOwnerFactory.CreateMultiSegmentAsync(
                 WritePayloadAsync,
                 cancellationToken).ConfigureAwait(false);
 
@@ -156,3 +156,4 @@ public static class MqttZeroBrokerExtensions
         }
     }
 }
+

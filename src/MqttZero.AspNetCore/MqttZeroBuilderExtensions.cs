@@ -36,7 +36,7 @@ public static class MqttZeroBuilderExtensions
     /// <typeparam name="TInterceptor">The interceptor implementation.</typeparam>
     /// <param name="builder">The MQTTZero builder.</param>
     /// <returns>The same builder.</returns>
-    public static IMqttZeroBuilder AddInterceptor<TInterceptor>(
+    public static IMqttZeroBuilder AddPublishInterceptor<TInterceptor>(
         this IMqttZeroBuilder builder)
         where TInterceptor : class, IMqttZeroPublishInterceptor
     {

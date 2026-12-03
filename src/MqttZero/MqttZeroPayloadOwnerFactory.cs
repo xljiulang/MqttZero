@@ -51,7 +51,7 @@ public static class MqttZeroPayloadOwnerFactory
     /// <param name="cancellationToken">A token that can cancel payload construction.</param>
     /// <returns>A task that produces a payload owner.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="payloadFactory"/> is null.</exception>
-    public static async ValueTask<MqttZeroPayloadOwner> CreateMultipleSegmentAsync(
+    public static async ValueTask<MqttZeroPayloadOwner> CreateMultiSegmentAsync(
         Func<PipeWriter, ValueTask> payloadFactory,
         CancellationToken cancellationToken = default)
     {
@@ -175,3 +175,4 @@ public static class MqttZeroPayloadOwnerFactory
         }
     }
 }
+

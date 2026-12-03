@@ -1335,7 +1335,7 @@ namespace MqttZero.Tests.Broker
                 null);
             try
             {
-                Task publish = connection.TrySendPublishAsync(
+                Task publish = connection.SendPublishAsync(
                     message,
                     false,
                     TestContext.Current.CancellationToken).AsTask();
@@ -2270,3 +2270,4 @@ namespace MqttZero.Tests.Broker
         }
     }
 }
+

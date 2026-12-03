@@ -45,7 +45,7 @@ namespace MqttZero.Tests.Broker
             };
 
             await client.ConnectAsync(CreateClientOptions(port, "managed-client"), cancellationToken);
-            bool found = await broker.DisconnectClientAsync(
+            bool found = await broker.TryDisconnectClientAsync(
                 "managed-client",
                 MqttReasonCode.ServerShuttingDown,
                 cancellationToken);
@@ -110,16 +110,16 @@ namespace MqttZero.Tests.Broker
                 "offline-management",
                 out MqttZeroConnectedClient? offline));
             Assert.Null(offline);
-            Assert.False(await broker.DisconnectClientAsync(
+            Assert.False(await broker.TryDisconnectClientAsync(
                 "missing",
                 MqttReasonCode.Success,
                 cancellationToken));
-            Assert.False(await broker.DisconnectClientAsync(
+            Assert.False(await broker.TryDisconnectClientAsync(
                 "offline-management",
                 MqttReasonCode.Success,
                 cancellationToken));
             await Assert.ThrowsAsync<ArgumentException>(async () =>
-                await broker.DisconnectClientAsync(
+                await broker.TryDisconnectClientAsync(
                     string.Empty,
                     MqttReasonCode.Success,
                     cancellationToken));
@@ -167,3 +167,4 @@ namespace MqttZero.Tests.Broker
         }
     }
 }
+

@@ -24,7 +24,7 @@ namespace MqttZero.Tests
         [Fact]
         public async Task MultipleSegmentFactoryPreservesChunkBoundaries()
         {
-            await using MqttZeroPayloadOwner owner = await MqttZeroPayloadOwnerFactory.CreateMultipleSegmentAsync(
+            await using MqttZeroPayloadOwner owner = await MqttZeroPayloadOwnerFactory.CreateMultiSegmentAsync(
                 static async writer =>
                 {
                     Memory<byte> first = writer.GetMemory(2);
@@ -57,7 +57,7 @@ namespace MqttZero.Tests
         public async Task EmptyMultipleSegmentFactoryProducesEmptyPayload()
         {
             await using MqttZeroPayloadOwner owner =
-                await MqttZeroPayloadOwnerFactory.CreateMultipleSegmentAsync(
+                await MqttZeroPayloadOwnerFactory.CreateMultiSegmentAsync(
                     static _ => ValueTask.CompletedTask,
                     TestContext.Current.CancellationToken);
 
@@ -81,7 +81,7 @@ namespace MqttZero.Tests
         public async Task MultipleSegmentFactoryValidatesArguments()
         {
             await Assert.ThrowsAsync<ArgumentNullException>(async () =>
-                await MqttZeroPayloadOwnerFactory.CreateMultipleSegmentAsync(
+                await MqttZeroPayloadOwnerFactory.CreateMultiSegmentAsync(
                     null!,
                     TestContext.Current.CancellationToken));
         }
@@ -99,3 +99,4 @@ namespace MqttZero.Tests
         }
     }
 }
+

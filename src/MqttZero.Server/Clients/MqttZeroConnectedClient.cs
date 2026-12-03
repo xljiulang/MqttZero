@@ -97,7 +97,7 @@ public sealed class MqttZeroConnectedClient
         MqttZeroPublishMessage message,
         CancellationToken cancellationToken = default)
     {
-        return _broker.SendPublishToClientAsync(
+        return _broker.TrySendPublishToClientAsync(
             _session,
             _connection,
             message,
@@ -105,11 +105,11 @@ public sealed class MqttZeroConnectedClient
     }
 
     /// <summary>断开该客户端。</summary>
-    public ValueTask<bool> DisconnectAsync(
+    public ValueTask<bool> TryDisconnectAsync(
         MqttReasonCode reasonCode = MqttReasonCode.Success,
         CancellationToken cancellationToken = default)
     {
-        return _broker.DisconnectConnectedClientAsync(
+        return _broker.TryDisconnectConnectedClientAsync(
             _session,
             _connection,
             reasonCode,
@@ -123,3 +123,4 @@ public sealed class MqttZeroConnectedClient
     }
 
 }
+

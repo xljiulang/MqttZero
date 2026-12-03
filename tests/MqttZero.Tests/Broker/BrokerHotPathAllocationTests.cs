@@ -177,7 +177,7 @@ namespace MqttZero.Tests.Broker
 
             for (int index = 0; index < 10; index++)
             {
-                await connection.TrySendPublishAsync(
+                await connection.SendPublishAsync(
                     message,
                     false,
                     TestContext.Current.CancellationToken);
@@ -186,7 +186,7 @@ namespace MqttZero.Tests.Broker
             long before = GC.GetAllocatedBytesForCurrentThread();
             for (int index = 0; index < 1000; index++)
             {
-                await connection.TrySendPublishAsync(
+                await connection.SendPublishAsync(
                     message,
                     false,
                     TestContext.Current.CancellationToken);
@@ -585,3 +585,4 @@ namespace MqttZero.Tests.Broker
 
     }
 }
+

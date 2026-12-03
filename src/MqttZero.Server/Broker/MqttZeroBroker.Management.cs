@@ -174,7 +174,7 @@ public sealed partial class MqttZeroBroker
     /// <param name="reasonCode">The DISCONNECT reason code.</param>
     /// <param name="cancellationToken">A token that cancels the operation.</param>
     /// <returns><see langword="true"/> when a connected client was found.</returns>
-    public ValueTask<bool> DisconnectClientAsync(
+    public ValueTask<bool> TryDisconnectClientAsync(
         string clientId,
         MqttReasonCode reasonCode,
         CancellationToken cancellationToken = default)
@@ -224,3 +224,4 @@ public sealed partial class MqttZeroBroker
         return true;
     }
 }
+

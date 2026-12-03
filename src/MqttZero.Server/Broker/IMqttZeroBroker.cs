@@ -81,8 +81,9 @@ public interface IMqttZeroBroker
     /// <param name="reasonCode">DISCONNECT 报文使用的原因码。</param>
     /// <param name="cancellationToken">用于取消操作的令牌。</param>
     /// <returns><see langword="true"/> when a connected client was found.</returns>
-    ValueTask<bool> DisconnectClientAsync(
+    ValueTask<bool> TryDisconnectClientAsync(
         string clientId,
         MqttReasonCode reasonCode,
         CancellationToken cancellationToken = default);
 }
+

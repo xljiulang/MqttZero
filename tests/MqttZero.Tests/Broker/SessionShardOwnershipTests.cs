@@ -58,7 +58,7 @@ public sealed class SessionShardOwnershipTests
                 releaseBlocker),
             cancellationToken);
         await blockerStarted.Task.WaitAsync(cancellationToken);
-        Task<bool> disconnectTask = broker.DisconnectClientAsync(
+        Task<bool> disconnectTask = broker.TryDisconnectClientAsync(
             session.ClientId,
             MqttReasonCode.AdministrativeAction,
             cancellationToken).AsTask();
@@ -172,3 +172,4 @@ public sealed class SessionShardOwnershipTests
         }
     }
 }
+

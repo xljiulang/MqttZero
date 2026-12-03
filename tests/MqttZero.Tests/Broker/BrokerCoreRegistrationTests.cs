@@ -15,7 +15,7 @@ public sealed class BrokerCoreRegistrationTests
     public async Task CoreRegistrationAddsDefaultInfrastructure()
     {
         ServiceCollection services = new();
-        services.AddMqttZeroBrokerCore(
+        services.AddMqttZeroBroker(
             options => options.MaxPacketSize = 256);
         await using ServiceProvider provider = services.BuildServiceProvider();
 
@@ -43,7 +43,7 @@ public sealed class BrokerCoreRegistrationTests
     public async Task HostLoggerRegisteredAfterCoreIsUsed()
     {
         ServiceCollection services = new();
-        services.AddMqttZeroBrokerCore();
+        services.AddMqttZeroBroker();
         services.AddLogging();
         await using ServiceProvider provider = services.BuildServiceProvider();
 
@@ -73,7 +73,7 @@ public sealed class BrokerCoreRegistrationTests
             services.AddSingleton<IMqttZeroSessionStore>(sessionStore);
         }
 
-        services.AddMqttZeroBrokerCore();
+        services.AddMqttZeroBroker();
         if (!registerBeforeCore)
         {
             services.AddSingleton<IMqttZeroSessionStore>(sessionStore);
@@ -108,7 +108,7 @@ public sealed class BrokerCoreRegistrationTests
             AddCustomStores();
         }
 
-        services.AddMqttZeroBrokerCore();
+        services.AddMqttZeroBroker();
         if (!registerBeforeCore)
         {
             AddCustomStores();
@@ -191,3 +191,4 @@ public sealed class BrokerCoreRegistrationTests
         }
     }
 }
+

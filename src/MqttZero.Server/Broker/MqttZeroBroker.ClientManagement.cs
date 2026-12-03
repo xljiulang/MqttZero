@@ -316,7 +316,7 @@ public sealed partial class MqttZeroBroker
     /// <param name="message">消息。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
-    internal ValueTask<bool> SendPublishToClientAsync(
+    internal ValueTask<bool> TrySendPublishToClientAsync(
         MqttZeroSessionState session,
         MqttZeroClientConnection connection,
         MqttZeroPublishMessage message,
@@ -429,7 +429,7 @@ public sealed partial class MqttZeroBroker
     /// <param name="reasonCode">原因代码。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
-    internal ValueTask<bool> DisconnectConnectedClientAsync(
+    internal ValueTask<bool> TryDisconnectConnectedClientAsync(
         MqttZeroSessionState session,
         MqttZeroClientConnection connection,
         MqttReasonCode reasonCode,
@@ -523,3 +523,4 @@ public sealed partial class MqttZeroBroker
         }
     }
 }
+

@@ -124,6 +124,12 @@ builder.Services.AddMqttZero()
 | `MqttZeroOptions.MaxAwaitingRel` | `MqttZeroOptions.MaxAwaitingPubRel` |
 | `MqttZeroOptions.DisconnectClientWhenReadingPayload` | `MqttZeroOptions.EnforceKeepAliveWhileReadingPayload` |
 | `MqttZeroAcceptedSocketOptions.AcceptedReuseAddress` | `MqttZeroAcceptedSocketOptions.ReuseAddress` |
+| `MqttZeroBuilderExtensions.AddInterceptor<T>` | `MqttZeroBuilderExtensions.AddPublishInterceptor<T>` |
+| `MqttZeroBrokerServiceCollectionExtensions.AddMqttZeroBrokerCore` | `MqttZeroBrokerServiceCollectionExtensions.AddMqttZeroBroker` |
+| `MqttZeroClientConnection.TrySendPublishAsync(...)` | `MqttZeroClientConnection.SendPublishAsync(...)` |
+| `IMqttZeroBroker.DisconnectClientAsync(...)` | `IMqttZeroBroker.TryDisconnectClientAsync(...)` |
+| `MqttZeroConnectedClient.DisconnectAsync(...)` | `MqttZeroConnectedClient.TryDisconnectAsync(...)` |
+| `MqttZeroPayloadOwnerFactory.CreateMultipleSegmentAsync(...)` | `MqttZeroPayloadOwnerFactory.CreateMultiSegmentAsync(...)` |
 
 `MqttZeroKestrelMemoryPoolOptions` 不再提供派生属性：可写的只有
 `BlockSizeBytes` 与 `MaxCachedBlockCount`，保留缓存的字节数是两者的乘积。

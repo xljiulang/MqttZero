@@ -79,7 +79,7 @@ public sealed partial class BrokerIntegrationTests
         builder.WebHost.ConfigureKestrel(kestrel =>
             kestrel.Listen(IPAddress.Loopback, port, listen => listen.UseMqttZero()));
         builder.Services.AddMqttZero()
-            .AddInterceptor<TaggingPublishInterceptor>();
+            .AddPublishInterceptor<TaggingPublishInterceptor>();
         await using WebApplication app = builder.Build();
         await app.StartAsync(TestContext.Current.CancellationToken);
 

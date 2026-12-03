@@ -35,7 +35,7 @@ namespace MqttZero.Tests.Broker
                 null);
             try
             {
-                await connection.TrySendPublishAsync(
+                await connection.SendPublishAsync(
                     lease,
                     MqttQualityOfServiceLevel.AtMostOnce,
                     false,
@@ -54,3 +54,4 @@ namespace MqttZero.Tests.Broker
         }
     }
 }
+

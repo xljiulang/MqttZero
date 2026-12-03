@@ -120,10 +120,14 @@ public sealed class ConnectionApiSurfaceTests
         Assert.Null(typeof(MqttZeroConnectedClient).GetMethod(
             "ResetStatistics",
             PublicInstance));
-        Assert.DoesNotContain(
+        Assert.Contains(
             typeof(MqttZeroBuilderExtensions).GetMethods(
                 BindingFlags.Public | BindingFlags.Static),
             static method => method.Name == "AddPublishInterceptor");
+        Assert.DoesNotContain(
+            typeof(MqttZeroBuilderExtensions).GetMethods(
+                BindingFlags.Public | BindingFlags.Static),
+            static method => method.Name == "AddInterceptor");
         Assert.Null(serverAssembly.GetType(
             "MqttZero.Server.Routing.MqttZeroTopicMatcher",
             throwOnError: false));

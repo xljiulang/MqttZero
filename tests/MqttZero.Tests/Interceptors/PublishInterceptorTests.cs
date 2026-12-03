@@ -17,7 +17,7 @@ namespace MqttZero.Tests.Interceptors
         public async Task RegisteredPublishInterceptorIsInvoked()
         {
             ServiceCollection services = new();
-            services.AddMqttZero().AddInterceptor<RecordingPublishInterceptor>();
+            services.AddMqttZero().AddPublishInterceptor<RecordingPublishInterceptor>();
             await using ServiceProvider provider = services.BuildServiceProvider();
 
             RecordingPublishInterceptor interceptor =
@@ -42,8 +42,8 @@ namespace MqttZero.Tests.Interceptors
             ServiceCollection services = new();
             services.AddSingleton<InterceptorOrderRecorder>();
             services.AddMqttZero()
-                .AddInterceptor<FirstPublishInterceptor>()
-                .AddInterceptor<SecondPublishInterceptor>();
+                .AddPublishInterceptor<FirstPublishInterceptor>()
+                .AddPublishInterceptor<SecondPublishInterceptor>();
             await using ServiceProvider provider = services.BuildServiceProvider();
 
             InterceptorOrderRecorder recorder = provider.GetRequiredService<InterceptorOrderRecorder>();
@@ -63,7 +63,7 @@ namespace MqttZero.Tests.Interceptors
         public async Task PublishInterceptorReceivesTypedProperties()
         {
             ServiceCollection services = new();
-            services.AddMqttZero().AddInterceptor<RecordingPublishInterceptor>();
+            services.AddMqttZero().AddPublishInterceptor<RecordingPublishInterceptor>();
             await using ServiceProvider provider = services.BuildServiceProvider();
 
             RecordingPublishInterceptor interceptor =
