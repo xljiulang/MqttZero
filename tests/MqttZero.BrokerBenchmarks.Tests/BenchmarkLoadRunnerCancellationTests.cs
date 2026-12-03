@@ -158,7 +158,8 @@ public sealed class BenchmarkLoadRunnerCancellationTests
             PayloadSize: 32,
             WarmupSeconds: 0,
             MeasurementSeconds: 1,
-            MaxPendingMessages: 1024);
+            MaxPendingMessages: 1024,
+            ProtocolVersion: MqttProtocolVersion.V500);
 
         TimeoutException exception = await Assert.ThrowsAsync<TimeoutException>(
             () => BenchmarkLoadRunner.RunAsync(

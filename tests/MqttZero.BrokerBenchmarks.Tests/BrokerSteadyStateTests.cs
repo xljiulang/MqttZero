@@ -20,8 +20,8 @@ public sealed class BrokerSteadyStateTests
                 options.MaxMessageQueueLength = 8;
                 options.MaxBufferedBytes = BufferBudget;
             });
-        await using RawMqttClient subscriber = host.CreateRawClient();
-        await using RawMqttClient publisher = host.CreateRawClient();
+        await using RawMqttClient subscriber = host.CreateRawClient(MqttProtocolVersion.V500);
+        await using RawMqttClient publisher = host.CreateRawClient(MqttProtocolVersion.V500);
         CancellationToken cancellationToken =
             TestContext.Current.CancellationToken;
         await subscriber.ConnectAsync("paused-subscriber", cancellationToken);
@@ -71,7 +71,7 @@ public sealed class BrokerSteadyStateTests
     public async Task SubscriptionChurnReturnsRouteRetentionToBaseline()
     {
         await using TestBrokerHost host = await TestBrokerHost.StartAsync();
-        await using RawMqttClient client = host.CreateRawClient();
+        await using RawMqttClient client = host.CreateRawClient(MqttProtocolVersion.V500);
         CancellationToken cancellationToken =
             TestContext.Current.CancellationToken;
         await client.ConnectAsync("churn-client", cancellationToken);
@@ -108,8 +108,8 @@ public sealed class BrokerSteadyStateTests
             });
         try
         {
-            await using RawMqttClient subscriber = host.CreateRawClient();
-            await using RawMqttClient publisher = host.CreateRawClient();
+            await using RawMqttClient subscriber = host.CreateRawClient(MqttProtocolVersion.V500);
+            await using RawMqttClient publisher = host.CreateRawClient(MqttProtocolVersion.V500);
             CancellationToken cancellationToken =
                 TestContext.Current.CancellationToken;
             await subscriber.ConnectAsync(

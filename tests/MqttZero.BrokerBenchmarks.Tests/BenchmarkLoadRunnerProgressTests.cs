@@ -16,7 +16,8 @@ public sealed class BenchmarkLoadRunnerProgressTests
             PayloadSize: 32,
             WarmupSeconds: 0,
             MeasurementSeconds: 1,
-            MaxPendingMessages: 1024);
+            MaxPendingMessages: 1024,
+            ProtocolVersion: MqttProtocolVersion.V500);
         List<BenchmarkRunProgress> progress = [];
 
         _ = await BenchmarkLoadRunner.RunAsync(

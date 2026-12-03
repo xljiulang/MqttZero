@@ -13,6 +13,7 @@ using MqttZero.AspNetCore;
 using MqttZero.BrokerBenchmarks;
 using MqttZero.Publishing;
 using MqttZero.Server.Broker;
+using MqttProtocolVersion = MqttZero.Protocol.MqttProtocolVersion;
 using System.Buffers;
 using System.Diagnostics;
 using System.Globalization;
@@ -59,6 +60,7 @@ else if (mode == "load")
         GetInt(arguments, "warmup", 2),
         GetInt(arguments, "seconds", 10),
         GetInt(arguments, "max-pending", 1024),
+        ParseMqttVersion(arguments),
         GetInt(arguments, "message-expiry", 0),
         GetInt(arguments, "subscriber-delay-us", 0));
     EnsureRawBenchmarkClientSupportsExpiry(options);
@@ -68,6 +70,7 @@ else if (mode == "load")
         options,
         new BenchmarkMqttClientFactory(
             port,
+            options.ProtocolVersion,
             receiveDelay: GetReceiveDelay(options),
             directWrite: GetBool(arguments, "direct-write", false),
             trackAcknowledgementTiming:
@@ -374,6 +377,7 @@ static async Task CompareAsync(
         arguments,
         "subscriber-delay-us",
         0);
+    MqttProtocolVersion protocolVersion = ParseMqttVersion(arguments);
     TimeSpan drainTimeout = GetDrainTimeout(arguments);
     BenchmarkTopologyOptions topologyOptions =
         BenchmarkTopologyOptions.Parse(arguments);
@@ -429,6 +433,7 @@ static async Task CompareAsync(
                 warmup,
                 seconds,
                 maxPendingMessages,
+                protocolVersion,
                 messageExpirySeconds,
                 subscriberDelayMicroseconds);
             EnsureRawBenchmarkClientSupportsExpiry(options);
@@ -440,6 +445,7 @@ static async Task CompareAsync(
                     options,
                     new BenchmarkMqttClientFactory(
                         runPort,
+                        options.ProtocolVersion,
                         receiveDelay: GetReceiveDelay(options)),
                     CancellationToken.None,
                     update => WriteProgress(
@@ -633,6 +639,8 @@ static async Task RunAbAsync(
             "The ab mode requires --baseline-broker and --candidate-broker.");
     }
 
+    MqttProtocolVersion protocolVersion = ParseMqttVersion(arguments);
+
     Dictionary<string, string> baselineArguments =
         BenchmarkVariantArguments.Build(arguments, "baseline");
     Dictionary<string, string> candidateArguments =
@@ -783,6 +791,7 @@ static async Task RunAbAsync(
                     warmup,
                     seconds,
                     maxPendingMessages,
+                    protocolVersion,
                     GetInt(arguments, "message-expiry", 0),
                     GetInt(arguments, "subscriber-delay-us", 0));
                 EnsureRawBenchmarkClientSupportsExpiry(options);
@@ -792,6 +801,7 @@ static async Task RunAbAsync(
                         options,
                         new BenchmarkMqttClientFactory(
                             port,
+                            options.ProtocolVersion,
                             receiveDelay: GetReceiveDelay(options)),
                         CancellationToken.None,
                         progress: null,
@@ -2534,6 +2544,19 @@ static string? GetNullableValue(
     string name)
 {
     return arguments.TryGetValue(name, out string? value) ? value : null;
+}
+
+static MqttProtocolVersion ParseMqttVersion(
+    IReadOnlyDictionary<string, string> arguments)
+{
+    string value = GetValue(arguments, "mqtt-version", "5");
+    return value.Trim().ToLowerInvariant() switch
+    {
+        "5" or "5.0" or "v5" or "v500" => MqttProtocolVersion.V500,
+        "4" or "3.1.1" or "v311" or "v3.1.1" => MqttProtocolVersion.V311,
+        _ => throw new ArgumentException(
+            $"Unsupported MQTT version '{value}'. Use 5 or 3.1.1.")
+    };
 }
 
 static int GetInt(

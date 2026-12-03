@@ -6,6 +6,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using MqttZero.AspNetCore;
 using MqttZero.BrokerBenchmarks;
+using MqttZero.Protocol;
 using MqttZero.Server;
 using MqttZero.Server.Broker;
 using System.Net;
@@ -57,12 +58,14 @@ internal sealed class TestBrokerHost : IAsyncDisposable
     }
 
     public RawMqttClient CreateRawClient(
+        MqttProtocolVersion protocolVersion,
         bool trackAcknowledgementTiming = false)
     {
         return new RawMqttClient(new RawMqttClientOptions
         {
             Host = "127.0.0.1",
             Port = Port,
+            ProtocolVersion = protocolVersion,
             TrackAcknowledgementTiming =
                 trackAcknowledgementTiming
         });

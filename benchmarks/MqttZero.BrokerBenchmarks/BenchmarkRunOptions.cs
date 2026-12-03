@@ -1,3 +1,5 @@
+using MqttZero.Protocol;
+
 namespace MqttZero.BrokerBenchmarks;
 
 internal sealed record BenchmarkRunOptions(
@@ -8,5 +10,6 @@ internal sealed record BenchmarkRunOptions(
     int WarmupSeconds,
     int MeasurementSeconds,
     int MaxPendingMessages,
+    MqttProtocolVersion ProtocolVersion,
     int MessageExpirySeconds = 0,
     int SubscriberDelayMicroseconds = 0);

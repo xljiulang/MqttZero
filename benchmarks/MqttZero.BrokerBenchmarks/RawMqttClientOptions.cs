@@ -1,3 +1,5 @@
+using MqttZero.Protocol;
+
 namespace MqttZero.BrokerBenchmarks;
 
 internal sealed class RawMqttClientOptions
@@ -9,6 +11,11 @@ internal sealed class RawMqttClientOptions
     public string? ClientId { get; set; }
 
     public ushort KeepAliveSeconds { get; set; }
+
+    /// <summary>
+    /// 获取或设置连接使用的 MQTT 协议版本。
+    /// </summary>
+    public required MqttProtocolVersion ProtocolVersion { get; init; }
 
     /// <summary>
     /// 通过 NetworkStream 直接写出报文；仅用于 benchmark 传输层对照。

@@ -9,8 +9,8 @@ public sealed class RawMqttClientTests
     public async Task RawClientPublishesQosOneMessageToSubscriber()
     {
         await using TestBrokerHost broker = await TestBrokerHost.StartAsync();
-        await using RawMqttClient subscriber = broker.CreateRawClient();
-        await using RawMqttClient publisher = broker.CreateRawClient();
+        await using RawMqttClient subscriber = broker.CreateRawClient(MqttProtocolVersion.V500);
+        await using RawMqttClient publisher = broker.CreateRawClient(MqttProtocolVersion.V500);
 
         await subscriber.ConnectAsync(
             "raw-subscriber",
@@ -40,8 +40,8 @@ public sealed class RawMqttClientTests
     public async Task RawClientPublishesQosZeroMessageToSubscriber()
     {
         await using TestBrokerHost broker = await TestBrokerHost.StartAsync();
-        await using RawMqttClient subscriber = broker.CreateRawClient();
-        await using RawMqttClient publisher = broker.CreateRawClient();
+        await using RawMqttClient subscriber = broker.CreateRawClient(MqttProtocolVersion.V500);
+        await using RawMqttClient publisher = broker.CreateRawClient(MqttProtocolVersion.V500);
 
         await subscriber.ConnectAsync(
             "raw-qos0-subscriber",
@@ -71,8 +71,8 @@ public sealed class RawMqttClientTests
     public async Task RawClientPublishesQosTwoMessageToSubscriber()
     {
         await using TestBrokerHost broker = await TestBrokerHost.StartAsync();
-        await using RawMqttClient subscriber = broker.CreateRawClient();
-        await using RawMqttClient publisher = broker.CreateRawClient();
+        await using RawMqttClient subscriber = broker.CreateRawClient(MqttProtocolVersion.V500);
+        await using RawMqttClient publisher = broker.CreateRawClient(MqttProtocolVersion.V500);
         CancellationToken cancellationToken =
             TestContext.Current.CancellationToken;
 
@@ -104,8 +104,8 @@ public sealed class RawMqttClientTests
     public async Task RawClientPublishesTwoQosTwoMessages()
     {
         await using TestBrokerHost broker = await TestBrokerHost.StartAsync();
-        await using RawMqttClient subscriber = broker.CreateRawClient();
-        await using RawMqttClient publisher = broker.CreateRawClient();
+        await using RawMqttClient subscriber = broker.CreateRawClient(MqttProtocolVersion.V500);
+        await using RawMqttClient publisher = broker.CreateRawClient(MqttProtocolVersion.V500);
         CancellationToken cancellationToken =
             TestContext.Current.CancellationToken;
 
@@ -142,8 +142,8 @@ public sealed class RawMqttClientTests
     public async Task RawClientCompletesThreeQosTwoPublishesInOrder()
     {
         await using TestBrokerHost broker = await TestBrokerHost.StartAsync();
-        await using RawMqttClient subscriber = broker.CreateRawClient();
-        await using RawMqttClient publisher = broker.CreateRawClient();
+        await using RawMqttClient subscriber = broker.CreateRawClient(MqttProtocolVersion.V500);
+        await using RawMqttClient publisher = broker.CreateRawClient(MqttProtocolVersion.V500);
         CancellationToken cancellationToken =
             TestContext.Current.CancellationToken;
 
@@ -179,7 +179,7 @@ public sealed class RawMqttClientTests
     {
         await using TestBrokerHost broker = await TestBrokerHost.StartAsync();
         await using RawMqttClient publisher =
-            broker.CreateRawClient(trackAcknowledgementTiming: true);
+            broker.CreateRawClient(MqttProtocolVersion.V500, trackAcknowledgementTiming: true);
         CancellationToken cancellationToken =
             TestContext.Current.CancellationToken;
 
@@ -208,8 +208,8 @@ public sealed class RawMqttClientTests
     public async Task RawClientRecordsQosTwoSubscriberTurnaround()
     {
         await using TestBrokerHost broker = await TestBrokerHost.StartAsync();
-        await using RawMqttClient subscriber = broker.CreateRawClient();
-        await using RawMqttClient publisher = broker.CreateRawClient();
+        await using RawMqttClient subscriber = broker.CreateRawClient(MqttProtocolVersion.V500);
+        await using RawMqttClient publisher = broker.CreateRawClient(MqttProtocolVersion.V500);
         using MqttZeroLatencyHistogram histogram = new();
         CancellationToken cancellationToken =
             TestContext.Current.CancellationToken;
@@ -245,7 +245,7 @@ public sealed class RawMqttClientTests
     public async Task RawClientRecordsQosTwoPublishTiming()
     {
         await using TestBrokerHost broker = await TestBrokerHost.StartAsync();
-        await using RawMqttClient publisher = broker.CreateRawClient();
+        await using RawMqttClient publisher = broker.CreateRawClient(MqttProtocolVersion.V500);
         using RawMqttClientPublishTiming timing = new();
         CancellationToken cancellationToken =
             TestContext.Current.CancellationToken;
@@ -274,7 +274,7 @@ public sealed class RawMqttClientTests
     public async Task RawClientLeavesAcknowledgementTimingDisabledByDefault()
     {
         await using TestBrokerHost broker = await TestBrokerHost.StartAsync();
-        await using RawMqttClient publisher = broker.CreateRawClient();
+        await using RawMqttClient publisher = broker.CreateRawClient(MqttProtocolVersion.V500);
         CancellationToken cancellationToken =
             TestContext.Current.CancellationToken;
 
@@ -301,13 +301,15 @@ public sealed class RawMqttClientTests
             PayloadSize: 32,
             WarmupSeconds: 0,
             MeasurementSeconds: 1,
-            MaxPendingMessages: 1024);
+            MaxPendingMessages: 1024,
+            ProtocolVersion: MqttProtocolVersion.V500);
 
         BrokerBenchmarkResult result = await BenchmarkLoadRunner.RunAsync(
             broker.Port,
             options,
             new BenchmarkMqttClientFactory(
                 broker.Port,
+                MqttProtocolVersion.V500,
                 trackAcknowledgementTiming: true),
             TestContext.Current.CancellationToken);
 

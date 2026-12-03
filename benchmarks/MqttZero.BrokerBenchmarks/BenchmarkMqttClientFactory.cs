@@ -1,3 +1,5 @@
+using MqttZero.Protocol;
+
 namespace MqttZero.BrokerBenchmarks;
 
 internal sealed class BenchmarkMqttClientFactory :
@@ -8,9 +10,11 @@ internal sealed class BenchmarkMqttClientFactory :
     private readonly TimeSpan _receiveDelay;
     private readonly bool _directWrite;
     private readonly bool _trackAcknowledgementTiming;
+    private readonly MqttProtocolVersion _protocolVersion;
 
     public BenchmarkMqttClientFactory(
         int port,
+        MqttProtocolVersion protocolVersion,
         Func<BenchmarkDeliveryTracker>? trackerFactory = null,
         TimeSpan receiveDelay = default,
         bool directWrite = false,
@@ -21,6 +25,7 @@ internal sealed class BenchmarkMqttClientFactory :
         _receiveDelay = receiveDelay;
         _directWrite = directWrite;
         _trackAcknowledgementTiming = trackAcknowledgementTiming;
+        _protocolVersion = protocolVersion;
         _trackerFactory = trackerFactory ??
             (() => new BenchmarkDeliveryTracker());
     }
@@ -33,6 +38,7 @@ internal sealed class BenchmarkMqttClientFactory :
             {
                 Host = "127.0.0.1",
                 Port = _port,
+                ProtocolVersion = _protocolVersion,
                 DirectWrite = _directWrite,
                 TrackAcknowledgementTiming =
                     _trackAcknowledgementTiming
