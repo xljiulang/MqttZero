@@ -1,6 +1,7 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using System.Text.RegularExpressions;
 
 namespace MqttZero.Tests
 {
@@ -83,6 +84,87 @@ namespace MqttZero.Tests
                 string.Join(
                     Environment.NewLine,
                     violations.Take(400)));
+        }
+
+        [Fact]
+        public void ReadmeKestrelMemoryPoolExampleCompiles()
+        {
+            string repositoryRoot = FindRepositoryRoot();
+            string readme = File.ReadAllText(
+                Path.Combine(repositoryRoot, "README.md"));
+            Match match = Regex.Matches(
+                readme,
+                "```csharp\\r?\\n(?<code>.*?)```",
+                RegexOptions.Singleline | RegexOptions.CultureInvariant)
+                .Single(static candidate =>
+                    candidate.Groups["code"].Value.Contains(
+                        "ConfigureKestrelMemoryPool",
+                        StringComparison.Ordinal));
+
+            string code = match.Groups["code"].Value.Trim();
+            string source = $$"""
+                using MqttZero.AspNetCore;
+                using MqttZero.Server;
+                using Microsoft.AspNetCore.Builder;
+                using Microsoft.Extensions.DependencyInjection;
+
+                internal static class ReadmeKestrelMemoryPoolExample
+                {
+                    public static IMqttZeroBuilder Configure(
+                        WebApplicationBuilder builder)
+                    {
+                        return {{code}}
+                    }
+                }
+                """;
+            HashSet<string> referencePaths = new(
+                StringComparer.OrdinalIgnoreCase);
+            string trustedAssemblies = (string)AppContext.GetData(
+                "TRUSTED_PLATFORM_ASSEMBLIES")!;
+            foreach (string path in trustedAssemblies.Split(
+                Path.PathSeparator,
+                StringSplitOptions.RemoveEmptyEntries))
+            {
+                referencePaths.Add(path);
+            }
+
+            foreach (System.Reflection.Assembly assembly in
+                AppDomain.CurrentDomain.GetAssemblies())
+            {
+                if (!assembly.IsDynamic &&
+                    !string.IsNullOrEmpty(assembly.Location) &&
+                    assembly.GetName().Name?.StartsWith(
+                        "MqttZero",
+                        StringComparison.Ordinal) == true)
+                {
+                    referencePaths.Add(assembly.Location);
+                }
+            }
+
+            MetadataReference[] references = referencePaths
+                .Select(static path => MetadataReference.CreateFromFile(path))
+                .ToArray();
+            CSharpCompilation compilation = CSharpCompilation.Create(
+                "ReadmeKestrelMemoryPoolExample",
+                [
+                    CSharpSyntaxTree.ParseText(
+                        source,
+                        cancellationToken:
+                            TestContext.Current.CancellationToken)
+                ],
+                references,
+                new CSharpCompilationOptions(
+                    OutputKind.DynamicallyLinkedLibrary,
+                    nullableContextOptions: NullableContextOptions.Enable));
+
+            Diagnostic[] errors = compilation
+                .GetDiagnostics(TestContext.Current.CancellationToken)
+                .Where(static diagnostic =>
+                    diagnostic.Severity == DiagnosticSeverity.Error)
+                .ToArray();
+            Assert.True(
+                errors.Length == 0,
+                string.Join(Environment.NewLine, errors));
         }
 
         private static void Check(

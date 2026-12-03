@@ -19,8 +19,10 @@ namespace MqttZero.Tests.Broker
             PropertyInfo property = typeof(MqttZeroOptions).GetProperty(propertyName)!;
             property.SetValue(options, 0);
 
-            Assert.Throws<ArgumentOutOfRangeException>(
+            ArgumentOutOfRangeException exception =
+                Assert.Throws<ArgumentOutOfRangeException>(
                 () => MqttZeroOptionsValidator.Validate(options));
+            Assert.Equal(propertyName, exception.ParamName);
         }
 
         [Theory]
@@ -32,8 +34,10 @@ namespace MqttZero.Tests.Broker
             PropertyInfo property = typeof(MqttZeroOptions).GetProperty(propertyName)!;
             property.SetValue(options, 0L);
 
-            Assert.Throws<ArgumentOutOfRangeException>(
+            ArgumentOutOfRangeException exception =
+                Assert.Throws<ArgumentOutOfRangeException>(
                 () => MqttZeroOptionsValidator.Validate(options));
+            Assert.Equal(propertyName, exception.ParamName);
         }
 
         [Theory]
@@ -46,8 +50,10 @@ namespace MqttZero.Tests.Broker
             PropertyInfo property = typeof(MqttZeroOptions).GetProperty(propertyName)!;
             property.SetValue(options, TimeSpan.Zero);
 
-            Assert.Throws<ArgumentOutOfRangeException>(
+            ArgumentOutOfRangeException exception =
+                Assert.Throws<ArgumentOutOfRangeException>(
                 () => MqttZeroOptionsValidator.Validate(options));
+            Assert.Equal(propertyName, exception.ParamName);
         }
 
         [Fact]
@@ -58,8 +64,12 @@ namespace MqttZero.Tests.Broker
                 MaxSessionExpiryInterval = TimeSpan.FromTicks(-1)
             };
 
-            Assert.Throws<ArgumentOutOfRangeException>(
+            ArgumentOutOfRangeException exception =
+                Assert.Throws<ArgumentOutOfRangeException>(
                 () => MqttZeroOptionsValidator.Validate(options));
+            Assert.Equal(
+                nameof(MqttZeroOptions.MaxSessionExpiryInterval),
+                exception.ParamName);
         }
 
         [Fact]
@@ -103,8 +113,12 @@ namespace MqttZero.Tests.Broker
                 MaxRetainedMessages = -1
             };
 
-            Assert.Throws<ArgumentOutOfRangeException>(
+            ArgumentOutOfRangeException exception =
+                Assert.Throws<ArgumentOutOfRangeException>(
                 () => MqttZeroOptionsValidator.Validate(options));
+            Assert.Equal(
+                nameof(MqttZeroOptions.MaxRetainedMessages),
+                exception.ParamName);
         }
 
         [Fact]
@@ -115,8 +129,11 @@ namespace MqttZero.Tests.Broker
                 ResponseInformation = "invalid\0response"
             };
 
-            Assert.Throws<ArgumentException>(
+            ArgumentException exception = Assert.Throws<ArgumentException>(
                 () => MqttZeroOptionsValidator.Validate(options));
+            Assert.Equal(
+                nameof(MqttZeroOptions.ResponseInformation),
+                exception.ParamName);
         }
 
         [Fact]
@@ -127,8 +144,52 @@ namespace MqttZero.Tests.Broker
                 ResponseInformation = new string('a', ushort.MaxValue + 1)
             };
 
-            Assert.Throws<ArgumentException>(
+            ArgumentException exception = Assert.Throws<ArgumentException>(
                 () => MqttZeroOptionsValidator.Validate(options));
+            Assert.Equal(
+                nameof(MqttZeroOptions.ResponseInformation),
+                exception.ParamName);
+        }
+
+        [Theory]
+        [InlineData(-1, nameof(MqttZeroOptions.EventLoopShardCount))]
+        [InlineData(257, nameof(MqttZeroOptions.EventLoopShardCount))]
+        [InlineData(0, nameof(MqttZeroOptions.MaxBufferedBytes))]
+        public void RejectsInvalidDirectLimits(
+            int value,
+            string propertyName)
+        {
+            MqttZeroOptions options = new();
+            if (propertyName == nameof(MqttZeroOptions.EventLoopShardCount))
+            {
+                options.EventLoopShardCount = value;
+            }
+            else
+            {
+                options.MaxBufferedBytes = value;
+            }
+
+            ArgumentOutOfRangeException exception =
+                Assert.Throws<ArgumentOutOfRangeException>(
+                    () => MqttZeroOptionsValidator.Validate(options));
+            Assert.Equal(propertyName, exception.ParamName);
+        }
+
+        [Fact]
+        public void RejectsOutboundBatchBytesAboveBufferBudget()
+        {
+            MqttZeroOptions options = new()
+            {
+                MaxBufferedBytes = 1024,
+                OutboundBatchBytes = 2048
+            };
+
+            ArgumentOutOfRangeException exception =
+                Assert.Throws<ArgumentOutOfRangeException>(
+                    () => MqttZeroOptionsValidator.Validate(options));
+            Assert.Equal(
+                nameof(MqttZeroOptions.OutboundBatchBytes),
+                exception.ParamName);
         }
     }
 }
