@@ -63,6 +63,10 @@ try {
                 [Environment+SpecialFolder]::UserProfile)
         }
 
+        if ([string]::IsNullOrWhiteSpace($userProfile)) {
+            throw 'Could not resolve the NuGet global packages folder; set NUGET_PACKAGES or HOME.'
+        }
+
         $globalPackagesRoot = Join-Path $userProfile '.nuget/packages'
     }
 
