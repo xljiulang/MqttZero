@@ -51,6 +51,7 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     private readonly SemaphoreSlim _retainedMutationGate = new(1, 1);
     private readonly SemaphoreSlim _routeMutationGate = new(1, 1);
     private readonly object _retainedGate = new();
+    private readonly object _disposeGate = new();
     private MqttZeroFanoutDiagnostics _fanoutDiagnostics = new();
     private readonly MqttZeroRouteEpochManager _routeEpochs;
     private MqttZeroFanoutDispatcher? _fanoutDispatcher;
@@ -71,6 +72,7 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     private int _stopping;
     private int _state;
     private long _nextMessageId;
+    private Task? _disposeTask;
 
     /// <summary>
     /// 获取下一个消息Id。
@@ -387,7 +389,19 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     /// 停止 Broker 并释放池化资源。
     /// </summary>
     /// <returns>A task representing disposal.</returns>
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
+    {
+        Task disposeTask;
+        lock (_disposeGate)
+        {
+            _disposeTask ??= DisposeCoreAsync().AsTask();
+            disposeTask = _disposeTask;
+        }
+
+        return new ValueTask(disposeTask);
+    }
+
+    private async ValueTask DisposeCoreAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
         {

@@ -630,6 +630,101 @@ namespace MqttZero.Tests.Broker
             Assert.Null(conflict.ReasonString);
         }
 
+        [Fact(Timeout = 30_000)]
+        public async Task ConnectionCallbacksReceiveCancelableTokens()
+        {
+            int port = GetFreePort();
+            ServerHardeningCallbackRecorder recorder = new();
+            await using WebApplication app = await StartServerHardeningBrokerAsync(
+                port,
+                builder =>
+                {
+                    builder
+                        .AddConnectionInterceptor<
+                            ServerHardeningTokenConnectionInterceptor>()
+                        .AddConnectionObserver<
+                            ServerHardeningTokenConnectionObserver>();
+                },
+                services => services.AddSingleton(recorder));
+            using TcpClient client = new();
+            await client.ConnectAsync(
+                IPAddress.Loopback,
+                port,
+                TestContext.Current.CancellationToken);
+            NetworkStream stream = client.GetStream();
+            await SendPacketAsync(
+                stream,
+                new MqttConnectPacket
+                {
+                    ClientId = new ReadOnlySequence<byte>(
+                        "callback-token-client"u8.ToArray()),
+                    CleanStart = true
+                },
+                TestContext.Current.CancellationToken);
+            _ = Assert.IsType<MqttConnAckPacket>(
+                await ReadPacketAsync(
+                    stream,
+                    TestContext.Current.CancellationToken));
+            await SendPacketAsync(
+                stream,
+                new MqttDisconnectPacket(),
+                TestContext.Current.CancellationToken);
+            await recorder.Disconnected.Task.WaitAsync(
+                TimeSpan.FromSeconds(5),
+                TestContext.Current.CancellationToken);
+            await recorder.Intercepted.Task.WaitAsync(
+                TimeSpan.FromSeconds(5),
+                TestContext.Current.CancellationToken);
+
+            Assert.True(recorder.InterceptorTokenCanBeCanceled);
+            Assert.True(recorder.ConnectedTokenCanBeCanceled);
+            Assert.True(recorder.DisconnectedTokenCanBeCanceled);
+        }
+
+        [Fact(Timeout = 30_000)]
+        public async Task ConcurrentDisposeWaitsForInProgressDisposal()
+        {
+            int port = GetFreePort();
+            ServerHardeningBlockingDisconnectObserver.Reset();
+            await using WebApplication app = await StartServerHardeningBrokerAsync(
+                port,
+                builder => builder
+                    .AddConnectionObserver<
+                        ServerHardeningBlockingDisconnectObserver>());
+            MqttZeroBroker broker =
+                app.Services.GetRequiredService<MqttZeroBroker>();
+            using TcpClient client = new();
+            await client.ConnectAsync(
+                IPAddress.Loopback,
+                port,
+                TestContext.Current.CancellationToken);
+            NetworkStream stream = client.GetStream();
+            await SendPacketAsync(
+                stream,
+                new MqttConnectPacket
+                {
+                    ClientId = new ReadOnlySequence<byte>(
+                        "concurrent-dispose-client"u8.ToArray()),
+                    CleanStart = true
+                },
+                TestContext.Current.CancellationToken);
+            _ = Assert.IsType<MqttConnAckPacket>(
+                await ReadPacketAsync(
+                    stream,
+                    TestContext.Current.CancellationToken));
+
+            ValueTask firstDispose = broker.DisposeAsync();
+            await ServerHardeningBlockingDisconnectObserver.DisconnectedStarted
+                .Task.WaitAsync(
+                    TimeSpan.FromSeconds(5),
+                    TestContext.Current.CancellationToken);
+            ValueTask secondDispose = broker.DisposeAsync();
+            Assert.False(secondDispose.IsCompleted);
+            ServerHardeningBlockingDisconnectObserver.Release();
+            await firstDispose;
+            await secondDispose;
+        }
+
         private sealed class RejectServerHardeningSubscriptionInterceptor
             : IMqttZeroSubscribeInterceptor
         {
@@ -647,6 +742,115 @@ namespace MqttZero.Tests.Broker
             public TaskCompletionSource<MqttZeroClientDisconnectedContext>
                 Disconnected { get; } = new(
                     TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        private sealed class ServerHardeningCallbackRecorder
+        {
+            public bool InterceptorTokenCanBeCanceled { get; set; }
+            public bool ConnectedTokenCanBeCanceled { get; set; }
+            public bool DisconnectedTokenCanBeCanceled { get; set; }
+            public TaskCompletionSource<bool> Intercepted { get; } = new(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            public TaskCompletionSource<bool> Disconnected { get; } = new(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        private sealed class ServerHardeningTokenConnectionInterceptor
+            : IMqttZeroConnectionInterceptor
+        {
+            private readonly ServerHardeningCallbackRecorder _recorder;
+
+            public ServerHardeningTokenConnectionInterceptor(
+                ServerHardeningCallbackRecorder recorder)
+            {
+                _recorder = recorder;
+            }
+
+            public ValueTask<MqttZeroConnectionInterceptionResult> InterceptAsync(
+                MqttZeroConnectionContext context,
+                CancellationToken cancellationToken)
+            {
+                _recorder.InterceptorTokenCanBeCanceled =
+                    cancellationToken.CanBeCanceled;
+                _recorder.Intercepted.TrySetResult(true);
+                return ValueTask.FromResult(
+                    MqttZeroConnectionInterceptionResult.Continue);
+            }
+        }
+
+        private sealed class ServerHardeningTokenConnectionObserver
+            : IMqttZeroConnectionObserver
+        {
+            private readonly ServerHardeningCallbackRecorder _recorder;
+
+            public ServerHardeningTokenConnectionObserver(
+                ServerHardeningCallbackRecorder recorder)
+            {
+                _recorder = recorder;
+            }
+
+            public ValueTask OnConnectedAsync(
+                MqttZeroClientConnectedContext context,
+                CancellationToken cancellationToken)
+            {
+                _recorder.ConnectedTokenCanBeCanceled =
+                    cancellationToken.CanBeCanceled;
+                return ValueTask.CompletedTask;
+            }
+
+            public ValueTask OnDisconnectedAsync(
+                MqttZeroClientDisconnectedContext context,
+                CancellationToken cancellationToken)
+            {
+                _recorder.DisconnectedTokenCanBeCanceled =
+                    cancellationToken.CanBeCanceled;
+                _recorder.Disconnected.TrySetResult(true);
+                return ValueTask.CompletedTask;
+            }
+        }
+
+        private sealed class ServerHardeningBlockingDisconnectObserver
+            : IMqttZeroConnectionObserver
+        {
+            private static TaskCompletionSource PendingRelease = CreateSignal();
+
+            public static TaskCompletionSource DisconnectedStarted
+            {
+                get;
+                private set;
+            } = CreateSignal();
+
+            public static void Reset()
+            {
+                PendingRelease = CreateSignal();
+                DisconnectedStarted = CreateSignal();
+            }
+
+            public static void Release()
+            {
+                PendingRelease.TrySetResult();
+            }
+
+            public ValueTask OnConnectedAsync(
+                MqttZeroClientConnectedContext context,
+                CancellationToken cancellationToken)
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            public async ValueTask OnDisconnectedAsync(
+                MqttZeroClientDisconnectedContext context,
+                CancellationToken cancellationToken)
+            {
+                DisconnectedStarted.TrySetResult();
+                await PendingRelease.Task.WaitAsync(cancellationToken);
+            }
+
+            private static TaskCompletionSource CreateSignal()
+            {
+                return new TaskCompletionSource(
+                    TaskCreationOptions.RunContinuationsAsynchronously);
+            }
         }
 
         private sealed class ServerHardeningConnectionObserver
@@ -746,7 +950,8 @@ namespace MqttZero.Tests.Broker
         private static async Task<WebApplication>
             StartServerHardeningBrokerAsync(
                 int port,
-                Action<IMqttZeroBuilder> configure)
+                Action<IMqttZeroBuilder> configure,
+                Action<IServiceCollection>? configureServices = null)
         {
             WebApplicationBuilder builder = WebApplication.CreateBuilder();
             builder.Logging.ClearProviders();
@@ -757,6 +962,7 @@ namespace MqttZero.Tests.Broker
                     listen => listen.UseMqttZero()));
             IMqttZeroBuilder mqttZeroBuilder = builder.Services.AddMqttZero();
             configure(mqttZeroBuilder);
+            configureServices?.Invoke(builder.Services);
             WebApplication app = builder.Build();
             await app.StartAsync(TestContext.Current.CancellationToken);
             return app;

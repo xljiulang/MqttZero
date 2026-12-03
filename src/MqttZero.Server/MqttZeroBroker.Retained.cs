@@ -56,6 +56,7 @@ internal sealed partial class MqttZeroBroker
                 ValidateRetainedCapacity(
                     topicKey,
                     lease.TopicSequence.Length +
+                        lease.PropertiesSequence.Length +
                         lease.PayloadSequence.Length);
                 await SaveRetainedAsync(
                     lease,

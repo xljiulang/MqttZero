@@ -393,7 +393,7 @@ internal sealed class AcceptedConnectionContext : IDisposable
             ConnectClientId,
             AssignedClientIdentifier,
             SessionShardId,
-            cancellationToken);
+            ConnectTimeout.Token);
     }
 
     /// <summary>

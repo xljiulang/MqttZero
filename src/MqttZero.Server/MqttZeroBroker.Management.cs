@@ -31,7 +31,9 @@ internal sealed partial class MqttZeroBroker
             MqttZeroClientConnection? connection =
                 session.Connection;
 
-            if (connection == null || connection.IsClosed)
+            if (connection == null ||
+                connection.IsClosed ||
+                connection.ConnectedClient == null)
             {
                 continue;
             }
@@ -112,11 +114,12 @@ internal sealed partial class MqttZeroBroker
             throw new InvalidOperationException("The MQTTZero broker is not running.");
         }
 
-        ReadOnlySequence<byte> topic = new(Encoding.UTF8.GetBytes(message.Topic));
-        if (!MqttZeroProtocolValidator.IsValidTopicName(topic))
-        {
-            throw new ArgumentException("The MQTT topic name is invalid.", nameof(message));
-        }
+        ReadOnlySequence<byte> topic = MqttZeroServerValidation.EncodeTopic(
+            message.Topic,
+            nameof(message));
+        MqttZeroServerValidation.ValidatePublishProperties(
+            message.Properties,
+            nameof(message));
 
         if (message.Properties.PayloadFormatIndicator ==
                 MqttPayloadFormatIndicator.Utf8 &&

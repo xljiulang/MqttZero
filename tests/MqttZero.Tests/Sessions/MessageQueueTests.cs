@@ -327,7 +327,7 @@ namespace MqttZero.Tests.Sessions
         }
 
         [Fact]
-        public void RemoveExpiredDoesNotScanPastALiveHead()
+        public void RemoveExpiredScansPastLiveHead()
         {
             DateTimeOffset now = DateTimeOffset.UtcNow;
             MqttZeroMessageQueue queue = new(10_001);
@@ -352,8 +352,8 @@ namespace MqttZero.Tests.Sessions
 
             queue.RemoveExpired(now, removed);
 
-            Assert.Empty(removed);
-            Assert.Equal(10_001, queue.Count);
+            Assert.Equal([due], removed);
+            Assert.Equal(10_000, queue.Count);
             foreach (MqttZeroQueuedMessage message in placeholders)
             {
                 message.Release();

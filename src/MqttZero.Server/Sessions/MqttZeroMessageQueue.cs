@@ -250,13 +250,18 @@ internal sealed class MqttZeroMessageQueue
     {
         ArgumentNullException.ThrowIfNull(expired);
         long nowTicks = now.UtcTicks;
-        while (_head != null &&
-            _head.ExpiresAt.HasValue &&
-            _head.ExpiresAt.Value.UtcTicks <= nowTicks)
+        MqttZeroQueuedMessage? current = _head;
+        while (current != null)
         {
-            MqttZeroQueuedMessage message = _head;
-            Unlink(message);
-            expired.Add(message);
+            MqttZeroQueuedMessage? next = current.QueueNext;
+            if (current.ExpiresAt.HasValue &&
+                current.ExpiresAt.Value.UtcTicks <= nowTicks)
+            {
+                Unlink(current);
+                expired.Add(current);
+            }
+
+            current = next;
         }
     }
 

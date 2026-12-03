@@ -1370,7 +1370,9 @@ internal sealed partial class MqttZeroBroker
                 context.Session,
                 context.Connection,
                 context.CleanDisconnect).ConfigureAwait(false);
-            await NotifyDisconnectedAsync(context.Connection).ConfigureAwait(false);
+            await NotifyDisconnectedAsync(
+                context.Connection,
+                context.AcceptedCancellation.Token).ConfigureAwait(false);
         }
         finally
         {
@@ -1386,9 +1388,11 @@ internal sealed partial class MqttZeroBroker
     /// 通知Disconnected。
     /// </summary>
     /// <param name="connection">连接。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask NotifyDisconnectedAsync(
-        MqttZeroClientConnection connection)
+        MqttZeroClientConnection connection,
+        CancellationToken cancellationToken)
     {
         MqttZeroClientDisconnectedContext disconnectedContext = new()
         {
@@ -1402,7 +1406,11 @@ internal sealed partial class MqttZeroBroker
             {
                 await observer.OnDisconnectedAsync(
                     disconnectedContext,
-                    CancellationToken.None).ConfigureAwait(false);
+                    cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+                when (cancellationToken.IsCancellationRequested)
+            {
             }
             catch (Exception exception)
             {
@@ -1484,7 +1492,9 @@ internal sealed partial class MqttZeroBroker
             assignedClientIdentifier,
             sessionShardId);
         MqttZeroClientConnection newConnection = transaction.NewConnection;
-        if (!await PrepareConnectAsync(transaction).ConfigureAwait(false))
+        if (!await PrepareConnectAsync(
+                transaction,
+                cancellationToken).ConfigureAwait(false))
         {
             return null;
         }
@@ -1519,7 +1529,9 @@ internal sealed partial class MqttZeroBroker
 
             try
             {
-                await ActivateConnectionAsync(transaction).ConfigureAwait(false);
+                await ActivateConnectionAsync(
+                    transaction,
+                    cancellationToken).ConfigureAwait(false);
                 return new ConnectionAttachment(
                     transaction.Session,
                     transaction.NewConnection);
@@ -1587,9 +1599,11 @@ internal sealed partial class MqttZeroBroker
     /// Prepare连接。
     /// </summary>
     /// <param name="transaction">对应的 transaction。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
     private async ValueTask<bool> PrepareConnectAsync(
-        ConnectTransaction transaction)
+        ConnectTransaction transaction,
+        CancellationToken cancellationToken)
     {
         MqttConnectPacket connectPacket = transaction.ConnectPacket;
         if (connectPacket.AuthenticationMethod != null)
@@ -1621,7 +1635,12 @@ internal sealed partial class MqttZeroBroker
             {
                 result = await interceptor.InterceptAsync(
                     connectionContext,
-                    CancellationToken.None).ConfigureAwait(false);
+                    cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+                when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception)
             {
@@ -1870,9 +1889,11 @@ internal sealed partial class MqttZeroBroker
     /// Activate连接。
     /// </summary>
     /// <param name="transaction">对应的 transaction。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask ActivateConnectionAsync(
-        ConnectTransaction transaction)
+        ConnectTransaction transaction,
+        CancellationToken cancellationToken)
     {
         await StopEgressAsync(transaction.PreviousPump).ConfigureAwait(false);
         transaction.PreviousPumpStopped = transaction.PreviousPump != null;
@@ -1894,7 +1915,8 @@ internal sealed partial class MqttZeroBroker
         transaction.NewConnection.ConnectedClient = connectedClient;
         await NotifyConnectedAsync(
             connectedClient,
-            transaction.SessionPresent).ConfigureAwait(false);
+            transaction.SessionPresent,
+            cancellationToken).ConfigureAwait(false);
 
         if (transaction.ReplacingSession &&
             transaction.ReplacedSession != null)
@@ -1989,10 +2011,12 @@ internal sealed partial class MqttZeroBroker
     /// </summary>
     /// <param name="connectedClient">connected客户端。</param>
     /// <param name="sessionPresent">会话Present。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask NotifyConnectedAsync(
         MqttZeroConnectedClient connectedClient,
-        bool sessionPresent)
+        bool sessionPresent,
+        CancellationToken cancellationToken)
     {
         MqttZeroClientConnectedContext connectedContext = new()
         {
@@ -2005,7 +2029,11 @@ internal sealed partial class MqttZeroBroker
             {
                 await observer.OnConnectedAsync(
                     connectedContext,
-                    CancellationToken.None).ConfigureAwait(false);
+                    cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+                when (cancellationToken.IsCancellationRequested)
+            {
             }
             catch (Exception exception)
             {

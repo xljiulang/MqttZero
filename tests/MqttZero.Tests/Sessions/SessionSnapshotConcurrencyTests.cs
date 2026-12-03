@@ -310,6 +310,40 @@ public sealed class SessionSnapshotConcurrencyTests
             out _));
     }
 
+    [Fact(Timeout = 10_000)]
+    public async Task ManagementDoesNotExposeConnectionBeforeActivation()
+    {
+        CancellationToken cancellationToken =
+            TestContext.Current.CancellationToken;
+        await using MqttZeroBroker broker = MqttZeroBroker.Create(
+            new MqttZeroOptions
+            {
+                EventLoopShardCount = 1
+            },
+            TimeProvider.System);
+        await broker.StartAsync(cancellationToken);
+        Pipe pipe = new();
+        await using MqttZeroClientConnection connection = new(
+            pipe.Writer,
+            null,
+            false,
+            false,
+            0,
+            32,
+            1024 * 1024,
+            TimeProvider.System, MqttProtocolVersion.V500);
+        connection.ClientInfo = new MqttZeroClientConnectionInfo
+        {
+            ClientId = "activating"
+        };
+        MqttZeroSessionState session = new("activating");
+        session.Connection = connection;
+        GetSessionsDictionary(broker)[session.ClientId] = session;
+
+        Assert.False(broker.TryGetClient("activating", out _));
+        Assert.Empty(broker.GetClientSnapshots());
+    }
+
     private static MqttZeroWillMessage CreateWill(string topic)
     {
         return new MqttZeroWillMessage(

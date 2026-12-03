@@ -281,6 +281,37 @@ namespace MqttZero.Tests.Storage
             await broker.DisposeAsync();
         }
 
+        [Fact]
+        public async Task RetainedCapacityIncludesPropertiesBeforeSaving()
+        {
+            TestRetainedStore retainedStore = new();
+            ServiceCollection services = new();
+            services.AddSingleton<IMqttZeroSessionStore, TestSessionStore>();
+            services.AddSingleton<IMqttZeroMessageStore, TestMessageStore>();
+            services.AddSingleton<IMqttZeroRetainedMessageStore>(retainedStore);
+            services.AddMqttZero(options => options.MaxRetainedBytes = 2);
+            await using ServiceProvider provider = services.BuildServiceProvider();
+            MqttZeroBroker broker = provider.GetRequiredService<MqttZeroBroker>();
+            await broker.StartAsync(TestContext.Current.CancellationToken);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                async () => await broker.PublishAsync(
+                    new MqttZeroPublishMessage
+                    {
+                        Topic = "a",
+                        Payload = new ReadOnlySequence<byte>("b"u8.ToArray()),
+                        Retain = true,
+                        Properties = new MqttPublishProperties
+                        {
+                            ContentType = "x"
+                        }
+                    },
+                    TestContext.Current.CancellationToken));
+
+            Assert.Empty(broker.GetRetainedMessageSnapshots());
+            Assert.Empty(retainedStore.Messages);
+        }
+
         private static MqttZeroPersistedMessage CreateMessage(
             long messageId,
             ushort packetIdentifier)

@@ -191,6 +191,60 @@ namespace MqttZero.Tests.Broker
         }
 
         [Fact]
+        public async Task ServerPublishRejectsInvalidUtf16Topic()
+        {
+            MqttZeroBroker broker = MqttZeroBroker.Create(
+                new MqttZeroOptions(),
+                TimeProvider.System);
+            await broker.StartAsync(TestContext.Current.CancellationToken);
+            try
+            {
+                await Assert.ThrowsAsync<ArgumentException>(
+                    async () => await broker.PublishAsync(
+                        new MqttZeroPublishMessage
+                        {
+                            Topic = "api/\uD800",
+                            Payload = new ReadOnlySequence<byte>(
+                                "payload"u8.ToArray())
+                        },
+                        TestContext.Current.CancellationToken));
+            }
+            finally
+            {
+                await broker.DisposeAsync();
+            }
+        }
+
+        [Fact]
+        public async Task ServerPublishRejectsInvalidUtf16Property()
+        {
+            MqttZeroBroker broker = MqttZeroBroker.Create(
+                new MqttZeroOptions(),
+                TimeProvider.System);
+            await broker.StartAsync(TestContext.Current.CancellationToken);
+            try
+            {
+                await Assert.ThrowsAsync<ArgumentException>(
+                    async () => await broker.PublishAsync(
+                        new MqttZeroPublishMessage
+                        {
+                            Topic = "api/property",
+                            Payload = new ReadOnlySequence<byte>(
+                                "payload"u8.ToArray()),
+                            Properties = new MqttPublishProperties
+                            {
+                                ContentType = "text/\uD800"
+                            }
+                        },
+                        TestContext.Current.CancellationToken));
+            }
+            finally
+            {
+                await broker.DisposeAsync();
+            }
+        }
+
+        [Fact]
         public async Task ZeroRetainedMessageLimitAllowsMultipleMessages()
         {
             MqttZeroBroker broker = MqttZeroBroker.Create(
