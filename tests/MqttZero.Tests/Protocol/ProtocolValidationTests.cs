@@ -271,6 +271,35 @@ namespace MqttZero.Tests.Protocol
         }
 
         [Fact]
+        public void WireTopicValidatorsRejectMoreThanMaximumMqttByteLength()
+        {
+            ReadOnlySequence<byte> oversized =
+                new(Enumerable.Repeat((byte)'a', ushort.MaxValue + 1).ToArray());
+
+            Assert.False(MqttZeroProtocolValidator.IsValidTopicName(oversized));
+            Assert.False(MqttZeroProtocolValidator.IsValidTopicFilter(oversized));
+        }
+
+        [Fact]
+        public void SingleSegmentTopicValidationIsAllocationFreeAfterWarmup()
+        {
+            ReadOnlySequence<byte> topic =
+                new(Enumerable.Repeat((byte)'a', ushort.MaxValue).ToArray());
+            for (int index = 0; index < 16; index++)
+            {
+                _ = MqttZeroProtocolValidator.IsValidTopicName(topic);
+            }
+
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            bool valid = MqttZeroProtocolValidator.IsValidTopicName(topic);
+
+            Assert.True(valid);
+            Assert.Equal(
+                0,
+                GC.GetAllocatedBytesForCurrentThread() - before);
+        }
+
+        [Fact]
         public void ValidatePublishPropertiesRejectsInvalidUserProperty()
         {
             Assert.Throws<ArgumentException>(

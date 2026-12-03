@@ -1,5 +1,6 @@
 using MQTTnet;
 using MqttZero.Protocol;
+using System.Buffers;
 using System.Globalization;
 using System.Text.Json;
 
@@ -75,6 +76,84 @@ public sealed class MqttZeroTopicFilterTests
             out _));
         Assert.False(new MqttZeroTopicFilter("#").Matches(
             $"devices/{(char)0xD800}"));
+    }
+
+    [Fact]
+    public void RejectsFiltersWhoseUtf8EncodingExceedsMqttStringLimit()
+    {
+        string maximumAscii = new('a', ushort.MaxValue);
+        MqttZeroTopicFilter maximum = new(maximumAscii);
+
+        Assert.Equal(ushort.MaxValue, maximum.Value.Length);
+        Assert.Throws<FormatException>(
+            () => new MqttZeroTopicFilter(maximumAscii + "a"));
+        Assert.False(MqttZeroTopicFilter.TryParse(
+            maximumAscii + "a",
+            CultureInfo.InvariantCulture,
+            out _));
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void RejectsMultibyteFiltersWhoseEncodedLengthExceedsMqttLimit(
+        int suffixBytes)
+    {
+        string suffix = suffixBytes == 2 ? "é" : "😀";
+        int maximumAsciiCount = ushort.MaxValue - suffixBytes;
+        MqttZeroTopicFilter maximum =
+            new(new string('a', maximumAsciiCount) + suffix);
+
+        Assert.Equal(ushort.MaxValue, System.Text.Encoding.UTF8.GetByteCount(
+            maximum.Value));
+        Assert.Throws<FormatException>(
+            () => new MqttZeroTopicFilter(
+                new string('a', maximumAsciiCount + 1) + suffix));
+    }
+
+    [Fact]
+    public void MatchesRejectsTopicsWhoseUtf8EncodingExceedsMqttLimit()
+    {
+        MqttZeroTopicFilter filter = "#";
+
+        Assert.True(filter.Matches(new string('a', ushort.MaxValue)));
+        Assert.False(filter.Matches(new string('a', ushort.MaxValue + 1)));
+    }
+
+    [Fact]
+    public void StrongAndWireFilterValidatorsAgree()
+    {
+        string[] values =
+        [
+            "#",
+            "+",
+            "/",
+            "a//b",
+            "devices/+/state",
+            "devices/#",
+            "$share/group/devices/+",
+            "$share/group/$SYS/#",
+            "$share//devices",
+            "$share/group",
+            "$share/group/",
+            "devices/#/state",
+            "devices/a+",
+            "devices/a#",
+            "devices\0"
+        ];
+
+        foreach (string value in values)
+        {
+            bool strongValid = MqttZeroTopicFilter.TryParse(
+                value,
+                CultureInfo.InvariantCulture,
+                out _);
+            bool wireValid = MqttZeroProtocolValidator.IsValidTopicFilter(
+                new ReadOnlySequence<byte>(
+                    System.Text.Encoding.UTF8.GetBytes(value)));
+
+            Assert.Equal(strongValid, wireValid);
+        }
     }
 
     [Fact]
