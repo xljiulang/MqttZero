@@ -632,7 +632,9 @@ internal static class Mqtt5PropertyWriter
 
         if (properties.ResponseTopic != null)
         {
-            ValidateTopicName(properties.ResponseTopic);
+            MqttZeroProtocolValidator.ValidateTopicName(
+                properties.ResponseTopic,
+                nameof(properties));
             WriteString(writer, Mqtt5PropertyId.ResponseTopic, properties.ResponseTopic);
         }
 
@@ -679,8 +681,9 @@ internal static class Mqtt5PropertyWriter
         }
 
         int length = 0;
-        foreach (MqttUserProperty userProperty in userProperties)
+        for (int index = 0; index < userProperties.Count; index++)
         {
+            MqttUserProperty userProperty = userProperties[index];
             ArgumentNullException.ThrowIfNull(userProperty);
             length += 1 +
                 2 +
@@ -706,24 +709,11 @@ internal static class Mqtt5PropertyWriter
             return;
         }
 
-        foreach (MqttUserProperty userProperty in userProperties)
+        for (int index = 0; index < userProperties.Count; index++)
         {
+            MqttUserProperty userProperty = userProperties[index];
             ArgumentNullException.ThrowIfNull(userProperty);
             WriteUserProperty(writer, userProperty);
-        }
-    }
-
-    /// <summary>
-    /// 校验主题名称。
-    /// </summary>
-    /// <param name="topic">主题。</param>
-    private static void ValidateTopicName(string topic)
-    {
-        byte[] encoded = Encoding.UTF8.GetBytes(topic);
-        if (!MqttZeroProtocolValidator.IsValidTopicName(
-                new ReadOnlySequence<byte>(encoded)))
-        {
-            throw new ArgumentException("The MQTT response topic is invalid.");
         }
     }
 
