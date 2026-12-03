@@ -40,6 +40,13 @@ internal sealed partial class MqttZeroBroker
         List<MqttZeroSubscription> candidate,
         CancellationToken cancellationToken)
     {
+        if (request.NoLocal &&
+            MqttZeroSubscription.IsSharedTopicFilter(request.TopicFilter))
+        {
+            return MqttZeroSubscriptionDecision.Closed(
+                MqttReasonCode.ProtocolError);
+        }
+
         MqttZeroSubscribeContext context = new()
         {
             ConnectedClient = connection.ConnectedClient,

@@ -1281,9 +1281,12 @@ internal sealed partial class MqttZeroBroker
 
         if (packet is MqttDisconnectPacket)
         {
-            context.CleanDisconnect = true;
+            MqttDisconnectPacket disconnect = (MqttDisconnectPacket)packet;
+            context.CleanDisconnect =
+                disconnect.ReasonCode != MqttReasonCode.DisconnectWithWill;
             context.Connection.DisconnectType =
                 MqttZeroDisconnectType.ClientRequest;
+            context.Connection.CloseReasonCode = disconnect.ReasonCode;
             return false;
         }
 

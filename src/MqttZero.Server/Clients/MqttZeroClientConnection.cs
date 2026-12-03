@@ -220,7 +220,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// <summary>
     /// 关闭原因代码。
     /// </summary>
-    public MqttReasonCode? CloseReasonCode { get; private set; }
+    public MqttReasonCode? CloseReasonCode { get; internal set; }
 
     /// <summary>
     /// 获取最后一次收到报文的 UTC 时间。底层以单个 tick 值存储，读取方不会读到被撕裂的时间戳。

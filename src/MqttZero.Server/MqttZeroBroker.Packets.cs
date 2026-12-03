@@ -96,6 +96,11 @@ internal sealed partial class MqttZeroBroker
                 }
 
                 break;
+            default:
+                await connection.CloseAsync(
+                    MqttReasonCode.ProtocolError,
+                    cancellationToken).ConfigureAwait(false);
+                break;
         }
     }
 
@@ -187,6 +192,7 @@ internal sealed partial class MqttZeroBroker
             nameof(ProcessSubscribeAsync));
         byte[] reasonCodes = new byte[packet.Subscriptions.Count];
         bool[] existed = new bool[packet.Subscriptions.Count];
+        bool[] subscribed = new bool[packet.Subscriptions.Count];
         bool changed = false;
         List<MqttZeroSubscription> original =
             [.. session.Subscriptions.Snapshot()];
@@ -211,6 +217,8 @@ internal sealed partial class MqttZeroBroker
 
             reasonCodes[index] = (byte)decision.ReasonCode;
             existed[index] = decision.Existed;
+            subscribed[index] =
+                decision.Outcome == MqttZeroSubscriptionOutcome.Subscribed;
             changed |= decision.Outcome == MqttZeroSubscriptionOutcome.Subscribed;
         }
 
@@ -234,7 +242,8 @@ internal sealed partial class MqttZeroBroker
         for (int index = 0; index < packet.Subscriptions.Count; index++)
         {
             MqttSubscriptionRequest request = packet.Subscriptions[index];
-            if (!ShouldDeliverRetained(request, existed[index]))
+            if (!subscribed[index] ||
+                !ShouldDeliverRetained(request, existed[index]))
             {
                 continue;
             }

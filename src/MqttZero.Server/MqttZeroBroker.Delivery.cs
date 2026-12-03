@@ -890,9 +890,20 @@ internal sealed partial class MqttZeroBroker
             packetIdentifier,
             out message);
 
-        if (message == null ||
-            message.QualityOfServiceLevel != MqttQualityOfServiceLevel.ExactlyOnce)
+        if (message == null)
         {
+            await connection.SendPubRelAsync(
+                packetIdentifier,
+                MqttReasonCode.PacketIdentifierNotFound,
+                cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        if (message.QualityOfServiceLevel != MqttQualityOfServiceLevel.ExactlyOnce)
+        {
+            await connection.CloseAsync(
+                MqttReasonCode.ProtocolError,
+                cancellationToken).ConfigureAwait(false);
             return;
         }
 
