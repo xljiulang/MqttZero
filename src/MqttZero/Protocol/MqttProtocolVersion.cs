@@ -5,6 +5,11 @@ namespace MqttZero.Protocol;
 /// </summary>
 public enum MqttProtocolVersion : byte
 {
+    /// <summary>
+    /// 尚未确定的协议版本；仅用于连接建立前探测 CONNECT，不能用于编码。
+    /// </summary>
+    Unknown = 0,
+
     /// <summary>MQTT 3.1.1 协议版本。</summary>
     V311 = 4,
 

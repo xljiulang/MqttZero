@@ -111,6 +111,8 @@ Kestrel 监听（TCP / TLS / WebSocket）
 
 - 单条连接只使用一种线格式：CONNECT 的 protocol level 决定是 MQTT 5.0（5）还是
   MQTT 3.1.1（4）；3.1（`MQIsdp`）直接拒绝。
+- 连接建立前读循环使用 `MqttProtocolVersion.Unknown`：只允许解码 CONNECT（由报文
+  自行探测版本），其他报文直接拒绝；编码侧要求版本已知，`Unknown` 会抛异常。
 - 内部只维护 v5 语义：v3 入站补默认值（无属性、无 Receive Maximum、无订阅选项），
   出站按连接版本裁剪属性、订阅标识符与消息过期字段。
 - 会话仍按 ClientId 索引：跨版本重连允许接管，**新连接的版本语义生效**——每次

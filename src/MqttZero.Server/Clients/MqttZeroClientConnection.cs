@@ -74,6 +74,14 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         int shardId = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(shardId);
+        if (protocolVersion == MqttProtocolVersion.Unknown)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(protocolVersion),
+                protocolVersion,
+                "The MQTT protocol version must be known for a client connection.");
+        }
+
         _bufferPool = bufferPool ?? MqttZeroBufferPool.Shared;
         _controlFrames = new MqttZeroEgressControlFramePool(_bufferPool);
         ConnectionId = Interlocked.Increment(ref NextConnectionId);

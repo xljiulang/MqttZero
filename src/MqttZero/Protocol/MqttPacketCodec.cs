@@ -49,6 +49,12 @@ internal static partial class MqttPacketCodec
         ReadOnlySequence<byte> body = sequence.Slice(reader.Position, remainingLength);
         SequenceReader<byte> bodyReader = new(body);
         MqttPacketType packetType = (MqttPacketType)(firstByte >> 4);
+        if (version == MqttProtocolVersion.Unknown &&
+            packetType != MqttPacketType.Connect)
+        {
+            return false;
+        }
+
         bool success = packetType switch
         {
             MqttPacketType.Connect => TryDecodeConnect(firstByte, ref bodyReader, out packet),
@@ -123,6 +129,12 @@ internal static partial class MqttPacketCodec
     {
         ArgumentNullException.ThrowIfNull(packet);
         ArgumentNullException.ThrowIfNull(writer);
+        if (version == MqttProtocolVersion.Unknown)
+        {
+            throw new ArgumentException(
+                "The MQTT protocol version must be known when encoding.",
+                nameof(version));
+        }
 
         switch (packet)
         {

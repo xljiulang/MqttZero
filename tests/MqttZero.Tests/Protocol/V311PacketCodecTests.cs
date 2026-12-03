@@ -201,5 +201,65 @@ namespace MqttZero.Tests.Protocol
                     roundTripped.UserName.ToArray()));
             Assert.Null(roundTripped.SessionExpiryInterval);
         }
+
+        [Fact]
+        public void UnknownVersionDecodesOnlyConnect()
+        {
+            MqttConnectPacket connect = new()
+            {
+                ProtocolVersion = MqttProtocolVersion.V311,
+                CleanStart = true,
+                ClientId = new ReadOnlySequence<byte>(
+                    "unknown-version"u8.ToArray())
+            };
+            ArrayBufferWriter<byte> connectWriter = new();
+            MqttPacketCodec.Encode(
+                connect,
+                MqttProtocolVersion.V311,
+                connectWriter);
+
+            Assert.True(
+                MqttPacketCodec.TryDecode(
+                    new ReadOnlySequence<byte>(connectWriter.WrittenMemory),
+                    MqttProtocolVersion.Unknown,
+                    out MqttPacket? decodedConnect,
+                    out _));
+            Assert.Equal(
+                MqttProtocolVersion.V311,
+                Assert.IsType<MqttConnectPacket>(decodedConnect)
+                    .ProtocolVersion);
+
+            ArrayBufferWriter<byte> publishWriter = new();
+            MqttPacketCodec.Encode(
+                new MqttPublishPacket
+                {
+                    TopicName = new ReadOnlySequence<byte>("a"u8.ToArray()),
+                    Payload = new ReadOnlySequence<byte>("b"u8.ToArray()),
+                    QualityOfServiceLevel =
+                        MqttQualityOfServiceLevel.AtLeastOnce,
+                    PacketIdentifier = 1
+                },
+                MqttProtocolVersion.V500,
+                publishWriter);
+
+            Assert.False(
+                MqttPacketCodec.TryDecode(
+                    new ReadOnlySequence<byte>(publishWriter.WrittenMemory),
+                    MqttProtocolVersion.Unknown,
+                    out _,
+                    out _));
+        }
+
+        [Fact]
+        public void UnknownVersionCannotEncode()
+        {
+            ArrayBufferWriter<byte> writer = new();
+
+            Assert.Throws<ArgumentException>(
+                () => MqttPacketCodec.Encode(
+                    new MqttPingReqPacket(),
+                    MqttProtocolVersion.Unknown,
+                    writer));
+        }
     }
 }

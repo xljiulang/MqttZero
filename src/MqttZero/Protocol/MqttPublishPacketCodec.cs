@@ -115,6 +115,7 @@ internal static class MqttPublishPacketCodec
         MqttProtocolVersion version,
         IBufferWriter<byte> writer)
     {
+        ThrowIfUnknown(version);
         int bodyLength = GetBodyLength(view, version);
         bool supportsProperties = version.SupportsProperties();
         int propertyLength = supportsProperties ? GetPropertyLength(view) : 0;
@@ -236,6 +237,7 @@ internal static class MqttPublishPacketCodec
         MqttZeroPacketWriter headerWriter,
         IBufferWriter<byte> writer)
     {
+        ThrowIfUnknown(version);
         if (!version.SupportsProperties() ||
             view.Payload.Length >= 64 * 1024 ||
             !view.Properties.IsEmpty)
@@ -261,6 +263,7 @@ internal static class MqttPublishPacketCodec
         in MqttZeroPublishView view,
         MqttProtocolVersion version)
     {
+        ThrowIfUnknown(version);
         int bodyLength = GetBodyLength(view, version);
         return 1 + MqttZeroWireFormat.GetVariableByteIntegerSize((uint)bodyLength) + bodyLength;
     }
@@ -471,6 +474,20 @@ internal static class MqttPublishPacketCodec
                   propertyLength
                 : 0) +
             (int)view.Payload.Length;
+    }
+
+    /// <summary>
+    /// 拒绝未知协议版本。
+    /// </summary>
+    /// <param name="version">协议版本。</param>
+    private static void ThrowIfUnknown(MqttProtocolVersion version)
+    {
+        if (version == MqttProtocolVersion.Unknown)
+        {
+            throw new ArgumentException(
+                "The MQTT protocol version must be known when encoding.",
+                nameof(version));
+        }
     }
 
     /// <summary>

@@ -12,7 +12,7 @@ internal static class MqttProtocolDialect
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     public static bool SupportsProperties(this MqttProtocolVersion version)
     {
-        return version != MqttProtocolVersion.V311;
+        return version == MqttProtocolVersion.V500;
     }
 
     /// <summary>
@@ -22,7 +22,7 @@ internal static class MqttProtocolDialect
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     public static bool SupportsReasonCodes(this MqttProtocolVersion version)
     {
-        return version != MqttProtocolVersion.V311;
+        return version == MqttProtocolVersion.V500;
     }
 
     /// <summary>
@@ -32,7 +32,7 @@ internal static class MqttProtocolDialect
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     public static bool SupportsSessionExpiry(this MqttProtocolVersion version)
     {
-        return version != MqttProtocolVersion.V311;
+        return version == MqttProtocolVersion.V500;
     }
 
     /// <summary>
@@ -55,7 +55,7 @@ internal static class MqttProtocolDialect
     public static bool SupportsSubscriptionOptions(
         this MqttProtocolVersion version)
     {
-        return version != MqttProtocolVersion.V311;
+        return version == MqttProtocolVersion.V500;
     }
 
     /// <summary>
@@ -65,7 +65,7 @@ internal static class MqttProtocolDialect
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     public static bool SupportsTopicAlias(this MqttProtocolVersion version)
     {
-        return version != MqttProtocolVersion.V311;
+        return version == MqttProtocolVersion.V500;
     }
 
     /// <summary>
@@ -76,7 +76,7 @@ internal static class MqttProtocolDialect
     public static bool SupportsSubscriptionIdentifiers(
         this MqttProtocolVersion version)
     {
-        return version != MqttProtocolVersion.V311;
+        return version == MqttProtocolVersion.V500;
     }
 
     /// <summary>
@@ -87,7 +87,7 @@ internal static class MqttProtocolDialect
     public static bool SupportsReceiveMaximum(
         this MqttProtocolVersion version)
     {
-        return version != MqttProtocolVersion.V311;
+        return version == MqttProtocolVersion.V500;
     }
 
     /// <summary>
@@ -97,7 +97,7 @@ internal static class MqttProtocolDialect
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     public static bool SupportsWillDelay(this MqttProtocolVersion version)
     {
-        return version != MqttProtocolVersion.V311;
+        return version == MqttProtocolVersion.V500;
     }
 
     /// <summary>
@@ -108,6 +108,6 @@ internal static class MqttProtocolDialect
     public static bool SupportsAuthentication(
         this MqttProtocolVersion version)
     {
-        return version != MqttProtocolVersion.V311;
+        return version == MqttProtocolVersion.V500;
     }
 }

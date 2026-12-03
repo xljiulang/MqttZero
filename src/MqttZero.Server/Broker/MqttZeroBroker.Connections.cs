@@ -228,7 +228,7 @@ public sealed partial class MqttZeroBroker
             if (!MqttPacketCodec.TryDecode(
                     context.Buffer,
                     context.Connection?.ProtocolVersion ??
-                        MqttProtocolVersion.V500,
+                        MqttProtocolVersion.Unknown,
                     out MqttPacket? packet,
                     out long consumed) ||
                 packet == null)

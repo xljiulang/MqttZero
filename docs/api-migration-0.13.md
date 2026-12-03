@@ -158,6 +158,9 @@ kestrel.Listen(IPAddress.Any, 8883, listen => listen.UseHttps(
 显式传入版本（不再有默认 `V500` 的重载）。Broker 同时接受 MQTT 5.0 与 MQTT 3.1.1
 客户端，跨版本会话接管时以新连接的版本语义为准。
 
+新增 `MqttProtocolVersion.Unknown = 0` 作为连接建立前的哨兵值：解码时只允许 CONNECT
+（由报文自行探测版本），编码时传入 `Unknown` 会抛 `ArgumentException`。
+
 ## 未包含在本轮的改动
 
 `MqttZeroPersistedMessage.Kind` 与 `MqttZeroPersistedDeliveryState` 仍有语义重叠
