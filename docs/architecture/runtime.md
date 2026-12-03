@@ -96,6 +96,8 @@ Kestrel 监听（TCP / TLS / WebSocket）
   SUBACK/UNSUBACK 在提交状态变更前完成预检。
 - Client 与服务端共享 core 的 UTF-8、Topic、发布属性和 Shared Subscription 规则；
   Client 的出站大小预检通过 `MqttPacketCodec.GetEncodedLength` 完成，不临时复制 Payload。
+- `Mqtt5PropertyWriter` 直接复用共享 Topic 校验，用户属性使用索引循环，避免属性编码
+  路径的验证临时数组和接口枚举器分配。
 - 公开服务端 Publish API 使用严格 UTF-8 编码，拒绝孤立代理项、NUL、超长 MQTT
   字符串和非法的 Response Topic。属性字符串校验直接扫描 UTF-16 并计算 UTF-8
   字节数，预热后不分配临时字符串缓冲区；Topic 仅保留构造发布序列所需的一次编码。
