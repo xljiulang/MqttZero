@@ -2,7 +2,8 @@
 
 `run-raw-matrix.ps1` 在 linux-dev 上用 `serve + load + sample-process.py`
 做独立进程对比：本地发布 linux-x64 的 benchmark，上传后按轮次交替
-mqttzero/mqttnet，采集 broker 的 CPU/RSS/PSS，回传结果并生成
+`-Brokers` 指定的 Broker（默认 mqttzero/mqttnet，可选 touchsocket），
+采集 broker 的 CPU/RSS/PSS，回传结果并生成
 `summary.json` / `summary.md`。
 
 ## 用法
@@ -18,6 +19,10 @@ pwsh -NoProfile -File ./eng/benchmark/run-raw-matrix.ps1 `
 `-MqttVersion` 选择 raw 客户端的协议版本（`5` 或 `3.1.1`，默认 `5`），
 会作为 `load --mqtt-version` 传给每一轮；v3 格用于确认旧协议路径的
 吞吐与延迟，不与 v5 数字混在同一张对比表里。
+
+`-Brokers` 指定参与对照的 Broker（逗号分隔，默认 `mqttzero,mqttnet`，
+可选 `touchsocket`）。TouchSocket 只是开发期对照实现（Apache-2.0，仅进入
+benchmark 项目），其发布并发固定为 1，保持单连接发布顺序。
 
 `-DryRun` 只打印参数；`-SkipPublish` 复用已有的
 `artifacts/publish-linux`。

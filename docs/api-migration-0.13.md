@@ -39,6 +39,11 @@ services
 | `.AddPublishInterceptor<T>()` | `.AddPublishInterceptor<T>()`（DI 单例）或 `.AddPublishInterceptor(new T())` |
 | `.UseTransport<T>()` | `.UseTransport<T>()`（DI 单例）或 `.UseTransport(new T())` |
 | 默认客户端注入 `IMqttZeroClient` | 不变（内部走工厂） |
+| `MqttZeroClientPublishMessage` | 删除，改用 `MqttZero.Publishing.MqttZeroPublishMessage` |
+
+客户端发布消息已与 Broker 共用 `MqttZeroPublishMessage`：
+`QualityOfService` 改名为 `QualityOfServiceLevel`，MQTT 5 属性统一放到
+`Properties`（`MqttPublishProperties`）。
 
 ### 共享类型下移
 

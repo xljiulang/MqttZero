@@ -11,7 +11,8 @@
 
 - `compare`：同进程快速回归，QoS 0/1/2 全覆盖，适合每次提交后的冒烟；
 - `eng/benchmark/run-raw-matrix.ps1`：独立进程正式测量，`serve + load +
-  sample-process.py`，交替 mqttzero/mqttnet，输出吞吐、p50/p95/p99、CPU、RSS/PSS。
+  sample-process.py`，按 `-Brokers` 交替运行（默认 mqttzero/mqttnet，可选
+  touchsocket），输出吞吐、p50/p95/p99、CPU、RSS/PSS。
 
 两者共用同一个 `RawMqttClient`。QoS 1/2 是逐条同步，因此单 publisher 下这套工具测的是
 **延迟与每投递 CPU**，不是饱和吞吐。

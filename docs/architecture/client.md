@@ -72,7 +72,7 @@ builder.Services
 - 分发在同一连接内串行、按到达顺序执行；handler 不应同步阻塞，长任务自行投递。
   handler 抛出的非取消异常会记录日志与计数，消息仍按 QoS 语义确认，不重投。
 - `MqttZeroClientMessageContext.Payload` 是分发前复制的 `ReadOnlyMemory<byte>`；
-  发布侧 `MqttZeroClientPublishMessage.Payload` 是 `ReadOnlySequence<byte>`，多段负载原样编码。
+  发布侧 `MqttZeroPublishMessage.Payload` 是 `ReadOnlySequence<byte>`，多段负载原样编码。
 - 业务侧可以用公开的 `MqttZeroTopicFilter` 复用同一套匹配语义：
   `MqttZeroTopicFilter.Matches("devices/+/state", topic)`、`IsShared`、`Normalize`。
 
