@@ -270,6 +270,59 @@ namespace MqttZero.Tests.Protocol
                     "value"));
         }
 
+        [Fact]
+        public void ValidatePublishPropertiesRejectsInvalidUserProperty()
+        {
+            Assert.Throws<ArgumentException>(
+                () => MqttZeroProtocolValidator.ValidatePublishProperties(
+                    new MqttPublishProperties
+                    {
+                        UserProperties =
+                        [
+                            new MqttUserProperty(
+                                "name",
+                                new string(['b', '\uD800']))
+                        ]
+                    },
+                    "message"));
+        }
+
+        [Theory]
+        [InlineData("$share/group/topic", true)]
+        [InlineData("$share/group/#", true)]
+        [InlineData("$share/group", false)]
+        [InlineData("topic/#", false)]
+        public void IsSharedTopicFilterUsesWirePrefix(
+            string value,
+            bool expected)
+        {
+            Assert.Equal(
+                expected,
+                MqttZeroProtocolValidator.IsSharedTopicFilter(
+                    new ReadOnlySequence<byte>(
+                        System.Text.Encoding.UTF8.GetBytes(value))));
+        }
+
+        [Fact]
+        public void IsSharedTopicFilterIsAllocationFreeAfterWarmup()
+        {
+            ReadOnlySequence<byte> filter =
+                new("$share/group/devices/#"u8.ToArray());
+            for (int index = 0; index < 16; index++)
+            {
+                _ = MqttZeroProtocolValidator.IsSharedTopicFilter(filter);
+            }
+
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            bool result =
+                MqttZeroProtocolValidator.IsSharedTopicFilter(filter);
+
+            Assert.True(result);
+            Assert.Equal(
+                0,
+                GC.GetAllocatedBytesForCurrentThread() - before);
+        }
+
         [Theory]
         [InlineData((byte)0x03, (ushort)1)]
         [InlineData((byte)0x01, (ushort)0)]

@@ -106,6 +106,63 @@ internal static class MqttZeroProtocolValidator
     }
 
     /// <summary>
+    /// 校验服务端或客户端发布属性中的 MQTT UTF-8 字符串。
+    /// </summary>
+    /// <param name="properties">发布属性。</param>
+    /// <param name="parameterName">参数名。</param>
+    public static void ValidatePublishProperties(
+        MqttPublishProperties properties,
+        string parameterName)
+    {
+        ArgumentNullException.ThrowIfNull(properties);
+        ValidateUtf8String(
+            properties.ContentType,
+            parameterName);
+        ValidateTopicName(
+            properties.ResponseTopic,
+            parameterName);
+        for (int index = 0; index < properties.UserProperties.Count; index++)
+        {
+            MqttUserProperty property = properties.UserProperties[index];
+            ValidateUtf8String(property.Name, parameterName);
+            ValidateUtf8String(property.Value, parameterName);
+        }
+    }
+
+    /// <summary>
+    /// 判断已验证的主题过滤器是否使用共享订阅前缀。
+    /// </summary>
+    /// <param name="topicFilter">UTF-8 主题过滤器。</param>
+    /// <returns>带非空共享组和匹配过滤器时为 <see langword="true"/>。</returns>
+    public static bool IsSharedTopicFilter(
+        in ReadOnlySequence<byte> topicFilter)
+    {
+        SequenceReader<byte> reader = new(topicFilter);
+        ReadOnlySpan<byte> prefix = "$share/"u8;
+        foreach (byte expected in prefix)
+        {
+            if (!reader.TryRead(out byte actual) ||
+                actual != expected)
+            {
+                return false;
+            }
+        }
+
+        int groupBytes = 0;
+        while (reader.TryRead(out byte current))
+        {
+            if (current == (byte)'/')
+            {
+                return groupBytes > 0 && reader.Remaining > 0;
+            }
+
+            groupBytes++;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// 判断是否Valid主题过滤器。
     /// </summary>
     /// <param name="topicFilter">主题过滤器。</param>

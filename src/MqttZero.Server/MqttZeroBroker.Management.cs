@@ -114,10 +114,10 @@ internal sealed partial class MqttZeroBroker
             throw new InvalidOperationException("The MQTTZero broker is not running.");
         }
 
-        ReadOnlySequence<byte> topic = MqttZeroServerValidation.EncodeTopic(
+        ReadOnlySequence<byte> topic = MqttZeroServerTopicEncoder.EncodeTopic(
             message.Topic,
             nameof(message));
-        MqttZeroServerValidation.ValidatePublishProperties(
+        MqttZeroProtocolValidator.ValidatePublishProperties(
             message.Properties,
             nameof(message));
 

@@ -354,10 +354,10 @@ internal sealed partial class MqttZeroBroker
             return false;
         }
 
-        ReadOnlySequence<byte> topic = MqttZeroServerValidation.EncodeTopic(
+        ReadOnlySequence<byte> topic = MqttZeroServerTopicEncoder.EncodeTopic(
             message.Topic,
             nameof(message));
-        MqttZeroServerValidation.ValidatePublishProperties(
+        MqttZeroProtocolValidator.ValidatePublishProperties(
             message.Properties,
             nameof(message));
 

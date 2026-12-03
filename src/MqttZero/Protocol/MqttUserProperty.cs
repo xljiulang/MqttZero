@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace MqttZero.Protocol;
 
 /// <summary>
@@ -19,8 +17,12 @@ public sealed class MqttUserProperty
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(value);
-        ValidateUtf8String(name, nameof(name));
-        ValidateUtf8String(value, nameof(value));
+        MqttZeroProtocolValidator.ValidateUtf8String(
+            name,
+            nameof(name));
+        MqttZeroProtocolValidator.ValidateUtf8String(
+            value,
+            nameof(value));
         Name = name;
         Value = value;
     }
@@ -35,40 +37,4 @@ public sealed class MqttUserProperty
     /// </summary>
     public string Value { get; }
 
-    /// <summary>
-    /// 校验UTF-8字符串。
-    /// </summary>
-    /// <param name="value">值。</param>
-    /// <param name="parameterName">parameter名称。</param>
-    private static void ValidateUtf8String(string value, string parameterName)
-    {
-        if (value.Contains('\0', StringComparison.Ordinal))
-        {
-            throw new ArgumentException("MQTT UTF-8 strings cannot contain NUL.", parameterName);
-        }
-
-        for (int index = 0; index < value.Length; index++)
-        {
-            if (char.IsSurrogate(value[index]) &&
-                (index + 1 >= value.Length ||
-                    !char.IsSurrogatePair(value[index], value[index + 1])))
-            {
-                throw new ArgumentException(
-                    "MQTT UTF-8 strings must contain valid Unicode.",
-                    parameterName);
-            }
-
-            if (char.IsHighSurrogate(value[index]))
-            {
-                index++;
-            }
-        }
-
-        if (Encoding.UTF8.GetByteCount(value) > ushort.MaxValue)
-        {
-            throw new ArgumentException(
-                "MQTT UTF-8 strings cannot exceed 65535 bytes.",
-                parameterName);
-        }
-    }
 }

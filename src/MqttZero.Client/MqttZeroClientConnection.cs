@@ -350,11 +350,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttZeroProtocolValidator.ValidateTopicName(
             message.Topic,
             nameof(message));
-        MqttZeroProtocolValidator.ValidateUtf8String(
-            message.Properties.ContentType,
-            nameof(message));
-        MqttZeroProtocolValidator.ValidateTopicName(
-            message.Properties.ResponseTopic,
+        MqttZeroProtocolValidator.ValidatePublishProperties(
+            message.Properties,
             nameof(message));
         if (_protocolVersion == MqttProtocolVersion.V500 &&
             message.Properties.PayloadFormatIndicator == MqttPayloadFormatIndicator.Utf8 &&

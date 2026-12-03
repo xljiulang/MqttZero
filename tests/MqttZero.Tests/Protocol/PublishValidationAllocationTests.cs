@@ -1,9 +1,8 @@
 using MqttZero.Protocol;
-using MqttZero.Server;
 
-namespace MqttZero.Tests.Broker;
+namespace MqttZero.Tests.Protocol;
 
-public sealed class ServerValidationAllocationTests
+public sealed class PublishValidationAllocationTests
 {
     [Fact]
     public void PublishPropertyValidationIsAllocationFreeAfterWarmup()
@@ -20,7 +19,7 @@ public sealed class ServerValidationAllocationTests
         };
         for (int index = 0; index < 32; index++)
         {
-            MqttZeroServerValidation.ValidatePublishProperties(
+            MqttZeroProtocolValidator.ValidatePublishProperties(
                 properties,
                 "message");
         }
@@ -28,7 +27,7 @@ public sealed class ServerValidationAllocationTests
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int index = 0; index < 1_000; index++)
         {
-            MqttZeroServerValidation.ValidatePublishProperties(
+            MqttZeroProtocolValidator.ValidatePublishProperties(
                 properties,
                 "message");
         }
