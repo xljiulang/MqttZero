@@ -118,7 +118,7 @@ public sealed partial class MqttZeroBroker
             throw new ArgumentException("The MQTT topic name is invalid.", nameof(message));
         }
 
-        if (message.Properties?.PayloadFormatIndicator ==
+        if (message.Properties.PayloadFormatIndicator ==
                 MqttPayloadFormatIndicator.Utf8 &&
             !MqttZeroProtocolValidator.IsValidUtf8(message.Payload))
         {
@@ -129,7 +129,7 @@ public sealed partial class MqttZeroBroker
         {
             TopicName = topic,
             Payload = message.Payload,
-            Properties = message.Properties ?? MqttPublishProperties.Empty,
+            Properties = message.Properties,
             QualityOfServiceLevel = message.QualityOfServiceLevel,
             Retain = message.Retain
         };
