@@ -740,7 +740,8 @@ namespace MqttZero.Tests.Broker
         private sealed class ServerHardeningConnectionRecorder
         {
             public TaskCompletionSource<MqttZeroClientDisconnectedContext>
-                Disconnected { get; } = new(
+                Disconnected
+            { get; } = new(
                     TaskCreationOptions.RunContinuationsAsynchronously);
         }
 

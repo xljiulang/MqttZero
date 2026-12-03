@@ -235,10 +235,15 @@ builder.Services.AddMqttZero()
     .AddDeliveryObserver<DeliveryMetricsObserver>();
 ```
 
-- 拦截器参与决策（连接可 `Continue`/`Reject`，订阅、退订、发布与入队可拒绝或消费）；
-  Observer 只观察，异常被隔离，不能改变投递结果。
+- 拦截器参与决策（连接可 `Continue`/`Reject`，订阅、发布与入队可拒绝或消费）；
+  Observer 只观察，异常被隔离，不能改变投递结果。`ReasonString` 会按 MQTT 5
+  可无损表达的规则写入 PUBACK/PUBREC、SUBACK 或 DISCONNECT。
 - 连接建立后可用 `MqttZeroConnectedClient` 代订阅、退订、发送、断开并读写 `Items`，
   句柄在断线或会话接管后失效。
+- 被拒绝的订阅不会回放 Retained；`DisconnectWithWill` 会按协议发布 Will；
+  Shared Subscription 与 `NoLocal=true` 组合由 Broker 直接按协议错误拒绝。
+- SUBACK、UNSUBACK、PUBACK、PUBREC 在进入写门前受客户端 `MaximumPacketSize`
+  约束；不会写出半包，也不会在无法发送确认时提前提交订阅状态。
 - 持久化接 `IMqttZeroSessionStore`、`IMqttZeroMessageStore`、`IMqttZeroRetainedMessageStore`：
   写穿语义，Save/Delete 成功后才 ACK，失败回滚内存并关闭连接；外部 Store 必须复制二进制字段。
 

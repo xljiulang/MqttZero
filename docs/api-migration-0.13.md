@@ -94,6 +94,22 @@ SessionPresent，Disconnected Context 额外保留 WasGraceful 和 Exception。
 `AddUnsubscribeInterceptor` 删除。订阅授权由 Subscribe Interceptor、Publish
 Interceptor 和 Enqueue Interceptor负责；客户端始终可以退订已有订阅。
 
+### 服务端协议与生命周期硬化
+
+本次没有新增公开服务端类型或修改默认配置，但收紧了以下运行语义：
+
+- Interceptor 的 `ReasonString` 会写入可表达的 MQTT 5 响应：发布拒绝写入
+  PUBACK/PUBREC，`CloseConnection` 写入 DISCONNECT；SUBSCRIBE 只有在所有失败项
+  具有相同原因码和相同原因字符串时才写入共享 SUBACK `ReasonString`。
+- 被拒绝、Consume 或配额耗尽的订阅不会回放 Retained；SUBACK/UNSUBACK 超限时，
+  Broker 不会提前提交订阅变更或写出半包。
+- `DISCONNECT(DisconnectWithWill)` 会发布 Will；错误方向报文以 `ProtocolError`
+  关闭；共享订阅不允许 `NoLocal=true`。
+- 公开 Publish API 的 Topic、ContentType、ResponseTopic、UserProperty 使用严格
+  UTF-8 校验。孤立 UTF-16 代理项、NUL 和超长 MQTT 字符串会抛出
+  `ArgumentException`，不会再替换成 U+FFFD。
+- 管理 API 只暴露完成激活的客户端；并发 `DisposeAsync` 等待同一个完成 Task。
+
 `MqttZeroPublishMessage` 已从 `MqttZero.Publishing` 并入 `MqttZero` 根空间，
 `MqttZero.Publishing` 命名空间不再存在。
 

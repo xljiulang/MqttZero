@@ -927,6 +927,15 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             inboundQueuedTimestampTicks);
     }
 
+    /// <summary>
+    /// 发送带可选原因字符串的确认报文。
+    /// </summary>
+    /// <param name="packetType">报文类型。</param>
+    /// <param name="packetIdentifier">报文标识符。</param>
+    /// <param name="reasonCode">原因代码。</param>
+    /// <param name="reasonString">可选原因字符串。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>表示异步操作的任务。</returns>
     private async ValueTask SendAcknowledgementWithReasonAsync(
         MqttPacketType packetType,
         ushort packetIdentifier,
@@ -1061,6 +1070,11 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         EnsureControlPacketFits(PrepareSubAck(packet).EncodedLength);
     }
 
+    /// <summary>
+    /// 裁剪 SUBACK 可选属性并计算最终报文大小。
+    /// </summary>
+    /// <param name="packet">报文。</param>
+    /// <returns>报文大小。</returns>
     private MqttZeroControlPacketSize PrepareSubAck(MqttSubAckPacket packet)
     {
         MqttZeroControlPacketSize size = MqttZeroControlPacketSize.ForReasonCodeList(
@@ -1109,6 +1123,11 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         EnsureControlPacketFits(PrepareUnsubAck(packet).EncodedLength);
     }
 
+    /// <summary>
+    /// 裁剪 UNSUBACK 可选属性并计算最终报文大小。
+    /// </summary>
+    /// <param name="packet">报文。</param>
+    /// <returns>报文大小。</returns>
     private MqttZeroControlPacketSize PrepareUnsubAck(MqttUnsubAckPacket packet)
     {
         MqttZeroControlPacketSize size = MqttZeroControlPacketSize.ForUnsubAck(
@@ -1533,6 +1552,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             .ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// 校验控制报文不超过客户端声明的大小上限。
+    /// </summary>
+    /// <param name="encodedLength">编码长度。</param>
     private void EnsureControlPacketFits(int encodedLength)
     {
         if (encodedLength > MaximumPacketSize)

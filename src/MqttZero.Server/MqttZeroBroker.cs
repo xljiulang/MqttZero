@@ -401,6 +401,10 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
         return new ValueTask(disposeTask);
     }
 
+    /// <summary>
+    /// 执行只运行一次的 Broker 停机和资源释放。
+    /// </summary>
+    /// <returns>表示异步释放的任务。</returns>
     private async ValueTask DisposeCoreAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)

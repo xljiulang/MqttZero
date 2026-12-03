@@ -151,6 +151,10 @@ public sealed class SessionSnapshotConcurrencyTests
             ClientId = "shard-management"
         };
         MqttZeroSessionState session = new("shard-management");
+        connection.ConnectedClient = new MqttZeroConnectedClient(
+            broker,
+            session,
+            connection);
         session.Connection = connection;
         ConcurrentDictionary<string, MqttZeroSessionState> sessions =
             GetSessionsDictionary(broker);

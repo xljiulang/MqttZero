@@ -79,7 +79,23 @@ Kestrel 监听（TCP / TLS / WebSocket）
   订阅数组和计数快照，Route Epoch 只读取不可变快照。
 - 三个 Store 分别负责会话、消息与 Retained，写穿语义：Save/Delete 成功后才 ACK，
   失败时回滚内存状态并关闭相关连接。
+- Retained 写入在调用外部 Store 前按 Topic、Properties、Payload 的完整字节数预检
+  容量，避免 Store 已成功而内存拒绝造成分叉。
 - 默认 Noop Store 支持同进程断线重连，不跨进程恢复，也不复制运行时 Payload。
+
+## 协议边界
+
+- 已连接客户端只能发送 MQTT 允许的客户端报文；CONNECT、CONNACK、SUBACK、
+  UNSUBACK、PINGRESP 等错误方向报文会以 `ProtocolError` 关闭。
+- 客户端 `DISCONNECT(DisconnectWithWill)` 会发布 Will；普通 DISCONNECT 不发布。
+  Disconnected Observer 收到客户端实际原因码。
+- 每条订阅结果独立决定 SUBACK 原因码和 Retained 回放；拒绝或 Consume 的过滤器
+  不会接收 Retained。Shared Subscription 与 `NoLocal=true` 在 Broker 侧直接拒绝。
+- 未知出站 QoS 2 PUBREC 回复 `PUBREL(PacketIdentifierNotFound)`，便于对端恢复状态。
+- 控制报文在进入直接写或 Egress 队列前检查客户端 `MaximumPacketSize`；
+  SUBACK/UNSUBACK 在提交状态变更前完成预检。
+- 公开服务端 Publish API 使用严格 UTF-8 编码，拒绝孤立代理项、NUL、超长 MQTT
+  字符串和非法的 Response Topic。
 
 ## 维护与到期
 

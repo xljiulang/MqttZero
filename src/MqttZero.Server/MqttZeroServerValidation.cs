@@ -54,6 +54,12 @@ internal static class MqttZeroServerValidation
         }
     }
 
+    /// <summary>
+    /// 使用严格 UTF-8 编码并校验 MQTT 字符串约束。
+    /// </summary>
+    /// <param name="value">字符串。</param>
+    /// <param name="parameterName">参数名。</param>
+    /// <returns>编码后的字节。</returns>
     private static byte[] EncodeUtf8(
         string value,
         string parameterName)
@@ -81,6 +87,12 @@ internal static class MqttZeroServerValidation
         }
     }
 
+    /// <summary>
+    /// 校验可选 MQTT UTF-8 字符串。
+    /// </summary>
+    /// <param name="value">字符串。</param>
+    /// <param name="parameterName">参数名。</param>
+    /// <param name="allowEmpty">是否允许空字符串。</param>
     private static void ValidateUtf8(
         string? value,
         string parameterName,
