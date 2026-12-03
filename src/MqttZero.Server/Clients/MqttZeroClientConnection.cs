@@ -1,5 +1,4 @@
 using MqttZero.Memory;
-using MqttZero.Server.Broker;
 using MqttZero.Server.Observers;
 using MqttZero.Server.Egress;
 using MqttZero.Protocol;

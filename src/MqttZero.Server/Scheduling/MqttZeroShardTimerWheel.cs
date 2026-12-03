@@ -1,4 +1,3 @@
-using MqttZero.Server.Broker;
 using System.Diagnostics;
 
 namespace MqttZero.Server.Scheduling;

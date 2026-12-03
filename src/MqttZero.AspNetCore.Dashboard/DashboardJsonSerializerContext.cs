@@ -1,4 +1,4 @@
-using MqttZero.Server.Broker;
+using MqttZero.Server;
 using MqttZero.Protocol;
 using System.Text.Json.Serialization;
 

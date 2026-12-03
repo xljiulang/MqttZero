@@ -27,7 +27,7 @@ namespace MqttZero.Tests.Architecture
         {
             AssertAssembly("MqttZero.Server.MqttZeroOptions, MqttZero.Server", "MqttZero.Server");
             AssertAssembly(
-                "MqttZero.Server.Broker.MqttZeroBroker, MqttZero.Server",
+                "MqttZero.Server.MqttZeroBroker, MqttZero.Server",
                 "MqttZero.Server");
         }
 

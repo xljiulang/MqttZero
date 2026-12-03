@@ -1,5 +1,4 @@
 using MqttZero.Server;
-using MqttZero.Server.Broker;
 
 using MqttZero.Server.Memory;
 
@@ -52,13 +51,13 @@ public sealed class BrokerMemorySnapshotTests
             snapshot.ObjectPools.AcknowledgementWorkCount,
             0,
             MqttZero.Memory.MqttZeroBoundedObjectPool<
-                MqttZero.Server.Broker.MqttZeroAcknowledgementWork>.
+                MqttZero.Server.MqttZeroAcknowledgementWork>.
                 DefaultCapacity);
         Assert.InRange(
             snapshot.ObjectPools.AcknowledgementShardWorkCount,
             0,
             MqttZero.Memory.MqttZeroBoundedObjectPool<
-                MqttZero.Server.Broker.MqttZeroAcknowledgementShardWork>.
+                MqttZero.Server.MqttZeroAcknowledgementShardWork>.
                 DefaultCapacity);
         Assert.InRange(
             snapshot.ObjectPools.ControlPostWorkCount,

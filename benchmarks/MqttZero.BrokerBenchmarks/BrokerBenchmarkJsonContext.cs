@@ -8,7 +8,7 @@ namespace MqttZero.BrokerBenchmarks;
 [JsonSerializable(typeof(BrokerBenchmarkResult))]
 [JsonSerializable(typeof(MemoryBenchmarkResult))]
 [JsonSerializable(typeof(
-    MqttZero.Server.Broker.MqttZeroObjectPoolSnapshot))]
+    MqttZero.Server.MqttZeroObjectPoolSnapshot))]
 [JsonSerializable(typeof(OutboundBenchmarkResult))]
 [JsonSerializable(typeof(SingleSubscriberRttResult))]
 internal sealed partial class BrokerBenchmarkJsonContext :

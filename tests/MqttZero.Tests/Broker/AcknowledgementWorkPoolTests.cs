@@ -1,5 +1,5 @@
 using MqttZero.Protocol;
-using MqttZero.Server.Broker;
+using MqttZero.Server;
 using MqttZero.Server.Clients;
 using MqttZero.Server.Scheduling;
 using MqttZero.Server.Sessions;

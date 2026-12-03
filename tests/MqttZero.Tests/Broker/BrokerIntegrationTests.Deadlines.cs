@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MQTTnet;
 using MQTTnet.Formatter;
 using MQTTnet.Protocol;
-using MqttZero.Server.Broker;
+using MqttZero.Server;
 using MqttZero.Server.Storage;
 
 namespace MqttZero.Tests.Broker

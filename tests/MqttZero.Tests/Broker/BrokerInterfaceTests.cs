@@ -1,7 +1,6 @@
 using MqttQualityOfServiceLevel = MqttZero.Protocol.MqttQualityOfServiceLevel;
 using MqttZero.Server;
 using MqttZero.AspNetCore;
-using MqttZero.Server.Broker;
 using MqttZero.Server.Retained;
 using MqttZero.Server.Storage;
 using Microsoft.Extensions.DependencyInjection;

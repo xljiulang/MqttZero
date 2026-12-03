@@ -91,7 +91,7 @@ public sealed class MqttZeroMemoryStabilityEvaluatorTests
                 RoutePlanInUseCount: 0,
                 RoutePlanRetainedBytes: 0,
                 SharedCursorCount: 0,
-                ObjectPools: new MqttZero.Server.Broker.
+                ObjectPools: new MqttZero.Server.
                     MqttZeroObjectPoolSnapshot(
                         LeaseCount: 0,
                         QueuedMessageCount: 0,

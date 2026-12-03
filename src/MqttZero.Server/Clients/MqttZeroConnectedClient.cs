@@ -1,4 +1,3 @@
-using MqttZero.Server.Broker;
 using MqttZero.Protocol;
 using MqttZero.Server.Sessions;
 

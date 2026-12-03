@@ -1,4 +1,4 @@
-using MqttZero.Server.Broker;
+using MqttZero.Server;
 
 namespace MqttZero.Tests.Broker;
 

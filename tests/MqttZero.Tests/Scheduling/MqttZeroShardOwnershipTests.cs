@@ -1,4 +1,4 @@
-using MqttZero.Server.Broker;
+using MqttZero.Server;
 using MqttZero.Server.Scheduling;
 
 namespace MqttZero.Tests.Scheduling;

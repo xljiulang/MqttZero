@@ -80,7 +80,7 @@ internal static class MqttZeroMemoryStabilityEvaluator
     }
 
     private static long CountObjects(
-        MqttZero.Server.Broker.MqttZeroObjectPoolSnapshot pools)
+        MqttZero.Server.MqttZeroObjectPoolSnapshot pools)
     {
         return
             pools.LeaseCount +

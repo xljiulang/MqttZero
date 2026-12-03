@@ -158,7 +158,7 @@ CONNECT 的连接）；`ConnectedClientCount` 只表示已完成 CONNECT/CONNACK
 
 ```csharp
 using MqttZero.Protocol;
-using MqttZero.Server.Broker;
+using MqttZero.Server;
 using System.Buffers;
 
 IMqttZeroBroker broker = app.Services.GetRequiredService<IMqttZeroBroker>();

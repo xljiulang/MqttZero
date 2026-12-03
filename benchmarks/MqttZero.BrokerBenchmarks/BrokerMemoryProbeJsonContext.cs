@@ -4,7 +4,7 @@ namespace MqttZero.BrokerBenchmarks;
 
 [JsonSourceGenerationOptions(WriteIndented = false)]
 [JsonSerializable(typeof(BrokerMemoryProbeSnapshot))]
-[JsonSerializable(typeof(MqttZero.Server.Broker.MqttZeroFanoutDiagnosticsSnapshot))]
+[JsonSerializable(typeof(MqttZero.Server.MqttZeroFanoutDiagnosticsSnapshot))]
 internal sealed partial class BrokerMemoryProbeJsonContext :
     JsonSerializerContext
 {

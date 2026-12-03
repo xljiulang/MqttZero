@@ -1,4 +1,4 @@
-using MqttZero.Server.Broker;
+using MqttZero.Server;
 using MqttZero.Server.Interceptors;
 using MqttZero.Server.Observers;
 using Microsoft.Extensions.DependencyInjection;

@@ -12,7 +12,7 @@ using MQTTnet.Server;
 using MqttZero;
 using MqttZero.AspNetCore;
 using MqttZero.BrokerBenchmarks;
-using MqttZero.Server.Broker;
+using MqttZero.Server;
 using MqttProtocolVersion = MqttZero.Protocol.MqttProtocolVersion;
 using System.Buffers;
 using System.Diagnostics;
@@ -26,7 +26,7 @@ string mode = GetValue(arguments, "mode", args.FirstOrDefault() ?? "compare");
 if (GetBool(arguments, "diagnostics", false))
 {
     AppContext.SetSwitch(
-        MqttZero.Server.Broker.MqttZeroBrokerDiagnostics
+        MqttZero.Server.MqttZeroBrokerDiagnostics
             .FanoutAppContextSwitchName,
         true);
 }
@@ -296,7 +296,7 @@ static async Task ServeAsync(Dictionary<string, string> arguments)
         Console.WriteLine("READY");
         await WaitForCancellationAsync(lifetime.Token);
         if (AppContext.TryGetSwitch(
-                MqttZero.Server.Broker.MqttZeroBrokerDiagnostics
+                MqttZero.Server.MqttZeroBrokerDiagnostics
                     .FanoutAppContextSwitchName,
                 out bool fanoutDiagnosticsEnabled) &&
             fanoutDiagnosticsEnabled)
@@ -1023,7 +1023,7 @@ static async Task RunOutboundAsync(Dictionary<string, string> arguments)
         measurementDrain.TotalSeconds;
     waitTicks.Sort();
     publishTicks.Sort();
-    MqttZero.Server.Broker.MqttZeroFanoutDiagnosticsSnapshot
+    MqttZero.Server.MqttZeroFanoutDiagnosticsSnapshot
         diagnosticsSnapshot = broker.GetFanoutDiagnosticsForTest();
     double averageFanoutMicroseconds =
         diagnosticsSnapshot.PublishCount == 0

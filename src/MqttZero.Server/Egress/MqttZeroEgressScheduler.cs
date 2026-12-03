@@ -1,4 +1,3 @@
-using MqttZero.Server.Broker;
 using MqttZero.Server.Scheduling;
 using System.Collections.Concurrent;
 using System.Diagnostics;

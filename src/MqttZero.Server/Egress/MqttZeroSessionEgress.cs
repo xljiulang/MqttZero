@@ -1,6 +1,5 @@
 using MqttZero.Memory;
 using MqttZero.Protocol;
-using MqttZero.Server.Broker;
 using MqttZero.Server.Clients;
 using MqttZero.Server.Observers;
 using MqttZero.Server.Scheduling;

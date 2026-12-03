@@ -8,7 +8,7 @@ using MQTTnet.Formatter;
 using MQTTnet.Protocol;
 using MqttZero.AspNetCore;
 using MqttZero.Protocol;
-using MqttZero.Server.Broker;
+using MqttZero.Server;
 using System.Buffers;
 using System.Net;
 using System.Net.Sockets;

@@ -1,5 +1,4 @@
 using MqttZero.Server;
-using MqttZero.Server.Broker;
 using MqttZero.Server.Interceptors;
 using MqttZero.Memory;
 using MqttZero.Protocol;
@@ -15,12 +14,6 @@ namespace MqttZero.Tests
 {
     public sealed class SourceConventionTests
     {
-        private static readonly HashSet<string> AllowedServerRootSources =
-            new(StringComparer.OrdinalIgnoreCase)
-            {
-                "MqttZeroOptions.cs"
-            };
-
         private static readonly HashSet<string> AllowedCommonRootSources =
             new(StringComparer.OrdinalIgnoreCase)
             {
@@ -211,29 +204,6 @@ namespace MqttZero.Tests
                 .Count(static expression => expression.IsKind(
                     SyntaxKind.SuppressNullableWarningExpression));
             Assert.Equal(1, count);
-        }
-
-        [Fact]
-        public void ServerProjectRootContainsOnlyApprovedSmallTypes()
-        {
-            string repositoryRoot = FindRepositoryRoot();
-            string serverProject = Path.Combine(
-                repositoryRoot,
-                "src",
-                "MqttZero.Server");
-            string[] unexpected = Directory
-                .EnumerateFiles(serverProject, "*.cs", SearchOption.TopDirectoryOnly)
-                .Select(Path.GetFileName)
-                .Where(static name =>
-                    name != null &&
-                    !AllowedServerRootSources.Contains(name))
-                .Order(StringComparer.Ordinal)
-                .ToArray()!;
-
-            Assert.True(
-                unexpected.Length == 0,
-                "Move these sources into responsibility folders: " +
-                string.Join(", ", unexpected));
         }
 
         [Fact]

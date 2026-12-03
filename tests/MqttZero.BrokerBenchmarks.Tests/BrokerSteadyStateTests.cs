@@ -1,6 +1,6 @@
 using MqttZero.BrokerBenchmarks;
 using MqttZero.Protocol;
-using MqttZero.Server.Broker;
+using MqttZero.Server;
 using MqttZero.Server.Sessions;
 using System.Diagnostics;
 

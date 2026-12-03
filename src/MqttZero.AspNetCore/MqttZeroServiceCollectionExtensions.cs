@@ -1,6 +1,5 @@
 using MqttZero.AspNetCore.Transport;
 using MqttZero.Server;
-using MqttZero.Server.Broker;
 using Microsoft.AspNetCore.Connections;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;

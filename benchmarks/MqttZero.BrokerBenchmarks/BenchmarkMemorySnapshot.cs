@@ -17,10 +17,10 @@ internal sealed record BenchmarkMemorySnapshot(
     int RoutePlanInUseCount,
     long RoutePlanRetainedBytes,
     int SharedCursorCount,
-    MqttZero.Server.Broker.MqttZeroObjectPoolSnapshot ObjectPools)
+    MqttZero.Server.MqttZeroObjectPoolSnapshot ObjectPools)
 {
     public static BenchmarkMemorySnapshot Capture(
-        MqttZero.Server.Broker.MqttZeroBrokerMemorySnapshot broker)
+        MqttZero.Server.MqttZeroBrokerMemorySnapshot broker)
     {
         ArgumentNullException.ThrowIfNull(broker);
         using Process process = Process.GetCurrentProcess();
@@ -61,7 +61,7 @@ internal sealed record BenchmarkMemorySnapshot(
             probe.RoutePlanInUseCount,
             probe.RoutePlanRetainedBytes,
             probe.SharedCursorCount,
-            new MqttZero.Server.Broker.MqttZeroObjectPoolSnapshot(
+            new MqttZero.Server.MqttZeroObjectPoolSnapshot(
                 probe.LeaseCount,
                 probe.QueuedMessageCount,
                 probe.PublishContextCount,

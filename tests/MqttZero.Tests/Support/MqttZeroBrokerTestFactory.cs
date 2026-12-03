@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MqttZero.Server;
-using MqttZero.Server.Broker;
 using MqttZero.Server.Interceptors;
 using MqttZero.Server.Storage;
 

@@ -5,7 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MQTTnet;
 using MqttZero.Server;
-using MqttZero.Server.Broker;
 using MqttZero.AspNetCore;
 using MqttZero.Server.Interceptors;
 using MqttZero.Server.Observers;

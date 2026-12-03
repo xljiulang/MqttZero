@@ -1,4 +1,3 @@
-using MqttZero.Server.Broker;
 using MqttZero.Server.Egress;
 
 namespace MqttZero.Server.Scheduling;

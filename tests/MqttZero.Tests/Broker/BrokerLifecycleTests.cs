@@ -1,6 +1,5 @@
 using MqttQualityOfServiceLevel = MqttZero.Protocol.MqttQualityOfServiceLevel;
 using MqttZero.Server;
-using MqttZero.Server.Broker;
 using MqttZero.Server.Clients;
 using MqttZero.Server.Retained;
 using MqttZero.Server.Interceptors;

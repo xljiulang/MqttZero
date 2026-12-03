@@ -1,5 +1,5 @@
 using MqttZero.Memory;
-using MqttZero.Server.Broker;
+using MqttZero.Server;
 using MqttZero.Server.Egress;
 using MqttZero.Server.Scheduling;
 

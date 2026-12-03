@@ -1,4 +1,4 @@
-using MqttZero.Server.Broker;
+using MqttZero.Server;
 using MqttZero.Server.Interceptors;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 

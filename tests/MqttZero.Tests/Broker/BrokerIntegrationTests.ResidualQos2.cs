@@ -1,6 +1,6 @@
 using MqttZero.Protocol;
 using MqttZero.AspNetCore;
-using MqttZero.Server.Broker;
+using MqttZero.Server;
 using MqttZero.Server.Observers;
 using MqttZero.Server.Sessions;
 using Microsoft.AspNetCore.Hosting;

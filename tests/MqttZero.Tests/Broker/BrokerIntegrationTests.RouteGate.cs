@@ -3,7 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using MQTTnet;
 using MQTTnet.Protocol;
 using MqttZero.Server;
-using MqttZero.Server.Broker;
 using MqttZero.Server.Scheduling;
 using MqttZero.Server.Storage;
 

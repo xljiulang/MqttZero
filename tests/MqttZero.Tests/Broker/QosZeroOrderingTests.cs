@@ -6,7 +6,6 @@ using Microsoft.Extensions.Logging;
 using MQTTnet;
 using MqttZero.AspNetCore;
 using MqttZero.Server;
-using MqttZero.Server.Broker;
 using MqttZero.Server.Scheduling;
 using MqttZero.Server.Sessions;
 using MqttZero.Protocol;

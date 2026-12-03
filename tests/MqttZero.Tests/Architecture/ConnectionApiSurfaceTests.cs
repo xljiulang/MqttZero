@@ -1,6 +1,5 @@
 using MqttZero.AspNetCore;
 using MqttZero.Server;
-using MqttZero.Server.Broker;
 using MqttZero.Server.Clients;
 using System.IO.Pipelines;
 using System.Net;
@@ -115,7 +114,7 @@ public sealed class ConnectionApiSurfaceTests
 
         Assert.Null(typeof(MqttZeroBroker).GetProperty("TimeProvider", PublicInstance));
         Assert.NotNull(serverAssembly.GetType(
-            "MqttZero.Server.Broker.MqttZeroBrokerExtensions",
+            "MqttZero.Server.MqttZeroBrokerExtensions",
             throwOnError: false));
         Assert.Null(typeof(MqttZeroConnectedClient).GetMethod(
             "ResetStatistics",

@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using MQTTnet;
-using MqttZero.Server.Broker;
+using MqttZero.Server;
 using MqttZero.Server.Clients;
 using MqttZero.Protocol;
 using MqttZero.Server.Sessions;

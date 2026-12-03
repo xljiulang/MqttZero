@@ -129,7 +129,7 @@ public sealed class BrokerBenchmarkJsonContractTests
                         RoutePlanInUseCount: 0,
                         RoutePlanRetainedBytes: 1,
                         SharedCursorCount: 0,
-                        ObjectPools: new MqttZero.Server.Broker.
+                        ObjectPools: new MqttZero.Server.
                             MqttZeroObjectPoolSnapshot(
                                 LeaseCount: 0,
                                 QueuedMessageCount: 0,

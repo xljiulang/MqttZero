@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MQTTnet;
 using MQTTnet.Protocol;
 using MqttZero.Protocol;
-using MqttZero.Server.Broker;
+using MqttZero.Server;
 using MqttZero.Server.Sessions;
 using MqttZeroQualityOfServiceLevel =
     MqttZero.Protocol.MqttQualityOfServiceLevel;

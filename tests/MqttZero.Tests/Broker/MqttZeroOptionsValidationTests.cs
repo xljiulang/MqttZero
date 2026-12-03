@@ -1,5 +1,4 @@
 using MqttZero.Server;
-using MqttZero.Server.Broker;
 using System.Reflection;
 
 namespace MqttZero.Tests.Broker
