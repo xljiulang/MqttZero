@@ -1,4 +1,3 @@
-using MqttZero.Publishing;
 
 namespace MqttZero.Client;
 

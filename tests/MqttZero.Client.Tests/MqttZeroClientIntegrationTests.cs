@@ -8,7 +8,6 @@ using System.Buffers;
 using System.Globalization;
 using System.Text;
 
-using MqttZero.Publishing;
 
 namespace MqttZero.Client.Tests;
 

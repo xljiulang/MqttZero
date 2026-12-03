@@ -2,7 +2,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MqttZero.Memory;
 using MqttZero.Protocol;
-using MqttZero.Publishing;
 using MqttZero.Server;
 using MqttZero.Server.Broker;
 using MqttZero.Server.Clients;

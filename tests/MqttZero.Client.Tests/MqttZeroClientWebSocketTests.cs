@@ -6,7 +6,6 @@ using MqttZero.Protocol;
 using System.Buffers;
 using System.Text;
 
-using MqttZero.Publishing;
 
 namespace MqttZero.Client.Tests;
 

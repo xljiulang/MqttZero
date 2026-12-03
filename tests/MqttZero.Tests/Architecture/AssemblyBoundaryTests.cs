@@ -6,7 +6,7 @@ namespace MqttZero.Tests.Architecture
         [Fact]
         public void CommonTypesArePublishedFromSharedAssembly()
         {
-            AssertAssembly("MqttZero.Publishing.MqttZeroPublishMessage, MqttZero", "MqttZero");
+            AssertAssembly("MqttZero.MqttZeroPublishMessage, MqttZero", "MqttZero");
             AssertAssembly("MqttZero.MqttZeroPayloadOwner, MqttZero", "MqttZero");
             AssertAssembly("MqttZero.Protocol.MqttZeroTopicFilter, MqttZero", "MqttZero");
         }

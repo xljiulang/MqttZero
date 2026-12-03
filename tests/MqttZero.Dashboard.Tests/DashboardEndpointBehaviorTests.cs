@@ -10,7 +10,6 @@ using Microsoft.Extensions.Logging;
 using MqttZero.AspNetCore;
 using MqttZero.AspNetCore.Dashboard;
 using MqttZero.Protocol;
-using MqttZero.Publishing;
 using MqttZero.Server.Broker;
 using MqttZero.Server.Clients;
 using MqttZero.Server.Retained;

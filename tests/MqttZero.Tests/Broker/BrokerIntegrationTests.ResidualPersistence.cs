@@ -12,7 +12,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MQTTnet;
 using MqttZero.AspNetCore;
-using MqttZero.Publishing;
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.Net;

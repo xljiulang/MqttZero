@@ -10,7 +10,6 @@ using System.Runtime.CompilerServices;
 using System.Net.Sockets;
 using System.Text;
 
-using MqttZero.Publishing;
 
 namespace MqttZero.Client;
 

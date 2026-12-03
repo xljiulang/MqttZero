@@ -3,7 +3,6 @@ using MqttZero.Memory;
 using System.Buffers;
 using System.IO.Pipelines;
 
-using MqttZero.Publishing;
 
 namespace MqttZero.Client;
 

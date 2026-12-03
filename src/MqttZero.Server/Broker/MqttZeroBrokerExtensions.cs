@@ -1,6 +1,5 @@
 using MqttZero.Memory;
 using MqttZero.Protocol;
-using MqttZero.Publishing;
 using System.Buffers;
 using System.IO.Pipelines;
 

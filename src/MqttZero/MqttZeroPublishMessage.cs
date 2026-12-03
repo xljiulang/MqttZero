@@ -1,7 +1,7 @@
 using System.Buffers;
 using MqttZero.Protocol;
 
-namespace MqttZero.Publishing;
+namespace MqttZero;
 
 /// <summary>
 /// 服务端发起的一条 PUBLISH 消息描述。

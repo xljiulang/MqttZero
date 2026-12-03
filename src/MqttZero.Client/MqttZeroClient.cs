@@ -6,7 +6,6 @@ using System.Buffers;
 using System.IO.Pipelines;
 using System.Text;
 
-using MqttZero.Publishing;
 
 namespace MqttZero.Client;
 

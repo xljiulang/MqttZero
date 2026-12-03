@@ -95,7 +95,7 @@ dotnet run --project samples/MqttZero.Client.Sample
 
 | 项目 | 职责 | 命名空间 |
 |---|---|---|
-| `MqttZero` | MQTT 5 协议、发布消息与池化内存基础设施 | `MqttZero.Protocol`、`MqttZero.Publishing`、`MqttZero.Memory` |
+| `MqttZero` | MQTT 5 协议、发布消息与池化内存基础设施 | `MqttZero`、`MqttZero.Protocol`、`MqttZero.Memory` |
 | `MqttZero.Client` | MQTT 5.0 / 3.1.1 客户端：TCP/TLS/WebSocket 传输、QoS 0/1/2、遗嘱、保留与共享订阅 | `MqttZero.Client.*` |
 | `MqttZero.Server` | Broker、会话、路由、拦截器、Observer 与持久化 Store | `MqttZero.Server.*` |
 | `MqttZero.AspNetCore` | Kestrel TCP/TLS/WebSocket 接入、健康检查与依赖注入入口 | `MqttZero.AspNetCore` |
@@ -158,7 +158,6 @@ CONNECT 的连接）；`ConnectedClientCount` 只表示已完成 CONNECT/CONNACK
 
 ```csharp
 using MqttZero.Protocol;
-using MqttZero.Publishing;
 using MqttZero.Server.Broker;
 using System.Buffers;
 

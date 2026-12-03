@@ -9,7 +9,6 @@ using MqttZero.Server.Broker;
 using MqttZero.Server.Clients;
 using MqttZero.Server.Observers;
 using MqttZero.Protocol;
-using MqttZero.Publishing;
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.Net;
