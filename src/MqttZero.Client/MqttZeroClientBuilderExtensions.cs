@@ -25,7 +25,7 @@ public static class MqttZeroClientBuilderExtensions
     public static IMqttZeroClientBuilder AddMessageHandler<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler>(
         this IMqttZeroClientBuilder builder,
-        string topicFilter,
+        MqttZeroTopicFilter topicFilter,
         MqttQualityOfServiceLevel qualityOfService = MqttQualityOfServiceLevel.AtLeastOnce,
         bool noLocal = false,
         bool retainAsPublished = false,
@@ -87,7 +87,7 @@ public static class MqttZeroClientBuilderExtensions
     public static IMqttZeroClientBuilder AddMessageHandler(
         this IMqttZeroClientBuilder builder,
         IMqttZeroClientHandler handler,
-        string topicFilter,
+        MqttZeroTopicFilter topicFilter,
         MqttQualityOfServiceLevel qualityOfService = MqttQualityOfServiceLevel.AtLeastOnce,
         bool noLocal = false,
         bool retainAsPublished = false,
@@ -124,7 +124,7 @@ public static class MqttZeroClientBuilderExtensions
     /// <returns>同一个构建器。</returns>
     public static IMqttZeroClientBuilder AddMessageHandler(
         this IMqttZeroClientBuilder builder,
-        string topicFilter,
+        MqttZeroTopicFilter topicFilter,
         Func<MqttZeroClientMessageContext, CancellationToken, ValueTask> handler,
         MqttQualityOfServiceLevel qualityOfService = MqttQualityOfServiceLevel.AtLeastOnce)
     {

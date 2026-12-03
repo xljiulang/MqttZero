@@ -1,3 +1,5 @@
+using MqttZero.Protocol;
+
 namespace MqttZero.Client;
 
 /// <summary>
@@ -6,7 +8,7 @@ namespace MqttZero.Client;
 /// <param name="TopicFilter">主题过滤器。</param>
 /// <param name="ReasonCode">SUBACK 返回的原因码或授予的服务质量等级。</param>
 public readonly record struct MqttZeroClientSubscribeReason(
-    string TopicFilter,
+    MqttZeroTopicFilter TopicFilter,
     byte ReasonCode)
 {
     /// <summary>

@@ -80,7 +80,7 @@ public sealed class MqttZeroConnectedClient
 
     /// <summary>让该客户端退订指定的主题过滤器。</summary>
     public ValueTask<IReadOnlyList<MqttZeroUnsubscribeResult>> UnsubscribeAsync(
-        IReadOnlyList<string> topicFilters,
+        IReadOnlyList<MqttZeroTopicFilter> topicFilters,
         CancellationToken cancellationToken = default)
     {
         return _broker.UnsubscribeConnectedClientAsync(

@@ -8,7 +8,7 @@ namespace MqttZero.Server.Clients;
 public sealed class MqttZeroSubscribeResult
 {
     /// <summary>获取主题过滤器。</summary>
-    public required string TopicFilter { get; init; }
+    public required MqttZeroTopicFilter TopicFilter { get; init; }
     /// <summary>获取授予的服务质量等级。</summary>
     public MqttQualityOfServiceLevel QualityOfServiceLevel { get; init; }
     /// <summary>获取结果原因码。</summary>

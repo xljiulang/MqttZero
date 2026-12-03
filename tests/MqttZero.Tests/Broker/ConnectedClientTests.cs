@@ -89,16 +89,13 @@ namespace MqttZero.Tests.Broker
             Assert.Equal("direct", await userProperty.Task);
             Assert.Same(connected.Items, recorder.Items);
 
-            IReadOnlyList<MqttZeroSubscribeResult> invalidSubscription =
+            await Assert.ThrowsAsync<ArgumentException>(async () =>
                 await connected.SubscribeAsync(
                     [new MqttSubscriptionRequest
                     {
                         TopicFilter = new ReadOnlySequence<byte>("invalid/#/filter"u8.ToArray())
                     }],
-                    cancellationToken: TestContext.Current.CancellationToken);
-            Assert.Equal(
-                MqttReasonCode.TopicFilterInvalid,
-                Assert.Single(invalidSubscription).ReasonCode);
+                    cancellationToken: TestContext.Current.CancellationToken));
             IReadOnlyList<MqttZeroSubscribeResult> quota = await connected.SubscribeAsync(
                 [new MqttSubscriptionRequest
                 {

@@ -1,9 +1,7 @@
 using MqttZero.Protocol;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using System.Buffers;
 using System.IO.Pipelines;
-using System.Text;
 
 
 namespace MqttZero.Client;
@@ -29,7 +27,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     private readonly CancellationTokenSource _lifetime = new();
     private readonly SemaphoreSlim _connectLock = new(1, 1);
     private readonly object _startGate = new();
-    private readonly Dictionary<string, MqttZeroClientSubscription> _subscriptions = new(StringComparer.Ordinal);
+    private readonly Dictionary<MqttZeroTopicFilter, MqttZeroClientSubscription> _subscriptions = [];
     private readonly MqttZeroClientSession _session = new();
     private MqttZeroClientConnection? _connection;
     private Task? _runTask;
@@ -233,7 +231,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
 
     /// <inheritdoc />
     public async ValueTask UnsubscribeAsync(
-        IReadOnlyList<string> topicFilters,
+        IReadOnlyList<MqttZeroTopicFilter> topicFilters,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(topicFilters);
@@ -242,7 +240,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
                 $"The MQTT client '{_name}' is not connected.");
         await connection.UnsubscribeAsync(topicFilters, cancellationToken)
             .ConfigureAwait(false);
-        foreach (string topicFilter in topicFilters)
+        foreach (MqttZeroTopicFilter topicFilter in topicFilters)
         {
             _subscriptions.Remove(topicFilter);
         }
@@ -317,18 +315,10 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     private static void ValidateSubscription(MqttZeroClientSubscription subscription)
     {
         ArgumentNullException.ThrowIfNull(subscription);
-        ReadOnlySequence<byte> filter =
-            new(Encoding.UTF8.GetBytes(subscription.TopicFilter));
-        if (!MqttZeroProtocolValidator.IsValidTopicFilter(filter) ||
-            MqttZeroTopicFilter.Normalize(subscription.TopicFilter).Length == 0)
-        {
-            throw new ArgumentException(
-                $"The topic filter '{subscription.TopicFilter}' is not a valid MQTT filter.",
-                nameof(subscription));
-        }
+        ArgumentNullException.ThrowIfNull(subscription.TopicFilter);
 
         if (subscription.NoLocal &&
-            MqttZeroTopicFilter.IsShared(subscription.TopicFilter))
+            subscription.TopicFilter.IsShared)
         {
             throw new ArgumentException(
                 "A shared subscription cannot set NoLocal.",

@@ -21,8 +21,11 @@ internal sealed class MqttZeroSubscription
     internal static bool IsSharedTopicFilter(
         ReadOnlySequence<byte> topicFilter)
     {
-        return MqttZeroTopicFilter.IsShared(
-            Encoding.UTF8.GetString(topicFilter));
+        return MqttZeroTopicFilter.TryParse(
+                Encoding.UTF8.GetString(topicFilter),
+                provider: null,
+                out MqttZeroTopicFilter? filter) &&
+            filter.IsShared;
     }
 
     /// <summary>

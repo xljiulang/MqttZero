@@ -142,13 +142,9 @@ internal sealed partial class MqttZeroBroker
             MqttSubscriptionRequest request = subscriptions[index];
             if (!MqttZeroProtocolValidator.IsValidTopicFilter(request.TopicFilter))
             {
-                results.Add(new MqttZeroSubscribeResult
-                {
-                    TopicFilter = Encoding.UTF8.GetString(request.TopicFilter.FirstSpan),
-                    QualityOfServiceLevel = request.QualityOfServiceLevel,
-                    ReasonCode = MqttReasonCode.TopicFilterInvalid
-                });
-                continue;
+                throw new ArgumentException(
+                    "A subscription topic filter is not valid MQTT.",
+                    nameof(subscriptions));
             }
 
             MqttZeroSubscriptionDecision decision =
@@ -169,7 +165,9 @@ internal sealed partial class MqttZeroBroker
                 decision.Outcome == MqttZeroSubscriptionOutcome.QuotaExceeded;
             results.Add(new MqttZeroSubscribeResult
             {
-                TopicFilter = GetTopicFilterText(request.TopicFilter),
+                TopicFilter = MqttZeroTopicFilter.Parse(
+                    GetTopicFilterText(request.TopicFilter),
+                    provider: null),
                 QualityOfServiceLevel = quotaExceeded
                     ? default
                     : request.QualityOfServiceLevel,
@@ -221,7 +219,7 @@ internal sealed partial class MqttZeroBroker
     internal ValueTask<IReadOnlyList<MqttZeroUnsubscribeResult>> UnsubscribeConnectedClientAsync(
         MqttZeroSessionState session,
         MqttZeroClientConnection connection,
-        IReadOnlyList<string> topicFilters,
+        IReadOnlyList<MqttZeroTopicFilter> topicFilters,
         CancellationToken cancellationToken)
     {
         return InvokeOnSessionShardAsync(
@@ -247,7 +245,7 @@ internal sealed partial class MqttZeroBroker
         UnsubscribeConnectedClientCoreAsync(
         MqttZeroSessionState session,
         MqttZeroClientConnection connection,
-        IReadOnlyList<string> topicFilters,
+        IReadOnlyList<MqttZeroTopicFilter> topicFilters,
         CancellationToken cancellationToken)
     {
         EnsureSessionShard(
@@ -261,20 +259,11 @@ internal sealed partial class MqttZeroBroker
             [.. session.Subscriptions.Snapshot()];
 
         List<MqttZeroSubscription> candidate = new(original);
-        foreach (string topicFilter in topicFilters)
+        foreach (MqttZeroTopicFilter topicFilter in topicFilters)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(topicFilter);
+            ArgumentNullException.ThrowIfNull(topicFilter);
             ReadOnlySequence<byte> encodedFilter =
-                new(Encoding.UTF8.GetBytes(topicFilter));
-            if (!MqttZeroProtocolValidator.IsValidTopicFilter(encodedFilter))
-            {
-                results.Add(new MqttZeroUnsubscribeResult
-                {
-                    TopicFilter = topicFilter,
-                    ReasonCode = MqttReasonCode.TopicFilterInvalid
-                });
-                continue;
-            }
+                new(Encoding.UTF8.GetBytes(topicFilter.Value));
 
             MqttZeroUnsubscriptionDecision decision =
                 await EvaluateUnsubscriptionAsync(

@@ -218,12 +218,10 @@ namespace MqttZero.Tests.Broker
                 [CreateSubscription("kept/#")],
                 cancellationToken: TestContext.Current.CancellationToken);
 
-            IReadOnlyList<MqttZeroUnsubscribeResult> results =
-                await connection.ConnectedClient.UnsubscribeAsync(
-                    ["invalid/#/filter"],
-                    TestContext.Current.CancellationToken);
-
-            Assert.Equal(MqttReasonCode.TopicFilterInvalid, Assert.Single(results).ReasonCode);
+            Assert.Throws<FormatException>(() =>
+            {
+                _ = (MqttZeroTopicFilter)"invalid/#/filter";
+            });
             Assert.Single(session.Subscriptions);
         }
 

@@ -10,7 +10,7 @@ public sealed class MqttZeroClientSubscription
     /// <summary>
     /// 获取或设置主题过滤器；共享订阅使用 <c>$share/{group}/{filter}</c>。
     /// </summary>
-    public required string TopicFilter { get; init; }
+    public required MqttZeroTopicFilter TopicFilter { get; init; }
 
     /// <summary>
     /// 获取或设置请求的服务质量等级。

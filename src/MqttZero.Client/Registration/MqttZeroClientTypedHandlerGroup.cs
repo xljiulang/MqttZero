@@ -1,4 +1,6 @@
 
+using MqttZero.Protocol;
+
 namespace MqttZero.Client.Registration;
 
 /// <summary>
@@ -19,5 +21,5 @@ internal sealed class MqttZeroClientTypedHandlerGroup
     /// <summary>
     /// 获取该 handler 的过滤器列表。
     /// </summary>
-    public List<string> TopicFilters { get; } = [];
+    public List<MqttZeroTopicFilter> TopicFilters { get; } = [];
 }

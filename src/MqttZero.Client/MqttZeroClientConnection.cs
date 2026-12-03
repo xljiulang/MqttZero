@@ -290,7 +290,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             {
                 packet.Subscriptions.Add(new MqttSubscriptionRequest
                 {
-                    TopicFilter = Utf8(subscription.TopicFilter),
+                    TopicFilter = Utf8(subscription.TopicFilter.Value),
                     QualityOfServiceLevel = subscription.QualityOfServiceLevel,
                     NoLocal = subscription.NoLocal,
                     RetainAsPublished = subscription.RetainAsPublished,
@@ -340,7 +340,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// <returns>表示异步操作的任务。</returns>
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
     public async ValueTask UnsubscribeAsync(
-        IReadOnlyList<string> topicFilters,
+        IReadOnlyList<MqttZeroTopicFilter> topicFilters,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(topicFilters);
@@ -358,9 +358,9 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             {
                 PacketIdentifier = packetIdentifier
             };
-            foreach (string topicFilter in topicFilters)
+            foreach (MqttZeroTopicFilter topicFilter in topicFilters)
             {
-                packet.TopicFilters.Add(Utf8(topicFilter));
+                packet.TopicFilters.Add(Utf8(topicFilter.Value));
             }
 
             await WriteAsync(packet, cancellationToken).ConfigureAwait(false);
@@ -1085,9 +1085,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
 
             foreach (MqttZeroClientInstanceHandlerRegistration instance in _instances)
             {
-                if (!MqttZeroTopicFilter.Matches(
-                    instance.Subscription.TopicFilter,
-                    topic))
+                if (!instance.Subscription.TopicFilter.Matches(topic))
                 {
                     continue;
                 }
@@ -1098,9 +1096,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
 
             foreach (MqttZeroClientDelegateHandlerRegistration @delegate in _delegates)
             {
-                if (!MqttZeroTopicFilter.Matches(
-                    @delegate.Subscription.TopicFilter,
-                    topic))
+                if (!@delegate.Subscription.TopicFilter.Matches(topic))
                 {
                     continue;
                 }
@@ -1118,11 +1114,13 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// <summary>
     /// 判断主题是否命中任一过滤器。
     /// </summary>
-    private static bool MatchesAny(List<string> topicFilters, string topic)
+    private static bool MatchesAny(
+        List<MqttZeroTopicFilter> topicFilters,
+        string topic)
     {
-        foreach (string topicFilter in topicFilters)
+        foreach (MqttZeroTopicFilter topicFilter in topicFilters)
         {
-            if (MqttZeroTopicFilter.Matches(topicFilter, topic))
+            if (topicFilter.Matches(topic))
             {
                 return true;
             }
