@@ -1,6 +1,5 @@
 using MqttZero.Protocol;
 using System.Buffers;
-using System.Text;
 
 namespace MqttZero.Client;
 
@@ -9,8 +8,6 @@ namespace MqttZero.Client;
 /// </summary>
 internal static class MqttZeroClientOptionsValidator
 {
-    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
-
     /// <summary>
     /// 校验客户端配置。
     /// </summary>
@@ -42,9 +39,10 @@ internal static class MqttZeroClientOptionsValidator
         }
 
         if (options.ClientId != null &&
-            (!TryGetUtf8Bytes(options.ClientId, out byte[]? clientIdBytes) ||
-                clientIdBytes.AsSpan().IndexOf((byte)0) >= 0 ||
-                clientIdBytes.Length > ushort.MaxValue))
+            (!MqttZeroProtocolValidator.TryGetUtf8ByteCount(
+                options.ClientId,
+                out int clientIdByteCount) ||
+                clientIdByteCount > ushort.MaxValue))
         {
             throw new ArgumentException(
                 "MqttZeroClientOptions.ClientId must be valid UTF-8 and cannot exceed 65535 bytes.",
@@ -96,7 +94,7 @@ internal static class MqttZeroClientOptionsValidator
             ValidateWill(options);
         }
 
-        MqttZeroClientValidation.ValidateUtf8(
+        MqttZeroProtocolValidator.ValidateUtf8String(
             options.UserName,
             nameof(options.UserName));
     }
@@ -125,19 +123,17 @@ internal static class MqttZeroClientOptionsValidator
             return;
         }
 
-        if (!TryGetUtf8Bytes(will.Topic, out byte[]? topicBytes) ||
-            !MqttZeroProtocolValidator.IsValidTopicName(
-                new ReadOnlySequence<byte>(topicBytes)))
+        if (!MqttZeroProtocolValidator.IsValidTopicName(will.Topic))
         {
             throw new ArgumentException(
                 "MqttZeroClientOptions.Will.Topic must be a valid MQTT topic name.",
                 nameof(options));
         }
 
-        MqttZeroClientValidation.ValidateUtf8(
+        MqttZeroProtocolValidator.ValidateUtf8String(
             will.ContentType,
             nameof(will.ContentType));
-        MqttZeroClientValidation.ValidateTopicName(
+        MqttZeroProtocolValidator.ValidateTopicName(
             will.ResponseTopic,
             nameof(will.ResponseTopic));
 
@@ -164,22 +160,4 @@ internal static class MqttZeroClientOptionsValidator
         }
     }
 
-    /// <summary>
-    /// 把字符串编码为 UTF-8 序列。
-    /// </summary>
-    private static bool TryGetUtf8Bytes(
-        string value,
-        out byte[] bytes)
-    {
-        try
-        {
-            bytes = StrictUtf8.GetBytes(value);
-            return true;
-        }
-        catch (EncoderFallbackException)
-        {
-            bytes = [];
-            return false;
-        }
-    }
 }

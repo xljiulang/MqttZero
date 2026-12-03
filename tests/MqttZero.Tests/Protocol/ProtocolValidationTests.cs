@@ -216,6 +216,61 @@ namespace MqttZero.Tests.Protocol
         }
 
         [Theory]
+        [InlineData("ascii", 5)]
+        [InlineData("设备", 6)]
+        [InlineData("a😀", 5)]
+        public void TryGetUtf8ByteCountReturnsStrictUtf8Length(
+            string value,
+            int expected)
+        {
+            Assert.True(MqttZeroProtocolValidator.TryGetUtf8ByteCount(
+                value,
+                out int byteCount));
+            Assert.Equal(expected, byteCount);
+        }
+
+        [Fact]
+        public void TryGetUtf8ByteCountRejectsNul()
+        {
+            Assert.False(MqttZeroProtocolValidator.TryGetUtf8ByteCount(
+                "a\0b",
+                out _));
+        }
+
+        [Fact]
+        public void TryGetUtf8ByteCountRejectsUnpairedHighSurrogate()
+        {
+            Assert.False(MqttZeroProtocolValidator.TryGetUtf8ByteCount(
+                new string(['a', '\uD800']),
+                out _));
+        }
+
+        [Fact]
+        public void TryGetUtf8ByteCountRejectsUnpairedLowSurrogate()
+        {
+            Assert.False(MqttZeroProtocolValidator.TryGetUtf8ByteCount(
+                new string(['a', '\uDC00']),
+                out _));
+        }
+
+        [Fact]
+        public void ValidateUtf8StringAcceptsMaximumMqttByteLength()
+        {
+            MqttZeroProtocolValidator.ValidateUtf8String(
+                new string('a', ushort.MaxValue),
+                "value");
+        }
+
+        [Fact]
+        public void ValidateUtf8StringRejectsMoreThanMaximumMqttByteLength()
+        {
+            Assert.Throws<ArgumentException>(
+                () => MqttZeroProtocolValidator.ValidateUtf8String(
+                    new string('a', ushort.MaxValue + 1),
+                    "value"));
+        }
+
+        [Theory]
         [InlineData((byte)0x03, (ushort)1)]
         [InlineData((byte)0x01, (ushort)0)]
         [InlineData((byte)0x02, (ushort)0)]

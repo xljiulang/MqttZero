@@ -9,8 +9,6 @@ namespace MqttZero.Server;
 /// </summary>
 internal static class MqttZeroServerValidation
 {
-    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
-
     /// <summary>
     /// 把主题名称严格编码为 MQTT UTF-8。
     /// </summary>
@@ -18,16 +16,10 @@ internal static class MqttZeroServerValidation
         string topic,
         string parameterName)
     {
-        byte[] bytes = EncodeUtf8(topic, parameterName);
-        ReadOnlySequence<byte> sequence = new(bytes);
-        if (!MqttZeroProtocolValidator.IsValidTopicName(sequence))
-        {
-            throw new ArgumentException(
-                "The MQTT topic name is invalid.",
-                parameterName);
-        }
+        ValidateTopic(topic, parameterName);
 
-        return sequence;
+        return new ReadOnlySequence<byte>(
+            Encoding.UTF8.GetBytes(topic));
     }
 
     /// <summary>
@@ -43,7 +35,7 @@ internal static class MqttZeroServerValidation
             allowEmpty: true);
         if (properties.ResponseTopic != null)
         {
-            _ = EncodeTopic(properties.ResponseTopic, parameterName);
+            ValidateTopic(properties.ResponseTopic, parameterName);
         }
 
         for (int index = 0; index < properties.UserProperties.Count; index++)
@@ -55,36 +47,17 @@ internal static class MqttZeroServerValidation
     }
 
     /// <summary>
-    /// 使用严格 UTF-8 编码并校验 MQTT 字符串约束。
+    /// 校验主题名称且不创建临时 UTF-8 字符串。
     /// </summary>
-    /// <param name="value">字符串。</param>
+    /// <param name="value">主题名称。</param>
     /// <param name="parameterName">参数名。</param>
-    /// <returns>编码后的字节。</returns>
-    private static byte[] EncodeUtf8(
+    private static void ValidateTopic(
         string value,
         string parameterName)
     {
-        try
-        {
-            byte[] bytes = StrictUtf8.GetBytes(value);
-            if (bytes.Length > ushort.MaxValue ||
-                !MqttZeroProtocolValidator.IsValidUtf8(
-                    new ReadOnlySequence<byte>(bytes)))
-            {
-                throw new ArgumentException(
-                    "The MQTT UTF-8 string is invalid.",
-                    parameterName);
-            }
-
-            return bytes;
-        }
-        catch (EncoderFallbackException exception)
-        {
-            throw new ArgumentException(
-                "The MQTT UTF-8 string is invalid.",
-                parameterName,
-                exception);
-        }
+        MqttZeroProtocolValidator.ValidateTopicName(
+            value,
+            parameterName);
     }
 
     /// <summary>
@@ -98,18 +71,9 @@ internal static class MqttZeroServerValidation
         string parameterName,
         bool allowEmpty)
     {
-        if (value == null)
-        {
-            return;
-        }
-
-        if (!allowEmpty && value.Length == 0)
-        {
-            throw new ArgumentException(
-                "The MQTT UTF-8 string must not be empty.",
-                parameterName);
-        }
-
-        _ = EncodeUtf8(value, parameterName);
+        MqttZeroProtocolValidator.ValidateUtf8String(
+            value,
+            parameterName,
+            allowEmpty);
     }
 }

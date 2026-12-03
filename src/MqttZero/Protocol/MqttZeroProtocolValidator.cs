@@ -34,6 +34,78 @@ internal static class MqttZeroProtocolValidator
     }
 
     /// <summary>
+    /// 判断是否Valid主题名称。
+    /// </summary>
+    /// <param name="topic">主题。</param>
+    /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
+    public static bool IsValidTopicName(string? topic)
+    {
+        return topic != null &&
+            TryGetUtf8ByteCount(topic, out int byteCount) &&
+            byteCount is > 0 and <= ushort.MaxValue &&
+            topic.AsSpan().IndexOfAny('+', '#') < 0;
+    }
+
+    /// <summary>
+    /// 校验可选 MQTT UTF-8 字符串。
+    /// </summary>
+    /// <param name="value">字符串。</param>
+    /// <param name="parameterName">参数名。</param>
+    /// <param name="allowEmpty">是否允许空字符串。</param>
+    public static void ValidateUtf8String(
+        string? value,
+        string parameterName,
+        bool allowEmpty = true)
+    {
+        if (value == null)
+        {
+            return;
+        }
+
+        if (!allowEmpty && value.Length == 0)
+        {
+            throw new ArgumentException(
+                "The MQTT UTF-8 string cannot be empty.",
+                parameterName);
+        }
+
+        if (!TryGetUtf8ByteCount(value, out int byteCount))
+        {
+            throw new ArgumentException(
+                value.Contains('\0', StringComparison.Ordinal)
+                    ? "The MQTT UTF-8 string cannot contain NUL."
+                    : "The MQTT UTF-8 string contains invalid Unicode.",
+                parameterName);
+        }
+
+        if (byteCount > ushort.MaxValue)
+        {
+            throw new ArgumentException(
+                "The MQTT UTF-8 string cannot exceed 65535 bytes.",
+                parameterName);
+        }
+    }
+
+    /// <summary>
+    /// 校验 MQTT Topic Name。
+    /// </summary>
+    /// <param name="value">主题名称。</param>
+    /// <param name="parameterName">参数名。</param>
+    public static void ValidateTopicName(
+        string? value,
+        string parameterName)
+    {
+        ValidateUtf8String(value, parameterName, allowEmpty: false);
+        if (value != null &&
+            value.AsSpan().IndexOfAny('+', '#') >= 0)
+        {
+            throw new ArgumentException(
+                "The MQTT topic name cannot contain wildcard characters.",
+                parameterName);
+        }
+    }
+
+    /// <summary>
     /// 判断是否Valid主题过滤器。
     /// </summary>
     /// <param name="topicFilter">主题过滤器。</param>
@@ -280,6 +352,44 @@ internal static class MqttZeroProtocolValidator
         finally
         {
             ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    /// <summary>
+    /// 使用 BCL 严格解码 UTF-16，并返回对应 UTF-8 的字节数。
+    /// </summary>
+    /// <param name="value">字符串。</param>
+    /// <param name="byteCount">UTF-8 字节数。</param>
+    /// <returns>字符串不含 NUL 且是合法 Unicode 时为 <see langword="true"/>。</returns>
+    public static bool TryGetUtf8ByteCount(
+        string value,
+        out int byteCount)
+    {
+        byteCount = 0;
+        int offset = 0;
+        while (offset < value.Length)
+        {
+            OperationStatus status = Rune.DecodeFromUtf16(
+                value.AsSpan(offset),
+                out Rune rune,
+                out int consumed);
+            if (status != OperationStatus.Done ||
+                rune.Value == 0)
+            {
+                return false;
+            }
+
+            offset += consumed;
+        }
+
+        try
+        {
+            byteCount = StrictUtf8.GetByteCount(value);
+            return true;
+        }
+        catch (EncoderFallbackException)
+        {
+            return false;
         }
     }
 }

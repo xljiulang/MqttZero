@@ -347,13 +347,13 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// </summary>
     private void ValidatePublishMessage(MqttZeroPublishMessage message)
     {
-        MqttZeroClientValidation.ValidateTopicName(
+        MqttZeroProtocolValidator.ValidateTopicName(
             message.Topic,
             nameof(message));
-        MqttZeroClientValidation.ValidateUtf8(
+        MqttZeroProtocolValidator.ValidateUtf8String(
             message.Properties.ContentType,
             nameof(message));
-        MqttZeroClientValidation.ValidateTopicName(
+        MqttZeroProtocolValidator.ValidateTopicName(
             message.Properties.ResponseTopic,
             nameof(message));
         if (_protocolVersion == MqttProtocolVersion.V500 &&
@@ -635,7 +635,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(options);
-        MqttZeroClientValidation.ValidateUtf8(
+        MqttZeroProtocolValidator.ValidateUtf8String(
             options.ReasonString,
             nameof(options));
         MqttDisconnectPacket packet = new()

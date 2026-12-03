@@ -1,3 +1,5 @@
+using MqttZero.Protocol;
+
 namespace MqttZero.Server;
 
 /// <summary>
@@ -5,8 +7,6 @@ namespace MqttZero.Server;
 /// </summary>
 internal static class MqttZeroOptionsValidator
 {
-    private static readonly System.Text.UTF8Encoding StrictUtf8 = new(false, true);
-
     /// <summary>
     /// 校验。
     /// </summary>
@@ -132,28 +132,8 @@ internal static class MqttZeroOptionsValidator
             return;
         }
 
-        if (value.Contains('\0', StringComparison.Ordinal))
-        {
-            throw new ArgumentException(
-                $"MqttZeroOptions.{propertyName} cannot contain NUL.",
-                nameof(value));
-        }
-
-        try
-        {
-            if (StrictUtf8.GetByteCount(value) > ushort.MaxValue)
-            {
-                throw new ArgumentException(
-                    $"MqttZeroOptions.{propertyName} exceeds the MQTT UTF-8 length limit.",
-                    nameof(value));
-            }
-        }
-        catch (System.Text.EncoderFallbackException exception)
-        {
-            throw new ArgumentException(
-                $"MqttZeroOptions.{propertyName} contains invalid Unicode.",
-                nameof(value),
-                exception);
-        }
+        MqttZeroProtocolValidator.ValidateUtf8String(
+            value,
+            nameof(value));
     }
 }
