@@ -68,6 +68,30 @@ public sealed class MqttZeroClientOptionsTests
     }
 
     [Fact]
+    public void RejectsInvalidUtf16UserName()
+    {
+        MqttZeroClientOptions options = CreateValid();
+        options.UserName = $"user-{(char)0xD800}";
+
+        Assert.Throws<ArgumentException>(
+            () => MqttZeroClientOptionsValidator.Validate(options));
+    }
+
+    [Fact]
+    public void RejectsInvalidUtf16WillContentType()
+    {
+        MqttZeroClientOptions options = CreateValid();
+        options.Will = new MqttZeroClientWillOptions
+        {
+            Topic = "test/will",
+            ContentType = $"text-{(char)0xD800}"
+        };
+
+        Assert.Throws<ArgumentException>(
+            () => MqttZeroClientOptionsValidator.Validate(options));
+    }
+
+    [Fact]
     public void RejectsSessionExpiryBeyondProtocolRange()
     {
         MqttZeroClientOptions options = CreateValid();

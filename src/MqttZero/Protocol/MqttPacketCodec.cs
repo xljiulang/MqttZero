@@ -71,6 +71,7 @@ internal static partial class MqttPacketCodec
             MqttPacketType.PingReq => TryDecodePingReq(firstByte, ref bodyReader, out packet),
             MqttPacketType.PingResp => TryDecodePingResp(firstByte, ref bodyReader, out packet),
             MqttPacketType.Disconnect => TryDecodeDisconnect(firstByte, version, ref bodyReader, out packet),
+            MqttPacketType.Auth => TryDecodeAuth(firstByte, ref bodyReader, out packet),
             _ => false
         };
 

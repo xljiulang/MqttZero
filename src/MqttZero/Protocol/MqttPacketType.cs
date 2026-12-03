@@ -45,5 +45,8 @@ internal enum MqttPacketType : byte
     PingResp = 13,
 
     /// <summary>断开连接通知。</summary>
-    Disconnect = 14
+    Disconnect = 14,
+
+    /// <summary>增强认证交换。</summary>
+    Auth = 15
 }

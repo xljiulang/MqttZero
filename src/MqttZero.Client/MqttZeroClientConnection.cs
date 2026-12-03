@@ -347,6 +347,15 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// </summary>
     private void ValidatePublishMessage(MqttZeroPublishMessage message)
     {
+        MqttZeroClientValidation.ValidateTopicName(
+            message.Topic,
+            nameof(message));
+        MqttZeroClientValidation.ValidateUtf8(
+            message.Properties.ContentType,
+            nameof(message));
+        MqttZeroClientValidation.ValidateTopicName(
+            message.Properties.ResponseTopic,
+            nameof(message));
         if (_protocolVersion == MqttProtocolVersion.V500 &&
             message.Properties.PayloadFormatIndicator == MqttPayloadFormatIndicator.Utf8 &&
             !MqttZeroProtocolValidator.IsValidUtf8(message.Payload))
@@ -370,6 +379,11 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         if (subscriptions.Count == 0)
         {
             return new MqttZeroClientSubscribeResult { Reasons = [] };
+        }
+
+        foreach (MqttZeroClientSubscription subscription in subscriptions)
+        {
+            MqttZeroClientSubscriptionValidator.Validate(subscription);
         }
 
         MqttZeroClientSubscription[] input = [.. subscriptions];
@@ -621,6 +635,9 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(options);
+        MqttZeroClientValidation.ValidateUtf8(
+            options.ReasonString,
+            nameof(options));
         MqttDisconnectPacket packet = new()
         {
             ReasonCode = options.ReasonCode
@@ -1200,7 +1217,41 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                     disconnect.ReasonString));
                 Close($"the broker sent DISCONNECT '{disconnect.ReasonCode}'");
                 break;
+            case MqttAuthPacket:
+                await RejectUnsupportedAuthAsync().ConfigureAwait(false);
+                break;
         }
+    }
+
+    /// <summary>
+    /// 明确拒绝尚未支持的增强认证交换。
+    /// </summary>
+    private async ValueTask RejectUnsupportedAuthAsync()
+    {
+        MqttZeroClientConnectException failure = new(
+            "MQTT enhanced authentication is not supported by this client.",
+            MqttReasonCode.BadAuthenticationMethod,
+            null);
+        _connAck.TrySetException(failure);
+        if (_protocolVersion == MqttProtocolVersion.V500)
+        {
+            try
+            {
+                await WriteAsync(
+                    new MqttDisconnectPacket
+                    {
+                        ReasonCode = MqttReasonCode.BadAuthenticationMethod,
+                        ReasonString = "MQTT enhanced authentication is not supported."
+                    },
+                    _lifetime.Token).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (
+                exception is not OutOfMemoryException)
+            {
+            }
+        }
+
+        Close("enhanced authentication is not supported");
     }
 
     /// <summary>

@@ -11,18 +11,19 @@ internal sealed class MqttZeroWebSocketDuplexPipe : IDuplexPipe, IAsyncDisposabl
 {
     private const int ReceiveBufferSize = 16 * 1024;
 
-    private readonly ClientWebSocket _webSocket;
+    private readonly WebSocket _webSocket;
     private readonly Pipe _inbound = new();
     private readonly Pipe _outbound = new();
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Task _receiveTask;
     private readonly Task _sendTask;
     private bool _disposed;
+    private int _inboundCompleted;
 
     /// <summary>
     /// 把 WebSocket 消息映射为字节流双工管道。
     /// </summary>
-    public MqttZeroWebSocketDuplexPipe(ClientWebSocket webSocket)
+    public MqttZeroWebSocketDuplexPipe(WebSocket webSocket)
     {
         _webSocket = webSocket;
         _receiveTask = Task.Run(ReceiveLoopAsync);
@@ -87,7 +88,8 @@ internal sealed class MqttZeroWebSocketDuplexPipe : IDuplexPipe, IAsyncDisposabl
             await task.ConfigureAwait(false);
         }
         catch (Exception exception) when (
-            exception is OperationCanceledException or WebSocketException or ObjectDisposedException)
+            exception is OperationCanceledException or WebSocketException or
+                ObjectDisposedException or IOException)
         {
         }
     }
@@ -130,7 +132,7 @@ internal sealed class MqttZeroWebSocketDuplexPipe : IDuplexPipe, IAsyncDisposabl
         finally
         {
             ArrayPool<byte>.Shared.Return(buffer);
-            await _inbound.Writer.CompleteAsync().ConfigureAwait(false);
+            CompleteInbound(null);
         }
     }
 
@@ -172,9 +174,35 @@ internal sealed class MqttZeroWebSocketDuplexPipe : IDuplexPipe, IAsyncDisposabl
                 }
             }
         }
+        catch (Exception exception) when (
+            exception is not OperationCanceledException)
+        {
+            CompleteInbound(exception);
+            _lifetime.Cancel();
+            try
+            {
+                _webSocket.Abort();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+
+            throw;
+        }
         finally
         {
             await _outbound.Reader.CompleteAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// 仅完成一次入站管道。
+    /// </summary>
+    private void CompleteInbound(Exception? exception)
+    {
+        if (Interlocked.Exchange(ref _inboundCompleted, 1) == 0)
+        {
+            _inbound.Writer.Complete(exception);
         }
     }
 }

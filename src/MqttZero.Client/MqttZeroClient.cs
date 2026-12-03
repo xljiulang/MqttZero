@@ -353,7 +353,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         ArgumentNullException.ThrowIfNull(subscriptions);
         foreach (MqttZeroClientSubscription subscription in subscriptions)
         {
-            ValidateSubscription(subscription);
+            MqttZeroClientSubscriptionValidator.Validate(subscription);
         }
 
         EnterOperation();
@@ -741,19 +741,6 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     /// <summary>
     /// 校验一条订阅请求。
     /// </summary>
-    private static void ValidateSubscription(MqttZeroClientSubscription subscription)
-    {
-        ArgumentNullException.ThrowIfNull(subscription);
-        ArgumentNullException.ThrowIfNull(subscription.TopicFilter);
-        if (subscription.NoLocal &&
-            subscription.TopicFilter.IsShared)
-        {
-            throw new ArgumentException(
-                "A shared subscription cannot set NoLocal.",
-                nameof(subscription));
-        }
-    }
-
     /// <summary>
     /// 更新连接状态。
     /// </summary>

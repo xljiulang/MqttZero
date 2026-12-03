@@ -602,6 +602,25 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
+    /// 识别 AUTH 报文；当前客户端不支持增强认证，只需完整消费报文后明确拒绝。
+    /// </summary>
+    private static bool TryDecodeAuth(
+        byte firstByte,
+        ref SequenceReader<byte> reader,
+        out MqttPacket? packet)
+    {
+        packet = null;
+        if ((firstByte & 0x0F) != 0)
+        {
+            return false;
+        }
+
+        reader.Advance(reader.Remaining);
+        packet = new MqttAuthPacket();
+        return true;
+    }
+
+    /// <summary>
     /// 编码Pub确认。
     /// </summary>
     /// <param name="packet">报文。</param>

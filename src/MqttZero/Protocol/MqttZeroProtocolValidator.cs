@@ -135,6 +135,7 @@ internal static class MqttZeroProtocolValidator
             MqttReasonCode.ProtocolError or
             MqttReasonCode.ImplementationSpecificError or
             MqttReasonCode.NotAuthorized or
+            MqttReasonCode.BadAuthenticationMethod or
             MqttReasonCode.ServerBusy or
             MqttReasonCode.ServerShuttingDown or
             MqttReasonCode.KeepAliveTimeout or

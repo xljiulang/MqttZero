@@ -43,6 +43,7 @@ internal static class MqttZeroClientOptionsValidator
 
         if (options.ClientId != null &&
             (!TryGetUtf8Bytes(options.ClientId, out byte[]? clientIdBytes) ||
+                clientIdBytes.AsSpan().IndexOf((byte)0) >= 0 ||
                 clientIdBytes.Length > ushort.MaxValue))
         {
             throw new ArgumentException(
@@ -94,6 +95,10 @@ internal static class MqttZeroClientOptionsValidator
         {
             ValidateWill(options);
         }
+
+        MqttZeroClientValidation.ValidateUtf8(
+            options.UserName,
+            nameof(options.UserName));
     }
 
     /// <summary>
@@ -128,6 +133,13 @@ internal static class MqttZeroClientOptionsValidator
                 "MqttZeroClientOptions.Will.Topic must be a valid MQTT topic name.",
                 nameof(options));
         }
+
+        MqttZeroClientValidation.ValidateUtf8(
+            will.ContentType,
+            nameof(will.ContentType));
+        MqttZeroClientValidation.ValidateTopicName(
+            will.ResponseTopic,
+            nameof(will.ResponseTopic));
 
         if (will.PayloadFormatIndicator == MqttPayloadFormatIndicator.Utf8 &&
             !MqttZeroProtocolValidator.IsValidUtf8(

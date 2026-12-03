@@ -10,6 +10,111 @@ namespace MqttZero.Client.Tests;
 
 public sealed class MqttZeroClientCapabilityTests
 {
+    [Fact(Timeout = 10_000)]
+    public async Task AuthPacketDuringConnectFailsWithoutWaitingForTimeout()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        ScriptedClientTransport transport = new();
+        await using ServiceProvider provider = ClientTestHost.Build(
+            1883,
+            MqttProtocolVersion.V500,
+            topicFilter: null,
+            transport: transport,
+            configureOptions: options =>
+                options.ConnectTimeout = TimeSpan.FromSeconds(30));
+        await using IMqttZeroClient client = provider.CreateClient("edge");
+
+        Task connecting = client.ConnectAsync(cancellationToken).AsTask();
+        _ = Assert.IsType<MqttConnectPacket>(
+            await transport.ReadAsync(
+                MqttProtocolVersion.V500,
+                TimeSpan.FromSeconds(5),
+                cancellationToken));
+        await transport.SendRawAsync(
+            new byte[] { 0xF0, 0x00 },
+            cancellationToken);
+
+        await Assert.ThrowsAsync<MqttZeroClientConnectException>(
+            () => connecting.WaitAsync(
+                TimeSpan.FromSeconds(1),
+                cancellationToken));
+        Assert.Equal(MqttZeroClientState.Stopped, client.State);
+    }
+
+    [Fact(Timeout = 10_000)]
+    public async Task AuthPacketAfterConnectSendsBadAuthenticationMethod()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        ScriptedClientTransport transport = new();
+        await using ServiceProvider provider = ClientTestHost.Build(
+            1883,
+            MqttProtocolVersion.V500,
+            topicFilter: null,
+            transport: transport);
+        await using IMqttZeroClient client = provider.CreateClient("edge");
+        await ConnectAsync(
+            transport,
+            client,
+            new MqttConnAckPacket { ReasonCode = MqttReasonCode.Success },
+            cancellationToken);
+
+        await transport.SendRawAsync(
+            new byte[] { 0xF0, 0x00 },
+            cancellationToken);
+        await WaitForStateAsync(
+            client,
+            MqttZeroClientState.Stopped,
+            cancellationToken);
+        MqttDisconnectPacket disconnect =
+            Assert.IsType<MqttDisconnectPacket>(
+                await transport.ReadAsync(
+                    MqttProtocolVersion.V500,
+                    TimeSpan.FromSeconds(5),
+                    cancellationToken));
+        Assert.Equal(MqttReasonCode.BadAuthenticationMethod, disconnect.ReasonCode);
+    }
+
+    [Fact]
+    public void RejectsSharedSubscriptionWithNoLocalDuringRegistration()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            ClientTestHost.Build(
+                1883,
+                MqttProtocolVersion.V500,
+                topicFilter: null,
+                configure: builder => builder.AddMessageHandler<SinkHandler>(
+                    "$share/group/topic",
+                    noLocal: true)));
+    }
+
+    [Fact(Timeout = 10_000)]
+    public async Task RejectsInvalidUtf16PublishTopicBeforeWriting()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        ScriptedClientTransport transport = new();
+        await using ServiceProvider provider = ClientTestHost.Build(
+            1883,
+            MqttProtocolVersion.V500,
+            topicFilter: null,
+            transport: transport);
+        await using IMqttZeroClient client = provider.CreateClient("edge");
+        await ConnectAsync(
+            transport,
+            client,
+            new MqttConnAckPacket { ReasonCode = MqttReasonCode.Success },
+            cancellationToken);
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            client.PublishAsync(
+                new MqttZeroPublishMessage
+                {
+                    Topic = $"invalid-{(char)0xD800}",
+                    Payload = new ReadOnlySequence<byte>("payload"u8.ToArray()),
+                    QualityOfServiceLevel = MqttQualityOfServiceLevel.AtMostOnce
+                },
+                cancellationToken).AsTask());
+    }
+
     [Fact(Timeout = 5_000)]
     public async Task ConnectTimeoutCoversTheTransportConnectPhase()
     {
