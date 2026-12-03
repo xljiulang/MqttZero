@@ -11,27 +11,27 @@ internal sealed class MqttZeroClientHostedService : IHostedService
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(10);
 
     private readonly MqttZeroClientRegistry _registry;
-    private readonly IServiceProvider _services;
+    private readonly IMqttZeroClientFactory _factory;
 
     /// <summary>
-    /// 负责启停已注册客户端的宿主服务。
+    /// 实现 MqttZeroClientHostedService 的逻辑。
     /// </summary>
     public MqttZeroClientHostedService(
         MqttZeroClientRegistry registry,
-        IServiceProvider services)
+        IMqttZeroClientFactory factory)
     {
         _registry = registry;
-        _services = services;
+        _factory = factory;
     }
 
     /// <summary>
-    /// 启动所有已注册客户端。
+    /// 实现 StartAsync 的逻辑。
     /// </summary>
     public Task StartAsync(CancellationToken cancellationToken)
     {
         foreach (string name in _registry.Names)
         {
-            MqttZeroClient client = _services.GetRequiredKeyedService<MqttZeroClient>(name);
+            MqttZeroClient client = (MqttZeroClient)_factory.GetClient(name);
             client.Start();
         }
 
@@ -39,7 +39,7 @@ internal sealed class MqttZeroClientHostedService : IHostedService
     }
 
     /// <summary>
-    /// 优雅停止所有已注册客户端。
+    /// 实现 StopAsync 的逻辑。
     /// </summary>
     public async Task StopAsync(CancellationToken cancellationToken)
     {
@@ -48,7 +48,7 @@ internal sealed class MqttZeroClientHostedService : IHostedService
         timeout.CancelAfter(StopTimeout);
         foreach (string name in _registry.Names)
         {
-            MqttZeroClient client = _services.GetRequiredKeyedService<MqttZeroClient>(name);
+            MqttZeroClient client = (MqttZeroClient)_factory.GetClient(name);
             await client.StopAsync(
                 new MqttZeroClientDisconnectOptions(),
                 timeout.Token).ConfigureAwait(false);

@@ -14,7 +14,7 @@ internal sealed class MqttZeroClientTypedHandlerRegistration
     public required Type HandlerType { get; init; }
 
     /// <summary>
-    /// 获取按连接名解析 handler 的工厂。
+    /// 获取从 scope 解析 handler 的工厂。
     /// </summary>
-    public required Func<IServiceProvider, string, IMqttZeroClientHandler> Factory { get; init; }
+    public required Func<IServiceProvider, IMqttZeroClientHandler> Factory { get; init; }
 }

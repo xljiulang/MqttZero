@@ -1,21 +1,14 @@
-using Microsoft.Extensions.Options;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MqttZero.Client.DependencyInjection;
 
 /// <summary>
-/// 已注册客户端的只读视图。
+/// 已注册客户端的描述表。
 /// </summary>
 internal sealed class MqttZeroClientRegistry
 {
-    private readonly MqttZeroClientRegistryOptions _options;
-
-    /// <summary>
-    /// 已注册客户端的只读视图。
-    /// </summary>
-    public MqttZeroClientRegistry(IOptions<MqttZeroClientRegistryOptions> options)
-    {
-        _options = options.Value;
-    }
+    private readonly object _gate = new();
+    private readonly Dictionary<string, MqttZeroClientDescriptor> _descriptors = new(StringComparer.Ordinal);
 
     /// <summary>
     /// 获取已注册的客户端名。
@@ -24,17 +17,53 @@ internal sealed class MqttZeroClientRegistry
     {
         get
         {
-            return _options.Names;
+            lock (_gate)
+            {
+                return new List<string>(_descriptors.Keys);
+            }
         }
     }
 
     /// <summary>
-    /// 获取指定客户端的 handler 注册。
+    /// 判断名字是否已注册。
     /// </summary>
-    public IReadOnlyList<MqttZeroClientHandlerRegistration> GetHandlers(string name)
+    public bool Contains(string name)
     {
-        return _options.Handlers.TryGetValue(name, out List<MqttZeroClientHandlerRegistration>? handlers)
-            ? handlers
-            : [];
+        lock (_gate)
+        {
+            return _descriptors.ContainsKey(name);
+        }
+    }
+
+    /// <summary>
+    /// 尝试获取客户端描述。
+    /// </summary>
+    public bool TryGet(
+        string name,
+        [NotNullWhen(true)] out MqttZeroClientDescriptor? descriptor)
+    {
+        lock (_gate)
+        {
+            return _descriptors.TryGetValue(name, out descriptor);
+        }
+    }
+
+    /// <summary>
+    /// 获取或创建客户端描述。
+    /// </summary>
+    public MqttZeroClientDescriptor GetOrAdd(string name)
+    {
+        lock (_gate)
+        {
+            if (!_descriptors.TryGetValue(
+                name,
+                out MqttZeroClientDescriptor? descriptor))
+            {
+                descriptor = new MqttZeroClientDescriptor { Name = name };
+                _descriptors[name] = descriptor;
+            }
+
+            return descriptor;
+        }
     }
 }

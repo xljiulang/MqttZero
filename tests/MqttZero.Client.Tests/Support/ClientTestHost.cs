@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using MqttZero.Client.DependencyInjection;
+using MqttZero.Client.Transport;
 using MqttZero.Protocol;
 
 namespace MqttZero.Client.Tests.Support;
@@ -14,6 +15,7 @@ internal static class ClientTestHost
         bool webSocket = false,
         bool secureWebSocket = false,
         string? expectedServerThumbprint = null,
+        IMqttZeroClientTransport? transport = null,
         Action<IMqttZeroClientBuilder>? configure = null,
         Action<MqttZeroClientOptions>? configureOptions = null)
     {
@@ -50,10 +52,24 @@ internal static class ClientTestHost
             });
         if (topicFilter != null)
         {
-            builder.AddHandler<SinkHandler>(topicFilter);
+            builder.AddMessageHandler<SinkHandler>(topicFilter);
+        }
+
+        if (transport != null)
+        {
+            builder.UseTransport(transport);
         }
 
         configure?.Invoke(builder);
         return services.BuildServiceProvider();
+    }
+
+    public static IMqttZeroClient GetClient(
+        this IServiceProvider provider,
+        string name)
+    {
+        return provider
+            .GetRequiredService<IMqttZeroClientFactory>()
+            .GetClient(name);
     }
 }

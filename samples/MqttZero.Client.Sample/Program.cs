@@ -14,7 +14,7 @@ builder.Services
         options.ProtocolVersion = MqttProtocolVersion.V500;
         options.KeepAlive = TimeSpan.FromSeconds(30);
     })
-    .AddHandler<SampleHandler>("samples/#");
+    .AddMessageHandler<SampleHandler>("samples/#");
 builder.Services.AddHostedService<SamplePublisher>();
 
 IHost host = builder.Build();

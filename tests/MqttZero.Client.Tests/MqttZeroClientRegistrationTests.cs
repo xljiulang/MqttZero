@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
-using MqttZero.Client.Tests.Support;
 using MqttZero.Client.DependencyInjection;
+using MqttZero.Client.Tests.Support;
 using MqttZero.Protocol;
 
 namespace MqttZero.Client.Tests;
@@ -8,19 +8,23 @@ namespace MqttZero.Client.Tests;
 public sealed class MqttZeroClientRegistrationTests
 {
     [Fact]
-    public void ResolvesTheSameInstancePerKey()
+    public void ReturnsTheSameInstancePerName()
     {
         using ServiceProvider provider = ClientTestHost.Build(
             1883,
             MqttProtocolVersion.V500);
-        IMqttZeroClient first = provider.GetRequiredKeyedService<IMqttZeroClient>("edge");
-        IMqttZeroClient second = provider.GetRequiredKeyedService<IMqttZeroClient>("edge");
+        IMqttZeroClientFactory factory =
+            provider.GetRequiredService<IMqttZeroClientFactory>();
+        IMqttZeroClient first = factory.GetClient("edge");
+        IMqttZeroClient second = factory.GetClient("edge");
         Assert.Same(first, second);
         Assert.Equal("edge", first.Name);
+        Assert.Contains("edge", factory.ClientNames);
+        Assert.False(factory.HasDefaultClient);
     }
 
     [Fact]
-    public void ResolvesTheDefaultClientWithoutAKey()
+    public void ResolvesTheDefaultClientAsTheInterface()
     {
         ServiceCollection services = new();
         services.AddLogging();
@@ -32,8 +36,14 @@ public sealed class MqttZeroClientRegistrationTests
             options.Reconnect.Enabled = false;
         });
         using ServiceProvider provider = services.BuildServiceProvider();
+        IMqttZeroClientFactory factory =
+            provider.GetRequiredService<IMqttZeroClientFactory>();
+        Assert.True(factory.HasDefaultClient);
         IMqttZeroClient client = provider.GetRequiredService<IMqttZeroClient>();
         Assert.Equal(string.Empty, client.Name);
+        Assert.Same(client, factory.GetClient());
+        Assert.True(factory.TryGetClient(out IMqttZeroClient? resolved));
+        Assert.Same(client, resolved);
     }
 
     [Fact]
@@ -42,8 +52,12 @@ public sealed class MqttZeroClientRegistrationTests
         using ServiceProvider provider = ClientTestHost.Build(
             1883,
             MqttProtocolVersion.V500);
+        IMqttZeroClientFactory factory =
+            provider.GetRequiredService<IMqttZeroClientFactory>();
         Assert.Throws<InvalidOperationException>(
-            () => provider.GetRequiredKeyedService<IMqttZeroClient>("missing"));
+            () => factory.GetClient("missing"));
+        Assert.False(factory.TryGetClient("missing", out IMqttZeroClient? client));
+        Assert.Null(client);
     }
 
     [Fact]
@@ -57,28 +71,28 @@ public sealed class MqttZeroClientRegistrationTests
             options.ConnectOnStart = false;
         });
         using ServiceProvider provider = services.BuildServiceProvider();
-        Assert.Throws<ArgumentException>(
-            () => provider.GetRequiredKeyedService<IMqttZeroClient>("edge"));
+        IMqttZeroClientFactory factory =
+            provider.GetRequiredService<IMqttZeroClientFactory>();
+        Assert.Throws<ArgumentException>(() => factory.GetClient("edge"));
     }
 
     [Fact]
-    public void HandlersAreRegisteredAsKeyedScopedServices()
+    public void HandlersAreRegisteredAsScopedServices()
     {
         using ServiceProvider provider = ClientTestHost.Build(
             1883,
             MqttProtocolVersion.V500);
         using IServiceScope scope = provider.CreateScope();
-        SinkHandler first = scope.ServiceProvider.GetRequiredKeyedService<SinkHandler>("edge");
-        SinkHandler second = scope.ServiceProvider.GetRequiredKeyedService<SinkHandler>("edge");
+        SinkHandler first = scope.ServiceProvider.GetRequiredService<SinkHandler>();
+        SinkHandler second = scope.ServiceProvider.GetRequiredService<SinkHandler>();
         Assert.Same(first, second);
         using IServiceScope otherScope = provider.CreateScope();
-        SinkHandler other =
-            otherScope.ServiceProvider.GetRequiredKeyedService<SinkHandler>("edge");
+        SinkHandler other = otherScope.ServiceProvider.GetRequiredService<SinkHandler>();
         Assert.NotSame(first, other);
     }
 
     [Fact]
-    public void RepeatedRegistrationIsIdempotent()
+    public void RepeatedRegistrationMergesTheConfiguration()
     {
         ServiceCollection services = new();
         services.AddLogging();
@@ -94,8 +108,10 @@ public sealed class MqttZeroClientRegistrationTests
             options.ClientId = "configured-twice";
         });
         using ServiceProvider provider = services.BuildServiceProvider();
-        IMqttZeroClient first = provider.GetRequiredKeyedService<IMqttZeroClient>("edge");
-        IMqttZeroClient second = provider.GetRequiredKeyedService<IMqttZeroClient>("edge");
+        IMqttZeroClientFactory factory =
+            provider.GetRequiredService<IMqttZeroClientFactory>();
+        IMqttZeroClient first = factory.GetClient("edge");
+        IMqttZeroClient second = factory.GetClient("edge");
         Assert.Same(first, second);
         Assert.Equal("configured-twice", first.ClientId);
     }

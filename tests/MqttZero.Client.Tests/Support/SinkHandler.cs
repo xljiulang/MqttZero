@@ -15,6 +15,22 @@ internal sealed class SinkHandler : IMqttZeroClientHandler
         MqttZeroClientMessageContext context,
         CancellationToken cancellationToken)
     {
-        return _sink.WriteAsync(context);
+        MqttZeroClientMessageContext snapshot = new()
+        {
+            ClientName = context.ClientName,
+            ClientId = context.ClientId,
+            Topic = context.Topic,
+            Payload = context.Payload.ToArray(),
+            QualityOfService = context.QualityOfService,
+            Retain = context.Retain,
+            Duplicate = context.Duplicate,
+            UserProperties = context.UserProperties,
+            ContentType = context.ContentType,
+            ResponseTopic = context.ResponseTopic,
+            CorrelationData = context.CorrelationData,
+            SubscriptionIdentifiers = context.SubscriptionIdentifiers,
+            ReceivedAt = context.ReceivedAt
+        };
+        return _sink.WriteAsync(snapshot);
     }
 }

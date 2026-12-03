@@ -49,6 +49,32 @@ try {
 
     $consumerRoot = Join-Path ([IO.Path]::GetTempPath()) (
         'mqttzero-package-consumer-' + [Guid]::NewGuid().ToString('N'))
+
+    # Same-version re-runs must not reuse previously extracted packages from the global cache.
+    $globalPackagesRoot = Join-Path $env:USERPROFILE '.nuget/packages'
+    $cachedPackages = @(
+        'mqttzero',
+        'mqttzero.client',
+        'mqttzero.server',
+        'mqttzero.aspnetcore',
+        'mqttzero.aspnetcore.dashboard'
+    )
+    foreach ($packageId in $cachedPackages) {
+        $cachedPath = Join-Path $globalPackagesRoot "$packageId/$packageVersion"
+        if (-not (Test-Path -LiteralPath $cachedPath)) {
+            continue
+        }
+
+        $resolved = [IO.Path]::GetFullPath($cachedPath)
+        if (-not $resolved.StartsWith(
+            [IO.Path]::GetFullPath($globalPackagesRoot),
+            [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Refusing to remove '$resolved' outside the NuGet cache."
+        }
+
+        Remove-Item -LiteralPath $resolved -Recurse -Force
+    }
+
     $sharedConsumerDirectory = Join-Path $consumerRoot 'Shared'
     New-Item -ItemType Directory -Force -Path $sharedConsumerDirectory | Out-Null
     $sharedProjectPath = Join-Path $sharedConsumerDirectory 'PackageConsumer.csproj'
@@ -175,9 +201,11 @@ services
         options.ProtocolVersion = MqttProtocolVersion.V500;
         options.ConnectOnStart = false;
     })
-    .AddHandler("consumer/#", static (context, cancellationToken) => ValueTask.CompletedTask);
+    .AddMessageHandler("consumer/#", static (context, cancellationToken) => ValueTask.CompletedTask);
 using ServiceProvider provider = services.BuildServiceProvider();
-IMqttZeroClient client = provider.GetRequiredKeyedService<IMqttZeroClient>("consumer");
+IMqttZeroClient client = provider
+    .GetRequiredService<IMqttZeroClientFactory>()
+    .GetClient("consumer");
 _ = client.ClientId;
 '@ | Set-Content -LiteralPath $clientProgramPath -Encoding utf8NoBOM
 

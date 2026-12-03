@@ -31,6 +31,11 @@ public interface IMqttZeroClient : IAsyncDisposable
     MqttZeroClientTransportKind TransportKind { get; }
 
     /// <summary>
+    /// 获取客户端接受的最大报文字节数。
+    /// </summary>
+    uint MaximumPacketSize { get; }
+
+    /// <summary>
     /// 建立连接。
     /// </summary>
     /// <param name="cancellationToken">取消令牌。</param>

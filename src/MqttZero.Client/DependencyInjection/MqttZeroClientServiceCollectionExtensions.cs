@@ -38,64 +38,47 @@ public static class MqttZeroClientServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(name);
-        services.AddOptions();
         services.AddLogging();
         services.TryAddSingleton(TimeProvider.System);
-        services.TryAddSingleton<MqttZeroClientRegistry>();
-        services.AddOptions<MqttZeroClientRegistryOptions>();
-        services.Configure<MqttZeroClientRegistryOptions>(
-            options => options.Names.Add(name));
-        services.Configure<MqttZeroClientOptions>(
-            name,
-            options => configure?.Invoke(options));
-        services.TryAddKeyedSingleton<IMqttZeroClientTransport>(
-            name,
-            static (_, _) => new MqttZeroDefaultClientTransport());
-        services.TryAddKeyedSingleton<MqttZeroClient>(
-            name,
-            static (provider, key) => CreateClient(provider, ResolveName(key)));
-        services.TryAddKeyedSingleton<IMqttZeroClient>(
-            name,
-            static (provider, key) => provider.GetRequiredKeyedService<MqttZeroClient>(
-                ResolveName(key)));
-        if (name.Length == 0)
-        {
-            services.TryAddSingleton(
-                static provider => provider.GetRequiredKeyedService<IMqttZeroClient>(Options.DefaultName));
-        }
-
+        services.TryAddSingleton<IMqttZeroClientFactory>(
+            static provider => new MqttZeroClientFactory(
+                provider.GetRequiredService<MqttZeroClientRegistry>(),
+                provider.GetRequiredService<IServiceScopeFactory>(),
+                provider.GetRequiredService<ILoggerFactory>(),
+                provider.GetRequiredService<TimeProvider>()));
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IHostedService, MqttZeroClientHostedService>());
-        return new MqttZeroClientBuilder(services, name);
+        if (name.Length == 0)
+        {
+            services.TryAddSingleton<IMqttZeroClient>(
+                static provider => provider
+                    .GetRequiredService<IMqttZeroClientFactory>()
+                    .GetClient());
+        }
+
+        MqttZeroClientRegistry registry = GetOrAddRegistry(services);
+        MqttZeroClientDescriptor descriptor = registry.GetOrAdd(name);
+        configure?.Invoke(descriptor.Options);
+        return new MqttZeroClientDescriptorBuilder(descriptor, services);
     }
 
     /// <summary>
-    /// 创建并校验一个命名客户端。
+    /// 获取或创建注册表实例。
     /// </summary>
-    private static MqttZeroClient CreateClient(IServiceProvider provider, string name)
+    private static MqttZeroClientRegistry GetOrAddRegistry(
+        IServiceCollection services)
     {
-        MqttZeroClientOptions options = provider
-            .GetRequiredService<IOptionsMonitor<MqttZeroClientOptions>>()
-            .Get(name);
-        MqttZeroClientOptionsValidator.Validate(options);
-        return new MqttZeroClient(
-            name,
-            options,
-            provider.GetRequiredKeyedService<IMqttZeroClientTransport>(name),
-            provider.GetRequiredService<MqttZeroClientRegistry>().GetHandlers(name),
-            provider.GetRequiredService<IServiceScopeFactory>(),
-            [.. provider.GetKeyedServices<IMqttZeroClientPublishInterceptor>(name)],
-            [.. provider.GetKeyedServices<IMqttZeroClientConnectionInterceptor>(name)],
-            provider.GetRequiredService<ILogger<MqttZeroClient>>(),
-            provider.GetRequiredService<TimeProvider>());
-    }
+        foreach (ServiceDescriptor descriptor in services)
+        {
+            if (descriptor.ServiceType == typeof(MqttZeroClientRegistry) &&
+                descriptor.ImplementationInstance is MqttZeroClientRegistry registry)
+            {
+                return registry;
+            }
+        }
 
-    /// <summary>
-    /// 从 keyed 服务键取回客户端名。
-    /// </summary>
-    private static string ResolveName(object? key)
-    {
-        return key as string ?? throw new InvalidOperationException(
-            "The keyed MQTT client registration requires a string name.");
+        MqttZeroClientRegistry created = new();
+        services.AddSingleton(created);
+        return created;
     }
 }

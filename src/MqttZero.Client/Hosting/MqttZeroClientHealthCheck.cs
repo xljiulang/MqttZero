@@ -8,13 +8,13 @@ namespace MqttZero.Client.Hosting;
 /// </summary>
 internal sealed class MqttZeroClientHealthCheck : IHealthCheck
 {
-    private readonly string _clientName;
+    private readonly string? _clientName;
     private readonly IServiceProvider _services;
 
     /// <summary>
     /// 单个客户端连接状态的健康检查。
     /// </summary>
-    public MqttZeroClientHealthCheck(string clientName, IServiceProvider services)
+    public MqttZeroClientHealthCheck(string? clientName, IServiceProvider services)
     {
         _clientName = clientName;
         _services = services;
@@ -27,17 +27,22 @@ internal sealed class MqttZeroClientHealthCheck : IHealthCheck
         HealthCheckContext context,
         CancellationToken cancellationToken = default)
     {
-        IMqttZeroClient client = _services.GetRequiredKeyedService<IMqttZeroClient>(_clientName);
+        IMqttZeroClientFactory factory =
+            _services.GetRequiredService<IMqttZeroClientFactory>();
+        IMqttZeroClient client = _clientName == null
+            ? factory.GetClient()
+            : factory.GetClient(_clientName);
+        string displayName = _clientName ?? "default";
         MqttZeroClientState state = client.State;
         HealthCheckResult result = state switch
         {
             MqttZeroClientState.Connected => HealthCheckResult.Healthy(
-                $"MQTT client '{_clientName}' is connected."),
+                $"MQTT client '{displayName}' is connected."),
             MqttZeroClientState.Reconnecting or MqttZeroClientState.Connecting =>
                 HealthCheckResult.Degraded(
-                    $"MQTT client '{_clientName}' is {state}."),
+                    $"MQTT client '{displayName}' is {state}."),
             _ => HealthCheckResult.Unhealthy(
-                $"MQTT client '{_clientName}' is {state}.")
+                $"MQTT client '{displayName}' is {state}.")
         };
         return Task.FromResult(result);
     }

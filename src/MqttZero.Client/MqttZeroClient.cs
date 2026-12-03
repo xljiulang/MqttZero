@@ -1,6 +1,7 @@
 using MqttZero.Protocol;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using System.Buffers;
 using System.IO.Pipelines;
 using System.Text;
@@ -18,7 +19,7 @@ public sealed class MqttZeroClient : IMqttZeroClient, IDisposable
     private readonly MqttZeroClientOptions _options;
     private readonly IMqttZeroClientTransport _transport;
     private readonly IReadOnlyList<MqttZeroClientHandlerRegistration> _handlers;
-    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly IServiceScopeFactory? _scopeFactory;
     private readonly IReadOnlyList<IMqttZeroClientPublishInterceptor> _publishInterceptors;
     private readonly IReadOnlyList<IMqttZeroClientConnectionInterceptor> _connectionInterceptors;
     private readonly ILogger _logger;
@@ -38,18 +39,24 @@ public sealed class MqttZeroClient : IMqttZeroClient, IDisposable
     /// </summary>
     internal MqttZeroClient(
         string name,
-        MqttZeroClientOptions options,
+        IOptions<MqttZeroClientOptions> options,
         IMqttZeroClientTransport transport,
+        IServiceScopeFactory? scopeFactory,
         IReadOnlyList<MqttZeroClientHandlerRegistration> handlers,
-        IServiceScopeFactory scopeFactory,
         IReadOnlyList<IMqttZeroClientPublishInterceptor> publishInterceptors,
         IReadOnlyList<IMqttZeroClientConnectionInterceptor> connectionInterceptors,
         ILogger<MqttZeroClient> logger,
         TimeProvider timeProvider)
     {
+        ArgumentNullException.ThrowIfNull(options);
+        MqttZeroClientOptions value = options.Value ??
+            throw new ArgumentException(
+                "MqttZeroClientOptions value is required.",
+                nameof(options));
+        MqttZeroClientOptionsValidator.Validate(value);
         _name = name;
-        _options = options;
-        _endPoint = options.EndPoint ??
+        _options = value;
+        _endPoint = value.EndPoint ??
             throw new ArgumentException(
                 "MqttZeroClientOptions.EndPoint is required.",
                 nameof(options));
@@ -60,9 +67,16 @@ public sealed class MqttZeroClient : IMqttZeroClient, IDisposable
         _connectionInterceptors = connectionInterceptors;
         _logger = logger;
         _timeProvider = timeProvider;
-        _clientId = options.ClientId ?? $"mqttzero-{Guid.NewGuid():N}";
+        _clientId = value.ClientId ?? $"mqttzero-{Guid.NewGuid():N}";
         foreach (MqttZeroClientHandlerRegistration registration in handlers)
         {
+            if (registration is MqttZeroClientTypedHandlerRegistration &&
+                scopeFactory == null)
+            {
+                throw new InvalidOperationException(
+                    $"MQTT client '{name}' uses typed handlers but no IServiceScopeFactory was provided.");
+            }
+
             _subscriptions.TryAdd(
                 registration.Subscription.TopicFilter,
                 registration.Subscription);
@@ -93,6 +107,17 @@ public sealed class MqttZeroClient : IMqttZeroClient, IDisposable
         get
         {
             return (MqttZeroClientState)Volatile.Read(ref _state);
+        }
+    }
+
+    /// <summary>
+    /// 获取客户端接受的最大报文字节数。
+    /// </summary>
+    public uint MaximumPacketSize
+    {
+        get
+        {
+            return _options.MaximumPacketSize;
         }
     }
 
@@ -315,7 +340,7 @@ public sealed class MqttZeroClient : IMqttZeroClient, IDisposable
         ReadOnlySequence<byte> filter =
             new(Encoding.UTF8.GetBytes(subscription.TopicFilter));
         if (!MqttZeroProtocolValidator.IsValidTopicFilter(filter) ||
-            MqttZeroClientTopicMatcher.NormalizeFilter(subscription.TopicFilter).Length == 0)
+            MqttZeroTopicFilter.Normalize(subscription.TopicFilter).Length == 0)
         {
             throw new ArgumentException(
                 $"The topic filter '{subscription.TopicFilter}' is not a valid MQTT filter.",
@@ -323,7 +348,7 @@ public sealed class MqttZeroClient : IMqttZeroClient, IDisposable
         }
 
         if (subscription.NoLocal &&
-            MqttZeroClientTopicMatcher.IsSharedTopicFilter(subscription.TopicFilter))
+            MqttZeroTopicFilter.IsShared(subscription.TopicFilter))
         {
             throw new ArgumentException(
                 "A shared subscription cannot set NoLocal.",

@@ -9,27 +9,28 @@ namespace MqttZero.Client.Hosting;
 public static class MqttZeroClientHealthChecksBuilderExtensions
 {
     /// <summary>
-    /// 注册指定客户端的健康检查。
+    /// 注册客户端健康检查；不传客户端名时检查默认客户端。
     /// </summary>
     /// <param name="builder">健康检查构建器。</param>
-    /// <param name="clientName">客户端注册名。</param>
-    /// <param name="name">健康检查名称；为空时按客户端名生成。</param>
+    /// <param name="clientName">客户端注册名；为空表示默认客户端。</param>
+    /// <param name="name">健康检查名称。</param>
     /// <param name="failureStatus">失败状态。</param>
     /// <param name="tags">健康检查标签。</param>
     /// <param name="timeout">健康检查超时时间。</param>
     /// <returns>健康检查构建器。</returns>
     public static IHealthChecksBuilder AddMqttZeroClientHealthCheck(
         this IHealthChecksBuilder builder,
-        string clientName,
+        string? clientName = null,
         string? name = null,
         HealthStatus? failureStatus = null,
         IEnumerable<string>? tags = null,
         TimeSpan? timeout = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        ArgumentException.ThrowIfNullOrWhiteSpace(clientName);
         return builder.Add(new HealthCheckRegistration(
-            name ?? $"mqttzero-client({clientName})",
+            name ?? (clientName == null
+                ? "mqttzero-client"
+                : $"mqttzero-client({clientName})"),
             provider => new MqttZeroClientHealthCheck(clientName, provider),
             failureStatus,
             tags ?? [],

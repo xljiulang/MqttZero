@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using MqttZero.Client.DependencyInjection;
 using MqttZero.Protocol;
 using System.Buffers;
 using System.Globalization;
@@ -14,10 +15,10 @@ internal sealed class SamplePublisher : BackgroundService
     private readonly ILogger<SamplePublisher> _logger;
 
     public SamplePublisher(
-        [FromKeyedServices("sample")] IMqttZeroClient client,
+        IMqttZeroClientFactory factory,
         ILogger<SamplePublisher> logger)
     {
-        _client = client;
+        _client = factory.GetClient("sample");
         _logger = logger;
     }
 
