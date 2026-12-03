@@ -50,6 +50,14 @@ internal sealed class ScriptedClientTransport : IMqttZeroClientTransport
         await inbound.Writer.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    public async ValueTask SendRawAsync(
+        ReadOnlyMemory<byte> bytes,
+        CancellationToken cancellationToken)
+    {
+        Pipe inbound = GetCurrent(_inbound, "inbound");
+        await inbound.Writer.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
+    }
+
     public async ValueTask<MqttPacket> ReadAsync(
         MqttProtocolVersion version,
         TimeSpan timeout,

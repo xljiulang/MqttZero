@@ -1,13 +1,65 @@
 using Microsoft.Extensions.DependencyInjection;
 using MqttZero.Client.Tests.Support;
+using MqttZero.Client.Transport;
 using MqttZero.Protocol;
 using System.Buffers;
+using System.IO.Pipelines;
 using System.Text;
 
 namespace MqttZero.Client.Tests;
 
 public sealed class MqttZeroClientCapabilityTests
 {
+    [Fact(Timeout = 5_000)]
+    public async Task ConnectTimeoutCoversTheTransportConnectPhase()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        NeverCompletingTransport transport = new();
+        await using ServiceProvider provider = ClientTestHost.Build(
+            1883,
+            MqttProtocolVersion.V500,
+            topicFilter: null,
+            transport: transport,
+            configureOptions: options =>
+                options.ConnectTimeout = TimeSpan.FromMilliseconds(50));
+        await using IMqttZeroClient client = provider.CreateClient("edge");
+
+        await Assert.ThrowsAsync<MqttZeroClientConnectException>(
+            () => client.ConnectAsync(cancellationToken).AsTask()
+                .WaitAsync(TimeSpan.FromSeconds(2), cancellationToken));
+        Assert.Equal(MqttZeroClientState.Stopped, client.State);
+    }
+
+    [Fact(Timeout = 5_000)]
+    public async Task ClosesConnectionFromIncompletePacketDeclaredLength()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        ScriptedClientTransport transport = new();
+        await using ServiceProvider provider = ClientTestHost.Build(
+            1883,
+            MqttProtocolVersion.V500,
+            topicFilter: null,
+            transport: transport,
+            configureOptions: options => options.MaximumPacketSize = 128);
+        await using IMqttZeroClient client = provider.CreateClient("edge");
+        await ConnectAsync(
+            transport,
+            client,
+            new MqttConnAckPacket { ReasonCode = MqttReasonCode.Success },
+            cancellationToken);
+
+        await transport.SendRawAsync(
+            new byte[] { 0x30, 0x81, 0x01 },
+            cancellationToken);
+
+        await WaitForStateAsync(
+            client,
+            MqttZeroClientState.Stopped,
+            cancellationToken).WaitAsync(
+                TimeSpan.FromSeconds(1),
+                cancellationToken);
+    }
+
     [Fact(Timeout = 30_000)]
     public async Task RejectsUnsupportedPublishAndSubscriptionFeatures()
     {
@@ -279,6 +331,18 @@ public sealed class MqttZeroClientCapabilityTests
         while (client.State != expected)
         {
             await Task.Delay(10, cancellationToken);
+        }
+    }
+
+    private sealed class NeverCompletingTransport : IMqttZeroClientTransport
+    {
+        public async ValueTask<IDuplexPipe> ConnectAsync(
+            MqttZeroClientTransportContext context,
+            CancellationToken cancellationToken)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken)
+                .ConfigureAwait(false);
+            throw new InvalidOperationException("Unreachable.");
         }
     }
 }
