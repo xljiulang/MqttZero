@@ -74,6 +74,47 @@ public sealed class MqttZeroClientStabilityContractTests
     }
 
     [Fact]
+    public void ClientExposesPingAndFullConnectResult()
+    {
+        MethodInfo connect = typeof(IMqttZeroClient)
+            .GetMethod(nameof(IMqttZeroClient.ConnectAsync))!;
+        AssertGenericTaskOf(
+            connect.ReturnType,
+            typeof(MqttZeroClientConnectResult));
+
+        MethodInfo ping = typeof(IMqttZeroClient)
+            .GetMethod("PingAsync") ??
+            throw new InvalidOperationException(
+                "IMqttZeroClient must expose PingAsync.");
+        Assert.Equal(typeof(ValueTask), ping.ReturnType);
+        Assert.Contains(
+            ping.GetParameters(),
+            static parameter =>
+                parameter.ParameterType == typeof(CancellationToken));
+
+        AssertContextProperties(
+            typeof(MqttZeroClientConnectResult),
+            ("AssignedClientIdentifier", typeof(string)),
+            ("AuthenticationData", typeof(ReadOnlyMemory<byte>?)),
+            ("AuthenticationMethod", typeof(string)),
+            ("MaximumPacketSize", typeof(uint)),
+            ("MaximumQoS", typeof(MqttQualityOfServiceLevel)),
+            ("ReceiveMaximum", typeof(ushort)),
+            ("ReasonString", typeof(string)),
+            ("ResponseInformation", typeof(string)),
+            ("RetainAvailable", typeof(bool)),
+            ("ServerKeepAlive", typeof(ushort?)),
+            ("ServerReference", typeof(string)),
+            ("SessionExpiryInterval", typeof(uint?)),
+            ("SessionPresent", typeof(bool)),
+            ("SharedSubscriptionAvailable", typeof(bool)),
+            ("SubscriptionIdentifiersAvailable", typeof(bool)),
+            ("TopicAliasMaximum", typeof(ushort)),
+            ("UserProperties", typeof(IReadOnlyList<MqttUserProperty>)),
+            ("WildcardSubscriptionAvailable", typeof(bool)));
+    }
+
+    [Fact]
     public void ClientUsesConnectionObserverInsteadOfConnectionInterceptor()
     {
         Type assemblyAnchor = typeof(IMqttZeroClient);
