@@ -971,19 +971,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             },
             _ => throw new ArgumentOutOfRangeException(nameof(packetType))
         };
-        int propertiesLength =
-            Mqtt5PropertyWriter.GetReasonPropertiesLength(
-                reasonString,
-                Array.Empty<MqttUserProperty>());
-        bool includeReason =
-            reasonCode != MqttReasonCode.Success ||
-            propertiesLength > 0;
-        MqttZeroControlPacketSize size =
-            MqttZeroControlPacketSize.ForAcknowledgement(
-                ProtocolVersion,
-                propertiesLength,
-                includeReason);
-        if (size.EncodedLength > MaximumPacketSize)
+        int encodedLength = MqttPacketCodec.GetEncodedLength(
+            packet,
+            ProtocolVersion);
+        if (encodedLength > MaximumPacketSize)
         {
             await SendAcknowledgementAsync(
                 packetType,
@@ -995,7 +986,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
 
         await SendControlPacketAsync(
             packet,
-            size,
+            encodedLength,
             cancellationToken).ConfigureAwait(false);
     }
 
@@ -1054,10 +1045,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttSubAckPacket packet,
         CancellationToken cancellationToken)
     {
-        MqttZeroControlPacketSize size = PrepareSubAck(packet);
-        EnsureControlPacketFits(size.EncodedLength);
+        int encodedLength = PrepareSubAck(packet);
+        EnsureControlPacketFits(encodedLength);
 
-        await SendControlPacketAsync(packet, size, cancellationToken)
+        await SendControlPacketAsync(packet, encodedLength, cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -1067,7 +1058,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// <param name="packet">报文。</param>
     internal void EnsureSubAckCanBeSent(MqttSubAckPacket packet)
     {
-        EnsureControlPacketFits(PrepareSubAck(packet).EncodedLength);
+        EnsureControlPacketFits(PrepareSubAck(packet));
     }
 
     /// <summary>
@@ -1075,26 +1066,22 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// </summary>
     /// <param name="packet">报文。</param>
     /// <returns>报文大小。</returns>
-    private MqttZeroControlPacketSize PrepareSubAck(MqttSubAckPacket packet)
+    private int PrepareSubAck(MqttSubAckPacket packet)
     {
-        MqttZeroControlPacketSize size = MqttZeroControlPacketSize.ForReasonCodeList(
-            ProtocolVersion,
-            Mqtt5PropertyWriter.GetReasonPropertiesLength(
-                packet.ReasonString,
-                packet.UserProperties),
-            packet.ReasonCodes.Length);
-        if (size.EncodedLength > MaximumPacketSize &&
+        int encodedLength = MqttPacketCodec.GetEncodedLength(
+            packet,
+            ProtocolVersion);
+        if (encodedLength > MaximumPacketSize &&
             (packet.ReasonString != null || packet.UserProperties.Count > 0))
         {
             packet.ReasonString = null;
             packet.UserProperties = Array.Empty<MqttUserProperty>();
-            size = MqttZeroControlPacketSize.ForReasonCodeList(
-                ProtocolVersion,
-                0,
-                packet.ReasonCodes.Length);
+            encodedLength = MqttPacketCodec.GetEncodedLength(
+                packet,
+                ProtocolVersion);
         }
 
-        return size;
+        return encodedLength;
     }
 
     /// <summary>
@@ -1107,10 +1094,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttUnsubAckPacket packet,
         CancellationToken cancellationToken)
     {
-        MqttZeroControlPacketSize size = PrepareUnsubAck(packet);
-        EnsureControlPacketFits(size.EncodedLength);
+        int encodedLength = PrepareUnsubAck(packet);
+        EnsureControlPacketFits(encodedLength);
 
-        await SendControlPacketAsync(packet, size, cancellationToken)
+        await SendControlPacketAsync(packet, encodedLength, cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -1120,7 +1107,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// <param name="packet">报文。</param>
     internal void EnsureUnsubAckCanBeSent(MqttUnsubAckPacket packet)
     {
-        EnsureControlPacketFits(PrepareUnsubAck(packet).EncodedLength);
+        EnsureControlPacketFits(PrepareUnsubAck(packet));
     }
 
     /// <summary>
@@ -1128,26 +1115,22 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// </summary>
     /// <param name="packet">报文。</param>
     /// <returns>报文大小。</returns>
-    private MqttZeroControlPacketSize PrepareUnsubAck(MqttUnsubAckPacket packet)
+    private int PrepareUnsubAck(MqttUnsubAckPacket packet)
     {
-        MqttZeroControlPacketSize size = MqttZeroControlPacketSize.ForUnsubAck(
-            ProtocolVersion,
-            Mqtt5PropertyWriter.GetReasonPropertiesLength(
-                packet.ReasonString,
-                packet.UserProperties),
-            packet.ReasonCodes.Length);
-        if (size.EncodedLength > MaximumPacketSize &&
+        int encodedLength = MqttPacketCodec.GetEncodedLength(
+            packet,
+            ProtocolVersion);
+        if (encodedLength > MaximumPacketSize &&
             (packet.ReasonString != null || packet.UserProperties.Count > 0))
         {
             packet.ReasonString = null;
             packet.UserProperties = Array.Empty<MqttUserProperty>();
-            size = MqttZeroControlPacketSize.ForUnsubAck(
-                ProtocolVersion,
-                0,
-                packet.ReasonCodes.Length);
+            encodedLength = MqttPacketCodec.GetEncodedLength(
+                packet,
+                ProtocolVersion);
         }
 
-        return size;
+        return encodedLength;
     }
 
     /// <summary>
@@ -1166,27 +1149,27 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             packet.UserProperties = Array.Empty<MqttUserProperty>();
         }
 
-        MqttZeroControlPacketSize size = MqttZeroControlPacketSize.ForConnAck(
-            ProtocolVersion,
-            Mqtt5PropertyWriter.GetConnAckPropertiesLength(packet));
-        if (size.EncodedLength > MaximumPacketSize &&
+        int encodedLength = MqttPacketCodec.GetEncodedLength(
+            packet,
+            ProtocolVersion);
+        if (encodedLength > MaximumPacketSize &&
             (packet.ReasonString != null || packet.UserProperties.Count > 0))
         {
             packet.ReasonString = null;
             packet.UserProperties = Array.Empty<MqttUserProperty>();
-            size = MqttZeroControlPacketSize.ForConnAck(
-                ProtocolVersion,
-                Mqtt5PropertyWriter.GetConnAckPropertiesLength(packet));
+            encodedLength = MqttPacketCodec.GetEncodedLength(
+                packet,
+                ProtocolVersion);
         }
 
-        if (size.EncodedLength > MaximumPacketSize)
+        if (encodedLength > MaximumPacketSize)
         {
             throw new InvalidOperationException(
                 "The outbound MQTT packet exceeds the client maximum packet size.");
         }
 
         MqttZeroEgressControlFrame? frame =
-            TryRentEgressControlFrame(size.EncodedLength);
+            TryRentEgressControlFrame(encodedLength);
         if (frame != null)
         {
             MqttPacketCodec.Encode(
@@ -1204,7 +1187,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             {
                 MqttPacketCodec.Encode(packet, ProtocolVersion, _writer);
                 _ = await _writer.FlushAsync(cancellationToken).ConfigureAwait(false);
-                MarkPacketSent(size.EncodedLength, false);
+                MarkPacketSent(encodedLength, false);
             }
             finally
             {
@@ -1230,16 +1213,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             packet.UserProperties = Array.Empty<MqttUserProperty>();
         }
 
-        int propertiesLength =
-            Mqtt5PropertyWriter.GetDisconnectPropertiesLength(packet);
-        bool includeDetail =
-            packet.ReasonCode != MqttReasonCode.Success ||
-            propertiesLength > 0;
-        MqttZeroControlPacketSize size = MqttZeroControlPacketSize.ForDisconnect(
-            ProtocolVersion,
-            propertiesLength,
-            includeDetail);
-        if (size.EncodedLength > MaximumPacketSize &&
+        int encodedLength = MqttPacketCodec.GetEncodedLength(
+            packet,
+            ProtocolVersion);
+        if (encodedLength > MaximumPacketSize &&
             (packet.ReasonString != null ||
                 packet.ServerReference != null ||
                 packet.UserProperties.Count > 0))
@@ -1247,25 +1224,19 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             packet.ReasonString = null;
             packet.ServerReference = null;
             packet.UserProperties = Array.Empty<MqttUserProperty>();
-            propertiesLength =
-                Mqtt5PropertyWriter.GetDisconnectPropertiesLength(packet);
-            includeDetail =
-                packet.ReasonCode != MqttReasonCode.Success ||
-                propertiesLength > 0;
-            size = MqttZeroControlPacketSize.ForDisconnect(
-                ProtocolVersion,
-                propertiesLength,
-                includeDetail);
+            encodedLength = MqttPacketCodec.GetEncodedLength(
+                packet,
+                ProtocolVersion);
         }
 
-        if (size.EncodedLength > MaximumPacketSize)
+        if (encodedLength > MaximumPacketSize)
         {
             throw new InvalidOperationException(
                 "The outbound MQTT packet exceeds the client maximum packet size.");
         }
 
         MqttZeroEgressControlFrame? frame =
-            TryRentEgressControlFrame(size.EncodedLength);
+            TryRentEgressControlFrame(encodedLength);
         if (frame != null)
         {
             MqttPacketCodec.Encode(
@@ -1283,7 +1254,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             {
                 MqttPacketCodec.Encode(packet, ProtocolVersion, _writer);
                 _ = await _writer.FlushAsync(cancellationToken).ConfigureAwait(false);
-                MarkPacketSent(size.EncodedLength, false);
+                MarkPacketSent(encodedLength, false);
             }
             finally
             {
@@ -1527,17 +1498,17 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// 发送控制报文。
     /// </summary>
     /// <param name="packet">报文。</param>
-    /// <param name="size">大小。</param>
+    /// <param name="encodedLength">编码长度。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask SendControlPacketAsync(
         MqttPacket packet,
-        MqttZeroControlPacketSize size,
+        int encodedLength,
         CancellationToken cancellationToken)
     {
-        EnsureControlPacketFits(size.EncodedLength);
+        EnsureControlPacketFits(encodedLength);
         MqttZeroEgressControlFrame? frame =
-            TryRentEgressControlFrame(size.EncodedLength);
+            TryRentEgressControlFrame(encodedLength);
         if (frame != null)
         {
             MqttPacketCodec.Encode(
@@ -1548,7 +1519,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             return;
         }
 
-        await SendControlPacketDirectAsync(packet, size, cancellationToken)
+        await SendControlPacketDirectAsync(
+            packet,
+            encodedLength,
+            cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -1569,15 +1543,15 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// 发送控制报文Direct。
     /// </summary>
     /// <param name="packet">报文。</param>
-    /// <param name="size">大小。</param>
+    /// <param name="encodedLength">编码长度。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask SendControlPacketDirectAsync(
         MqttPacket packet,
-        MqttZeroControlPacketSize size,
+        int encodedLength,
         CancellationToken cancellationToken)
     {
-        if (size.EncodedLength > MaximumPacketSize)
+        if (encodedLength > MaximumPacketSize)
         {
             throw new InvalidOperationException(
                 "The outbound MQTT packet exceeds the client maximum packet size.");
@@ -1590,7 +1564,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             {
                 MqttPacketCodec.Encode(packet, ProtocolVersion, _writer);
                 _ = await _writer.FlushAsync(cancellationToken).ConfigureAwait(false);
-                MarkPacketSent(size.EncodedLength, false);
+                MarkPacketSent(encodedLength, false);
             }
             finally
             {

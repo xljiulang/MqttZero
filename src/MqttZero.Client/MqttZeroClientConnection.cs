@@ -827,12 +827,13 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             return;
         }
 
-        ArrayBufferWriter<byte> writer = new();
-        MqttPacketCodec.Encode(packet, _protocolVersion, writer);
-        if ((uint)writer.WrittenCount > _maximumOutboundPacketSize)
+        int encodedLength = MqttPacketCodec.GetEncodedLength(
+            packet,
+            _protocolVersion);
+        if ((uint)encodedLength > _maximumOutboundPacketSize)
         {
             throw new MqttZeroClientException(
-                $"The MQTT packet size {writer.WrittenCount} exceeds the broker limit {_maximumOutboundPacketSize}.");
+                $"The MQTT packet size {encodedLength} exceeds the broker limit {_maximumOutboundPacketSize}.");
         }
     }
 

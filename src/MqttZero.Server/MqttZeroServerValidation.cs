@@ -16,7 +16,9 @@ internal static class MqttZeroServerValidation
         string topic,
         string parameterName)
     {
-        ValidateTopic(topic, parameterName);
+        MqttZeroProtocolValidator.ValidateTopicName(
+            topic,
+            parameterName);
 
         return new ReadOnlySequence<byte>(
             Encoding.UTF8.GetBytes(topic));
@@ -29,51 +31,28 @@ internal static class MqttZeroServerValidation
         MqttPublishProperties properties,
         string parameterName)
     {
-        ValidateUtf8(
+        MqttZeroProtocolValidator.ValidateUtf8String(
             properties.ContentType,
             parameterName,
             allowEmpty: true);
         if (properties.ResponseTopic != null)
         {
-            ValidateTopic(properties.ResponseTopic, parameterName);
+            MqttZeroProtocolValidator.ValidateTopicName(
+                properties.ResponseTopic,
+                parameterName);
         }
 
         for (int index = 0; index < properties.UserProperties.Count; index++)
         {
             MqttUserProperty property = properties.UserProperties[index];
-            ValidateUtf8(property.Name, parameterName, allowEmpty: true);
-            ValidateUtf8(property.Value, parameterName, allowEmpty: true);
+            MqttZeroProtocolValidator.ValidateUtf8String(
+                property.Name,
+                parameterName,
+                allowEmpty: true);
+            MqttZeroProtocolValidator.ValidateUtf8String(
+                property.Value,
+                parameterName,
+                allowEmpty: true);
         }
-    }
-
-    /// <summary>
-    /// 校验主题名称且不创建临时 UTF-8 字符串。
-    /// </summary>
-    /// <param name="value">主题名称。</param>
-    /// <param name="parameterName">参数名。</param>
-    private static void ValidateTopic(
-        string value,
-        string parameterName)
-    {
-        MqttZeroProtocolValidator.ValidateTopicName(
-            value,
-            parameterName);
-    }
-
-    /// <summary>
-    /// 校验可选 MQTT UTF-8 字符串。
-    /// </summary>
-    /// <param name="value">字符串。</param>
-    /// <param name="parameterName">参数名。</param>
-    /// <param name="allowEmpty">是否允许空字符串。</param>
-    private static void ValidateUtf8(
-        string? value,
-        string parameterName,
-        bool allowEmpty)
-    {
-        MqttZeroProtocolValidator.ValidateUtf8String(
-            value,
-            parameterName,
-            allowEmpty);
     }
 }
