@@ -323,6 +323,29 @@ namespace MqttZero.Tests.Protocol
                 GC.GetAllocatedBytesForCurrentThread() - before);
         }
 
+        [Fact]
+        public void ValidateSubscriptionOptionsRejectsSharedNoLocal()
+        {
+            MqttZeroTopicFilter filter = new("$share/group/topic");
+
+            Assert.Throws<ArgumentException>(
+                () => MqttZeroProtocolValidator.ValidateSubscriptionOptions(
+                    filter,
+                    noLocal: true,
+                    "subscription"));
+        }
+
+        [Fact]
+        public void ValidateSubscriptionOptionsAcceptsNormalNoLocal()
+        {
+            MqttZeroTopicFilter filter = new("topic/#");
+
+            MqttZeroProtocolValidator.ValidateSubscriptionOptions(
+                filter,
+                noLocal: true,
+                "subscription");
+        }
+
         [Theory]
         [InlineData((byte)0x03, (ushort)1)]
         [InlineData((byte)0x01, (ushort)0)]

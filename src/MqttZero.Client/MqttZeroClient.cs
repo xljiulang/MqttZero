@@ -353,7 +353,10 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         ArgumentNullException.ThrowIfNull(subscriptions);
         foreach (MqttZeroClientSubscription subscription in subscriptions)
         {
-            MqttZeroClientSubscriptionValidator.Validate(subscription);
+            MqttZeroProtocolValidator.ValidateSubscriptionOptions(
+                subscription.TopicFilter,
+                subscription.NoLocal,
+                nameof(subscription));
         }
 
         EnterOperation();

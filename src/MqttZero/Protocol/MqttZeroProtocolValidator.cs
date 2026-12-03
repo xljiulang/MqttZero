@@ -163,6 +163,26 @@ internal static class MqttZeroProtocolValidator
     }
 
     /// <summary>
+    /// 校验 SUBSCRIBE 中已强类型化的订阅选项。
+    /// </summary>
+    /// <param name="topicFilter">主题过滤器。</param>
+    /// <param name="noLocal">是否禁止本地回送。</param>
+    /// <param name="parameterName">参数名。</param>
+    public static void ValidateSubscriptionOptions(
+        MqttZeroTopicFilter topicFilter,
+        bool noLocal,
+        string parameterName)
+    {
+        ArgumentNullException.ThrowIfNull(topicFilter);
+        if (noLocal && topicFilter.IsShared)
+        {
+            throw new ArgumentException(
+                "A shared subscription cannot set NoLocal.",
+                parameterName);
+        }
+    }
+
+    /// <summary>
     /// 判断是否Valid主题过滤器。
     /// </summary>
     /// <param name="topicFilter">主题过滤器。</param>

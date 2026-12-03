@@ -380,7 +380,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
 
         foreach (MqttZeroClientSubscription subscription in subscriptions)
         {
-            MqttZeroClientSubscriptionValidator.Validate(subscription);
+            MqttZeroProtocolValidator.ValidateSubscriptionOptions(
+                subscription.TopicFilter,
+                subscription.NoLocal,
+                nameof(subscription));
         }
 
         MqttZeroClientSubscription[] input = [.. subscriptions];

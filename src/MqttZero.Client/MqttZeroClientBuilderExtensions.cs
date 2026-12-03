@@ -59,7 +59,10 @@ public static class MqttZeroClientBuilderExtensions
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(subscription);
-        MqttZeroClientSubscriptionValidator.Validate(subscription);
+        MqttZeroProtocolValidator.ValidateSubscriptionOptions(
+            subscription.TopicFilter,
+            subscription.NoLocal,
+            nameof(subscription));
         builder.Services.TryAddScoped<THandler>();
         builder.Services.Configure<MqttZeroClientOptions>(
             builder.Name,
@@ -105,7 +108,10 @@ public static class MqttZeroClientBuilderExtensions
             RetainAsPublished = retainAsPublished,
             RetainHandling = retainHandling
         };
-        MqttZeroClientSubscriptionValidator.Validate(subscription);
+        MqttZeroProtocolValidator.ValidateSubscriptionOptions(
+            subscription.TopicFilter,
+            subscription.NoLocal,
+            nameof(subscription));
         builder.Services.Configure<MqttZeroClientOptions>(
             builder.Name,
             options => options.HandlerRegistrations.Add(
