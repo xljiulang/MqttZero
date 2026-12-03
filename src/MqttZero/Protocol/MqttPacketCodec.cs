@@ -117,6 +117,75 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
+    /// 计算一个 MQTT 报文的编码总长度，不创建临时缓冲或复制 Payload。
+    /// </summary>
+    /// <param name="packet">报文。</param>
+    /// <param name="version">目标协议版本。</param>
+    /// <returns>编码后的总字节数。</returns>
+    public static int GetEncodedLength(
+        MqttPacket packet,
+        MqttProtocolVersion version)
+    {
+        ArgumentNullException.ThrowIfNull(packet);
+        if (version == MqttProtocolVersion.Unknown)
+        {
+            throw new ArgumentException(
+                "The MQTT protocol version must be known when encoding.",
+                nameof(version));
+        }
+
+        int bodyLength = packet switch
+        {
+            MqttConnectPacket connectPacket =>
+                GetConnectBodyLength(connectPacket, version),
+            MqttConnAckPacket connAckPacket =>
+                GetConnAckBodyLength(connAckPacket, version),
+            MqttPublishPacket publishPacket =>
+                GetPublishBodyLength(publishPacket, version),
+            MqttPubAckPacket pubAckPacket =>
+                GetAcknowledgementBodyLength(
+                    pubAckPacket.ReasonCode,
+                    pubAckPacket.ReasonString,
+                    pubAckPacket.UserProperties,
+                    version),
+            MqttPubRecPacket pubRecPacket =>
+                GetAcknowledgementBodyLength(
+                    pubRecPacket.ReasonCode,
+                    pubRecPacket.ReasonString,
+                    pubRecPacket.UserProperties,
+                    version),
+            MqttPubRelPacket pubRelPacket =>
+                GetAcknowledgementBodyLength(
+                    pubRelPacket.ReasonCode,
+                    pubRelPacket.ReasonString,
+                    pubRelPacket.UserProperties,
+                    version),
+            MqttPubCompPacket pubCompPacket =>
+                GetAcknowledgementBodyLength(
+                    pubCompPacket.ReasonCode,
+                    pubCompPacket.ReasonString,
+                    pubCompPacket.UserProperties,
+                    version),
+            MqttSubscribePacket subscribePacket =>
+                GetSubscribeBodyLength(subscribePacket, version),
+            MqttSubAckPacket subAckPacket =>
+                GetSubAckBodyLength(subAckPacket, version),
+            MqttUnsubscribePacket unsubscribePacket =>
+                GetUnsubscribeBodyLength(unsubscribePacket, version),
+            MqttUnsubAckPacket unsubAckPacket =>
+                GetUnsubAckBodyLength(unsubAckPacket, version),
+            MqttPingReqPacket or MqttPingRespPacket => 0,
+            MqttDisconnectPacket disconnectPacket =>
+                GetDisconnectBodyLength(disconnectPacket, version),
+            _ => throw new NotSupportedException(
+                $"Packet type '{packet.PacketType}' is not supported.")
+        };
+        return 1 +
+            MqttZeroWireFormat.GetVariableByteIntegerSize(bodyLength) +
+            bodyLength;
+    }
+
+    /// <summary>
     /// 把一个 MQTT 报文按指定协议版本编码到缓冲写入器。
     /// </summary>
     /// <param name="packet">The packet to encode.</param>
@@ -206,6 +275,247 @@ internal static partial class MqttPacketCodec
             default:
                 throw new NotSupportedException($"Packet type '{packet.PacketType}' is not supported.");
         }
+    }
+
+    /// <summary>
+    /// 计算 CONNECT 正文字节数。
+    /// </summary>
+    private static int GetConnectBodyLength(
+        MqttConnectPacket packet,
+        MqttProtocolVersion version)
+    {
+        int connectPropertiesLength = version.SupportsProperties()
+            ? Mqtt5PropertyWriter.GetConnectPropertiesLength(packet)
+            : 0;
+        int willPropertiesLength = packet.HasWill &&
+            version.SupportsProperties()
+            ? Mqtt5PropertyWriter.GetWillPropertiesLength(packet)
+            : 0;
+        int bodyLength = 10 +
+            (version.SupportsProperties()
+                ? MqttZeroWireFormat.GetVariableByteIntegerSize(
+                      connectPropertiesLength) +
+                  connectPropertiesLength
+                : 0) +
+            2 +
+            (int)packet.ClientId.Length;
+        if (packet.HasWill)
+        {
+            bodyLength +=
+                (version.SupportsProperties()
+                    ? MqttZeroWireFormat.GetVariableByteIntegerSize(
+                          willPropertiesLength) +
+                      willPropertiesLength
+                    : 0) +
+                2 +
+                (int)packet.WillTopic.Length +
+                2 +
+                (int)packet.WillPayload.Length;
+        }
+
+        if (packet.HasUserName)
+        {
+            bodyLength += 2 + (int)packet.UserName.Length;
+        }
+
+        if (packet.HasPassword)
+        {
+            bodyLength += 2 + (int)packet.Password.Length;
+        }
+
+        return bodyLength;
+    }
+
+    /// <summary>
+    /// 计算 CONNACK 正文字节数。
+    /// </summary>
+    private static int GetConnAckBodyLength(
+        MqttConnAckPacket packet,
+        MqttProtocolVersion version)
+    {
+        if (!version.SupportsProperties())
+        {
+            return 2;
+        }
+
+        int propertiesLength =
+            Mqtt5PropertyWriter.GetConnAckPropertiesLength(packet);
+        return 2 +
+            MqttZeroWireFormat.GetVariableByteIntegerSize(propertiesLength) +
+            propertiesLength;
+    }
+
+    /// <summary>
+    /// 计算 PUBLISH 正文字节数。
+    /// </summary>
+    private static int GetPublishBodyLength(
+        MqttPublishPacket packet,
+        MqttProtocolVersion version)
+    {
+        int propertiesLength = version.SupportsProperties()
+            ? Mqtt5PropertyWriter.GetPublishPropertiesLength(packet)
+            : 0;
+        return 2 +
+            (int)packet.TopicName.Length +
+            (packet.QualityOfServiceLevel ==
+                MqttQualityOfServiceLevel.AtMostOnce
+                    ? 0
+                    : 2) +
+            (version.SupportsProperties()
+                ? MqttZeroWireFormat.GetVariableByteIntegerSize(
+                      propertiesLength) +
+                  propertiesLength
+                : 0) +
+            (int)packet.Payload.Length;
+    }
+
+    /// <summary>
+    /// 计算单标识符确认报文正文字节数。
+    /// </summary>
+    private static int GetAcknowledgementBodyLength(
+        MqttReasonCode reasonCode,
+        string? reasonString,
+        IReadOnlyList<MqttUserProperty> userProperties,
+        MqttProtocolVersion version)
+    {
+        if (!version.SupportsReasonCodes())
+        {
+            return 2;
+        }
+
+        int propertiesLength =
+            Mqtt5PropertyWriter.GetReasonPropertiesLength(
+                reasonString,
+                userProperties);
+        bool includeReason =
+            reasonCode != MqttReasonCode.Success ||
+            propertiesLength > 0;
+        return includeReason
+            ? 3 +
+                MqttZeroWireFormat.GetVariableByteIntegerSize(
+                    propertiesLength) +
+                propertiesLength
+            : 2;
+    }
+
+    /// <summary>
+    /// 计算 SUBSCRIBE 正文字节数。
+    /// </summary>
+    private static int GetSubscribeBodyLength(
+        MqttSubscribePacket packet,
+        MqttProtocolVersion version)
+    {
+        int propertiesLength = version.SupportsProperties()
+            ? Mqtt5PropertyWriter.GetSubscribePropertiesLength(packet)
+            : 0;
+        int bodyLength = 2 +
+            (version.SupportsProperties()
+                ? MqttZeroWireFormat.GetVariableByteIntegerSize(
+                      propertiesLength) +
+                  propertiesLength
+                : 0);
+        foreach (MqttSubscriptionRequest subscription in packet.Subscriptions)
+        {
+            bodyLength +=
+                2 +
+                (int)subscription.TopicFilter.Length +
+                1;
+        }
+
+        return bodyLength;
+    }
+
+    /// <summary>
+    /// 计算 SUBACK 正文字节数。
+    /// </summary>
+    private static int GetSubAckBodyLength(
+        MqttSubAckPacket packet,
+        MqttProtocolVersion version)
+    {
+        if (!version.SupportsProperties())
+        {
+            return 2 + packet.ReasonCodes.Length;
+        }
+
+        int propertiesLength =
+            Mqtt5PropertyWriter.GetReasonPropertiesLength(
+                packet.ReasonString,
+                packet.UserProperties);
+        return 2 +
+            MqttZeroWireFormat.GetVariableByteIntegerSize(propertiesLength) +
+            propertiesLength +
+            packet.ReasonCodes.Length;
+    }
+
+    /// <summary>
+    /// 计算 UNSUBSCRIBE 正文字节数。
+    /// </summary>
+    private static int GetUnsubscribeBodyLength(
+        MqttUnsubscribePacket packet,
+        MqttProtocolVersion version)
+    {
+        int propertiesLength = version.SupportsProperties()
+            ? Mqtt5PropertyWriter.GetUnsubscribePropertiesLength(packet)
+            : 0;
+        int bodyLength = 2 +
+            (version.SupportsProperties()
+                ? MqttZeroWireFormat.GetVariableByteIntegerSize(
+                      propertiesLength) +
+                  propertiesLength
+                : 0);
+        foreach (ReadOnlySequence<byte> topicFilter in packet.TopicFilters)
+        {
+            bodyLength += 2 + (int)topicFilter.Length;
+        }
+
+        return bodyLength;
+    }
+
+    /// <summary>
+    /// 计算 UNSUBACK 正文字节数。
+    /// </summary>
+    private static int GetUnsubAckBodyLength(
+        MqttUnsubAckPacket packet,
+        MqttProtocolVersion version)
+    {
+        if (!version.SupportsProperties())
+        {
+            return 2;
+        }
+
+        int propertiesLength =
+            Mqtt5PropertyWriter.GetReasonPropertiesLength(
+                packet.ReasonString,
+                packet.UserProperties);
+        return 2 +
+            MqttZeroWireFormat.GetVariableByteIntegerSize(propertiesLength) +
+            propertiesLength +
+            packet.ReasonCodes.Length;
+    }
+
+    /// <summary>
+    /// 计算 DISCONNECT 正文字节数。
+    /// </summary>
+    private static int GetDisconnectBodyLength(
+        MqttDisconnectPacket packet,
+        MqttProtocolVersion version)
+    {
+        if (!version.SupportsReasonCodes())
+        {
+            return 0;
+        }
+
+        int propertiesLength =
+            Mqtt5PropertyWriter.GetDisconnectPropertiesLength(packet);
+        bool includeDetail =
+            packet.ReasonCode != MqttReasonCode.Success ||
+            propertiesLength > 0;
+        return includeDetail
+            ? 1 +
+                MqttZeroWireFormat.GetVariableByteIntegerSize(
+                    propertiesLength) +
+                propertiesLength
+            : 0;
     }
 
 }
