@@ -120,6 +120,49 @@ namespace MqttZero.Tests.Protocol
         }
 
         [Fact]
+        public void PublishDecoderRejectsSegmentedWildcardTopic()
+        {
+            byte[] bytes =
+            [
+                0x30, 0x06,
+                0x00, 0x03, (byte)'a', (byte)'/', (byte)'+',
+                0x00
+            ];
+            ReadOnlySequence<byte> source = Split(
+                bytes,
+                splitAt: 4);
+
+            Assert.False(MqttPacketCodec.TryDecode(
+                source,
+                MqttProtocolVersion.V500,
+                out _,
+                out _));
+        }
+
+        [Fact]
+        public void SubscribeDecoderRejectsSegmentedInvalidFilter()
+        {
+            byte[] bytes =
+            [
+                0x82, 0x0B,
+                0x00, 0x01,
+                0x00,
+                0x00, 0x05,
+                (byte)'a', (byte)'/', (byte)'#', (byte)'/', (byte)'b',
+                0x00
+            ];
+            ReadOnlySequence<byte> source = Split(
+                bytes,
+                splitAt: 8);
+
+            Assert.False(MqttPacketCodec.TryDecode(
+                source,
+                MqttProtocolVersion.V500,
+                out _,
+                out _));
+        }
+
+        [Fact]
         public void ConnectEncoderPreservesMultiSegmentClientId()
         {
             SequenceSegment first = new("client-"u8.ToArray());
@@ -413,6 +456,20 @@ namespace MqttZero.Tests.Protocol
                 () => ProtocolPacketTestHelper.Encode(subAck));
             Assert.Throws<ArgumentException>(
                 () => ProtocolPacketTestHelper.Encode(unsubAck));
+        }
+
+        private static ReadOnlySequence<byte> Split(
+            byte[] bytes,
+            int splitAt)
+        {
+            SequenceSegment first = new(bytes.AsMemory(0, splitAt));
+            SequenceSegment second = new(bytes.AsMemory(splitAt));
+            first.SetNext(second);
+            return new ReadOnlySequence<byte>(
+                first,
+                0,
+                second,
+                second.Memory.Length);
         }
     }
 }

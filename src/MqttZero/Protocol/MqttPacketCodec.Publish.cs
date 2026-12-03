@@ -29,7 +29,7 @@ internal static partial class MqttPacketCodec
             return false;
         }
 
-        if (!TryReadUtf8(ref reader, out ReadOnlySequence<byte> topicName))
+        if (!TryReadBinary(ref reader, out ReadOnlySequence<byte> topicName))
         {
             return false;
         }

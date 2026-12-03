@@ -1006,12 +1006,9 @@ internal static class Mqtt5PropertyReader
         ReadOnlySequence<byte> encoded = length == 0
             ? ReadOnlySequence<byte>.Empty
             : reader.Sequence.Slice(reader.Position, length);
-        if (!MqttZeroProtocolValidator.IsValidUtf8(encoded))
-        {
-            return false;
-        }
-
-        if (isTopicName && !MqttZeroProtocolValidator.IsValidTopicName(encoded))
+        if (isTopicName
+                ? !MqttZeroProtocolValidator.IsValidTopicName(encoded)
+                : !MqttZeroProtocolValidator.IsValidUtf8(encoded))
         {
             return false;
         }

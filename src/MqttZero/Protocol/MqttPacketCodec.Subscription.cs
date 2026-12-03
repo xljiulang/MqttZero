@@ -40,7 +40,7 @@ internal static partial class MqttPacketCodec
         List<MqttSubscriptionRequest> subscriptions = [];
         while (reader.Remaining > 0)
         {
-            if (!TryReadUtf8(ref reader, out ReadOnlySequence<byte> topicFilter) ||
+            if (!TryReadBinary(ref reader, out ReadOnlySequence<byte> topicFilter) ||
                 !reader.TryRead(out byte options) ||
                 !MqttZeroProtocolValidator.IsValidTopicFilter(topicFilter))
             {
@@ -120,7 +120,7 @@ internal static partial class MqttPacketCodec
         List<ReadOnlySequence<byte>> topicFilters = [];
         while (reader.Remaining > 0)
         {
-            if (!TryReadUtf8(ref reader, out ReadOnlySequence<byte> topicFilter) ||
+            if (!TryReadBinary(ref reader, out ReadOnlySequence<byte> topicFilter) ||
                 !MqttZeroProtocolValidator.IsValidTopicFilter(topicFilter))
             {
                 return false;

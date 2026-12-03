@@ -72,7 +72,7 @@ internal static partial class MqttPacketCodec
         {
             if ((version.SupportsProperties() &&
                     !TryReadProperties(ref reader, out willProperties)) ||
-                !TryReadUtf8(ref reader, out willTopic) ||
+                !TryReadBinary(ref reader, out willTopic) ||
                 !TryReadBinary(ref reader, out willPayload))
             {
                 return false;
