@@ -94,7 +94,8 @@ dotnet run --project samples/MqttZero.Client.Sample
 IMqttZeroClientFactory factory =
     app.Services.GetRequiredService<IMqttZeroClientFactory>();
 await using IMqttZeroClient client = factory.CreateClient("edge");
-await client.ConnectAsync();
+MqttZeroClientConnectResult connection = await client.ConnectAsync();
+await client.PingAsync();
 ```
 
 具体实现 `MqttZeroClient` 为 internal，公开入口只有 `IMqttZeroClient`；
@@ -120,6 +121,9 @@ public sealed class PresenceObserver : IMqttZeroClientConnectionObserver
 
 连接 Observer 和消息 Handler 的 Context 都通过 `Client` 属性暴露当前
 `IMqttZeroClient` 实例。业务可在断开通知中针对同一实例显式重新连接。
+`ConnectAsync` 返回完整 CONNACK 快照，包括协商 QoS、报文限制、服务端能力、
+Assigned Client Identifier、Server Reference、Response Information 和属性；
+`PingAsync` 可主动验证当前连接。
 
 主题过滤器使用强类型 `MqttZeroTopicFilter`。已注册的过滤器保证 MQTT 语法合法，
 既可以解析字符串，也可以通过隐式转换使用字符串字面量：
@@ -300,6 +304,8 @@ npm run build
   MQTT 3.1（`MQIsdp`）、集群与桥接。
 - 客户端不自动重连：连接断开时未完成发布立即失败并清理本地会话；业务收到
   Connection Observer 后自行决定是否重新 Connect。没有磁盘持久化与离线发布队列。
+- 不支持完整增强认证流程；收到 MQTT 5 AUTH 时会快速发送
+  `DISCONNECT(BadAuthenticationMethod)` 并关闭，不会等待到连接超时。
 - 只提供持久化接口与内存实现：默认 Noop Store 下会话、Will、QoS 1/2 队列与 QoS 2 握手状态
   在进程重启后丢失；Dashboard 的 Live Events 尚未实现。
 - Egress 发送闭环仍在收敛中；每分片时间轮与分片去锁已完成，见

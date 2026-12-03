@@ -44,7 +44,9 @@ services
 
 ```csharp
 await using IMqttZeroClient client = factory.CreateClient("edge");
-await client.ConnectAsync(cancellationToken);
+MqttZeroClientConnectResult connection =
+    await client.ConnectAsync(cancellationToken);
+await client.PingAsync(cancellationToken);
 ```
 
 `MqttZeroClientOptions.ConnectOnStart`、客户端 HostedService 和
@@ -59,6 +61,12 @@ await client.ConnectAsync(cancellationToken);
 - `MqttZeroClientState.Reconnecting` 删除；
 - 网络断开时 Inflight 立即失败并清理本地会话，状态变为 `Stopped`；
 - 同一客户端仍可再次调用 `ConnectAsync`，每次连接都会重新订阅期望过滤器。
+
+`ConnectAsync` 现在返回 `MqttZeroClientConnectResult`，公开完整 CONNACK 快照：
+SessionPresent、MaximumQoS、ReceiveMaximum、MaximumPacketSize、能力位、
+TopicAliasMaximum、SessionExpiryInterval、ServerKeepAlive、AssignedClientIdentifier、
+ServerReference、ResponseInformation、ReasonString、AuthenticationMethod/Data 和用户属性。
+新增 `PingAsync`。完整 AUTH 流程仍不支持；收到 AUTH 后会快速拒绝并关闭连接。
 
 客户端 Connection Interceptor 删除，改为非决策型 Observer：
 

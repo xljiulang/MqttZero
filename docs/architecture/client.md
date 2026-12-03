@@ -58,6 +58,10 @@ builder.Services
   `OnDisconnectedAsync`。Context 包含客户端实例、EndPoint、协议版本、SessionPresent
   和断开结果；Observer 只观察，不参与连接决策。调用方传给 Connect/Disconnect 的
   取消令牌会原样传给对应 Observer。
+- `ConnectAsync` 返回不可变 `MqttZeroClientConnectResult`，完整暴露 CONNACK 协商字段；
+  `PingAsync` 与自动 KeepAlive 共用单一 PINGREQ 门，并受 `ResponseTimeout` 限制。
+- `ConnectTimeout` 覆盖传输连接和 CONNACK 阶段。Disconnect 写失败会完成清理和
+  Observer 通知后重抛；并发 Dispose 等待同一完成 Task，释放期间在途发布/订阅先失败并退出。
 - 配置在客户端解析时校验：缺端点、`ProtocolVersion = Unknown`、`CleanStart = false`
   却没有 `ClientId` 都会让 `CreateClient` 失败。
 - Factory 不缓存、不连接、不释放客户端；客户端生命周期必须嵌套在创建它的
@@ -116,6 +120,7 @@ await client.PublishAsync("devices/a", stream, qos);
 
 - `KeepAlive` 无出站流量时发送 PINGREQ，`ResponseTimeout` 内无 PINGRESP 判定链路死亡。
 - CONNACK 的 ServerKeepAlive 会覆盖本地 KeepAlive。
+- `PingAsync` 主动发送 PINGREQ；并发 Ping 串行化，PINGRESP 超时会关闭连接。
 - QoS 1 等 PUBACK、QoS 2 完成 PUBREC/PUBREL/PUBCOMP 后返回；出站窗口取
   `MaxInflightPublishes` 与 Broker ReceiveMaximum 的较小值。入站 QoS 1 先分发再 PUBACK；
   入站 QoS 2 去重、分发、回 PUBREC，收到 PUBREL 后回 PUBCOMP。
@@ -157,5 +162,6 @@ await client.PublishAsync("devices/a", stream, qos);
 
 ## 不支持
 
-增强认证（AUTH）、MQTT 3.1（`MQIsdp`）、出站主题别名、自动重连、磁盘会话持久化、
+完整增强认证流程（收到 AUTH 会明确拒绝并关闭）、MQTT 3.1（`MQIsdp`）、出站主题别名、
+自动重连、磁盘会话持久化、
 QUIC、WebSocket permessage-deflate 与客户端离线队列。
