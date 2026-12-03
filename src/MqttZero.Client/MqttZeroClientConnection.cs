@@ -30,22 +30,19 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     private readonly ILogger _logger;
     private readonly MqttZeroClientDiagnostics _diagnostics;
     private readonly TimeProvider _timeProvider;
+    private readonly MqttZeroClientSession _session;
     private readonly SemaphoreSlim _writeLock = new(1, 1);
     private readonly CancellationTokenSource _lifetime = new();
-    private readonly ConcurrentDictionary<ushort, MqttZeroClientAckWaiter> _pending = new();
-    private readonly MqttZeroBoundedObjectPool<MqttZeroClientAckWaiter> _waiterPool = new(2_048);
+    private readonly ConcurrentDictionary<ushort, TaskCompletionSource<MqttPacket>> _controlPending = new();
     private readonly MqttZeroBoundedObjectPool<MqttPublishPacket> _publishPacketPool = new(1_024);
     private readonly TaskCompletionSource<MqttConnAckPacket> _connAck = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly MqttZeroClientPacketIdentifierSource _packetIdentifiers = new();
-    private readonly HashSet<ushort> _inboundQos2 = [];
     private readonly Task _readLoop;
     private readonly Task _keepAliveLoop;
     private readonly Task _ackTimeoutLoop;
     private SemaphoreSlim? _publishWindow;
     private long _lastWriteTimestamp;
     private long _pingTimestamp;
-    private int _inflightPublishes;
     private bool _disposed;
 
     /// <summary>
@@ -54,6 +51,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     public MqttZeroClientConnection(
         string clientName,
         string clientId,
+        MqttZeroClientSession session,
         MqttZeroClientOptions options,
         IDuplexPipe pipe,
         IServiceScopeFactory scopeFactory,
@@ -64,6 +62,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     {
         _clientName = clientName;
         _clientId = clientId;
+        _session = session;
         _options = options;
         _protocolVersion = options.ProtocolVersion;
         _pipe = pipe;
@@ -141,17 +140,6 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     public ushort ServerReceiveMaximum { get; private set; } = ushort.MaxValue;
 
     /// <summary>
-    /// 获取当前未完成的发布数。
-    /// </summary>
-    public int InflightPublishes
-    {
-        get
-        {
-            return Volatile.Read(ref _inflightPublishes);
-        }
-    }
-
-    /// <summary>
     /// 发送 CONNECT 并等待 CONNACK。
     /// </summary>
     /// <param name="cancellationToken">取消令牌。</param>
@@ -204,7 +192,6 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             throw new MqttZeroClientException("The MQTT client is not connected.");
 
         await window.WaitAsync(cancellationToken).ConfigureAwait(false);
-        Interlocked.Increment(ref _inflightPublishes);
         long started = Stopwatch.GetTimestamp();
         try
         {
@@ -224,8 +211,38 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         }
         finally
         {
-            Interlocked.Decrement(ref _inflightPublishes);
             window.Release();
+        }
+    }
+
+    /// <summary>
+    /// 会话恢复后重放未完成的发布。
+    /// </summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>表示异步操作的任务。</returns>
+    public async ValueTask ReplayInflightAsync(CancellationToken cancellationToken)
+    {
+        foreach (MqttZeroClientInflightPublish entry in _session.Snapshot())
+        {
+            _session.AttachOwnerAndTouch(entry.PacketIdentifier, this);
+            if (entry.Stage == MqttZeroClientInflightStage.AwaitPubComp)
+            {
+                await WriteAsync(
+                    new MqttPubRelPacket
+                    {
+                        PacketIdentifier = entry.PacketIdentifier,
+                        ReasonCode = MqttReasonCode.Success
+                    },
+                    cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                await WritePublishAsync(
+                    entry.Message,
+                    entry.PacketIdentifier,
+                    duplicate: true,
+                    cancellationToken).ConfigureAwait(false);
+            }
         }
     }
 
@@ -246,11 +263,11 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             return new MqttZeroClientSubscribeResult { Reasons = [] };
         }
 
-        ushort packetIdentifier = _packetIdentifiers.Rent();
-        MqttZeroClientAckWaiter? pending = null;
+        ushort packetIdentifier = _session.RentPacketIdentifier();
+        TaskCompletionSource<MqttPacket>? pending = null;
         try
         {
-            pending = AddPending(packetIdentifier);
+            pending = AddControlPending(packetIdentifier);
             MqttSubscribePacket packet = new()
             {
                 PacketIdentifier = packetIdentifier
@@ -275,8 +292,9 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             }
 
             await WriteAsync(packet, cancellationToken).ConfigureAwait(false);
-            MqttSubAckPacket subAck = await WaitForAsync<MqttSubAckPacket>(
+            MqttSubAckPacket subAck = await WaitForControlAsync<MqttSubAckPacket>(
                 pending,
+                _options.ResponseTimeout,
                 cancellationToken).ConfigureAwait(false);
             byte[] reasonCodes = subAck.ReasonCodes.ToArray();
             MqttZeroClientSubscribeReason[] reasons =
@@ -295,8 +313,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         }
         finally
         {
-            ReturnWaiter(ref pending, packetIdentifier);
-            _packetIdentifiers.Return(packetIdentifier);
+            ReturnControlPending(ref pending, packetIdentifier);
+            _session.ReturnPacketIdentifier(packetIdentifier);
         }
     }
 
@@ -317,11 +335,11 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             return;
         }
 
-        ushort packetIdentifier = _packetIdentifiers.Rent();
-        MqttZeroClientAckWaiter? pending = null;
+        ushort packetIdentifier = _session.RentPacketIdentifier();
+        TaskCompletionSource<MqttPacket>? pending = null;
         try
         {
-            pending = AddPending(packetIdentifier);
+            pending = AddControlPending(packetIdentifier);
             MqttUnsubscribePacket packet = new()
             {
                 PacketIdentifier = packetIdentifier
@@ -332,13 +350,15 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             }
 
             await WriteAsync(packet, cancellationToken).ConfigureAwait(false);
-            _ = await WaitForAsync<MqttUnsubAckPacket>(pending, cancellationToken)
-                .ConfigureAwait(false);
+            _ = await WaitForControlAsync<MqttUnsubAckPacket>(
+                pending,
+                _options.ResponseTimeout,
+                cancellationToken).ConfigureAwait(false);
         }
         finally
         {
-            ReturnWaiter(ref pending, packetIdentifier);
-            _packetIdentifiers.Return(packetIdentifier);
+            ReturnControlPending(ref pending, packetIdentifier);
+            _session.ReturnPacketIdentifier(packetIdentifier);
         }
     }
 
@@ -517,31 +537,58 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     }
 
     /// <summary>
-    /// 登记一个等待确认的报文标识符。
+    /// 登记一个等待控制确认的报文标识符。
     /// </summary>
-    private MqttZeroClientAckWaiter AddPending(ushort packetIdentifier)
+    private TaskCompletionSource<MqttPacket> AddControlPending(ushort packetIdentifier)
     {
-        MqttZeroClientAckWaiter waiter = _waiterPool.TryRent(
-            out MqttZeroClientAckWaiter? rented)
-            ? rented
-            : new MqttZeroClientAckWaiter();
-        waiter.Reset();
-        if (!_pending.TryAdd(packetIdentifier, waiter))
+        TaskCompletionSource<MqttPacket> pending = new(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!_controlPending.TryAdd(packetIdentifier, pending))
         {
             throw new InvalidOperationException(
                 $"The MQTT packet identifier {packetIdentifier} is already pending.");
         }
 
-        return waiter;
+        return pending;
     }
 
     /// <summary>
-    /// 等待指定类型的确认报文。
+    /// 等待指定类型的控制确认报文。
     /// </summary>
-    private static async ValueTask<T> WaitForAsync<T>(
-        MqttZeroClientAckWaiter waiter,
+    private static async ValueTask<T> WaitForControlAsync<T>(
+        TaskCompletionSource<MqttPacket> pending,
+        TimeSpan timeout,
         CancellationToken cancellationToken)
         where T : MqttPacket
+    {
+        MqttPacket packet = await pending.Task
+            .WaitAsync(timeout, cancellationToken)
+            .ConfigureAwait(false);
+        return (T)packet;
+    }
+
+    /// <summary>
+    /// 归还控制确认等待。
+    /// </summary>
+    private void ReturnControlPending(
+        ref TaskCompletionSource<MqttPacket>? pending,
+        ushort packetIdentifier)
+    {
+        if (pending == null)
+        {
+            return;
+        }
+
+        _controlPending.TryRemove(packetIdentifier, out _);
+        pending = null;
+    }
+
+    /// <summary>
+    /// 等待确认报文；取消时把等待器置为取消。
+    /// </summary>
+    private static async ValueTask<MqttPacket> WaitForAckAsync(
+        MqttZeroClientAckWaiter waiter,
+        CancellationToken cancellationToken)
     {
         if (cancellationToken.CanBeCanceled)
         {
@@ -556,10 +603,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                                 "The MQTT operation was canceled."));
                     }
                 }, (waiter, waiter.Version));
-            return (T)await waiter.AsValueTask().ConfigureAwait(false);
+            return await waiter.AsValueTask().ConfigureAwait(false);
         }
 
-        return (T)await waiter.AsValueTask().ConfigureAwait(false);
+        return await waiter.AsValueTask().ConfigureAwait(false);
     }
 
     /// <summary>
@@ -570,19 +617,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttZeroPublishMessage message,
         CancellationToken cancellationToken)
     {
-        byte[] topicBuffer = RentTopic(message.Topic, out ReadOnlySequence<byte> topic);
-        MqttPublishPacket packet = RentPublishPacket(message, topic, 0);
-        try
-        {
-            await WriteAsync(packet, cancellationToken).ConfigureAwait(false);
-            _diagnostics.OnPublishSent();
-            return new MqttZeroClientPublishResult(0, MqttReasonCode.Success);
-        }
-        finally
-        {
-            ReturnPublishPacket(packet);
-            ArrayPool<byte>.Shared.Return(topicBuffer);
-        }
+        await WritePublishAsync(message, 0, duplicate: false, cancellationToken)
+            .ConfigureAwait(false);
+        _diagnostics.OnPublishSent();
+        return new MqttZeroClientPublishResult(0, MqttReasonCode.Success);
     }
 
     /// <summary>
@@ -593,28 +631,34 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttZeroPublishMessage message,
         CancellationToken cancellationToken)
     {
-        ushort packetIdentifier = _packetIdentifiers.Rent();
-        MqttZeroClientAckWaiter? pending = null;
-        byte[] topicBuffer = RentTopic(message.Topic, out ReadOnlySequence<byte> topic);
-        MqttPublishPacket packet = RentPublishPacket(message, topic, packetIdentifier);
+        ushort packetIdentifier = _session.RentPacketIdentifier();
+        MqttZeroClientAckWaiter? waiter = _session.RentWaiter();
         try
         {
-            pending = AddPending(packetIdentifier);
-            await WriteAsync(packet, cancellationToken).ConfigureAwait(false);
+            _session.Register(new MqttZeroClientInflightPublish
+            {
+                PacketIdentifier = packetIdentifier,
+                Message = message,
+                Stage = MqttZeroClientInflightStage.AwaitPubAck,
+                Waiter = waiter,
+                Owner = this
+            });
+            await WritePublishAsync(message, packetIdentifier, duplicate: false, cancellationToken)
+                .ConfigureAwait(false);
             _diagnostics.OnPublishSent();
-            MqttPubAckPacket acknowledgement =
-                await WaitForAsync<MqttPubAckPacket>(pending, cancellationToken)
-                    .ConfigureAwait(false);
+            MqttPacket acknowledgement = await WaitForAckAsync(waiter, cancellationToken)
+                .ConfigureAwait(false);
             return new MqttZeroClientPublishResult(
                 packetIdentifier,
-                acknowledgement.ReasonCode);
+                ((MqttPubAckPacket)acknowledgement).ReasonCode);
         }
         finally
         {
-            ReturnPublishPacket(packet);
-            ArrayPool<byte>.Shared.Return(topicBuffer);
-            ReturnWaiter(ref pending, packetIdentifier);
-            _packetIdentifiers.Return(packetIdentifier);
+            _session.TryRemove(packetIdentifier, out _);
+            if (waiter != null)
+            {
+                _session.ReturnWaiter(waiter);
+            }
         }
     }
 
@@ -626,19 +670,27 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttZeroPublishMessage message,
         CancellationToken cancellationToken)
     {
-        ushort packetIdentifier = _packetIdentifiers.Rent();
-        MqttZeroClientAckWaiter? waiter = null;
-        byte[] topicBuffer = RentTopic(message.Topic, out ReadOnlySequence<byte> topic);
-        MqttPublishPacket packet = RentPublishPacket(message, topic, packetIdentifier);
+        ushort packetIdentifier = _session.RentPacketIdentifier();
+        MqttZeroClientAckWaiter? first = _session.RentWaiter();
+        MqttZeroClientAckWaiter? second = null;
         try
         {
-            waiter = AddPending(packetIdentifier);
-            await WriteAsync(packet, cancellationToken).ConfigureAwait(false);
+            _session.Register(new MqttZeroClientInflightPublish
+            {
+                PacketIdentifier = packetIdentifier,
+                Message = message,
+                Stage = MqttZeroClientInflightStage.AwaitPubRec,
+                Waiter = first,
+                Owner = this
+            });
+            await WritePublishAsync(message, packetIdentifier, duplicate: false, cancellationToken)
+                .ConfigureAwait(false);
             _diagnostics.OnPublishSent();
-            MqttPubRecPacket acknowledgement =
-                await WaitForAsync<MqttPubRecPacket>(waiter, cancellationToken)
-                    .ConfigureAwait(false);
-            ReturnWaiter(ref waiter, packetIdentifier);
+            MqttPacket received = await WaitForAckAsync(first, cancellationToken)
+                .ConfigureAwait(false);
+            _session.ReturnWaiter(first);
+            first = null;
+            MqttPubRecPacket acknowledgement = (MqttPubRecPacket)received;
             if (acknowledgement.ReasonCode >= MqttReasonCode.UnspecifiedError)
             {
                 return new MqttZeroClientPublishResult(
@@ -646,7 +698,16 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                     acknowledgement.ReasonCode);
             }
 
-            waiter = AddPending(packetIdentifier);
+            second = _session.RentWaiter();
+            if (!_session.TryAttachWaiter(
+                packetIdentifier,
+                MqttZeroClientInflightStage.AwaitPubComp,
+                second))
+            {
+                throw new MqttZeroClientSessionLostException(
+                    $"The MQTT session for '{_clientName}' was lost during the QoS 2 handshake.");
+            }
+
             await WriteAsync(
                 new MqttPubRelPacket
                 {
@@ -654,19 +715,50 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                     ReasonCode = MqttReasonCode.Success
                 },
                 cancellationToken).ConfigureAwait(false);
-            MqttPubCompPacket completion =
-                await WaitForAsync<MqttPubCompPacket>(waiter, cancellationToken)
-                    .ConfigureAwait(false);
+            MqttPacket completion = await WaitForAckAsync(second, cancellationToken)
+                .ConfigureAwait(false);
             return new MqttZeroClientPublishResult(
                 packetIdentifier,
-                completion.ReasonCode);
+                ((MqttPubCompPacket)completion).ReasonCode);
+        }
+        finally
+        {
+            _session.TryRemove(packetIdentifier, out _);
+            if (first != null)
+            {
+                _session.ReturnWaiter(first);
+            }
+
+            if (second != null)
+            {
+                _session.ReturnWaiter(second);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 写出一个 PUBLISH 报文。
+    /// </summary>
+    private async ValueTask WritePublishAsync(
+        MqttZeroPublishMessage message,
+        ushort packetIdentifier,
+        bool duplicate,
+        CancellationToken cancellationToken)
+    {
+        byte[] topicBuffer = RentTopic(message.Topic, out ReadOnlySequence<byte> topic);
+        MqttPublishPacket packet = RentPublishPacket(
+            message,
+            topic,
+            packetIdentifier,
+            duplicate);
+        try
+        {
+            await WriteAsync(packet, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             ReturnPublishPacket(packet);
             ArrayPool<byte>.Shared.Return(topicBuffer);
-            ReturnWaiter(ref waiter, packetIdentifier);
-            _packetIdentifiers.Return(packetIdentifier);
         }
     }
 
@@ -690,7 +782,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     private MqttPublishPacket RentPublishPacket(
         MqttZeroPublishMessage message,
         ReadOnlySequence<byte> topic,
-        ushort packetIdentifier)
+        ushort packetIdentifier,
+        bool duplicate)
     {
         MqttPublishPacket packet = _publishPacketPool.TryRent(
             out MqttPublishPacket? rented)
@@ -701,7 +794,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         packet.QualityOfServiceLevel = message.QualityOfServiceLevel;
         packet.PacketIdentifier = packetIdentifier;
         packet.Retain = message.Retain;
-        packet.Duplicate = false;
+        packet.Duplicate = duplicate;
         packet.TopicAlias = null;
         packet.SubscriptionIdentifiers = Array.Empty<uint>();
         packet.Properties = _protocolVersion == MqttProtocolVersion.V500
@@ -793,19 +886,19 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 await HandlePublishAsync(publish).ConfigureAwait(false);
                 break;
             case MqttPubAckPacket pubAck:
-                CompletePending(pubAck.PacketIdentifier, pubAck);
+                CompletePubAck(pubAck);
                 break;
             case MqttPubRecPacket pubRec:
-                CompletePending(pubRec.PacketIdentifier, pubRec);
+                CompletePubRec(pubRec);
                 break;
             case MqttPubCompPacket pubComp:
-                CompletePending(pubComp.PacketIdentifier, pubComp);
+                CompletePubComp(pubComp);
                 break;
             case MqttSubAckPacket subAck:
-                CompletePending(subAck.PacketIdentifier, subAck);
+                CompleteControlPending(subAck.PacketIdentifier, subAck);
                 break;
             case MqttUnsubAckPacket unsubAck:
-                CompletePending(unsubAck.PacketIdentifier, unsubAck);
+                CompleteControlPending(unsubAck.PacketIdentifier, unsubAck);
                 break;
             case MqttPubRelPacket pubRel:
                 await HandlePubRelAsync(pubRel).ConfigureAwait(false);
@@ -821,33 +914,55 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     }
 
     /// <summary>
-    /// 完成等待中的确认。
+    /// 完成等待中的控制确认。
     /// </summary>
-    private void CompletePending(ushort packetIdentifier, MqttPacket packet)
+    private void CompleteControlPending(ushort packetIdentifier, MqttPacket packet)
     {
-        if (_pending.TryGetValue(
+        if (_controlPending.TryGetValue(
             packetIdentifier,
-            out MqttZeroClientAckWaiter? pending))
+            out TaskCompletionSource<MqttPacket>? pending))
         {
-            pending.TrySetResult(pending.Version, packet);
+            pending.TrySetResult(packet);
         }
     }
 
     /// <summary>
-    /// 归还等待器并移除登记。
+    /// 完成 QoS 1 的 PUBACK。
     /// </summary>
-    private void ReturnWaiter(
-        ref MqttZeroClientAckWaiter? waiter,
-        ushort packetIdentifier)
+    private void CompletePubAck(MqttPubAckPacket pubAck)
     {
-        if (waiter == null)
+        if (_session.TryGet(pubAck.PacketIdentifier, out MqttZeroClientInflightPublish? entry) &&
+            entry.Stage == MqttZeroClientInflightStage.AwaitPubAck)
         {
-            return;
+            _session.TryRemove(pubAck.PacketIdentifier, out _);
+            entry.Waiter.TrySetResult(entry.Waiter.Version, pubAck);
         }
+    }
 
-        _pending.TryRemove(packetIdentifier, out _);
-        _waiterPool.Return(waiter);
-        waiter = null;
+    /// <summary>
+    /// 完成 QoS 2 的 PUBREC 并进入等待 PUBCOMP。
+    /// </summary>
+    private void CompletePubRec(MqttPubRecPacket pubRec)
+    {
+        if (_session.TryGet(pubRec.PacketIdentifier, out MqttZeroClientInflightPublish? entry) &&
+            entry.Stage == MqttZeroClientInflightStage.AwaitPubRec &&
+            _session.TryTransitionToPubComp(pubRec.PacketIdentifier))
+        {
+            entry.Waiter.TrySetResult(entry.Waiter.Version, pubRec);
+        }
+    }
+
+    /// <summary>
+    /// 完成 QoS 2 的 PUBCOMP。
+    /// </summary>
+    private void CompletePubComp(MqttPubCompPacket pubComp)
+    {
+        if (_session.TryGet(pubComp.PacketIdentifier, out MqttZeroClientInflightPublish? entry) &&
+            entry.Stage == MqttZeroClientInflightStage.AwaitPubComp)
+        {
+            _session.TryRemove(pubComp.PacketIdentifier, out _);
+            entry.Waiter.TrySetResult(entry.Waiter.Version, pubComp);
+        }
     }
 
     /// <summary>
@@ -861,12 +976,16 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         bool qos2 = publish.QualityOfServiceLevel == MqttQualityOfServiceLevel.ExactlyOnce;
         if (qos2)
         {
-            lock (_inboundQos2)
+            if (!_session.TryRegisterInboundQos2(publish.PacketIdentifier))
             {
-                if (!_inboundQos2.Add(publish.PacketIdentifier))
-                {
-                    return;
-                }
+                await WriteAsync(
+                    new MqttPubRecPacket
+                    {
+                        PacketIdentifier = publish.PacketIdentifier,
+                        ReasonCode = MqttReasonCode.Success
+                    },
+                    _lifetime.Token).ConfigureAwait(false);
+                return;
             }
         }
 
@@ -912,10 +1031,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// </summary>
     private async ValueTask HandlePubRelAsync(MqttPubRelPacket pubRel)
     {
-        lock (_inboundQos2)
-        {
-            _inboundQos2.Remove(pubRel.PacketIdentifier);
-        }
+        _session.RemoveInboundQos2(pubRel.PacketIdentifier);
 
         await WriteAsync(
             new MqttPubCompPacket
@@ -1111,11 +1227,17 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             {
                 await Task.Delay(interval, _lifetime.Token).ConfigureAwait(false);
                 long now = Stopwatch.GetTimestamp();
-                foreach (KeyValuePair<ushort, MqttZeroClientAckWaiter> pair in _pending)
+                foreach (MqttZeroClientInflightPublish entry in _session.Snapshot())
                 {
-                    MqttZeroClientAckWaiter waiter = pair.Value;
+                    if (entry.Owner != this)
+                    {
+                        continue;
+                    }
+
+                    MqttZeroClientAckWaiter waiter = entry.Waiter;
                     if (Stopwatch.GetElapsedTime(waiter.StartedTimestamp, now) >= timeout)
                     {
+                        _session.TryRemove(entry.PacketIdentifier, out _);
                         waiter.TrySetException(
                             waiter.Version,
                             new TimeoutException(
@@ -1153,12 +1275,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttZeroClientException failure = new(
             $"The MQTT connection to '{_clientName}' closed: {reason}.");
         _connAck.TrySetException(failure);
-        foreach (KeyValuePair<ushort, MqttZeroClientAckWaiter> pair in _pending)
+        foreach (KeyValuePair<ushort, TaskCompletionSource<MqttPacket>> pair in _controlPending)
         {
-            pair.Value.TrySetException(
-                pair.Value.Version,
-                new MqttZeroClientSessionLostException(
-                    $"The MQTT connection to '{_clientName}' was lost before the acknowledgement arrived."));
+            pair.Value.TrySetException(new MqttZeroClientSessionLostException(
+                $"The MQTT connection to '{_clientName}' was lost before the acknowledgement arrived."));
         }
 
         _completion.TrySetResult();

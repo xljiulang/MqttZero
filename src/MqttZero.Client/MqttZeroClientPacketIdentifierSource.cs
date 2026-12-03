@@ -43,4 +43,15 @@ internal sealed class MqttZeroClientPacketIdentifierSource
             _inUse.Remove(packetIdentifier);
         }
     }
+
+    /// <summary>
+    /// 清空全部正在使用的报文标识符。
+    /// </summary>
+    public void Clear()
+    {
+        lock (_gate)
+        {
+            _inUse.Clear();
+        }
+    }
 }

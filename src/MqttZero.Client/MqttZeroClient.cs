@@ -30,6 +30,7 @@ public sealed class MqttZeroClient : IMqttZeroClient
     private readonly SemaphoreSlim _connectLock = new(1, 1);
     private readonly object _startGate = new();
     private readonly Dictionary<string, MqttZeroClientSubscription> _subscriptions = new(StringComparer.Ordinal);
+    private readonly MqttZeroClientSession _session = new();
     private MqttZeroClientConnection? _connection;
     private Task? _runTask;
     private int _state;
@@ -252,7 +253,7 @@ public sealed class MqttZeroClient : IMqttZeroClient
     {
         return _diagnostics.Snapshot(
             State,
-            _connection?.InflightPublishes ?? 0);
+            _session.InflightCount);
     }
 
     /// <inheritdoc />
@@ -313,6 +314,8 @@ public sealed class MqttZeroClient : IMqttZeroClient
             await connection.DisposeAsync().ConfigureAwait(false);
         }
 
+        _session.FailAll(new MqttZeroClientException(
+            $"The MQTT client '{_name}' stopped before the acknowledgement arrived."));
         SetState(MqttZeroClientState.Stopped);
     }
 
@@ -366,6 +369,8 @@ public sealed class MqttZeroClient : IMqttZeroClient
                 MqttZeroClientLogging.ConnectionFailed(_logger, _name, exception);
                 if (!_options.Reconnect.Enabled)
                 {
+                    _session.FailAll(new MqttZeroClientSessionLostException(
+                        $"The MQTT client '{_name}' lost its connection and reconnect is disabled."));
                     SetState(MqttZeroClientState.Stopped);
                     return;
                 }
@@ -421,6 +426,8 @@ public sealed class MqttZeroClient : IMqttZeroClient
                     "the transport closed");
                 if (!_options.Reconnect.Enabled)
                 {
+                    _session.FailAll(new MqttZeroClientSessionLostException(
+                        $"The MQTT client '{_name}' lost its connection and reconnect is disabled."));
                     SetState(MqttZeroClientState.Stopped);
                     return;
                 }
@@ -463,6 +470,8 @@ public sealed class MqttZeroClient : IMqttZeroClient
         {
             _diagnostics.OnError(exception.Message);
             MqttZeroClientLogging.ConnectionFailed(_logger, _name, exception);
+            _session.FailAll(new MqttZeroClientSessionLostException(
+                $"The MQTT client '{_name}' lost its connection: {exception.Message}"));
             SetState(MqttZeroClientState.Stopped);
         }
     }
@@ -515,6 +524,7 @@ public sealed class MqttZeroClient : IMqttZeroClient
         MqttZeroClientConnection connection = new(
             _name,
             _clientId,
+            _session,
             _options,
             pipe,
             _scopeFactory,
@@ -533,13 +543,25 @@ public sealed class MqttZeroClient : IMqttZeroClient
         }
 
         _connection = connection;
+        _session.SessionPresent = connection.SessionPresent;
+        bool resumed = !_options.CleanStart && connection.SessionPresent;
+        if (!resumed)
+        {
+            _session.ResetState(new MqttZeroClientSessionLostException(
+                $"The MQTT session for client '{_name}' was not resumed."));
+        }
+        else
+        {
+            await connection.ReplayInflightAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         SetState(MqttZeroClientState.Connected);
         MqttZeroClientLogging.Connected(
             _logger,
             _name,
             _endPoint,
             connection.SessionPresent);
-        if (_options.CleanStart || !connection.SessionPresent)
+        if (!resumed)
         {
             await ResubscribeAsync(connection, cancellationToken).ConfigureAwait(false);
         }

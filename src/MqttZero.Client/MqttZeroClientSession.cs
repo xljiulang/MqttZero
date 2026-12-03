@@ -1,0 +1,273 @@
+using MqttZero.Memory;
+using System.Diagnostics.CodeAnalysis;
+
+namespace MqttZero.Client;
+
+/// <summary>
+/// 跨连接存活的客户端协议会话状态。
+/// </summary>
+internal sealed class MqttZeroClientSession
+{
+    private readonly object _gate = new();
+    private readonly Dictionary<ushort, MqttZeroClientInflightPublish> _inflight = [];
+    private readonly HashSet<ushort> _inboundQos2 = [];
+    private readonly MqttZeroClientPacketIdentifierSource _packetIdentifiers = new();
+    private readonly MqttZeroBoundedObjectPool<MqttZeroClientAckWaiter> _waiterPool = new(2_048);
+
+    /// <summary>
+    /// 获取或设置最近一次 CONNACK 报告的会话恢复状态。
+    /// </summary>
+    public bool SessionPresent { get; set; }
+
+    /// <summary>
+    /// 获取当前未完成的出站发布数。
+    /// </summary>
+    public int InflightCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _inflight.Count;
+            }
+        }
+    }
+
+    /// <summary>
+    /// 租用一个已重置的确认等待器。
+    /// </summary>
+    /// <returns>确认等待器。</returns>
+    public MqttZeroClientAckWaiter RentWaiter()
+    {
+        MqttZeroClientAckWaiter waiter = _waiterPool.TryRent(
+            out MqttZeroClientAckWaiter? rented)
+            ? rented
+            : new MqttZeroClientAckWaiter();
+        waiter.Reset();
+        return waiter;
+    }
+
+    /// <summary>
+    /// 归还确认等待器。
+    /// </summary>
+    /// <param name="waiter">确认等待器。</param>
+    public void ReturnWaiter(MqttZeroClientAckWaiter waiter)
+    {
+        _waiterPool.Return(waiter);
+    }
+
+    /// <summary>
+    /// 租用一个报文标识符。
+    /// </summary>
+    /// <returns>报文标识符。</returns>
+    public ushort RentPacketIdentifier()
+    {
+        return _packetIdentifiers.Rent();
+    }
+
+    /// <summary>
+    /// 归还报文标识符。
+    /// </summary>
+    /// <param name="packetIdentifier">报文标识符。</param>
+    public void ReturnPacketIdentifier(ushort packetIdentifier)
+    {
+        _packetIdentifiers.Return(packetIdentifier);
+    }
+
+    /// <summary>
+    /// 登记一条未完成的发布。
+    /// </summary>
+    /// <param name="entry">发布条目。</param>
+    public void Register(MqttZeroClientInflightPublish entry)
+    {
+        lock (_gate)
+        {
+            _inflight[entry.PacketIdentifier] = entry;
+        }
+    }
+
+    /// <summary>
+    /// 尝试获取一条未完成的发布。
+    /// </summary>
+    /// <param name="packetIdentifier">报文标识符。</param>
+    /// <param name="entry">发布条目。</param>
+    /// <returns>存在时为 <see langword="true"/>。</returns>
+    public bool TryGet(
+        ushort packetIdentifier,
+        [NotNullWhen(true)] out MqttZeroClientInflightPublish? entry)
+    {
+        lock (_gate)
+        {
+            return _inflight.TryGetValue(packetIdentifier, out entry);
+        }
+    }
+
+    /// <summary>
+    /// 移除一条未完成的发布并归还报文标识符。
+    /// </summary>
+    /// <param name="packetIdentifier">报文标识符。</param>
+    /// <param name="entry">被移除的发布条目。</param>
+    /// <returns>存在时为 <see langword="true"/>。</returns>
+    public bool TryRemove(
+        ushort packetIdentifier,
+        [NotNullWhen(true)] out MqttZeroClientInflightPublish? entry)
+    {
+        lock (_gate)
+        {
+            if (!_inflight.Remove(packetIdentifier, out entry))
+            {
+                return false;
+            }
+        }
+
+        _packetIdentifiers.Return(packetIdentifier);
+        return true;
+    }
+
+    /// <summary>
+    /// 把 QoS 2 发布从等待 PUBREC 转为等待 PUBCOMP。
+    /// </summary>
+    /// <param name="packetIdentifier">报文标识符。</param>
+    /// <returns>阶段匹配时为 <see langword="true"/>。</returns>
+    public bool TryTransitionToPubComp(ushort packetIdentifier)
+    {
+        lock (_gate)
+        {
+            if (!_inflight.TryGetValue(
+                packetIdentifier,
+                out MqttZeroClientInflightPublish? entry) ||
+                entry.Stage != MqttZeroClientInflightStage.AwaitPubRec)
+            {
+                return false;
+            }
+
+            entry.Stage = MqttZeroClientInflightStage.AwaitPubComp;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// 为已有发布挂上新的阶段与等待器。
+    /// </summary>
+    /// <param name="packetIdentifier">报文标识符。</param>
+    /// <param name="stage">握手阶段。</param>
+    /// <param name="waiter">确认等待器。</param>
+    /// <returns>条目存在时为 <see langword="true"/>。</returns>
+    public bool TryAttachWaiter(
+        ushort packetIdentifier,
+        MqttZeroClientInflightStage stage,
+        MqttZeroClientAckWaiter waiter)
+    {
+        lock (_gate)
+        {
+            if (!_inflight.TryGetValue(
+                packetIdentifier,
+                out MqttZeroClientInflightPublish? entry))
+            {
+                return false;
+            }
+
+            entry.Stage = stage;
+            entry.Waiter = waiter;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// 更新发布的归属连接并刷新超时基准。
+    /// </summary>
+    /// <param name="packetIdentifier">报文标识符。</param>
+    /// <param name="owner">新的归属连接。</param>
+    public void AttachOwnerAndTouch(
+        ushort packetIdentifier,
+        MqttZeroClientConnection owner)
+    {
+        lock (_gate)
+        {
+            if (!_inflight.TryGetValue(
+                packetIdentifier,
+                out MqttZeroClientInflightPublish? entry))
+            {
+                return;
+            }
+
+            entry.Owner = owner;
+            entry.Waiter.Touch();
+        }
+    }
+
+    /// <summary>
+    /// 获取按报文标识符升序排列的发布快照。
+    /// </summary>
+    /// <returns>发布快照。</returns>
+    public MqttZeroClientInflightPublish[] Snapshot()
+    {
+        lock (_gate)
+        {
+            MqttZeroClientInflightPublish[] entries = [.. _inflight.Values];
+            Array.Sort(entries, static (left, right) =>
+                left.PacketIdentifier.CompareTo(right.PacketIdentifier));
+            return entries;
+        }
+    }
+
+    /// <summary>
+    /// 以指定异常结束全部未完成的发布。
+    /// </summary>
+    /// <param name="exception">失败原因。</param>
+    public void FailAll(Exception exception)
+    {
+        MqttZeroClientInflightPublish[] entries;
+        lock (_gate)
+        {
+            entries = [.. _inflight.Values];
+            _inflight.Clear();
+        }
+
+        foreach (MqttZeroClientInflightPublish entry in entries)
+        {
+            entry.Waiter.TrySetException(entry.Waiter.Version, exception);
+            _packetIdentifiers.Return(entry.PacketIdentifier);
+        }
+    }
+
+    /// <summary>
+    /// 会话未恢复时重置协议状态。
+    /// </summary>
+    /// <param name="exception">未完成发布的失败原因。</param>
+    public void ResetState(Exception exception)
+    {
+        FailAll(exception);
+        lock (_gate)
+        {
+            _inboundQos2.Clear();
+        }
+
+        _packetIdentifiers.Clear();
+    }
+
+    /// <summary>
+    /// 登记入站 QoS 2 报文标识符。
+    /// </summary>
+    /// <param name="packetIdentifier">报文标识符。</param>
+    /// <returns>首次出现时为 <see langword="true"/>。</returns>
+    public bool TryRegisterInboundQos2(ushort packetIdentifier)
+    {
+        lock (_gate)
+        {
+            return _inboundQos2.Add(packetIdentifier);
+        }
+    }
+
+    /// <summary>
+    /// 移除入站 QoS 2 报文标识符。
+    /// </summary>
+    /// <param name="packetIdentifier">报文标识符。</param>
+    public void RemoveInboundQos2(ushort packetIdentifier)
+    {
+        lock (_gate)
+        {
+            _inboundQos2.Remove(packetIdentifier);
+        }
+    }
+}

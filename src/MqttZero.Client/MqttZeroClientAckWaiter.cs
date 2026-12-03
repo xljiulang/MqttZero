@@ -30,6 +30,14 @@ internal sealed class MqttZeroClientAckWaiter : IValueTaskSource<MqttPacket>
     public long StartedTimestamp { get; private set; }
 
     /// <summary>
+    /// 刷新等待开始时间；重传时重置超时基准，不改变版本号。
+    /// </summary>
+    public void Touch()
+    {
+        StartedTimestamp = Stopwatch.GetTimestamp();
+    }
+
+    /// <summary>
     /// 重置等待器以复用。
     /// </summary>
     public void Reset()
