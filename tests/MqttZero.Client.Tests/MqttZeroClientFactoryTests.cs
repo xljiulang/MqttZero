@@ -37,7 +37,7 @@ public sealed class MqttZeroClientFactoryTests
                         ClientName = context.ClientName,
                         ClientId = context.ClientId,
                         Topic = context.Topic,
-                        Payload = context.Payload.ToArray(),
+                        Payload = new ReadOnlySequence<byte>(context.Payload.ToArray()),
                         QualityOfService = context.QualityOfService,
                         ReceivedAt = context.ReceivedAt
                     };

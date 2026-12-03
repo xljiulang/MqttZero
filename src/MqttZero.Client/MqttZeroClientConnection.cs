@@ -989,20 +989,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             }
         }
 
-        int payloadLength = checked((int)publish.Payload.Length);
-        byte[] payloadBuffer = ArrayPool<byte>.Shared.Rent(payloadLength);
-        try
-        {
-            publish.Payload.CopyTo(payloadBuffer);
-            await DispatchAsync(
-                topic,
-                payloadBuffer.AsMemory(0, payloadLength),
-                publish).ConfigureAwait(false);
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(payloadBuffer);
-        }
+        await DispatchAsync(topic, publish.Payload, publish).ConfigureAwait(false);
 
         if (publish.QualityOfServiceLevel == MqttQualityOfServiceLevel.AtLeastOnce)
         {
@@ -1048,7 +1035,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
     private async ValueTask DispatchAsync(
         string topic,
-        ReadOnlyMemory<byte> payload,
+        ReadOnlySequence<byte> payload,
         MqttPublishPacket publish)
     {
         MqttZeroClientMessageContext context = new()

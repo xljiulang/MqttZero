@@ -8,7 +8,7 @@ internal static partial class SampleLogging
         EventId = 1,
         Level = LogLevel.Information,
         Message = "Received {Topic} with {Length} payload bytes.")]
-    public static partial void Received(ILogger logger, string topic, int length);
+    public static partial void Received(ILogger logger, string topic, long length);
 
     [LoggerMessage(
         EventId = 2,

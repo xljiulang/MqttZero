@@ -1,3 +1,4 @@
+using System.Buffers;
 using MqttZero.Protocol;
 
 namespace MqttZero.Client;
@@ -23,9 +24,10 @@ public sealed class MqttZeroClientMessageContext
     public required string Topic { get; init; }
 
     /// <summary>
-    /// 获取负载。
+    /// 获取负载。该序列直接指向接收缓冲，只在 <see cref="IMqttZeroClientHandler.HandleAsync"/>
+    /// 执行期间有效；需要跨消息持有时必须先复制（例如调用 <c>Payload.ToArray()</c>）。
     /// </summary>
-    public required ReadOnlyMemory<byte> Payload { get; init; }
+    public required ReadOnlySequence<byte> Payload { get; init; }
 
     /// <summary>
     /// 获取投递的服务质量等级。

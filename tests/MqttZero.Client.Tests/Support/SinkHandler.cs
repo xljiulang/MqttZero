@@ -1,4 +1,6 @@
 
+using System.Buffers;
+
 namespace MqttZero.Client.Tests.Support;
 
 internal sealed class SinkHandler : IMqttZeroClientHandler
@@ -19,7 +21,7 @@ internal sealed class SinkHandler : IMqttZeroClientHandler
             ClientName = context.ClientName,
             ClientId = context.ClientId,
             Topic = context.Topic,
-            Payload = context.Payload.ToArray(),
+            Payload = new ReadOnlySequence<byte>(context.Payload.ToArray()),
             QualityOfService = context.QualityOfService,
             Retain = context.Retain,
             Duplicate = context.Duplicate,
