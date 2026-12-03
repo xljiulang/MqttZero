@@ -1,6 +1,6 @@
 using MqttZero.Protocol;
 
-namespace MqttZero.Client.Handlers;
+namespace MqttZero.Client;
 
 /// <summary>
 /// 订阅到的应用消息。

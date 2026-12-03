@@ -1,6 +1,5 @@
-using MqttZero.Client.Handlers;
 
-namespace MqttZero.Client.DependencyInjection;
+namespace MqttZero.Client.Registration;
 
 /// <summary>
 /// 由 DI 解析的类 handler 注册。

@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using System.Diagnostics.CodeAnalysis;
 
-namespace MqttZero.Client.DependencyInjection;
+namespace MqttZero.Client.Registration;
 
 /// <summary>
 /// 把注册写入 descriptor 的构建器实现；DI 后端会额外注册 handler 类型。

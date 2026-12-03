@@ -1,4 +1,4 @@
-namespace MqttZero.Client.Handlers;
+namespace MqttZero.Client;
 
 /// <summary>
 /// 处理订阅到的应用消息。

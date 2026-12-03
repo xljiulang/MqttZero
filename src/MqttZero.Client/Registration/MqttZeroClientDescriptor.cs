@@ -1,4 +1,4 @@
-namespace MqttZero.Client.DependencyInjection;
+namespace MqttZero.Client.Registration;
 
 /// <summary>
 /// 一个命名客户端的注册描述。

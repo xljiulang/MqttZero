@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using MqttZero.Client.DependencyInjection;
 using MqttZero.Client.Transport;
 using MqttZero.Protocol;
 

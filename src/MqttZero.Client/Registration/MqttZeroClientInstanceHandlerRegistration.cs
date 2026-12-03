@@ -1,6 +1,5 @@
-using MqttZero.Client.Handlers;
 
-namespace MqttZero.Client.DependencyInjection;
+namespace MqttZero.Client.Registration;
 
 /// <summary>
 /// 单例 handler 实例注册。

@@ -1,6 +1,6 @@
 using System.Diagnostics.Metrics;
 
-namespace MqttZero.Client.Diagnostics;
+namespace MqttZero.Client;
 
 /// <summary>
 /// 客户端计数器与指标。

@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
-namespace MqttZero.Client.DependencyInjection;
+namespace MqttZero.Client;
 
 /// <summary>
 /// 按名字提供已注册客户端的工厂。

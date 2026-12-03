@@ -1,5 +1,4 @@
 using System.Threading.Channels;
-using MqttZero.Client.Handlers;
 
 namespace MqttZero.Client.Tests.Support;
 

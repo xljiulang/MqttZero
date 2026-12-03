@@ -1,4 +1,4 @@
-namespace MqttZero.Client.DependencyInjection;
+namespace MqttZero.Client.Registration;
 
 /// <summary>
 /// 一条“过滤器 → handler”注册。

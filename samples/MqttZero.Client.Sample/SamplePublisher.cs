@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using MqttZero.Client.DependencyInjection;
 using MqttZero.Protocol;
 using System.Buffers;
 using System.Globalization;

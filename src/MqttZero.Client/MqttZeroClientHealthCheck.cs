@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
-namespace MqttZero.Client.Hosting;
+namespace MqttZero.Client;
 
 /// <summary>
 /// 单个客户端连接状态的健康检查。

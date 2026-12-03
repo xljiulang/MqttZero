@@ -1,7 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using MqttZero.Client.DependencyInjection;
-using MqttZero.Client.Diagnostics;
-using MqttZero.Client.Handlers;
 using MqttZero.Client.Tests.Support;
 using MqttZero.Protocol;
 using System.Buffers;

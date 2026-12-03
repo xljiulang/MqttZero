@@ -1,7 +1,7 @@
 using MqttZero.Protocol;
 using System.Diagnostics.CodeAnalysis;
 
-namespace MqttZero.Client.DependencyInjection;
+namespace MqttZero.Client;
 
 /// <summary>
 /// 单条客户端的注册能力。

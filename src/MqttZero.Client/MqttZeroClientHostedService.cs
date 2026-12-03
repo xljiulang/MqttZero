@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
-namespace MqttZero.Client.Hosting;
+namespace MqttZero.Client;
 
 /// <summary>
 /// 负责启停已注册客户端的宿主服务。

@@ -1,4 +1,3 @@
-using MqttZero.Client.Handlers;
 using Microsoft.Extensions.Logging;
 
 namespace MqttZero.Client.Sample;

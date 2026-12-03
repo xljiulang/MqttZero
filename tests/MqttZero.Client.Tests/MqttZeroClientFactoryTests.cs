@@ -1,8 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using MqttZero.Client.DependencyInjection;
-using MqttZero.Client.Handlers;
-using MqttZero.Client.Hosting;
 using MqttZero.Client.Tests.Support;
 using MqttZero.Protocol;
 using System.Buffers;

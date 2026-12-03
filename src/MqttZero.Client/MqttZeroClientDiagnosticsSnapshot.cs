@@ -1,4 +1,4 @@
-namespace MqttZero.Client.Diagnostics;
+namespace MqttZero.Client;
 
 /// <summary>
 /// 客户端诊断快照。

@@ -1,6 +1,5 @@
-using MqttZero.Client.Handlers;
 
-namespace MqttZero.Client.DependencyInjection;
+namespace MqttZero.Client.Registration;
 
 /// <summary>
 /// 同类型 handler 的过滤器分组。

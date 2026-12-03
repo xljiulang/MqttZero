@@ -4,7 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace MqttZero.Client.DependencyInjection;
+namespace MqttZero.Client;
 
 /// <summary>
 /// 注册 MQTT 客户端。
