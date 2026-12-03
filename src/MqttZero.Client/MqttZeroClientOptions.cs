@@ -86,11 +86,6 @@ public sealed class MqttZeroClientOptions
     public MqttZeroClientWillOptions? Will { get; set; }
 
     /// <summary>
-    /// 获取重连参数。
-    /// </summary>
-    public MqttZeroClientReconnectOptions Reconnect { get; } = new();
-
-    /// <summary>
     /// 获取 TLS 参数。
     /// </summary>
     public MqttZeroClientTlsOptions Tls { get; } = new();
@@ -113,7 +108,7 @@ public sealed class MqttZeroClientOptions
     /// <summary>
     /// 获取连接拦截器工厂集合。
     /// </summary>
-    internal List<Func<IServiceProvider, IMqttZeroClientConnectionInterceptor>> ConnectionInterceptors { get; } = [];
+    internal List<Func<IServiceProvider, IMqttZeroClientConnectionObserver>> ConnectionObservers { get; } = [];
 
     /// <summary>
     /// 获取或设置自定义传输工厂。

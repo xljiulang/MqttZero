@@ -35,7 +35,6 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     private readonly IMqttZeroPublishInterceptor[] _publishInterceptors;
     private readonly IMqttZeroConnectionInterceptor[] _connectionInterceptors;
     private readonly IMqttZeroSubscribeInterceptor[] _subscribeInterceptors;
-    private readonly IMqttZeroUnsubscribeInterceptor[] _unsubscribeInterceptors;
     private readonly IMqttZeroEnqueueInterceptor[] _enqueueInterceptors;
     private readonly IMqttZeroConnectionObserver[] _connectionObservers;
     private readonly IMqttZeroDeliveryObserver[] _deliveryObservers;
@@ -170,7 +169,6 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     /// <param name="publishInterceptors">The ordered publish interceptors.</param>
     /// <param name="connectionInterceptors">The ordered CONNECT interceptors.</param>
     /// <param name="subscribeInterceptors">The ordered subscribe interceptors.</param>
-    /// <param name="unsubscribeInterceptors">The ordered unsubscribe interceptors.</param>
     /// <param name="enqueueInterceptors">The ordered enqueue interceptors.</param>
     /// <param name="connectionObservers">The ordered connection observers.</param>
     /// <param name="deliveryObservers">The ordered delivery observers.</param>
@@ -184,7 +182,6 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
         IEnumerable<IMqttZeroPublishInterceptor> publishInterceptors,
         IEnumerable<IMqttZeroConnectionInterceptor> connectionInterceptors,
         IEnumerable<IMqttZeroSubscribeInterceptor> subscribeInterceptors,
-        IEnumerable<IMqttZeroUnsubscribeInterceptor> unsubscribeInterceptors,
         IEnumerable<IMqttZeroEnqueueInterceptor> enqueueInterceptors,
         IEnumerable<IMqttZeroConnectionObserver> connectionObservers,
         IEnumerable<IMqttZeroDeliveryObserver> deliveryObservers,
@@ -202,7 +199,6 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
         _publishInterceptors = publishInterceptors.ToArray();
         _connectionInterceptors = connectionInterceptors.ToArray();
         _subscribeInterceptors = subscribeInterceptors.ToArray();
-        _unsubscribeInterceptors = unsubscribeInterceptors.ToArray();
         _enqueueInterceptors = enqueueInterceptors.ToArray();
         _connectionObservers = connectionObservers.ToArray();
         _deliveryObservers = deliveryObservers.ToArray();
@@ -232,7 +228,6 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
             timeProvider,
             NullLogger<MqttZeroBroker>.Instance,
             publishInterceptors ?? [],
-            [],
             [],
             [],
             [],

@@ -371,7 +371,7 @@ public sealed class MqttZeroClientIntegrationTests
     }
 
     [Fact(Timeout = 30_000)]
-    public async Task ReconnectsAndResubscribesAfterTheTransportDrops()
+    public async Task DoesNotReconnectAutomaticallyAndCanConnectAgain()
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         await using TestBrokerHost broker = await TestBrokerHost.StartTcpAsync();
@@ -379,20 +379,18 @@ public sealed class MqttZeroClientIntegrationTests
         await using ServiceProvider provider = ClientTestHost.Build(
             broker.Port,
             MqttProtocolVersion.V500,
-            transport: transport,
-            configureOptions: options =>
-            {
-                options.Reconnect.Enabled = true;
-                options.Reconnect.InitialDelay = TimeSpan.FromMilliseconds(100);
-                options.Reconnect.MaxDelay = TimeSpan.FromMilliseconds(200);
-            });
+            transport: transport);
         await using IMqttZeroClient client = provider.CreateClient("edge");
         MessageSink sink = provider.GetRequiredService<MessageSink>();
         await client.ConnectAsync(cancellationToken);
         Assert.True(transport.HasPipe);
 
         await transport.AbortAsync();
-        await WaitForReconnectAsync(client, cancellationToken);
+        await WaitForStateAsync(
+            client,
+            MqttZeroClientState.Stopped,
+            cancellationToken);
+        await client.ConnectAsync(cancellationToken);
 
         byte[] payload = Encoding.UTF8.GetBytes("reconnected");
         await client.PublishAsync(
@@ -408,26 +406,24 @@ public sealed class MqttZeroClientIntegrationTests
             .AsTask()
             .WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
         Assert.Equal(payload, received.Payload.ToArray());
-        Assert.True(client.GetDiagnostics().Reconnects >= 1);
-
         await client.DisconnectAsync(cancellationToken: cancellationToken);
     }
 
-    private static async Task WaitForReconnectAsync(
+    private static async Task WaitForStateAsync(
         IMqttZeroClient client,
+        MqttZeroClientState expectedState,
         CancellationToken cancellationToken)
     {
         TimeSpan timeout = TimeSpan.FromSeconds(10);
         long start = Environment.TickCount64;
-        while (client.State != MqttZeroClientState.Connected ||
-            client.GetDiagnostics().Reconnects < 1)
+        while (client.State != expectedState)
         {
             if (Environment.TickCount64 - start > timeout.TotalMilliseconds)
             {
                 MqttZeroClientDiagnosticsSnapshot snapshot = client.GetDiagnostics();
                 throw new TimeoutException(
-                    $"The client did not reconnect within {timeout}: " +
-                    $"state={snapshot.State}, reconnects={snapshot.Reconnects}, " +
+                    $"The client did not reach {expectedState} within {timeout}: " +
+                    $"state={snapshot.State}, " +
                     $"error={snapshot.LastError ?? "<none>"}.");
             }
 

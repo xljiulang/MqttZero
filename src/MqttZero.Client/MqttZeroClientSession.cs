@@ -128,8 +128,11 @@ internal sealed class MqttZeroClientSession
     /// 把 QoS 2 发布从等待 PUBREC 转为等待 PUBCOMP。
     /// </summary>
     /// <param name="packetIdentifier">报文标识符。</param>
+    /// <param name="waiter">PUBREL 阶段等待器。</param>
     /// <returns>阶段匹配时为 <see langword="true"/>。</returns>
-    public bool TryTransitionToPubComp(ushort packetIdentifier)
+    public bool TryTransitionToPubComp(
+        ushort packetIdentifier,
+        MqttZeroClientAckWaiter waiter)
     {
         lock (_gate)
         {
@@ -142,58 +145,47 @@ internal sealed class MqttZeroClientSession
             }
 
             entry.Stage = MqttZeroClientInflightStage.AwaitPubComp;
+            entry.Waiter = waiter;
+            waiter.Touch();
             return true;
         }
     }
 
     /// <summary>
-    /// 为已有发布挂上新的阶段与等待器。
+    /// 仅当超时仍属于当前 waiter 时移除并失败该发布。
     /// </summary>
     /// <param name="packetIdentifier">报文标识符。</param>
-    /// <param name="stage">握手阶段。</param>
-    /// <param name="waiter">确认等待器。</param>
-    /// <returns>条目存在时为 <see langword="true"/>。</returns>
-    public bool TryAttachWaiter(
+    /// <param name="expectedWaiter">预期 waiter。</param>
+    /// <param name="version">预期 waiter 版本。</param>
+    /// <param name="exception">超时异常。</param>
+    /// <returns>超时生效时为 <see langword="true"/>。</returns>
+    public bool TryTimeout(
         ushort packetIdentifier,
-        MqttZeroClientInflightStage stage,
-        MqttZeroClientAckWaiter waiter)
+        MqttZeroClientAckWaiter expectedWaiter,
+        int version,
+        Exception exception)
     {
+        bool removed;
         lock (_gate)
         {
             if (!_inflight.TryGetValue(
                 packetIdentifier,
-                out MqttZeroClientInflightPublish? entry))
+                out MqttZeroClientInflightPublish? entry) ||
+                !ReferenceEquals(entry.Waiter, expectedWaiter) ||
+                entry.Waiter.Version != version)
             {
                 return false;
             }
 
-            entry.Stage = stage;
-            entry.Waiter = waiter;
-            return true;
+            removed = _inflight.Remove(packetIdentifier);
         }
-    }
 
-    /// <summary>
-    /// 更新发布的归属连接并刷新超时基准。
-    /// </summary>
-    /// <param name="packetIdentifier">报文标识符。</param>
-    /// <param name="owner">新的归属连接。</param>
-    public void AttachOwnerAndTouch(
-        ushort packetIdentifier,
-        MqttZeroClientConnection owner)
-    {
-        lock (_gate)
+        if (removed)
         {
-            if (!_inflight.TryGetValue(
-                packetIdentifier,
-                out MqttZeroClientInflightPublish? entry))
-            {
-                return;
-            }
-
-            entry.Owner = owner;
-            entry.Waiter.Touch();
+            _packetIdentifiers.Return(packetIdentifier);
         }
+
+        return removed && expectedWaiter.TrySetException(version, exception);
     }
 
     /// <summary>

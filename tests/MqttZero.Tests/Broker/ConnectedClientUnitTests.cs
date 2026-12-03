@@ -166,47 +166,6 @@ namespace MqttZero.Tests.Broker
         }
 
         [Fact]
-        public async Task UnsubscribeInterceptorCanConsumeAndClose()
-        {
-            MqttZeroBroker consumedBroker = CreateBroker(
-                new MqttZeroOptions(),
-                unsubscribeInterceptor: new ConsumingUnsubscribeInterceptor());
-            (_, MqttZeroClientConnection consumedConnection) = CreateConnection(
-                consumedBroker,
-                "consume-unsubscribe");
-            await using MqttZeroBroker consumedLifetime = consumedBroker;
-            await using MqttZeroClientConnection consumedConnectionLifetime =
-                consumedConnection;
-            _ = await consumedConnection.ConnectedClient.SubscribeAsync(
-                [CreateSubscription("kept/#")],
-                cancellationToken: TestContext.Current.CancellationToken);
-            IReadOnlyList<MqttZeroUnsubscribeResult> consumed =
-                await consumedConnection.ConnectedClient.UnsubscribeAsync(
-                    ["kept/#"],
-                    TestContext.Current.CancellationToken);
-            Assert.Equal(MqttReasonCode.NotAuthorized, Assert.Single(consumed).ReasonCode);
-
-            MqttZeroBroker closeBroker = CreateBroker(
-                new MqttZeroOptions(),
-                unsubscribeInterceptor: new CloseUnsubscribeInterceptor());
-            (_, MqttZeroClientConnection closeConnection) = CreateConnection(
-                closeBroker,
-                "close-unsubscribe");
-            await using MqttZeroBroker closeLifetime = closeBroker;
-            await using MqttZeroClientConnection closeConnectionLifetime =
-                closeConnection;
-            _ = await closeConnection.ConnectedClient.SubscribeAsync(
-                [CreateSubscription("close/#")],
-                cancellationToken: TestContext.Current.CancellationToken);
-
-            await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-                await closeConnection.ConnectedClient.UnsubscribeAsync(
-                    ["close/#"],
-                    TestContext.Current.CancellationToken));
-            Assert.True(closeConnection.ClosedToken.IsCancellationRequested);
-        }
-
-        [Fact]
         public async Task UnsubscribeRejectsInvalidFilterBeforeMutation()
         {
             MqttZeroBroker broker = CreateBroker(new MqttZeroOptions());
@@ -343,8 +302,7 @@ namespace MqttZero.Tests.Broker
 
         private static MqttZeroBroker CreateBroker(
             MqttZeroOptions options,
-            IMqttZeroSubscribeInterceptor? subscribeInterceptor = null,
-            IMqttZeroUnsubscribeInterceptor? unsubscribeInterceptor = null)
+            IMqttZeroSubscribeInterceptor? subscribeInterceptor = null)
         {
             return new MqttZeroBroker(
                 Options.Create(options),
@@ -353,7 +311,6 @@ namespace MqttZero.Tests.Broker
                 [],
                 [],
                 subscribeInterceptor == null ? [] : [subscribeInterceptor],
-                unsubscribeInterceptor == null ? [] : [unsubscribeInterceptor],
                 [],
                 [],
                 [],
@@ -460,31 +417,6 @@ namespace MqttZero.Tests.Broker
         {
             public ValueTask<MqttZeroInterceptionResult> InterceptAsync(
                 MqttZeroSubscribeContext context,
-                CancellationToken cancellationToken)
-            {
-                context.ReasonCode = MqttReasonCode.NotAuthorized;
-                return ValueTask.FromResult(
-                    MqttZeroInterceptionResult.CloseConnection);
-            }
-        }
-
-        private sealed class ConsumingUnsubscribeInterceptor :
-            IMqttZeroUnsubscribeInterceptor
-        {
-            public ValueTask<MqttZeroInterceptionResult> InterceptAsync(
-                MqttZeroUnsubscribeContext context,
-                CancellationToken cancellationToken)
-            {
-                context.ReasonCode = MqttReasonCode.NotAuthorized;
-                return ValueTask.FromResult(MqttZeroInterceptionResult.Consume);
-            }
-        }
-
-        private sealed class CloseUnsubscribeInterceptor :
-            IMqttZeroUnsubscribeInterceptor
-        {
-            public ValueTask<MqttZeroInterceptionResult> InterceptAsync(
-                MqttZeroUnsubscribeContext context,
                 CancellationToken cancellationToken)
             {
                 context.ReasonCode = MqttReasonCode.NotAuthorized;

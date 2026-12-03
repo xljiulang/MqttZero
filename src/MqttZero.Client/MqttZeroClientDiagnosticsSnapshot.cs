@@ -7,7 +7,6 @@ namespace MqttZero.Client;
 /// <param name="PublishesSent">已写出的发布数。</param>
 /// <param name="PublishesReceived">已收到的发布数。</param>
 /// <param name="PublishesAcknowledged">已完成确认的发布数。</param>
-/// <param name="Reconnects">已发起的重连次数。</param>
 /// <param name="InflightPublishes">当前未完成的发布数。</param>
 /// <param name="LastError">最近一次错误消息。</param>
 public readonly record struct MqttZeroClientDiagnosticsSnapshot(
@@ -15,6 +14,5 @@ public readonly record struct MqttZeroClientDiagnosticsSnapshot(
     long PublishesSent,
     long PublishesReceived,
     long PublishesAcknowledged,
-    long Reconnects,
     int InflightPublishes,
     string? LastError);

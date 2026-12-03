@@ -34,7 +34,6 @@ internal static class ClientTestHost
                 options.EndPoint = new Uri($"{scheme}://127.0.0.1:{port}{path}");
                 options.ProtocolVersion = version;
                 options.ClientId = $"{name}-{Guid.NewGuid():N}";
-                options.Reconnect.Enabled = false;
                 if (secureWebSocket)
                 {
                     options.Tls.RemoteCertificateValidationCallback =

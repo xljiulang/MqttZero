@@ -45,16 +45,17 @@ internal static partial class MqttZeroClientLogging
         string reason);
 
     /// <summary>
-    /// 记录即将重连。
+    /// 连接 Observer 执行失败。
     /// </summary>
+    /// <param name="logger">日志器。</param>
+    /// <param name="exception">异常。</param>
     [LoggerMessage(
-        EventId = 4,
-        Level = LogLevel.Information,
-        Message = "MQTT client '{ClientName}' reconnecting in {Delay}.")]
-    public static partial void Reconnecting(
+        EventId = 6,
+        Level = LogLevel.Warning,
+        Message = "MQTT client connection observer failed.")]
+    public static partial void ConnectionObserverFailed(
         ILogger logger,
-        string clientName,
-        TimeSpan delay);
+        Exception exception);
 
     /// <summary>
     /// 记录 handler 处理失败。

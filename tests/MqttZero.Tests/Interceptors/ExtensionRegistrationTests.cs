@@ -16,8 +16,6 @@ namespace MqttZero.Tests.Interceptors
                 .AddConnectionInterceptor<SecondConnectionInterceptor>()
                 .AddSubscribeInterceptor<FirstSubscribeInterceptor>()
                 .AddSubscribeInterceptor<SecondSubscribeInterceptor>()
-                .AddUnsubscribeInterceptor<FirstUnsubscribeInterceptor>()
-                .AddUnsubscribeInterceptor<SecondUnsubscribeInterceptor>()
                 .AddEnqueueInterceptor<FirstEnqueueInterceptor>()
                 .AddEnqueueInterceptor<SecondEnqueueInterceptor>()
                 .AddConnectionObserver<FirstConnectionObserver>()
@@ -34,10 +32,6 @@ namespace MqttZero.Tests.Interceptors
                 provider.GetServices<IMqttZeroSubscribeInterceptor>().First());
             Assert.IsType<SecondSubscribeInterceptor>(
                 provider.GetServices<IMqttZeroSubscribeInterceptor>().Last());
-            Assert.IsType<FirstUnsubscribeInterceptor>(
-                provider.GetServices<IMqttZeroUnsubscribeInterceptor>().First());
-            Assert.IsType<SecondUnsubscribeInterceptor>(
-                provider.GetServices<IMqttZeroUnsubscribeInterceptor>().Last());
             Assert.IsType<FirstEnqueueInterceptor>(
                 provider.GetServices<IMqttZeroEnqueueInterceptor>().First());
             Assert.IsType<SecondEnqueueInterceptor>(
@@ -86,26 +80,6 @@ namespace MqttZero.Tests.Interceptors
         {
             public ValueTask<MqttZeroInterceptionResult> InterceptAsync(
                 MqttZeroSubscribeContext context,
-                CancellationToken cancellationToken)
-            {
-                return ValueTask.FromResult(MqttZeroInterceptionResult.Continue);
-            }
-        }
-
-        private sealed class FirstUnsubscribeInterceptor : IMqttZeroUnsubscribeInterceptor
-        {
-            public ValueTask<MqttZeroInterceptionResult> InterceptAsync(
-                MqttZeroUnsubscribeContext context,
-                CancellationToken cancellationToken)
-            {
-                return ValueTask.FromResult(MqttZeroInterceptionResult.Continue);
-            }
-        }
-
-        private sealed class SecondUnsubscribeInterceptor : IMqttZeroUnsubscribeInterceptor
-        {
-            public ValueTask<MqttZeroInterceptionResult> InterceptAsync(
-                MqttZeroUnsubscribeContext context,
                 CancellationToken cancellationToken)
             {
                 return ValueTask.FromResult(MqttZeroInterceptionResult.Continue);

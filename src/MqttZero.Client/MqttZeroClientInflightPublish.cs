@@ -11,11 +11,6 @@ internal sealed class MqttZeroClientInflightPublish
     public required ushort PacketIdentifier { get; init; }
 
     /// <summary>
-    /// 获取原始发布消息，用于会话恢复后的重放。
-    /// </summary>
-    public required MqttZeroPublishMessage Message { get; init; }
-
-    /// <summary>
     /// 获取或设置当前握手阶段。
     /// </summary>
     public required MqttZeroClientInflightStage Stage { get; set; }
@@ -26,7 +21,7 @@ internal sealed class MqttZeroClientInflightPublish
     public required MqttZeroClientAckWaiter Waiter { get; set; }
 
     /// <summary>
-    /// 获取或设置当前持有该发布的连接，用于超时归属。
+    /// 获取或设置 QoS 2 PUBREL 阶段使用的等待器。
     /// </summary>
-    public MqttZeroClientConnection? Owner { get; set; }
+    public MqttZeroClientAckWaiter? NextWaiter { get; set; }
 }

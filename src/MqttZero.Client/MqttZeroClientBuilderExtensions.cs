@@ -185,40 +185,40 @@ public static class MqttZeroClientBuilderExtensions
     }
 
     /// <summary>
-    /// 注册连接拦截器实例。
+    /// 注册连接 Observer 实例。
     /// </summary>
     /// <param name="builder">客户端注册上下文。</param>
-    /// <param name="interceptor">拦截器实例。</param>
+    /// <param name="observer">Observer 实例。</param>
     /// <returns>同一个构建器。</returns>
-    public static IMqttZeroClientBuilder AddConnectionInterceptor(
+    public static IMqttZeroClientBuilder AddConnectionObserver(
         this IMqttZeroClientBuilder builder,
-        IMqttZeroClientConnectionInterceptor interceptor)
+        IMqttZeroClientConnectionObserver observer)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        ArgumentNullException.ThrowIfNull(interceptor);
+        ArgumentNullException.ThrowIfNull(observer);
         builder.Services.Configure<MqttZeroClientOptions>(
             builder.Name,
-            options => options.ConnectionInterceptors.Add(_ => interceptor));
+            options => options.ConnectionObservers.Add(_ => observer));
         return builder;
     }
 
     /// <summary>
-    /// 注册瞬态连接拦截器。
+    /// 注册瞬态连接 Observer。
     /// </summary>
-    /// <typeparam name="TInterceptor">拦截器类型。</typeparam>
+    /// <typeparam name="TObserver">Observer 类型。</typeparam>
     /// <param name="builder">客户端注册上下文。</param>
     /// <returns>同一个构建器。</returns>
-    public static IMqttZeroClientBuilder AddConnectionInterceptor<
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TInterceptor>(
+    public static IMqttZeroClientBuilder AddConnectionObserver<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TObserver>(
         this IMqttZeroClientBuilder builder)
-        where TInterceptor : class, IMqttZeroClientConnectionInterceptor
+        where TObserver : class, IMqttZeroClientConnectionObserver
     {
         ArgumentNullException.ThrowIfNull(builder);
-        builder.Services.TryAddTransient<TInterceptor>();
+        builder.Services.TryAddTransient<TObserver>();
         builder.Services.Configure<MqttZeroClientOptions>(
             builder.Name,
-            options => options.ConnectionInterceptors.Add(
-                static provider => provider.GetRequiredService<TInterceptor>()));
+            options => options.ConnectionObservers.Add(
+                static provider => provider.GetRequiredService<TObserver>()));
         return builder;
     }
 

@@ -34,7 +34,6 @@ public sealed class MqttZeroClientRegistrationTests
         {
             options.EndPoint = new Uri("mqtt://127.0.0.1:1883");
             options.ProtocolVersion = MqttProtocolVersion.V500;
-            options.Reconnect.Enabled = false;
         });
         await using ServiceProvider provider = services.BuildServiceProvider();
         IMqttZeroClientFactory factory =
@@ -98,7 +97,6 @@ public sealed class MqttZeroClientRegistrationTests
         {
             options.EndPoint = new Uri("mqtt://127.0.0.1:1883");
             options.ProtocolVersion = MqttProtocolVersion.V500;
-            options.Reconnect.Enabled = false;
         });
         services.AddMqttZeroClient("edge", options =>
         {

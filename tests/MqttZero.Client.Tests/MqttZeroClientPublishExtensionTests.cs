@@ -113,14 +113,28 @@ public sealed class MqttZeroClientPublishExtensionTests
     public async Task EnforcesTheMaximumPacketSizeForPipeFactoryPayloads()
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        await using TestBrokerHost broker = await TestBrokerHost.StartTcpAsync();
+        ScriptedClientTransport transport = new();
         await using ServiceProvider provider = ClientTestHost.Build(
-            broker.Port,
+            1883,
             MqttProtocolVersion.V500,
-            configureOptions: options => options.MaximumPacketSize = 128);
+            topicFilter: null,
+            transport: transport);
         await using IMqttZeroClient client = provider.CreateClient("edge");
-        Assert.Equal(128u, client.MaximumPacketSize);
-        await client.ConnectAsync(cancellationToken);
+        Task connecting = client.ConnectAsync(cancellationToken).AsTask();
+        _ = Assert.IsType<MqttConnectPacket>(
+            await transport.ReadAsync(
+                MqttProtocolVersion.V500,
+                TimeSpan.FromSeconds(5),
+                cancellationToken));
+        await transport.SendAsync(
+            new MqttConnAckPacket
+            {
+                ReasonCode = MqttReasonCode.Success,
+                MaximumPacketSize = 128
+            },
+            MqttProtocolVersion.V500,
+            cancellationToken);
+        await connecting;
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             async () => await client.PublishAsync(

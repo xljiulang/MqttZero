@@ -16,7 +16,7 @@ public sealed class MqttZeroClientDependencyLifetimeTests
         services.AddMqttZeroClient("edge", ConfigureValidOptions)
             .UseTransport<TrackedTransport>()
             .AddPublishInterceptor<TrackedPublishInterceptor>()
-            .AddConnectionInterceptor<TrackedConnectionInterceptor>();
+            .AddConnectionObserver<TrackedConnectionObserver>();
         await using ServiceProvider provider = services.BuildServiceProvider();
         IMqttZeroClientFactory factory =
             provider.GetRequiredService<IMqttZeroClientFactory>();
@@ -28,7 +28,7 @@ public sealed class MqttZeroClientDependencyLifetimeTests
         Assert.NotSame(first, second);
         Assert.Equal(2, tracker.CreatedCount<TrackedTransport>());
         Assert.Equal(2, tracker.CreatedCount<TrackedPublishInterceptor>());
-        Assert.Equal(2, tracker.CreatedCount<TrackedConnectionInterceptor>());
+        Assert.Equal(2, tracker.CreatedCount<TrackedConnectionObserver>());
     }
 
     [Fact]
@@ -119,7 +119,6 @@ public sealed class MqttZeroClientDependencyLifetimeTests
     {
         options.EndPoint = new Uri("mqtt://127.0.0.1:1883");
         options.ProtocolVersion = MqttProtocolVersion.V500;
-        options.Reconnect.Enabled = false;
     }
 
     private sealed class DependencyTracker
@@ -207,22 +206,29 @@ public sealed class MqttZeroClientDependencyLifetimeTests
         }
     }
 
-    private sealed class TrackedConnectionInterceptor
-        : IMqttZeroClientConnectionInterceptor, IDisposable
+    private sealed class TrackedConnectionObserver
+        : IMqttZeroClientConnectionObserver, IDisposable
     {
         private readonly DependencyTracker _tracker;
 
-        public TrackedConnectionInterceptor(DependencyTracker tracker)
+        public TrackedConnectionObserver(DependencyTracker tracker)
         {
             _tracker = tracker;
             tracker.Register(this);
         }
 
-        public ValueTask<MqttZeroClientInterceptionResult> InterceptAsync(
-            MqttZeroClientConnectionContext context,
+        public ValueTask OnConnectedAsync(
+            MqttZeroClientConnectedContext context,
             CancellationToken cancellationToken)
         {
-            return ValueTask.FromResult(MqttZeroClientInterceptionResult.Continue);
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask OnDisconnectedAsync(
+            MqttZeroClientDisconnectedContext context,
+            CancellationToken cancellationToken)
+        {
+            return ValueTask.CompletedTask;
         }
 
         public void Dispose()

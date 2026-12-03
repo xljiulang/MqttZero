@@ -12,8 +12,5 @@ public enum MqttZeroClientState
     Connecting = 1,
 
     /// <summary>已连接。</summary>
-    Connected = 2,
-
-    /// <summary>连接断开，正在等待重连。</summary>
-    Reconnecting = 3
+    Connected = 2
 }

@@ -98,30 +98,12 @@ internal sealed partial class MqttZeroBroker
     /// <param name="candidate">对应的 candidate。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
-    private async ValueTask<MqttZeroUnsubscriptionDecision> EvaluateUnsubscriptionAsync(
+    private static async ValueTask<MqttZeroUnsubscriptionDecision> EvaluateUnsubscriptionAsync(
         MqttZeroClientConnection connection,
         ReadOnlySequence<byte> encodedFilter,
         List<MqttZeroSubscription> candidate,
         CancellationToken cancellationToken)
     {
-        MqttZeroUnsubscribeContext context = new()
-        {
-            ConnectedClient = connection.ConnectedClient,
-            TopicFilter = encodedFilter
-        };
-        MqttZeroInterceptionResult interception =
-            await RunUnsubscribeInterceptorsAsync(context, cancellationToken)
-                .ConfigureAwait(false);
-        if (interception == MqttZeroInterceptionResult.CloseConnection)
-        {
-            return MqttZeroUnsubscriptionDecision.Closed(context.ReasonCode);
-        }
-
-        if (interception == MqttZeroInterceptionResult.Consume)
-        {
-            return MqttZeroUnsubscriptionDecision.Consumed(context.ReasonCode);
-        }
-
         byte[] filter = encodedFilter.ToArray();
         int existingIndex = IndexOfSubscription(candidate, filter);
         if (existingIndex < 0)

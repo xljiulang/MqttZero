@@ -24,7 +24,6 @@ public sealed class MqttZeroClientFactoryTests
             {
                 options.EndPoint = new Uri($"mqtt://127.0.0.1:{broker.Port}");
                 options.ProtocolVersion = MqttProtocolVersion.V500;
-                options.Reconnect.Enabled = false;
             })
             .AddMessageHandler(
                 "test/#",
@@ -72,7 +71,6 @@ public sealed class MqttZeroClientFactoryTests
             {
                 options.EndPoint = new Uri($"mqtt://127.0.0.1:{broker.Port}");
                 options.ProtocolVersion = MqttProtocolVersion.V500;
-                options.Reconnect.Enabled = false;
             })
             .AddMessageHandler(handler, "test/#");
         await using ServiceProvider provider = services.BuildServiceProvider();

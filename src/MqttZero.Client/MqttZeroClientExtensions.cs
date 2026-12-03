@@ -87,7 +87,16 @@ public static class MqttZeroClientExtensions
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(payloadFactory);
-        int maximumPacketSize = (int)Math.Min(client.MaximumPacketSize, int.MaxValue);
+        if (client.State != MqttZeroClientState.Connected)
+        {
+            throw new MqttZeroClientException(
+                $"The MQTT client '{client.Name}' is not connected.");
+        }
+
+        uint outboundMaximum = client is MqttZeroClient implementation
+            ? implementation.MaximumOutboundPacketSize
+            : uint.MaxValue;
+        int maximumPacketSize = (int)Math.Min(outboundMaximum, int.MaxValue);
         await using MqttZeroPayloadOwner owner =
             await MqttZeroPayloadOwnerFactory.CreateMultiSegmentAsync(
                 async writer =>

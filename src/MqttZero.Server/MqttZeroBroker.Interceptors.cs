@@ -61,30 +61,6 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// 运行退订Interceptors。
-    /// </summary>
-    /// <param name="context">上下文。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
-    /// <returns>异步操作的结果。</returns>
-    private async ValueTask<MqttZeroInterceptionResult> RunUnsubscribeInterceptorsAsync(
-        MqttZeroUnsubscribeContext context,
-        CancellationToken cancellationToken)
-    {
-        for (int index = 0; index < _unsubscribeInterceptors.Length; index++)
-        {
-            MqttZeroInterceptionResult result = await _unsubscribeInterceptors[index]
-                .InterceptAsync(context, cancellationToken)
-                .ConfigureAwait(false);
-            if (result != MqttZeroInterceptionResult.Continue)
-            {
-                return result;
-            }
-        }
-
-        return MqttZeroInterceptionResult.Continue;
-    }
-
-    /// <summary>
     /// Assign发布上下文。
     /// </summary>
     /// <param name="packet">报文。</param>

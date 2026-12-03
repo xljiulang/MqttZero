@@ -47,6 +47,53 @@ public sealed class MqttZeroClientOptionsTests
     }
 
     [Fact]
+    public void RejectsEmptyClientIdWhenSessionIsPersistent()
+    {
+        MqttZeroClientOptions options = CreateValid();
+        options.ClientId = string.Empty;
+        options.CleanStart = false;
+
+        Assert.Throws<ArgumentException>(
+            () => MqttZeroClientOptionsValidator.Validate(options));
+    }
+
+    [Fact]
+    public void RejectsInvalidUtf16ClientId()
+    {
+        MqttZeroClientOptions options = CreateValid();
+        options.ClientId = $"client-{(char)0xD800}";
+
+        Assert.Throws<ArgumentException>(
+            () => MqttZeroClientOptionsValidator.Validate(options));
+    }
+
+    [Fact]
+    public void RejectsSessionExpiryBeyondProtocolRange()
+    {
+        MqttZeroClientOptions options = CreateValid();
+        options.SessionExpiryInterval = TimeSpan.FromSeconds(
+            (double)uint.MaxValue + 1);
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => MqttZeroClientOptionsValidator.Validate(options));
+    }
+
+    [Fact]
+    public void RejectsInvalidUtf8WillPayload()
+    {
+        MqttZeroClientOptions options = CreateValid();
+        options.Will = new MqttZeroClientWillOptions
+        {
+            Topic = "test/will",
+            Payload = new byte[] { 0xC3, 0x28 },
+            PayloadFormatIndicator = MqttPayloadFormatIndicator.Utf8
+        };
+
+        Assert.Throws<ArgumentException>(
+            () => MqttZeroClientOptionsValidator.Validate(options));
+    }
+
+    [Fact]
     public void RejectsZeroInflightWindow()
     {
         MqttZeroClientOptions options = CreateValid();

@@ -80,8 +80,8 @@ public interface IMqttZeroClient : IAsyncDisposable
     /// </summary>
     /// <param name="topicFilters">主题过滤器。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    /// <returns>表示异步操作的任务。</returns>
-    ValueTask UnsubscribeAsync(
+    /// <returns>按输入顺序排列的逐项退订结果。</returns>
+    ValueTask<IReadOnlyList<MqttZeroClientUnsubscribeResult>> UnsubscribeAsync(
         IReadOnlyList<MqttZeroTopicFilter> topicFilters,
         CancellationToken cancellationToken = default);
 

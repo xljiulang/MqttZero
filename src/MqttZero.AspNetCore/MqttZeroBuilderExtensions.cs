@@ -63,14 +63,6 @@ public static class MqttZeroBuilderExtensions
         return builder;
     }
 
-    /// <summary>注册退订拦截器。</summary>
-    public static IMqttZeroBuilder AddUnsubscribeInterceptor<T>(this IMqttZeroBuilder builder)
-        where T : class, IMqttZeroUnsubscribeInterceptor
-    {
-        AddExtension<IMqttZeroUnsubscribeInterceptor, T>(builder);
-        return builder;
-    }
-
     /// <summary>注册入队拦截器。</summary>
     public static IMqttZeroBuilder AddEnqueueInterceptor<T>(this IMqttZeroBuilder builder)
         where T : class, IMqttZeroEnqueueInterceptor

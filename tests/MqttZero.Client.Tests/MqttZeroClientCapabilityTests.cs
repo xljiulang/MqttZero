@@ -1,0 +1,284 @@
+using Microsoft.Extensions.DependencyInjection;
+using MqttZero.Client.Tests.Support;
+using MqttZero.Protocol;
+using System.Buffers;
+using System.Text;
+
+namespace MqttZero.Client.Tests;
+
+public sealed class MqttZeroClientCapabilityTests
+{
+    [Fact(Timeout = 30_000)]
+    public async Task RejectsUnsupportedPublishAndSubscriptionFeatures()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        ScriptedClientTransport transport = new();
+        await using ServiceProvider provider = ClientTestHost.Build(
+            1883,
+            MqttProtocolVersion.V500,
+            topicFilter: null,
+            transport: transport);
+        await using IMqttZeroClient client = provider.CreateClient("edge");
+        await ConnectAsync(
+            transport,
+            client,
+            new MqttConnAckPacket
+            {
+                ReasonCode = MqttReasonCode.Success,
+                MaximumQos = MqttQualityOfServiceLevel.AtLeastOnce,
+                RetainAvailable = false,
+                WildcardSubscriptionAvailable = false,
+                SubscriptionIdentifierAvailable = false,
+                SharedSubscriptionAvailable = false
+            },
+            cancellationToken);
+
+        await Assert.ThrowsAsync<MqttZeroClientException>(() =>
+            client.PublishAsync(
+                CreatePublish(
+                    "qos2",
+                    MqttQualityOfServiceLevel.ExactlyOnce,
+                    retain: false),
+                cancellationToken).AsTask());
+        await Assert.ThrowsAsync<MqttZeroClientException>(() =>
+            client.PublishAsync(
+                CreatePublish(
+                    "retain",
+                    MqttQualityOfServiceLevel.AtMostOnce,
+                    retain: true),
+                cancellationToken).AsTask());
+        await Assert.ThrowsAsync<MqttZeroClientException>(() =>
+            client.SubscribeAsync(
+                [
+                    new MqttZeroClientSubscription
+                    {
+                        TopicFilter = "wild/#"
+                    }
+                ],
+                cancellationToken).AsTask());
+        await Assert.ThrowsAsync<MqttZeroClientException>(() =>
+            client.SubscribeAsync(
+                [
+                    new MqttZeroClientSubscription
+                    {
+                        TopicFilter = "$share/group/plain"
+                    }
+                ],
+                cancellationToken).AsTask());
+        await Assert.ThrowsAsync<MqttZeroClientException>(() =>
+            client.SubscribeAsync(
+                [
+                    new MqttZeroClientSubscription
+                    {
+                        TopicFilter = "plain",
+                        SubscriptionIdentifier = 7
+                    }
+                ],
+                cancellationToken).AsTask());
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task EnforcesBrokerOutboundPacketSize()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        ScriptedClientTransport transport = new();
+        await using ServiceProvider provider = ClientTestHost.Build(
+            1883,
+            MqttProtocolVersion.V500,
+            topicFilter: null,
+            transport: transport);
+        await using IMqttZeroClient client = provider.CreateClient("edge");
+        await ConnectAsync(
+            transport,
+            client,
+            new MqttConnAckPacket
+            {
+                ReasonCode = MqttReasonCode.Success,
+                MaximumPacketSize = 64
+            },
+            cancellationToken);
+
+        await Assert.ThrowsAsync<MqttZeroClientException>(() =>
+            client.PublishAsync(
+                new MqttZeroPublishMessage
+                {
+                    Topic = "large",
+                    Payload = new ReadOnlySequence<byte>(new byte[128]),
+                    QualityOfServiceLevel = MqttQualityOfServiceLevel.AtMostOnce
+                },
+                cancellationToken).AsTask());
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task ClosesConnectionWhenInboundPacketExceedsClientLimit()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        ScriptedClientTransport transport = new();
+        await using ServiceProvider provider = ClientTestHost.Build(
+            1883,
+            MqttProtocolVersion.V500,
+            topicFilter: null,
+            transport: transport,
+            configureOptions: options => options.MaximumPacketSize = 128);
+        await using IMqttZeroClient client = provider.CreateClient("edge");
+        await ConnectAsync(
+            transport,
+            client,
+            new MqttConnAckPacket { ReasonCode = MqttReasonCode.Success },
+            cancellationToken);
+
+        await transport.SendAsync(
+            new MqttPublishPacket
+            {
+                TopicName = new ReadOnlySequence<byte>("large"u8.ToArray()),
+                Payload = new ReadOnlySequence<byte>(new byte[256]),
+                QualityOfServiceLevel = MqttQualityOfServiceLevel.AtMostOnce
+            },
+            MqttProtocolVersion.V500,
+            cancellationToken);
+
+        await WaitForStateAsync(client, MqttZeroClientState.Stopped, cancellationToken);
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task ResolvesInboundTopicAliases()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        ScriptedClientTransport transport = new();
+        await using ServiceProvider provider = ClientTestHost.Build(
+            1883,
+            MqttProtocolVersion.V500,
+            topicFilter: "alias/#",
+            transport: transport,
+            configureOptions: options => options.TopicAliasMaximum = 2);
+        await using IMqttZeroClient client = provider.CreateClient("edge");
+        MessageSink sink = provider.GetRequiredService<MessageSink>();
+        await ConnectAsync(
+            transport,
+            client,
+            new MqttConnAckPacket { ReasonCode = MqttReasonCode.Success },
+            cancellationToken,
+            expectedFilter: "alias/#");
+
+        await SendInboundAsync("alias/topic", "first");
+        await SendInboundAsync(string.Empty, "second");
+
+        MqttZeroClientMessageContext first = await sink.ReadAsync(cancellationToken);
+        MqttZeroClientMessageContext second = await sink.ReadAsync(cancellationToken);
+        Assert.Equal("alias/topic", first.Topic);
+        Assert.Equal("alias/topic", second.Topic);
+        Assert.Equal("first", Encoding.UTF8.GetString(first.Payload.ToArray()));
+        Assert.Equal("second", Encoding.UTF8.GetString(second.Payload.ToArray()));
+
+        async Task SendInboundAsync(string topic, string payload)
+        {
+            await transport.SendAsync(
+                new MqttPublishPacket
+                {
+                    TopicName = new ReadOnlySequence<byte>(
+                        Encoding.UTF8.GetBytes(topic)),
+                    Payload = new ReadOnlySequence<byte>(
+                        Encoding.UTF8.GetBytes(payload)),
+                    QualityOfServiceLevel = MqttQualityOfServiceLevel.AtMostOnce,
+                    TopicAlias = 1
+                },
+                MqttProtocolVersion.V500,
+                cancellationToken);
+        }
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task UsesServerKeepAliveOverride()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        ScriptedClientTransport transport = new();
+        await using ServiceProvider provider = ClientTestHost.Build(
+            1883,
+            MqttProtocolVersion.V500,
+            topicFilter: null,
+            transport: transport,
+            configureOptions: options => options.KeepAlive = TimeSpan.FromSeconds(30));
+        await using IMqttZeroClient client = provider.CreateClient("edge");
+        await ConnectAsync(
+            transport,
+            client,
+            new MqttConnAckPacket
+            {
+                ReasonCode = MqttReasonCode.Success,
+                ServerKeepAlive = 1
+            },
+            cancellationToken);
+
+        _ = Assert.IsType<MqttPingReqPacket>(
+            await transport.ReadAsync(
+                MqttProtocolVersion.V500,
+                TimeSpan.FromSeconds(3),
+                cancellationToken));
+    }
+
+    private static async Task ConnectAsync(
+        ScriptedClientTransport transport,
+        IMqttZeroClient client,
+        MqttConnAckPacket connAck,
+        CancellationToken cancellationToken,
+        string? expectedFilter = null)
+    {
+        Task connecting = client.ConnectAsync(cancellationToken).AsTask();
+        _ = Assert.IsType<MqttConnectPacket>(
+            await transport.ReadAsync(
+                MqttProtocolVersion.V500,
+                TimeSpan.FromSeconds(5),
+                cancellationToken));
+        await transport.SendAsync(
+            connAck,
+            MqttProtocolVersion.V500,
+            cancellationToken);
+        if (expectedFilter != null)
+        {
+            MqttSubscribePacket subscribe = Assert.IsType<MqttSubscribePacket>(
+                await transport.ReadAsync(
+                    MqttProtocolVersion.V500,
+                    TimeSpan.FromSeconds(5),
+                    cancellationToken));
+            Assert.Single(subscribe.Subscriptions);
+            await transport.SendAsync(
+                new MqttSubAckPacket
+                {
+                    PacketIdentifier = subscribe.PacketIdentifier,
+                    ReasonCodes = new byte[]
+                    {
+                        (byte)MqttQualityOfServiceLevel.AtLeastOnce
+                    }
+                },
+                MqttProtocolVersion.V500,
+                cancellationToken);
+        }
+
+        await connecting;
+    }
+
+    private static MqttZeroPublishMessage CreatePublish(
+        string topic,
+        MqttQualityOfServiceLevel qualityOfServiceLevel,
+        bool retain)
+    {
+        return new MqttZeroPublishMessage
+        {
+            Topic = topic,
+            Payload = new ReadOnlySequence<byte>("payload"u8.ToArray()),
+            QualityOfServiceLevel = qualityOfServiceLevel,
+            Retain = retain
+        };
+    }
+
+    private static async Task WaitForStateAsync(
+        IMqttZeroClient client,
+        MqttZeroClientState expected,
+        CancellationToken cancellationToken)
+    {
+        while (client.State != expected)
+        {
+            await Task.Delay(10, cancellationToken);
+        }
+    }
+}

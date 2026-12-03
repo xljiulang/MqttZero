@@ -7,6 +7,11 @@ namespace MqttZero.Client.Interceptors;
 public sealed class MqttZeroClientPublishContext
 {
     /// <summary>
+    /// 获取当前客户端实例。
+    /// </summary>
+    public required IMqttZeroClient Client { get; init; }
+
+    /// <summary>
     /// 获取或设置待发布的消息。
     /// </summary>
     public required MqttZeroPublishMessage Message { get; set; }

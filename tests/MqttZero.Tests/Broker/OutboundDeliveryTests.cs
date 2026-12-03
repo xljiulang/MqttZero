@@ -912,7 +912,6 @@ namespace MqttZero.Tests.Broker
                 [],
                 [],
                 [],
-                [],
                 new MqttZeroNoopSessionStore(),
                 new MqttZeroNoopMessageStore(),
                 new MqttZeroNoopRetainedMessageStore());
@@ -1712,7 +1711,6 @@ namespace MqttZero.Tests.Broker
                 Options.Create(options),
                 TimeProvider.System,
                 new RecordingLogger(),
-                [],
                 [],
                 [],
                 [],

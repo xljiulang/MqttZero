@@ -9,6 +9,8 @@ namespace MqttZero.Client;
 /// </summary>
 internal static class MqttZeroClientOptionsValidator
 {
+    private static readonly UTF8Encoding StrictUtf8 = new(false, true);
+
     /// <summary>
     /// 校验客户端配置。
     /// </summary>
@@ -32,18 +34,19 @@ internal static class MqttZeroClientOptionsValidator
                 nameof(options));
         }
 
-        if (options.ClientId == null && !options.CleanStart)
+        if (string.IsNullOrEmpty(options.ClientId) && !options.CleanStart)
         {
             throw new ArgumentException(
-                "MqttZeroClientOptions.ClientId is required when CleanStart is false.",
+                "MqttZeroClientOptions.ClientId must be non-empty when CleanStart is false.",
                 nameof(options));
         }
 
         if (options.ClientId != null &&
-            Encoding.UTF8.GetByteCount(options.ClientId) > ushort.MaxValue)
+            (!TryGetUtf8Bytes(options.ClientId, out byte[]? clientIdBytes) ||
+                clientIdBytes.Length > ushort.MaxValue))
         {
             throw new ArgumentException(
-                "MqttZeroClientOptions.ClientId cannot exceed 65535 bytes.",
+                "MqttZeroClientOptions.ClientId must be valid UTF-8 and cannot exceed 65535 bytes.",
                 nameof(options));
         }
 
@@ -79,26 +82,12 @@ internal static class MqttZeroClientOptionsValidator
         }
 
         if (options.SessionExpiryInterval.HasValue &&
-            options.SessionExpiryInterval.Value < TimeSpan.Zero)
+            (options.SessionExpiryInterval.Value < TimeSpan.Zero ||
+                options.SessionExpiryInterval.Value.TotalSeconds > uint.MaxValue))
         {
             throw new ArgumentOutOfRangeException(
                 nameof(options),
-                "MqttZeroClientOptions.SessionExpiryInterval cannot be negative.");
-        }
-
-        ValidatePositive(options.Reconnect.InitialDelay, nameof(options.Reconnect.InitialDelay));
-        if (options.Reconnect.MaxDelay < options.Reconnect.InitialDelay)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(options),
-                "MqttZeroClientOptions.Reconnect.MaxDelay cannot be smaller than InitialDelay.");
-        }
-
-        if (options.Reconnect.Multiplier < 1)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(options),
-                "MqttZeroClientOptions.Reconnect.Multiplier must be at least one.");
+                "MqttZeroClientOptions.SessionExpiryInterval must fit in an unsigned 32-bit seconds value.");
         }
 
         if (options.Will != null)
@@ -131,10 +120,21 @@ internal static class MqttZeroClientOptionsValidator
             return;
         }
 
-        if (!MqttZeroProtocolValidator.IsValidTopicName(ToSequence(will.Topic)))
+        if (!TryGetUtf8Bytes(will.Topic, out byte[]? topicBytes) ||
+            !MqttZeroProtocolValidator.IsValidTopicName(
+                new ReadOnlySequence<byte>(topicBytes)))
         {
             throw new ArgumentException(
                 "MqttZeroClientOptions.Will.Topic must be a valid MQTT topic name.",
+                nameof(options));
+        }
+
+        if (will.PayloadFormatIndicator == MqttPayloadFormatIndicator.Utf8 &&
+            !MqttZeroProtocolValidator.IsValidUtf8(
+                new ReadOnlySequence<byte>(will.Payload)))
+        {
+            throw new ArgumentException(
+                "MqttZeroClientOptions.Will.Payload must be valid UTF-8.",
                 nameof(options));
         }
 
@@ -155,8 +155,19 @@ internal static class MqttZeroClientOptionsValidator
     /// <summary>
     /// 把字符串编码为 UTF-8 序列。
     /// </summary>
-    private static ReadOnlySequence<byte> ToSequence(string value)
+    private static bool TryGetUtf8Bytes(
+        string value,
+        out byte[] bytes)
     {
-        return new ReadOnlySequence<byte>(Encoding.UTF8.GetBytes(value));
+        try
+        {
+            bytes = StrictUtf8.GetBytes(value);
+            return true;
+        }
+        catch (EncoderFallbackException)
+        {
+            bytes = [];
+            return false;
+        }
     }
 }

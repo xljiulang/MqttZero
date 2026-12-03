@@ -19,7 +19,6 @@ internal static class MqttZeroBrokerTestFactory
             [],
             [],
             [],
-            [],
             [interceptor],
             [],
             [],

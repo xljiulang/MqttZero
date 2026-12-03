@@ -38,9 +38,17 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     private readonly TaskCompletionSource<MqttConnAckPacket> _connAck = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Task _readLoop;
-    private readonly Task _keepAliveLoop;
+    private readonly Dictionary<ushort, string> _inboundTopicAliases = [];
     private readonly Task _ackTimeoutLoop;
+    private Task? _keepAliveLoop;
     private SemaphoreSlim? _publishWindow;
+    private uint _maximumOutboundPacketSize = uint.MaxValue;
+    private MqttQualityOfServiceLevel _maximumQos = MqttQualityOfServiceLevel.ExactlyOnce;
+    private bool _retainAvailable = true;
+    private bool _wildcardSubscriptionAvailable = true;
+    private bool _subscriptionIdentifierAvailable = true;
+    private bool _sharedSubscriptionAvailable = true;
+    private TimeSpan _effectiveKeepAlive;
     private long _lastWriteTimestamp;
     private long _pingTimestamp;
     private bool _disposed;
@@ -114,7 +122,6 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         _timeProvider = timeProvider;
         _lastWriteTimestamp = Stopwatch.GetTimestamp();
         _readLoop = Task.Run(RunReadLoopAsync);
-        _keepAliveLoop = Task.Run(RunKeepAliveLoopAsync);
         _ackTimeoutLoop = Task.Run(RunAckTimeoutLoopAsync);
     }
 
@@ -138,6 +145,27 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// 获取 Broker 公布的接收上限。
     /// </summary>
     public ushort ServerReceiveMaximum { get; private set; } = ushort.MaxValue;
+
+    /// <summary>
+    /// 获取 Broker 协商后的出站报文上限。
+    /// </summary>
+    public uint MaximumOutboundPacketSize
+    {
+        get
+        {
+            return _maximumOutboundPacketSize;
+        }
+    }
+
+    /// <summary>
+    /// 获取连接关闭原因。
+    /// </summary>
+    public string? CloseReason { get; private set; }
+
+    /// <summary>
+    /// 获取连接关闭异常。
+    /// </summary>
+    public Exception? CloseException { get; private set; }
 
     /// <summary>
     /// 发送 CONNECT 并等待 CONNACK。
@@ -171,10 +199,28 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
 
         SessionPresent = connAck.SessionPresent;
         ServerReceiveMaximum = connAck.ReceiveMaximum ?? ushort.MaxValue;
+        _maximumOutboundPacketSize = connAck.MaximumPacketSize ?? uint.MaxValue;
+        _maximumQos = connAck.MaximumQos ?? MqttQualityOfServiceLevel.ExactlyOnce;
+        _retainAvailable = connAck.RetainAvailable ?? true;
+        _wildcardSubscriptionAvailable =
+            connAck.WildcardSubscriptionAvailable ?? true;
+        _subscriptionIdentifierAvailable =
+            connAck.SubscriptionIdentifierAvailable ?? true;
+        _sharedSubscriptionAvailable =
+            connAck.SharedSubscriptionAvailable ?? true;
+        _effectiveKeepAlive = connAck.ServerKeepAlive.HasValue
+            ? TimeSpan.FromSeconds(connAck.ServerKeepAlive.Value)
+            : _options.KeepAlive;
         int window = Math.Min(
             _options.MaxInflightPublishes,
             Math.Max(1, (int)ServerReceiveMaximum));
         _publishWindow = new SemaphoreSlim(window, window);
+        if (_effectiveKeepAlive > TimeSpan.Zero)
+        {
+            _keepAliveLoop = Task.Run(
+                RunKeepAliveLoopAsync,
+                CancellationToken.None);
+        }
     }
 
     /// <summary>
@@ -188,19 +234,39 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttZeroPublishMessage message,
         CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(message);
+        ValidatePublishMessage(message);
+        if ((byte)message.QualityOfServiceLevel > (byte)_maximumQos)
+        {
+            throw new MqttZeroClientException(
+                $"The broker does not support QoS {(byte)message.QualityOfServiceLevel}.");
+        }
+
+        if (message.Retain && !_retainAvailable)
+        {
+            throw new MqttZeroClientException(
+                "The broker does not support retained messages.");
+        }
+
+        if (message.QualityOfServiceLevel == MqttQualityOfServiceLevel.AtMostOnce)
+        {
+            long qosZeroStarted = Stopwatch.GetTimestamp();
+            MqttZeroClientPublishResult qosZeroResult =
+                await PublishQos0Async(message, cancellationToken)
+                    .ConfigureAwait(false);
+            _diagnostics.OnPublishAcknowledged(
+                Stopwatch.GetElapsedTime(qosZeroStarted).TotalMilliseconds);
+            return qosZeroResult;
+        }
+
         SemaphoreSlim window = _publishWindow ??
             throw new MqttZeroClientException("The MQTT client is not connected.");
-
-        ValidatePublishMessage(message);
         await window.WaitAsync(cancellationToken).ConfigureAwait(false);
         long started = Stopwatch.GetTimestamp();
         try
         {
             MqttZeroClientPublishResult result = message.QualityOfServiceLevel switch
             {
-                MqttQualityOfServiceLevel.AtMostOnce => await PublishQos0Async(
-                    message,
-                    cancellationToken).ConfigureAwait(false),
                 MqttQualityOfServiceLevel.AtLeastOnce => await PublishQos1Async(
                     message,
                     cancellationToken).ConfigureAwait(false),
@@ -230,37 +296,6 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     }
 
     /// <summary>
-    /// 会话恢复后重放未完成的发布。
-    /// </summary>
-    /// <param name="cancellationToken">取消令牌。</param>
-    /// <returns>表示异步操作的任务。</returns>
-    public async ValueTask ReplayInflightAsync(CancellationToken cancellationToken)
-    {
-        foreach (MqttZeroClientInflightPublish entry in _session.Snapshot())
-        {
-            _session.AttachOwnerAndTouch(entry.PacketIdentifier, this);
-            if (entry.Stage == MqttZeroClientInflightStage.AwaitPubComp)
-            {
-                await WriteAsync(
-                    new MqttPubRelPacket
-                    {
-                        PacketIdentifier = entry.PacketIdentifier,
-                        ReasonCode = MqttReasonCode.Success
-                    },
-                    cancellationToken).ConfigureAwait(false);
-            }
-            else
-            {
-                await WritePublishAsync(
-                    entry.Message,
-                    entry.PacketIdentifier,
-                    duplicate: true,
-                    cancellationToken).ConfigureAwait(false);
-            }
-        }
-    }
-
-    /// <summary>
     /// 订阅主题过滤器。
     /// </summary>
     /// <param name="subscriptions">订阅请求。</param>
@@ -277,6 +312,43 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             return new MqttZeroClientSubscribeResult { Reasons = [] };
         }
 
+        MqttZeroClientSubscription[] input = [.. subscriptions];
+        ValidateSubscriptionCapabilities(input);
+        MqttZeroClientSubscribeReason[] reasons =
+            new MqttZeroClientSubscribeReason[input.Length];
+        foreach (IGrouping<uint?, (MqttZeroClientSubscription Subscription, int Index)> group in
+            input
+                .Select(static (subscription, index) => (subscription, index))
+                .GroupBy(static item => item.subscription.SubscriptionIdentifier))
+        {
+            (MqttZeroClientSubscription Subscription, int Index)[] entries =
+                [.. group];
+            MqttZeroClientSubscription[] batch =
+                [.. entries.Select(static item => item.Subscription)];
+            MqttZeroClientSubscribeResult batchResult =
+                await SubscribeBatchAsync(batch, cancellationToken)
+                    .ConfigureAwait(false);
+            for (int index = 0; index < entries.Length; index++)
+            {
+                MqttZeroClientSubscribeReason reason = index < batchResult.Reasons.Count
+                    ? batchResult.Reasons[index]
+                    : new MqttZeroClientSubscribeReason(
+                        entries[index].Subscription.TopicFilter,
+                        (byte)MqttReasonCode.UnspecifiedError);
+                reasons[entries[index].Index] = reason;
+            }
+        }
+
+        return new MqttZeroClientSubscribeResult { Reasons = reasons };
+    }
+
+    /// <summary>
+    /// 发送一批具有相同 Subscription Identifier 的订阅。
+    /// </summary>
+    private async ValueTask<MqttZeroClientSubscribeResult> SubscribeBatchAsync(
+        MqttZeroClientSubscription[] subscriptions,
+        CancellationToken cancellationToken)
+    {
         ushort packetIdentifier = _session.RentPacketIdentifier();
         TaskCompletionSource<MqttPacket>? pending = null;
         try
@@ -312,8 +384,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 cancellationToken).ConfigureAwait(false);
             byte[] reasonCodes = subAck.ReasonCodes.ToArray();
             MqttZeroClientSubscribeReason[] reasons =
-                new MqttZeroClientSubscribeReason[subscriptions.Count];
-            for (int index = 0; index < subscriptions.Count; index++)
+                new MqttZeroClientSubscribeReason[subscriptions.Length];
+            for (int index = 0; index < subscriptions.Length; index++)
             {
                 byte reasonCode = index < reasonCodes.Length
                     ? reasonCodes[index]
@@ -333,20 +405,61 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     }
 
     /// <summary>
+    /// 校验 Broker 是否支持请求的订阅能力。
+    /// </summary>
+    private void ValidateSubscriptionCapabilities(
+        MqttZeroClientSubscription[] subscriptions)
+    {
+        foreach (MqttZeroClientSubscription subscription in subscriptions)
+        {
+            if ((byte)subscription.QualityOfServiceLevel > (byte)_maximumQos)
+            {
+                throw new MqttZeroClientException(
+                    $"The broker does not support QoS {(byte)subscription.QualityOfServiceLevel}.");
+            }
+
+            if (subscription.TopicFilter.IsShared &&
+                !_sharedSubscriptionAvailable)
+            {
+                throw new MqttZeroClientException(
+                    "The broker does not support shared subscriptions.");
+            }
+
+            if (!_wildcardSubscriptionAvailable &&
+                subscription.TopicFilter.MatchFilter
+                    .AsSpan()
+                    .IndexOfAny('+', '#') >= 0)
+            {
+                throw new MqttZeroClientException(
+                    "The broker does not support wildcard subscriptions.");
+            }
+
+            if (_protocolVersion == MqttProtocolVersion.V500 &&
+                subscription.SubscriptionIdentifier.HasValue &&
+                !_subscriptionIdentifierAvailable)
+            {
+                throw new MqttZeroClientException(
+                    "The broker does not support subscription identifiers.");
+            }
+        }
+    }
+
+    /// <summary>
     /// 退订主题过滤器。
     /// </summary>
     /// <param name="topicFilters">主题过滤器。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    /// <returns>表示异步操作的任务。</returns>
-    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
-    public async ValueTask UnsubscribeAsync(
+    /// <returns>按输入顺序排列的逐项退订结果。</returns>
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    public async ValueTask<IReadOnlyList<MqttZeroClientUnsubscribeResult>>
+        UnsubscribeAsync(
         IReadOnlyList<MqttZeroTopicFilter> topicFilters,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(topicFilters);
         if (topicFilters.Count == 0)
         {
-            return;
+            return [];
         }
 
         ushort packetIdentifier = _session.RentPacketIdentifier();
@@ -364,10 +477,27 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             }
 
             await WriteAsync(packet, cancellationToken).ConfigureAwait(false);
-            _ = await WaitForControlAsync<MqttUnsubAckPacket>(
+            MqttUnsubAckPacket unsubAck = await WaitForControlAsync<MqttUnsubAckPacket>(
                 pending,
                 _options.ResponseTimeout,
                 cancellationToken).ConfigureAwait(false);
+            ReadOnlySpan<byte> reasonCodes = unsubAck.ReasonCodes.Span;
+            MqttZeroClientUnsubscribeResult[] results =
+                new MqttZeroClientUnsubscribeResult[topicFilters.Count];
+            for (int index = 0; index < topicFilters.Count; index++)
+            {
+                MqttReasonCode reasonCode =
+                    _protocolVersion == MqttProtocolVersion.V500
+                        ? index < reasonCodes.Length
+                            ? (MqttReasonCode)reasonCodes[index]
+                            : MqttReasonCode.UnspecifiedError
+                        : MqttReasonCode.Success;
+                results[index] = new MqttZeroClientUnsubscribeResult(
+                    topicFilters[index],
+                    reasonCode);
+            }
+
+            return results;
         }
         finally
         {
@@ -414,7 +544,11 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         _disposed = true;
         Close();
         await AwaitQuietlyAsync(_readLoop).ConfigureAwait(false);
-        await AwaitQuietlyAsync(_keepAliveLoop).ConfigureAwait(false);
+        if (_keepAliveLoop != null)
+        {
+            await AwaitQuietlyAsync(_keepAliveLoop).ConfigureAwait(false);
+        }
+
         await AwaitQuietlyAsync(_ackTimeoutLoop).ConfigureAwait(false);
         if (_pipe is IAsyncDisposable disposablePipe)
         {
@@ -422,6 +556,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         }
 
         _writeLock.Dispose();
+        _publishWindow?.Dispose();
         _lifetime.Dispose();
     }
 
@@ -533,6 +668,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            EnsureOutboundPacketSize(packet);
             MqttPacketCodec.Encode(packet, _protocolVersion, _pipe.Output);
             FlushResult result = await _pipe.Output
                 .FlushAsync(cancellationToken)
@@ -548,6 +684,25 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         finally
         {
             _writeLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// 确保编码后的报文不超过 Broker 公布的上限。
+    /// </summary>
+    private void EnsureOutboundPacketSize(MqttPacket packet)
+    {
+        if (_maximumOutboundPacketSize == uint.MaxValue)
+        {
+            return;
+        }
+
+        ArrayBufferWriter<byte> writer = new();
+        MqttPacketCodec.Encode(packet, _protocolVersion, writer);
+        if ((uint)writer.WrittenCount > _maximumOutboundPacketSize)
+        {
+            throw new MqttZeroClientException(
+                $"The MQTT packet size {writer.WrittenCount} exceeds the broker limit {_maximumOutboundPacketSize}.");
         }
     }
 
@@ -653,10 +808,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             _session.Register(new MqttZeroClientInflightPublish
             {
                 PacketIdentifier = packetIdentifier,
-                Message = message,
                 Stage = MqttZeroClientInflightStage.AwaitPubAck,
-                Waiter = waiter,
-                Owner = this
+                Waiter = waiter
             });
             await WritePublishAsync(message, packetIdentifier, duplicate: false, cancellationToken)
                 .ConfigureAwait(false);
@@ -687,24 +840,21 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     {
         ushort packetIdentifier = _session.RentPacketIdentifier();
         MqttZeroClientAckWaiter? first = _session.RentWaiter();
-        MqttZeroClientAckWaiter? second = null;
+        MqttZeroClientAckWaiter? second = _session.RentWaiter();
         try
         {
             _session.Register(new MqttZeroClientInflightPublish
             {
                 PacketIdentifier = packetIdentifier,
-                Message = message,
                 Stage = MqttZeroClientInflightStage.AwaitPubRec,
                 Waiter = first,
-                Owner = this
+                NextWaiter = second
             });
             await WritePublishAsync(message, packetIdentifier, duplicate: false, cancellationToken)
                 .ConfigureAwait(false);
             _diagnostics.OnPublishSent();
             MqttPacket received = await WaitForAckAsync(first, cancellationToken)
                 .ConfigureAwait(false);
-            _session.ReturnWaiter(first);
-            first = null;
             MqttPubRecPacket acknowledgement = (MqttPubRecPacket)received;
             if (acknowledgement.ReasonCode >= MqttReasonCode.UnspecifiedError)
             {
@@ -713,15 +863,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                     acknowledgement.ReasonCode);
             }
 
-            second = _session.RentWaiter();
-            if (!_session.TryAttachWaiter(
-                packetIdentifier,
-                MqttZeroClientInflightStage.AwaitPubComp,
-                second))
-            {
-                throw new MqttZeroClientSessionLostException(
-                    $"The MQTT session for '{_clientName}' was lost during the QoS 2 handshake.");
-            }
+            _session.ReturnWaiter(first);
+            first = null;
 
             await WriteAsync(
                 new MqttPubRelPacket
@@ -857,6 +1000,13 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                     buffer = buffer.Slice(consumed);
                     if (packet != null)
                     {
+                        if ((ulong)consumed > _options.MaximumPacketSize)
+                        {
+                            Close(
+                                $"the broker sent a {consumed}-byte packet while the client limit is {_options.MaximumPacketSize}");
+                            return;
+                        }
+
                         await HandlePacketAsync(packet).ConfigureAwait(false);
                     }
                 }
@@ -961,9 +1111,17 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     {
         if (_session.TryGet(pubRec.PacketIdentifier, out MqttZeroClientInflightPublish? entry) &&
             entry.Stage == MqttZeroClientInflightStage.AwaitPubRec &&
-            _session.TryTransitionToPubComp(pubRec.PacketIdentifier))
+            entry.NextWaiter != null)
         {
-            entry.Waiter.TrySetResult(entry.Waiter.Version, pubRec);
+            MqttZeroClientAckWaiter first = entry.Waiter;
+            MqttZeroClientAckWaiter next = entry.NextWaiter;
+            if (_session.TryTransitionToPubComp(
+                pubRec.PacketIdentifier,
+                next))
+            {
+                entry.NextWaiter = null;
+                first.TrySetResult(first.Version, pubRec);
+            }
         }
     }
 
@@ -986,7 +1144,12 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
     private async ValueTask HandlePublishAsync(MqttPublishPacket publish)
     {
-        string topic = Encoding.UTF8.GetString(publish.TopicName);
+        if (!TryResolveTopic(publish, out string topic))
+        {
+            Close("the broker sent an invalid topic alias");
+            return;
+        }
+
         _diagnostics.OnPublishReceived();
         bool qos2 = publish.QualityOfServiceLevel == MqttQualityOfServiceLevel.ExactlyOnce;
         if (qos2)
@@ -1026,6 +1189,41 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 },
                 _lifetime.Token).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// 解析入站发布主题和 Topic Alias。
+    /// </summary>
+    private bool TryResolveTopic(MqttPublishPacket publish, out string topic)
+    {
+        if (!publish.TopicAlias.HasValue)
+        {
+            topic = Encoding.UTF8.GetString(publish.TopicName);
+            return !publish.TopicName.IsEmpty;
+        }
+
+        ushort alias = publish.TopicAlias.Value;
+        if (alias == 0 || alias > _options.TopicAliasMaximum)
+        {
+            topic = string.Empty;
+            return false;
+        }
+
+        if (!publish.TopicName.IsEmpty)
+        {
+            topic = Encoding.UTF8.GetString(publish.TopicName);
+            _inboundTopicAliases[alias] = topic;
+            return true;
+        }
+
+        if (_inboundTopicAliases.TryGetValue(alias, out string? resolved))
+        {
+            topic = resolved;
+            return true;
+        }
+
+        topic = string.Empty;
+        return false;
     }
 
     /// <summary>
@@ -1157,7 +1355,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// </summary>
     private async Task RunKeepAliveLoopAsync()
     {
-        TimeSpan keepAlive = _options.KeepAlive;
+        TimeSpan keepAlive = _effectiveKeepAlive;
         if (keepAlive <= TimeSpan.Zero)
         {
             return;
@@ -1189,9 +1387,17 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                     continue;
                 }
 
-                await WriteAsync(new MqttPingReqPacket(), _lifetime.Token)
-                    .ConfigureAwait(false);
                 Interlocked.Exchange(ref _pingTimestamp, Stopwatch.GetTimestamp());
+                try
+                {
+                    await WriteAsync(new MqttPingReqPacket(), _lifetime.Token)
+                        .ConfigureAwait(false);
+                }
+                catch
+                {
+                    Interlocked.Exchange(ref _pingTimestamp, 0);
+                    throw;
+                }
             }
         }
         catch (OperationCanceledException)
@@ -1226,16 +1432,12 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 long now = Stopwatch.GetTimestamp();
                 foreach (MqttZeroClientInflightPublish entry in _session.Snapshot())
                 {
-                    if (entry.Owner != this)
-                    {
-                        continue;
-                    }
-
                     MqttZeroClientAckWaiter waiter = entry.Waiter;
                     if (Stopwatch.GetElapsedTime(waiter.StartedTimestamp, now) >= timeout)
                     {
-                        _session.TryRemove(entry.PacketIdentifier, out _);
-                        waiter.TrySetException(
+                        _ = _session.TryTimeout(
+                            entry.PacketIdentifier,
+                            waiter,
                             waiter.Version,
                             new TimeoutException(
                                 $"The MQTT client '{_clientName}' did not receive the acknowledgement in time."));
@@ -1266,11 +1468,13 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             return;
         }
 
+        CloseReason = reason;
         _lifetime.Cancel();
         _pipe.Input.CancelPendingRead();
         _pipe.Output.CancelPendingFlush();
         MqttZeroClientException failure = new(
             $"The MQTT connection to '{_clientName}' closed: {reason}.");
+        CloseException = failure;
         _connAck.TrySetException(failure);
         foreach (KeyValuePair<ushort, TaskCompletionSource<MqttPacket>> pair in _controlPending)
         {
