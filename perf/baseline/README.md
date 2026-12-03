@@ -30,6 +30,11 @@ working set at 500 subscribers and did not clear the `+3%` default-change
 gate, so the default stays at 8 KiB and `BlockSizeBytes` remains a documented
 hosting option.
 
+The raw client now speaks MQTT 3.1.1 (`--mqtt-version 3.1.1`); the validation is
+recorded in `linux-dev-raw-client-mqtt311-2026-12-03.md`. In the
+`QoS1 / 100 / 8 KiB` cell the v3.1.1 and v5 numbers were within noise on both
+brokers, so no v3-specific throughput or tail-latency penalty was observed.
+
 `0.3.0-alpha.1`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1` 均使用 BenchmarkDotNet 采集，不作为跨硬件容量承诺。0.4 仅进行目录和 namespace 重构，保留 0.3 结果用于对照。
 
 ## 环境
