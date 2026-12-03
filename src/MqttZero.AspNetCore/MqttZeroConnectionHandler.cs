@@ -15,7 +15,7 @@ namespace MqttZero.AspNetCore;
 /// <summary>
 /// 把 Kestrel 连接交给 Broker。
 /// </summary>
-public sealed class MqttZeroConnectionHandler : ConnectionHandler
+internal sealed class MqttZeroConnectionHandler : ConnectionHandler
 {
     internal static readonly object EndpointOptionsKey = new();
 

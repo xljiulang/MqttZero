@@ -7,7 +7,7 @@ namespace MqttZero.AspNetCore;
 /// <summary>
 /// 报告 Broker 是否就绪。
 /// </summary>
-public sealed class MqttZeroHealthCheck : IHealthCheck
+internal sealed class MqttZeroHealthCheck : IHealthCheck
 {
     private readonly IMqttZeroBroker _broker;
 

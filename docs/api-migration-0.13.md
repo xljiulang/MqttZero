@@ -57,6 +57,10 @@ services
 注册实现（descriptor / registry / factory 实现）移到 internal 的
 `MqttZero.Client.Registration`。
 
+`MqttZero.AspNetCore` 的 `MqttZeroConnectionHandler` 与 `MqttZeroHealthCheck`
+降为 internal：它们只由同程序集的 `UseMqttZero`、`MapMqttZero`、
+`AddMqttZeroHealthCheck` 使用，不再出现在公开面。
+
 客户端发布消息已与 Broker 共用 `MqttZeroPublishMessage`：
 `QualityOfService` 改名为 `QualityOfServiceLevel`，MQTT 5 属性统一放到
 `Properties`（`MqttPublishProperties`）。
