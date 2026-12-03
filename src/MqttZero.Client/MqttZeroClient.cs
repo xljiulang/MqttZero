@@ -1,7 +1,6 @@
 using MqttZero.Protocol;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using System.Buffers;
 using System.IO.Pipelines;
 using System.Text;
@@ -18,6 +17,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     private readonly string _clientId;
     private readonly Uri _endPoint;
     private readonly MqttZeroClientOptions _options;
+    private readonly AsyncServiceScope _dependencyScope;
     private readonly IMqttZeroClientTransport _transport;
     private readonly IReadOnlyList<MqttZeroClientHandlerRegistration> _handlers;
     private readonly IServiceScopeFactory _scopeFactory;
@@ -41,8 +41,9 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     /// </summary>
     internal MqttZeroClient(
         string name,
-        IOptions<MqttZeroClientOptions> options,
+        MqttZeroClientOptions options,
         IMqttZeroClientTransport transport,
+        AsyncServiceScope dependencyScope,
         IServiceScopeFactory scopeFactory,
         IReadOnlyList<MqttZeroClientHandlerRegistration> handlers,
         IReadOnlyList<IMqttZeroClientPublishInterceptor> publishInterceptors,
@@ -51,14 +52,13 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(options);
-        MqttZeroClientOptions value = options.Value ??
-            throw new ArgumentException(
-                "MqttZeroClientOptions value is required.",
-                nameof(options));
-        MqttZeroClientOptionsValidator.Validate(value);
+        ArgumentNullException.ThrowIfNull(transport);
+        ArgumentNullException.ThrowIfNull(scopeFactory);
+        MqttZeroClientOptionsValidator.Validate(options);
         _name = name;
-        _options = value;
-        _endPoint = value.EndPoint ??
+        _options = options;
+        _dependencyScope = dependencyScope;
+        _endPoint = options.EndPoint ??
             throw new ArgumentException(
                 "MqttZeroClientOptions.EndPoint is required.",
                 nameof(options));
@@ -69,7 +69,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         _connectionInterceptors = connectionInterceptors;
         _logger = logger;
         _timeProvider = timeProvider;
-        _clientId = value.ClientId ?? $"mqttzero-{Guid.NewGuid():N}";
+        _clientId = options.ClientId ?? $"mqttzero-{Guid.NewGuid():N}";
         foreach (MqttZeroClientHandlerRegistration registration in handlers)
         {
             _subscriptions.TryAdd(
@@ -265,25 +265,16 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         }
 
         _disposed = true;
-        await StopAsync(new MqttZeroClientDisconnectOptions(), CancellationToken.None)
-            .ConfigureAwait(false);
-        _lifetime.Dispose();
-        _connectLock.Dispose();
-    }
-
-    /// <summary>
-    /// 宿主启动时调用：按配置自动连接。
-    /// </summary>
-    internal void Start()
-    {
-        if (!_options.ConnectOnStart)
+        try
         {
-            return;
+            await StopAsync(new MqttZeroClientDisconnectOptions(), CancellationToken.None)
+                .ConfigureAwait(false);
         }
-
-        lock (_startGate)
+        finally
         {
-            _runTask ??= Task.Run(RunAsync);
+            await _dependencyScope.DisposeAsync().ConfigureAwait(false);
+            _lifetime.Dispose();
+            _connectLock.Dispose();
         }
     }
 
@@ -342,58 +333,6 @@ internal sealed class MqttZeroClient : IMqttZeroClient
             throw new ArgumentException(
                 "A shared subscription cannot set NoLocal.",
                 nameof(subscription));
-        }
-    }
-
-    /// <summary>
-    /// 启动并维持连接，失败时按退避重试。
-    /// </summary>
-    private async Task RunAsync()
-    {
-        TimeSpan delay = _options.Reconnect.InitialDelay;
-        bool connected = false;
-        while (!_lifetime.IsCancellationRequested && !connected)
-        {
-            try
-            {
-                await ConnectOnceAsync(_lifetime.Token).ConfigureAwait(false);
-                connected = true;
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-            catch (Exception exception) when (exception is not OutOfMemoryException)
-            {
-                _diagnostics.OnError(exception.Message);
-                MqttZeroClientLogging.ConnectionFailed(_logger, _name, exception);
-                if (!_options.Reconnect.Enabled)
-                {
-                    _session.FailAll(new MqttZeroClientSessionLostException(
-                        $"The MQTT client '{_name}' lost its connection and reconnect is disabled."));
-                    SetState(MqttZeroClientState.Stopped);
-                    return;
-                }
-
-                SetState(MqttZeroClientState.Reconnecting);
-                MqttZeroClientLogging.Reconnecting(_logger, _name, delay);
-                _diagnostics.OnReconnect();
-                try
-                {
-                    await Task.Delay(delay, _lifetime.Token).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException)
-                {
-                    return;
-                }
-
-                delay = NextDelay(delay);
-            }
-        }
-
-        if (connected)
-        {
-            await WatchAsync().ConfigureAwait(false);
         }
     }
 

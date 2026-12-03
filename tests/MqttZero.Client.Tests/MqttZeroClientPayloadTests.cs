@@ -23,7 +23,7 @@ public sealed class MqttZeroClientPayloadTests
             configure: builder => builder.AddMessageHandler(
                 "test/#",
                 (context, token) => channel.Writer.WriteAsync(CreateSnapshot(context), token)));
-        IMqttZeroClient client = provider.GetClient("edge");
+        await using IMqttZeroClient client = provider.CreateClient("edge");
         await client.ConnectAsync(cancellationToken);
 
         byte[] payload = CreatePayload(0, LargePayloadSize);
@@ -50,7 +50,7 @@ public sealed class MqttZeroClientPayloadTests
             configure: builder => builder.AddMessageHandler(
                 "test/#",
                 (context, token) => channel.Writer.WriteAsync(CreateSnapshot(context), token)));
-        IMqttZeroClient client = provider.GetClient("edge");
+        await using IMqttZeroClient client = provider.CreateClient("edge");
         await client.ConnectAsync(cancellationToken);
 
         byte[] first = CreatePayload(1, 16 * 1024);
@@ -84,7 +84,7 @@ public sealed class MqttZeroClientPayloadTests
                     await Task.Yield();
                     await channel.Writer.WriteAsync(CreateSnapshot(context), token);
                 }));
-        IMqttZeroClient client = provider.GetClient("edge");
+        await using IMqttZeroClient client = provider.CreateClient("edge");
         await client.ConnectAsync(cancellationToken);
 
         byte[] first = CreatePayload(3, 32 * 1024);

@@ -21,7 +21,7 @@ public sealed class MqttZeroClientWebSocketTests
             broker.Port,
             version,
             webSocket: true);
-        IMqttZeroClient client = provider.GetClient("edge");
+        await using IMqttZeroClient client = provider.CreateClient("edge");
         MessageSink sink = provider.GetRequiredService<MessageSink>();
         await client.ConnectAsync(cancellationToken);
         Assert.Equal(MqttZeroClientState.Connected, client.State);
@@ -58,7 +58,7 @@ public sealed class MqttZeroClientWebSocketTests
             webSocket: true,
             secureWebSocket: true,
             expectedServerThumbprint: broker.CertificateThumbprint);
-        IMqttZeroClient client = provider.GetClient("edge");
+        await using IMqttZeroClient client = provider.CreateClient("edge");
         MessageSink sink = provider.GetRequiredService<MessageSink>();
         await client.ConnectAsync(cancellationToken);
         Assert.Equal(MqttZeroClientState.Connected, client.State);

@@ -18,7 +18,7 @@ public sealed class MqttZeroClientIntegrationTests
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         await using TestBrokerHost broker = await TestBrokerHost.StartTcpAsync();
         await using ServiceProvider provider = ClientTestHost.Build(broker.Port, version);
-        IMqttZeroClient client = provider.GetClient("edge");
+        await using IMqttZeroClient client = provider.CreateClient("edge");
         MessageSink sink = provider.GetRequiredService<MessageSink>();
         await client.ConnectAsync(cancellationToken);
         Assert.Equal(MqttZeroClientState.Connected, client.State);
@@ -69,7 +69,8 @@ public sealed class MqttZeroClientIntegrationTests
             MqttProtocolVersion.V500,
             name: "publisher",
             topicFilter: null);
-        IMqttZeroClient publisher = publisherProvider.GetClient("publisher");
+        await using IMqttZeroClient publisher =
+            publisherProvider.CreateClient("publisher");
         await publisher.ConnectAsync(cancellationToken);
         await publisher.PublishAsync(
             new MqttZeroPublishMessage
@@ -86,7 +87,8 @@ public sealed class MqttZeroClientIntegrationTests
             MqttProtocolVersion.V500,
             name: "subscriber",
             topicFilter: "test/retained");
-        IMqttZeroClient subscriber = subscriberProvider.GetClient("subscriber");
+        await using IMqttZeroClient subscriber =
+            subscriberProvider.CreateClient("subscriber");
         MessageSink sink = subscriberProvider.GetRequiredService<MessageSink>();
         await subscriber.ConnectAsync(cancellationToken);
 
@@ -122,9 +124,10 @@ public sealed class MqttZeroClientIntegrationTests
             MqttProtocolVersion.V500,
             name: "second",
             topicFilter: "$share/group/test/shared");
-        IMqttZeroClient publisher = publisherProvider.GetClient("publisher");
-        IMqttZeroClient first = firstProvider.GetClient("first");
-        IMqttZeroClient second = secondProvider.GetClient("second");
+        await using IMqttZeroClient publisher =
+            publisherProvider.CreateClient("publisher");
+        await using IMqttZeroClient first = firstProvider.CreateClient("first");
+        await using IMqttZeroClient second = secondProvider.CreateClient("second");
         MessageSink firstSink = firstProvider.GetRequiredService<MessageSink>();
         MessageSink secondSink = secondProvider.GetRequiredService<MessageSink>();
         await publisher.ConnectAsync(cancellationToken);
@@ -194,7 +197,8 @@ public sealed class MqttZeroClientIntegrationTests
             MqttProtocolVersion.V500,
             name: "subscriber",
             topicFilter: "test/will");
-        IMqttZeroClient subscriber = subscriberProvider.GetClient("subscriber");
+        await using IMqttZeroClient subscriber =
+            subscriberProvider.CreateClient("subscriber");
         MessageSink sink = subscriberProvider.GetRequiredService<MessageSink>();
         await subscriber.ConnectAsync(cancellationToken);
 
@@ -214,7 +218,8 @@ public sealed class MqttZeroClientIntegrationTests
                 MessageExpiryInterval = 15,
                 ContentType = "text/plain"
             });
-        IMqttZeroClient publisher = publisherProvider.GetClient("publisher");
+        await using IMqttZeroClient publisher =
+            publisherProvider.CreateClient("publisher");
         await publisher.ConnectAsync(cancellationToken);
         await transport.AbortAsync();
 
@@ -237,7 +242,7 @@ public sealed class MqttZeroClientIntegrationTests
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         await using TestBrokerHost broker = await TestBrokerHost.StartTcpAsync();
         await using ServiceProvider provider = ClientTestHost.Build(broker.Port, MqttProtocolVersion.V500);
-        IMqttZeroClient client = provider.GetClient("edge");
+        await using IMqttZeroClient client = provider.CreateClient("edge");
         MessageSink sink = provider.GetRequiredService<MessageSink>();
         await client.ConnectAsync(cancellationToken);
 
@@ -288,7 +293,7 @@ public sealed class MqttZeroClientIntegrationTests
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         await using TestBrokerHost broker = await TestBrokerHost.StartTcpAsync();
         await using ServiceProvider provider = ClientTestHost.Build(broker.Port, MqttProtocolVersion.V311);
-        IMqttZeroClient client = provider.GetClient("edge");
+        await using IMqttZeroClient client = provider.CreateClient("edge");
         MessageSink sink = provider.GetRequiredService<MessageSink>();
         await client.ConnectAsync(cancellationToken);
 
@@ -329,7 +334,7 @@ public sealed class MqttZeroClientIntegrationTests
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         await using TestBrokerHost broker = await TestBrokerHost.StartTcpAsync();
         await using ServiceProvider provider = ClientTestHost.Build(broker.Port, MqttProtocolVersion.V500);
-        IMqttZeroClient client = provider.GetClient("edge");
+        await using IMqttZeroClient client = provider.CreateClient("edge");
         await client.ConnectAsync(cancellationToken);
 
         await Assert.ThrowsAsync<ArgumentException>(
@@ -354,7 +359,7 @@ public sealed class MqttZeroClientIntegrationTests
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         await using TestBrokerHost broker = await TestBrokerHost.StartTcpAsync();
         await using ServiceProvider provider = ClientTestHost.Build(broker.Port, MqttProtocolVersion.V500);
-        IMqttZeroClient client = provider.GetClient("edge");
+        await using IMqttZeroClient client = provider.CreateClient("edge");
         Assert.Equal(MqttZeroClientState.Stopped, client.State);
 
         await client.ConnectAsync(cancellationToken);
@@ -381,7 +386,7 @@ public sealed class MqttZeroClientIntegrationTests
                 options.Reconnect.InitialDelay = TimeSpan.FromMilliseconds(100);
                 options.Reconnect.MaxDelay = TimeSpan.FromMilliseconds(200);
             });
-        IMqttZeroClient client = provider.GetClient("edge");
+        await using IMqttZeroClient client = provider.CreateClient("edge");
         MessageSink sink = provider.GetRequiredService<MessageSink>();
         await client.ConnectAsync(cancellationToken);
         Assert.True(transport.HasPipe);

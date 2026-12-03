@@ -7,23 +7,26 @@ namespace MqttZero.Client.Tests;
 public sealed class MqttZeroClientRegistrationTests
 {
     [Fact]
-    public async Task ReturnsTheSameInstancePerName()
+    public async Task CreatesANewClientForEveryCall()
     {
         await using ServiceProvider provider = ClientTestHost.Build(
             1883,
             MqttProtocolVersion.V500);
         IMqttZeroClientFactory factory =
             provider.GetRequiredService<IMqttZeroClientFactory>();
-        IMqttZeroClient first = factory.GetClient("edge");
-        IMqttZeroClient second = factory.GetClient("edge");
-        Assert.Same(first, second);
+
+        await using IMqttZeroClient first = factory.CreateClient("edge");
+        await using IMqttZeroClient second = factory.CreateClient("edge");
+
+        Assert.NotSame(first, second);
         Assert.Equal("edge", first.Name);
-        Assert.Contains("edge", factory.ClientNames);
-        Assert.False(factory.HasDefaultClient);
+        Assert.Equal("edge", second.Name);
+        Assert.Equal(MqttZeroClientState.Stopped, first.State);
+        Assert.Equal(MqttZeroClientState.Stopped, second.State);
     }
 
     [Fact]
-    public async Task ResolvesTheDefaultClientAsTheInterface()
+    public async Task CreatesTheDefaultClientFromDefaultNamedOptions()
     {
         ServiceCollection services = new();
         services.AddLogging();
@@ -31,48 +34,44 @@ public sealed class MqttZeroClientRegistrationTests
         {
             options.EndPoint = new Uri("mqtt://127.0.0.1:1883");
             options.ProtocolVersion = MqttProtocolVersion.V500;
-            options.ConnectOnStart = false;
             options.Reconnect.Enabled = false;
         });
         await using ServiceProvider provider = services.BuildServiceProvider();
         IMqttZeroClientFactory factory =
             provider.GetRequiredService<IMqttZeroClientFactory>();
-        Assert.True(factory.HasDefaultClient);
-        IMqttZeroClient client = provider.GetRequiredService<IMqttZeroClient>();
+
+        await using IMqttZeroClient client = factory.CreateClient();
+
         Assert.Equal(string.Empty, client.Name);
-        Assert.Same(client, factory.GetClient());
-        Assert.True(factory.TryGetClient(out IMqttZeroClient? resolved));
-        Assert.Same(client, resolved);
     }
 
     [Fact]
-    public async Task ThrowsForUnknownClientNames()
+    public async Task UnknownNamedOptionsFailValidation()
     {
         await using ServiceProvider provider = ClientTestHost.Build(
             1883,
             MqttProtocolVersion.V500);
         IMqttZeroClientFactory factory =
             provider.GetRequiredService<IMqttZeroClientFactory>();
-        Assert.Throws<InvalidOperationException>(
-            () => factory.GetClient("missing"));
-        Assert.False(factory.TryGetClient("missing", out IMqttZeroClient? client));
-        Assert.Null(client);
+
+        Assert.Throws<ArgumentException>(
+            () => factory.CreateClient("missing"));
     }
 
     [Fact]
-    public async Task InvalidOptionsFailWhenTheClientIsResolved()
+    public async Task InvalidOptionsFailWhenTheClientIsCreated()
     {
         ServiceCollection services = new();
         services.AddLogging();
         services.AddMqttZeroClient("edge", options =>
         {
             options.ProtocolVersion = MqttProtocolVersion.V500;
-            options.ConnectOnStart = false;
         });
         await using ServiceProvider provider = services.BuildServiceProvider();
         IMqttZeroClientFactory factory =
             provider.GetRequiredService<IMqttZeroClientFactory>();
-        Assert.Throws<ArgumentException>(() => factory.GetClient("edge"));
+
+        Assert.Throws<ArgumentException>(() => factory.CreateClient("edge"));
     }
 
     [Fact]
@@ -91,7 +90,7 @@ public sealed class MqttZeroClientRegistrationTests
     }
 
     [Fact]
-    public async Task RepeatedRegistrationMergesTheConfiguration()
+    public async Task RepeatedRegistrationMergesTheNamedOptions()
     {
         ServiceCollection services = new();
         services.AddLogging();
@@ -99,7 +98,6 @@ public sealed class MqttZeroClientRegistrationTests
         {
             options.EndPoint = new Uri("mqtt://127.0.0.1:1883");
             options.ProtocolVersion = MqttProtocolVersion.V500;
-            options.ConnectOnStart = false;
             options.Reconnect.Enabled = false;
         });
         services.AddMqttZeroClient("edge", options =>
@@ -109,9 +107,12 @@ public sealed class MqttZeroClientRegistrationTests
         await using ServiceProvider provider = services.BuildServiceProvider();
         IMqttZeroClientFactory factory =
             provider.GetRequiredService<IMqttZeroClientFactory>();
-        IMqttZeroClient first = factory.GetClient("edge");
-        IMqttZeroClient second = factory.GetClient("edge");
-        Assert.Same(first, second);
+
+        await using IMqttZeroClient first = factory.CreateClient("edge");
+        await using IMqttZeroClient second = factory.CreateClient("edge");
+
+        Assert.NotSame(first, second);
         Assert.Equal("configured-twice", first.ClientId);
+        Assert.Equal("configured-twice", second.ClientId);
     }
 }

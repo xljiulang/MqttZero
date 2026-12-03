@@ -1,6 +1,6 @@
+using MqttZero.Client.Registration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -16,7 +16,7 @@ public static class MqttZeroClientServiceCollectionExtensions
     /// </summary>
     /// <param name="services">服务集合。</param>
     /// <param name="configure">可选的客户端配置回调。</param>
-    /// <returns>客户端构建器。</returns>
+    /// <returns>客户端 named options 注册上下文。</returns>
     public static IMqttZeroClientBuilder AddMqttZeroClient(
         this IServiceCollection services,
         Action<MqttZeroClientOptions>? configure = null)
@@ -30,7 +30,7 @@ public static class MqttZeroClientServiceCollectionExtensions
     /// <param name="services">服务集合。</param>
     /// <param name="name">客户端注册名。</param>
     /// <param name="configure">可选的客户端配置回调。</param>
-    /// <returns>客户端构建器。</returns>
+    /// <returns>客户端 named options 注册上下文。</returns>
     public static IMqttZeroClientBuilder AddMqttZeroClient(
         this IServiceCollection services,
         string name,
@@ -38,47 +38,22 @@ public static class MqttZeroClientServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(name);
+        services.AddOptions();
         services.AddLogging();
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IMqttZeroClientFactory>(
             static provider => new MqttZeroClientFactory(
-                provider.GetRequiredService<MqttZeroClientRegistry>(),
+                provider.GetRequiredService<
+                    IOptionsMonitor<MqttZeroClientOptions>>(),
                 provider.GetRequiredService<IServiceScopeFactory>(),
                 provider.GetRequiredService<ILoggerFactory>(),
                 provider.GetRequiredService<TimeProvider>()));
-        services.TryAddEnumerable(
-            ServiceDescriptor.Singleton<IHostedService, MqttZeroClientHostedService>());
-        if (name.Length == 0)
+        services.AddOptions<MqttZeroClientOptions>(name);
+        if (configure != null)
         {
-            services.TryAddSingleton<IMqttZeroClient>(
-                static provider => provider
-                    .GetRequiredService<IMqttZeroClientFactory>()
-                    .GetClient());
+            services.Configure(name, configure);
         }
 
-        MqttZeroClientRegistry registry = GetOrAddRegistry(services);
-        MqttZeroClientDescriptor descriptor = registry.GetOrAdd(name);
-        configure?.Invoke(descriptor.Options);
-        return new MqttZeroClientDescriptorBuilder(descriptor, services);
-    }
-
-    /// <summary>
-    /// 获取或创建注册表实例。
-    /// </summary>
-    private static MqttZeroClientRegistry GetOrAddRegistry(
-        IServiceCollection services)
-    {
-        foreach (ServiceDescriptor descriptor in services)
-        {
-            if (descriptor.ServiceType == typeof(MqttZeroClientRegistry) &&
-                descriptor.ImplementationInstance is MqttZeroClientRegistry registry)
-            {
-                return registry;
-            }
-        }
-
-        MqttZeroClientRegistry created = new();
-        services.AddSingleton(created);
-        return created;
+        return new MqttZeroClientBuilder(name, services);
     }
 }

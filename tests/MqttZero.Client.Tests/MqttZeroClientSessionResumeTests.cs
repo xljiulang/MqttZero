@@ -13,7 +13,7 @@ public sealed class MqttZeroClientSessionResumeTests
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         ScriptedClientTransport transport = new();
         await using ServiceProvider provider = CreateScriptedProvider(transport);
-        IMqttZeroClient client = provider.GetClient("edge");
+        await using IMqttZeroClient client = provider.CreateClient("edge");
 
         Task connect = client.ConnectAsync(cancellationToken).AsTask();
         await AcceptConnectAsync(transport, sessionPresent: true, cancellationToken);
@@ -58,7 +58,7 @@ public sealed class MqttZeroClientSessionResumeTests
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         ScriptedClientTransport transport = new();
         await using ServiceProvider provider = CreateScriptedProvider(transport);
-        IMqttZeroClient client = provider.GetClient("edge");
+        await using IMqttZeroClient client = provider.CreateClient("edge");
 
         Task connect = client.ConnectAsync(cancellationToken).AsTask();
         await AcceptConnectAsync(transport, sessionPresent: true, cancellationToken);
@@ -113,7 +113,7 @@ public sealed class MqttZeroClientSessionResumeTests
         await using ServiceProvider provider = CreateScriptedProvider(
             transport,
             topicFilter: "test/#");
-        IMqttZeroClient client = provider.GetClient("edge");
+        await using IMqttZeroClient client = provider.CreateClient("edge");
         MessageSink sink = provider.GetRequiredService<MessageSink>();
 
         Task connect = client.ConnectAsync(cancellationToken).AsTask();
@@ -159,7 +159,7 @@ public sealed class MqttZeroClientSessionResumeTests
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         ScriptedClientTransport transport = new();
         await using ServiceProvider provider = CreateScriptedProvider(transport);
-        IMqttZeroClient client = provider.GetClient("edge");
+        await using IMqttZeroClient client = provider.CreateClient("edge");
 
         Task connect = client.ConnectAsync(cancellationToken).AsTask();
         await AcceptConnectAsync(transport, sessionPresent: true, cancellationToken);
@@ -189,7 +189,7 @@ public sealed class MqttZeroClientSessionResumeTests
             name: "edge",
             topicFilter: null,
             transport: transport);
-        IMqttZeroClient client = provider.GetClient("edge");
+        await using IMqttZeroClient client = provider.CreateClient("edge");
 
         Task connect = client.ConnectAsync(cancellationToken).AsTask();
         await AcceptConnectAsync(transport, sessionPresent: true, cancellationToken);
@@ -225,7 +225,7 @@ public sealed class MqttZeroClientSessionResumeTests
                 options.Reconnect.InitialDelay = TimeSpan.FromMilliseconds(50);
                 options.Reconnect.MaxDelay = TimeSpan.FromMilliseconds(100);
             });
-        IMqttZeroClient subscriber = provider.GetClient("subscriber");
+        await using IMqttZeroClient subscriber = provider.CreateClient("subscriber");
         MessageSink sink = provider.GetRequiredService<MessageSink>();
         await subscriber.ConnectAsync(cancellationToken);
 
@@ -234,7 +234,8 @@ public sealed class MqttZeroClientSessionResumeTests
             MqttProtocolVersion.V500,
             name: "publisher",
             topicFilter: null);
-        IMqttZeroClient publisher = publisherProvider.GetClient("publisher");
+        await using IMqttZeroClient publisher =
+            publisherProvider.CreateClient("publisher");
         await publisher.ConnectAsync(cancellationToken);
         await publisher.PublishAsync(
             CreateMessage("test/resume", MqttQualityOfServiceLevel.AtLeastOnce),

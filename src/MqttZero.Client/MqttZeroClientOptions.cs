@@ -1,4 +1,5 @@
 using MqttZero.Protocol;
+using MqttZero.Client.Registration;
 using System.Net.WebSockets;
 
 namespace MqttZero.Client;
@@ -99,7 +100,22 @@ public sealed class MqttZeroClientOptions
     public Action<ClientWebSocketOptions>? ConfigureWebSocket { get; set; }
 
     /// <summary>
-    /// 获取或设置宿主启动时是否自动连接。
+    /// 获取 handler 注册集合。
     /// </summary>
-    public bool ConnectOnStart { get; set; } = true;
+    internal List<MqttZeroClientHandlerRegistration> HandlerRegistrations { get; } = [];
+
+    /// <summary>
+    /// 获取发布拦截器工厂集合。
+    /// </summary>
+    internal List<Func<IServiceProvider, IMqttZeroClientPublishInterceptor>> PublishInterceptors { get; } = [];
+
+    /// <summary>
+    /// 获取连接拦截器工厂集合。
+    /// </summary>
+    internal List<Func<IServiceProvider, IMqttZeroClientConnectionInterceptor>> ConnectionInterceptors { get; } = [];
+
+    /// <summary>
+    /// 获取或设置自定义传输工厂。
+    /// </summary>
+    internal Func<IServiceProvider, IMqttZeroClientTransport>? TransportFactory { get; set; }
 }

@@ -34,7 +34,6 @@ internal static class ClientTestHost
                 options.EndPoint = new Uri($"{scheme}://127.0.0.1:{port}{path}");
                 options.ProtocolVersion = version;
                 options.ClientId = $"{name}-{Guid.NewGuid():N}";
-                options.ConnectOnStart = false;
                 options.Reconnect.Enabled = false;
                 if (secureWebSocket)
                 {
@@ -63,12 +62,12 @@ internal static class ClientTestHost
         return services.BuildServiceProvider();
     }
 
-    public static IMqttZeroClient GetClient(
+    public static IMqttZeroClient CreateClient(
         this IServiceProvider provider,
         string name)
     {
         return provider
             .GetRequiredService<IMqttZeroClientFactory>()
-            .GetClient(name);
+            .CreateClient(name);
     }
 }

@@ -16,7 +16,7 @@ public sealed class MqttZeroClientPublishExtensionTests
         await using ServiceProvider provider = ClientTestHost.Build(
             broker.Port,
             MqttProtocolVersion.V500);
-        IMqttZeroClient client = provider.GetClient("edge");
+        await using IMqttZeroClient client = provider.CreateClient("edge");
         MessageSink sink = provider.GetRequiredService<MessageSink>();
         await client.ConnectAsync(cancellationToken);
 
@@ -39,7 +39,7 @@ public sealed class MqttZeroClientPublishExtensionTests
         await using ServiceProvider provider = ClientTestHost.Build(
             broker.Port,
             MqttProtocolVersion.V500);
-        IMqttZeroClient client = provider.GetClient("edge");
+        await using IMqttZeroClient client = provider.CreateClient("edge");
         MessageSink sink = provider.GetRequiredService<MessageSink>();
         await client.ConnectAsync(cancellationToken);
 
@@ -62,7 +62,7 @@ public sealed class MqttZeroClientPublishExtensionTests
         await using ServiceProvider provider = ClientTestHost.Build(
             broker.Port,
             MqttProtocolVersion.V500);
-        IMqttZeroClient client = provider.GetClient("edge");
+        await using IMqttZeroClient client = provider.CreateClient("edge");
         MessageSink sink = provider.GetRequiredService<MessageSink>();
         await client.ConnectAsync(cancellationToken);
 
@@ -93,7 +93,7 @@ public sealed class MqttZeroClientPublishExtensionTests
         await using ServiceProvider provider = ClientTestHost.Build(
             broker.Port,
             MqttProtocolVersion.V500);
-        IMqttZeroClient client = provider.GetClient("edge");
+        await using IMqttZeroClient client = provider.CreateClient("edge");
         MessageSink sink = provider.GetRequiredService<MessageSink>();
         await client.ConnectAsync(cancellationToken);
 
@@ -118,7 +118,7 @@ public sealed class MqttZeroClientPublishExtensionTests
             broker.Port,
             MqttProtocolVersion.V500,
             configureOptions: options => options.MaximumPacketSize = 128);
-        IMqttZeroClient client = provider.GetClient("edge");
+        await using IMqttZeroClient client = provider.CreateClient("edge");
         Assert.Equal(128u, client.MaximumPacketSize);
         await client.ConnectAsync(cancellationToken);
 

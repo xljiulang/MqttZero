@@ -216,13 +216,12 @@ services
     {
         options.EndPoint = new Uri("mqtt://127.0.0.1:1883");
         options.ProtocolVersion = MqttProtocolVersion.V500;
-        options.ConnectOnStart = false;
     })
     .AddMessageHandler("consumer/#", static (context, cancellationToken) => ValueTask.CompletedTask);
 using ServiceProvider provider = services.BuildServiceProvider();
-IMqttZeroClient client = provider
+await using IMqttZeroClient client = provider
     .GetRequiredService<IMqttZeroClientFactory>()
-    .GetClient("consumer");
+    .CreateClient("consumer");
 _ = client.ClientId;
 '@ | Set-Content -LiteralPath $clientProgramPath -Encoding utf8NoBOM
 
