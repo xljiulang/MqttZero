@@ -16,6 +16,8 @@ param(
     [int]$StartPort = 23000,
     [ValidateRange(1, 1000000)]
     [int]$MaxPending = 1024,
+    [ValidateSet('5', '3.1.1', 'v5', 'v311')]
+    [string]$MqttVersion = '5',
     [ValidateRange(0, 256)]
     [int]$EventLoopShards = 0,
     [ValidateRange(0, 256)]
@@ -177,7 +179,8 @@ foreach ($qosValue in $qosValues) {
                 $(if ($EnableClientTiming) { 1 } else { 0 }),
                 $(if ($EnableBrokerDiagnostics) { 1 } else { 0 }),
                 $FanoutProbeMilliseconds,
-                "'$remoteCampaign/sample-process.py'"
+                "'$remoteCampaign/sample-process.py'",
+                "'$MqttVersion'"
             ) -join ' '
             & ssh @sshArguments $target $remoteCommand
             if ($LASTEXITCODE -ne 0) {

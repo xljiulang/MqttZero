@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 20 ]]; then
-    echo "usage: $0 <publish-dir> <results-dir> <qos> <subscribers> <payload> <repetitions> <warmup> <seconds> <start-port> <publishers> <max-pending> <event-loop-shards> <io-queue-count> <enable-cpu-trace> <trace-seconds> <trace-profile> <enable-client-timing> <enable-broker-diagnostics> <fanout-probe-ms> <sample-script>" >&2
+if [[ $# -ne 21 ]]; then
+    echo "usage: $0 <publish-dir> <results-dir> <qos> <subscribers> <payload> <repetitions> <warmup> <seconds> <start-port> <publishers> <max-pending> <event-loop-shards> <io-queue-count> <enable-cpu-trace> <trace-seconds> <trace-profile> <enable-client-timing> <enable-broker-diagnostics> <fanout-probe-ms> <sample-script> <mqtt-version>" >&2
     exit 2
 fi
 
@@ -26,6 +26,7 @@ enable_client_timing=${17}
 enable_broker_diagnostics=${18}
 fanout_probe_ms=${19}
 sample_script=${20}
+mqtt_version=${21}
 trace_bin=${DOTNET_TRACE_BIN:-"$HOME/.dotnet/tools/dotnet-trace"}
 client_timing_value=false
 if [[ "$enable_client_timing" == "1" ]]; then
@@ -158,6 +159,7 @@ for ((repetition = 1; repetition <= repetitions; repetition++)); do
             --warmup "$warmup" \
             --seconds "$seconds" \
             --max-pending "$max_pending" \
+            --mqtt-version "$mqtt_version" \
             --client-timing "$client_timing_value" \
             --output "$run_dir/load.json" \
             >"$run_dir/load.log" 2>&1; then

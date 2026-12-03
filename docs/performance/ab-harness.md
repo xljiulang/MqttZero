@@ -98,6 +98,10 @@ Broker 与负载进程各自的 CPU / 工作集 / 分配量、端到端吞吐、
 `--subscriber-delay-us <微秒>` 在记录交付延迟后延迟返回。raw 客户端与
 `--message-expiry` 组合会被拒绝。
 
+`--mqtt-version 5|3.1.1` 选择 raw 客户端使用的 MQTT 版本（`load`、`compare`、
+`ab` 均支持，缺省 `5`）。选 `3.1.1` 时连接使用 CleanSession=true，不支持
+消息过期属性；v3 与 v5 的吞吐/延迟结果不能混在同一张对比表里。
+
 ```powershell
 dotnet <benchmarks.dll> ab `
     --baseline-broker <dll> --candidate-broker <dll> `

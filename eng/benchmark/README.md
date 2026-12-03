@@ -15,6 +15,10 @@ pwsh -NoProfile -File ./eng/benchmark/run-raw-matrix.ps1 `
     -StartPort 23100 -Campaign raw-matrix-formal
 ```
 
+`-MqttVersion` 选择 raw 客户端的协议版本（`5` 或 `3.1.1`，默认 `5`），
+会作为 `load --mqtt-version` 传给每一轮；v3 格用于确认旧协议路径的
+吞吐与延迟，不与 v5 数字混在同一张对比表里。
+
 `-DryRun` 只打印参数；`-SkipPublish` 复用已有的
 `artifacts/publish-linux`。
 
