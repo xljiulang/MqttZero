@@ -53,18 +53,19 @@ public static class MqttZeroTopicFilter
     public static string Normalize(string topicFilter)
     {
         ArgumentNullException.ThrowIfNull(topicFilter);
-        return TryGetSharedGroup(topicFilter, out _, out string? filter)
-            ? filter
+        return TryNormalizeFilter(topicFilter, out ReadOnlySpan<char> filter)
+            && !filter.SequenceEqual(topicFilter.AsSpan())
+            ? filter.ToString()
             : topicFilter;
     }
 
     /// <summary>
-    /// 解析共享订阅的组名与内部主题过滤器。
+    /// 解析并校验共享订阅的组名与内部主题过滤器。
     /// </summary>
     /// <param name="topicFilter">主题过滤器。</param>
     /// <param name="group">共享组名。</param>
     /// <param name="filter">内部主题过滤器。</param>
-    /// <returns>格式正确时为 <see langword="true"/>。</returns>
+    /// <returns>共享组名和完整内部过滤器均合法时为 <see langword="true"/>。</returns>
     public static bool TryGetSharedGroup(
         string topicFilter,
         out string group,
@@ -73,29 +74,25 @@ public static class MqttZeroTopicFilter
         ArgumentNullException.ThrowIfNull(topicFilter);
         group = string.Empty;
         filter = string.Empty;
-        if (!topicFilter.StartsWith(SharedPrefix, StringComparison.Ordinal))
+        if (!TryNormalizeFilter(topicFilter, out ReadOnlySpan<char> normalized) ||
+            normalized.SequenceEqual(topicFilter.AsSpan()))
         {
             return false;
         }
 
         ReadOnlySpan<char> rest = topicFilter.AsSpan(SharedPrefix.Length);
         int separator = rest.IndexOf('/');
-        if (separator <= 0 || separator == rest.Length - 1)
-        {
-            return false;
-        }
-
         group = rest[..separator].ToString();
-        filter = rest[(separator + 1)..].ToString();
+        filter = normalized.ToString();
         return true;
     }
 
     /// <summary>
-    /// 判断主题是否匹配主题过滤器。
+    /// 判断合法主题名是否匹配合法主题过滤器。
     /// </summary>
     /// <param name="topicFilter">主题过滤器。</param>
     /// <param name="topic">主题名。</param>
-    /// <returns>匹配时为 <see langword="true"/>。</returns>
+    /// <returns>两者均合法且匹配时为 <see langword="true"/>。</returns>
     public static bool Matches(string topicFilter, string topic)
     {
         ArgumentNullException.ThrowIfNull(topicFilter);
@@ -104,19 +101,89 @@ public static class MqttZeroTopicFilter
     }
 
     /// <summary>
-    /// 判断主题是否匹配主题过滤器。
+    /// 判断合法主题名是否匹配合法主题过滤器。
     /// </summary>
     /// <param name="topicFilter">主题过滤器。</param>
     /// <param name="topic">主题名。</param>
-    /// <returns>匹配时为 <see langword="true"/>。</returns>
+    /// <returns>
+    /// 两者均合法且匹配时为 <see langword="true"/>；非法过滤器或主题名返回
+    /// <see langword="false"/>。单层通配符也匹配空主题层级。
+    /// </returns>
     public static bool Matches(ReadOnlySpan<char> topicFilter, ReadOnlySpan<char> topic)
     {
-        if (topicFilter.IsEmpty || topic.IsEmpty)
+        if (!TryNormalizeFilter(topicFilter, out topicFilter) ||
+            !IsValidTopicName(topic))
         {
             return false;
         }
 
-        if (topicFilter.StartsWith(SharedPrefix))
+        if (topic[0] == '$' &&
+            (topicFilter[0] == '#' || topicFilter[0] == '+'))
+        {
+            return false;
+        }
+
+        int filterOffset = 0;
+        int topicOffset = 0;
+        while (true)
+        {
+            int filterSeparator = topicFilter[filterOffset..].IndexOf('/');
+            bool filterLast = filterSeparator < 0;
+            int filterEnd = filterLast
+                ? topicFilter.Length
+                : filterOffset + filterSeparator;
+            ReadOnlySpan<char> filterLevel = topicFilter[filterOffset..filterEnd];
+            if (filterLevel.SequenceEqual("#"))
+            {
+                return true;
+            }
+
+            int topicSeparator = topic[topicOffset..].IndexOf('/');
+            bool topicLast = topicSeparator < 0;
+            int topicEnd = topicLast
+                ? topic.Length
+                : topicOffset + topicSeparator;
+            ReadOnlySpan<char> topicLevel = topic[topicOffset..topicEnd];
+            if (!filterLevel.SequenceEqual("+") &&
+                !filterLevel.SequenceEqual(topicLevel))
+            {
+                return false;
+            }
+
+            if (filterLast && topicLast)
+            {
+                return true;
+            }
+
+            if (filterLast)
+            {
+                return false;
+            }
+
+            if (topicLast)
+            {
+                return topicFilter[(filterEnd + 1)..].SequenceEqual("#");
+            }
+
+            filterOffset = filterEnd + 1;
+            topicOffset = topicEnd + 1;
+        }
+    }
+
+    /// <summary>
+    /// 去除共享订阅前缀并校验完整主题过滤器。
+    /// </summary>
+    private static bool TryNormalizeFilter(
+        ReadOnlySpan<char> topicFilter,
+        out ReadOnlySpan<char> normalized)
+    {
+        normalized = topicFilter;
+        if (!IsValidMqttUtf16(topicFilter))
+        {
+            return false;
+        }
+
+        if (topicFilter.StartsWith(SharedPrefix.AsSpan(), StringComparison.Ordinal))
         {
             ReadOnlySpan<char> rest = topicFilter[SharedPrefix.Length..];
             int separator = rest.IndexOf('/');
@@ -125,53 +192,82 @@ public static class MqttZeroTopicFilter
                 return false;
             }
 
+            ReadOnlySpan<char> group = rest[..separator];
+            if (group.IndexOfAny('+', '#') >= 0)
+            {
+                return false;
+            }
+
             topicFilter = rest[(separator + 1)..];
+            normalized = topicFilter;
         }
 
-        if (topic[0] == '$' && (topicFilter[0] == '#' || topicFilter[0] == '+'))
-        {
-            return false;
-        }
+        return !topicFilter.IsEmpty && IsValidFilterLevels(topicFilter);
+    }
 
+    /// <summary>
+    /// 校验主题过滤器的层级和通配符位置。
+    /// </summary>
+    private static bool IsValidFilterLevels(ReadOnlySpan<char> topicFilter)
+    {
+        int levelStart = 0;
         while (true)
         {
-            int filterSeparator = topicFilter.IndexOf('/');
-            int topicSeparator = topic.IndexOf('/');
-            ReadOnlySpan<char> filterSegment = filterSeparator < 0
-                ? topicFilter
-                : topicFilter[..filterSeparator];
-            ReadOnlySpan<char> topicSegment = topicSeparator < 0
-                ? topic
-                : topic[..topicSeparator];
+            int separator = topicFilter[levelStart..].IndexOf('/');
+            bool last = separator < 0;
+            int levelEnd = last
+                ? topicFilter.Length
+                : levelStart + separator;
+            ReadOnlySpan<char> level = topicFilter[levelStart..levelEnd];
+            if (!level.IsEmpty)
+            {
+                int wildcard = level.IndexOfAny('+', '#');
+                if (wildcard >= 0 &&
+                    (level.Length != 1 ||
+                        (level[0] == '#' && !last)))
+                {
+                    return false;
+                }
+            }
 
-            if (filterSegment.SequenceEqual("#"))
+            if (last)
             {
                 return true;
             }
 
-            if (!filterSegment.SequenceEqual("+") &&
-                !filterSegment.SequenceEqual(topicSegment))
-            {
-                return false;
-            }
-
-            if (filterSeparator < 0 && topicSeparator < 0)
-            {
-                return true;
-            }
-
-            if (topicSeparator < 0)
-            {
-                return topicFilter[(filterSeparator + 1)..].SequenceEqual("#");
-            }
-
-            if (filterSeparator < 0)
-            {
-                return false;
-            }
-
-            topicFilter = topicFilter[(filterSeparator + 1)..];
-            topic = topic[(topicSeparator + 1)..];
+            levelStart = levelEnd + 1;
         }
+    }
+
+    /// <summary>
+    /// 校验可作为 MQTT 主题名的 UTF-16 文本。
+    /// </summary>
+    private static bool IsValidTopicName(ReadOnlySpan<char> topic)
+    {
+        return !topic.IsEmpty &&
+            topic.IndexOfAny('+', '#') < 0 &&
+            IsValidMqttUtf16(topic);
+    }
+
+    /// <summary>
+    /// 校验 MQTT UTF-8 编码文本在 UTF-16 表示中的约束。
+    /// </summary>
+    private static bool IsValidMqttUtf16(ReadOnlySpan<char> value)
+    {
+        while (!value.IsEmpty)
+        {
+            if (value[0] == '\0' ||
+                Rune.DecodeFromUtf16(
+                    value,
+                    out _,
+                    out int consumed) != System.Buffers.OperationStatus.Done)
+            {
+                return false;
+            }
+
+            value = value[consumed..];
+        }
+
+        return true;
     }
 }

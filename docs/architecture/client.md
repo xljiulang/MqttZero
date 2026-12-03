@@ -86,6 +86,8 @@ builder.Services
   遗嘱 `MqttZeroClientWillOptions.Payload` 保持 `ReadOnlyMemory<byte>`，低频负载不追求零拷贝。
 - 业务侧可以用公开的 `MqttZeroTopicFilter` 复用同一套匹配语义：
   `MqttZeroTopicFilter.Matches("devices/+/state", topic)`、`IsShared`、`Normalize`。
+  `Matches` 严格拒绝非法过滤器、非法主题名、共享组名中的通配符以及保留 `$`
+  主题被顶层 `#`/`+` 匹配；`+` 可以匹配空主题层级。
 
 ## 发布扩展
 

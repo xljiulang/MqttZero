@@ -197,6 +197,12 @@ internal static class MqttZeroProtocolValidator
                 return false;
             }
 
+            ReadOnlySpan<byte> shareName = remainder[..separator];
+            if (shareName.IndexOfAny((byte)'+', (byte)'#') >= 0)
+            {
+                return false;
+            }
+
             topicFilter = remainder[(separator + 1)..];
         }
 
