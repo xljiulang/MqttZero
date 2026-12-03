@@ -24,6 +24,12 @@ Kestrel it reached `+3.9%` target-cell throughput, a `0.960x` delivery-p99
 ratio and `0.94x` broker CPU per 1,000 deliveries on the two-vCPU development
 host.
 
+The block-size sweep is recorded in `linux-dev-kestrel-block-size-2026-12-03.md`.
+16 KiB gained about `+2.2%` target-cell throughput but cost `+5.5%` peak
+working set at 500 subscribers and did not clear the `+3%` default-change
+gate, so the default stays at 8 KiB and `BlockSizeBytes` remains a documented
+hosting option.
+
 `0.3.0-alpha.1`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1` 均使用 BenchmarkDotNet 采集，不作为跨硬件容量承诺。0.4 仅进行目录和 namespace 重构，保留 0.3 结果用于对照。
 
 ## 环境

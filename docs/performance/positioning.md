@@ -385,3 +385,21 @@ results on two vCPUs, not a capacity claim.
 
 Evidence:
 `perf/baseline/linux-dev-kestrel-fixed-buffer-pool-2026-12-03.md`.
+
+## 2026-12-03 Kestrel Block Size Sweep
+
+`MqttZeroKestrelMemoryPoolOptions.BlockSizeBytes` is now configurable
+(default `8192`, power of two between 1 KiB and 1 MiB); the benchmark exposes
+`--kestrel-block-bytes` and per-variant `ab` overrides. The 8 / 16 / 32 KiB
+sweep on `QoS1 / 100 / 64 KiB` measured 16 KiB at `+2.2%` throughput with a
+delivery-p99 ratio of `0.910`–`1.000`, and 32 KiB at `+0.3%` throughput with
+no p99 change. The same 16 KiB arms measured `+6.7%` peak managed heap and
+`+5.5%` peak working set in the 500-subscriber 64-KiB probe.
+
+Because the throughput gain did not clear the `+3%` default-change gate and the
+memory overhead exceeded `+5%`, the default stays at 8 KiB. Treat larger
+blocks as an opt-in tuning knob for deployments whose packet profile differs,
+not as a general improvement.
+
+Evidence:
+`perf/baseline/linux-dev-kestrel-block-size-2026-12-03.md`.
