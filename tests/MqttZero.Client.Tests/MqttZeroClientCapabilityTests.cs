@@ -24,9 +24,11 @@ public sealed class MqttZeroClientCapabilityTests
                 options.ConnectTimeout = TimeSpan.FromMilliseconds(50));
         await using IMqttZeroClient client = provider.CreateClient("edge");
 
-        await Assert.ThrowsAsync<MqttZeroClientConnectException>(
+        MqttZeroClientConnectException exception =
+            await Assert.ThrowsAsync<MqttZeroClientConnectException>(
             () => client.ConnectAsync(cancellationToken).AsTask()
                 .WaitAsync(TimeSpan.FromSeconds(2), cancellationToken));
+        Assert.IsAssignableFrom<OperationCanceledException>(exception.InnerException);
         Assert.Equal(MqttZeroClientState.Stopped, client.State);
     }
 

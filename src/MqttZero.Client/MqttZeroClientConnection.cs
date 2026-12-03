@@ -994,6 +994,17 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                     .ReadAsync(_lifetime.Token)
                     .ConfigureAwait(false);
                 ReadOnlySequence<byte> buffer = result.Buffer;
+                if (MqttPacketCodec.TryGetPacketLength(
+                        buffer,
+                        out long packetLength,
+                        out _) &&
+                    (ulong)packetLength > _options.MaximumPacketSize)
+                {
+                    Close(
+                        $"the broker declared a {packetLength}-byte packet while the client limit is {_options.MaximumPacketSize}");
+                    return;
+                }
+
                 while (MqttPacketCodec.TryDecode(
                     buffer,
                     _protocolVersion,

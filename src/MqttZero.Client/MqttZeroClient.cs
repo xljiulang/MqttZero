@@ -160,11 +160,29 @@ internal sealed class MqttZeroClient : IMqttZeroClient
                 _session.ResetState(new MqttZeroClientException(
                     "A new MQTT connection replaced the previous local session."));
                 _subscriptions.ClearActive();
-                connection = await CreateConnectionAsync(cancellationToken)
-                    .ConfigureAwait(false);
-                await connection
-                    .ConnectAsync(cancellationToken)
-                    .ConfigureAwait(false);
+                using (CancellationTokenSource connectTimeout =
+                    CancellationTokenSource.CreateLinkedTokenSource(
+                        cancellationToken))
+                {
+                    connectTimeout.CancelAfter(_options.ConnectTimeout);
+                    try
+                    {
+                        connection = await CreateConnectionAsync(connectTimeout.Token)
+                            .ConfigureAwait(false);
+                        await connection
+                            .ConnectAsync(connectTimeout.Token)
+                            .ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException exception)
+                        when (!cancellationToken.IsCancellationRequested &&
+                            connectTimeout.IsCancellationRequested)
+                    {
+                        throw new MqttZeroClientConnectException(
+                            $"Timed out connecting MQTT client '{_name}'.",
+                            exception);
+                    }
+                }
+
                 await SubscribeDesiredAsync(connection, cancellationToken)
                     .ConfigureAwait(false);
 
