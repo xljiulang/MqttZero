@@ -20,26 +20,34 @@ services
     .AddHandler<TelemetryHandler>("devices/#");
 ```
 
-- 连接按名字注册为 keyed singleton：`[FromKeyedServices("edge")] IMqttZeroClient`；
-  不带名字的重载注册默认客户端。
+- 连接配置使用 named `MqttZeroClientOptions`：name 不是 DI serviceKey；
+  不带名字的重载使用 `Options.DefaultName`。
 - `MqttZeroClientOptions.ProtocolVersion` 没有默认值，必须显式指定。
 - handler 用 `AddHandler<T>(topicFilter, ...)` 或委托重载显式注册，不扫描程序集、不读特性。
 
 细节见 [`architecture/client.md`](architecture/client.md)。
 
-### 客户端从 keyed services 迁移到工厂
+### 客户端改为瞬态工厂与 named options
 
-客户端不再使用 keyed 注册，构造器也保持 internal；连接由容器内的
-`IMqttZeroClientFactory` 创建并持有：
+客户端不再使用 keyed 注册或客户端实例缓存，构造器保持 internal。
+`IMqttZeroClientFactory` 每次创建独立实例，调用方负责连接和释放：
 
 | 旧写法 | 新写法 |
 |---|---|
-| `[FromKeyedServices("edge")] IMqttZeroClient` | `IMqttZeroClientFactory.GetClient("edge")` |
+| `[FromKeyedServices("edge")] IMqttZeroClient` | `factory.CreateClient("edge")` |
 | `.AddHandler<T>(filter)` | `.AddMessageHandler<T>(filter)` |
-| `.AddPublishInterceptor<T>()` | `.AddPublishInterceptor<T>()`（DI 单例）或 `.AddPublishInterceptor(new T())` |
-| `.UseTransport<T>()` | `.UseTransport<T>()`（DI 单例）或 `.UseTransport(new T())` |
-| 默认客户端注入 `IMqttZeroClient` | 不变（内部走工厂） |
+| `.AddPublishInterceptor<T>()` | `.AddPublishInterceptor<T>()`（每客户端瞬态）或 `.AddPublishInterceptor(instance)` |
+| `.UseTransport<T>()` | `.UseTransport<T>()`（每客户端瞬态）或 `.UseTransport(instance)` |
+| 默认客户端注入 `IMqttZeroClient` | 删除；调用 `factory.CreateClient()` |
 | `MqttZeroClientPublishMessage` | 删除，改用 `MqttZero.MqttZeroPublishMessage` |
+
+```csharp
+await using IMqttZeroClient client = factory.CreateClient("edge");
+await client.ConnectAsync(cancellationToken);
+```
+
+`MqttZeroClientOptions.ConnectOnStart`、客户端 HostedService 和
+`AddMqttZeroClientHealthCheck` 均删除。自动连接及健康检查由持有客户端的业务层自行实现。
 
 `MqttZeroPublishMessage` 已从 `MqttZero.Publishing` 并入 `MqttZero` 根空间，
 `MqttZero.Publishing` 命名空间不再存在。
@@ -50,12 +58,12 @@ services
 |---|---|
 | `MqttZero.Client.Handlers`（`IMqttZeroClientHandler`、`MqttZeroClientMessageContext`） | `MqttZero.Client` |
 | `MqttZero.Client.DependencyInjection`（`IMqttZeroClientFactory`、`IMqttZeroClientBuilder`、`MqttZeroClientServiceCollectionExtensions`） | `MqttZero.Client` |
-| `MqttZero.Client.Hosting`（健康检查与宿主服务） | `MqttZero.Client` |
+| `MqttZero.Client.Hosting`（健康检查与宿主服务） | 删除 |
 | `MqttZero.Client.Diagnostics`（`MqttZeroClientDiagnosticsSnapshot`） | `MqttZero.Client` |
 
 `MqttZero.Client.Transport` 与 `MqttZero.Client.Interceptors` 保持不变；
-注册实现（descriptor / registry / factory 实现）移到 internal 的
-`MqttZero.Client.Registration`。
+注册上下文与 factory 实现位于 internal 的 `MqttZero.Client.Registration`；
+handler、interceptor 和 transport 注册描述保存在 named options 中。
 
 ### 客户端入站负载改为 `ReadOnlySequence<byte>`
 

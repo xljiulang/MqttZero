@@ -69,7 +69,7 @@ dotnet run --project samples/MqttZero.Sample
 端口可用配置覆盖，例如系统已占用 1883 时设置
 `$env:SampleEndpoints__MqttPort = "11883"` 再启动示例。
 
-客户端示例（Host + keyed 客户端 + 显式 handler）：
+客户端示例（Host + named options 客户端 + 显式 handler）：
 
 ```csharp
 using MqttZero.Client;
@@ -88,8 +88,17 @@ builder.Services
 dotnet run --project samples/MqttZero.Client.Sample
 ```
 
-连接由容器内的 `IMqttZeroClientFactory` 持有：`factory.GetClient("edge")` 返回同一条长连接。
-具体实现 `MqttZeroClient` 为 internal，公开入口只有 `IMqttZeroClient`。
+`IMqttZeroClientFactory` 每次创建独立客户端，连接和释放由调用方负责：
+
+```csharp
+IMqttZeroClientFactory factory =
+    app.Services.GetRequiredService<IMqttZeroClientFactory>();
+await using IMqttZeroClient client = factory.CreateClient("edge");
+await client.ConnectAsync();
+```
+
+具体实现 `MqttZeroClient` 为 internal，公开入口只有 `IMqttZeroClient`；
+字符串 name 是 `MqttZeroClientOptions` 的 named options 名称。
 
 ### 项目与命名空间
 

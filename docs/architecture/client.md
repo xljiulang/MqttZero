@@ -19,7 +19,7 @@
 | `wss://` | 同上 + 默认 TLS 校验 | URI 端口 |
 
 自定义传输实现 `IMqttZeroClientTransport`，用
-`.UseTransport<TTransport>()` 按连接名注入。`MqttZeroClientTransportContext` 提供端点、
+`.UseTransport<TTransport>()` 为 named options 客户端注册。`MqttZeroClientTransportContext` 提供端点、
 协议版本、TLS 参数与 WebSocket 配置回调；WebSocket 传输把每个 flush 批次编码为一个二进制帧，
 接收侧不假设帧与 MQTT 报文对齐。
 
@@ -37,14 +37,14 @@ builder.Services
     .AddPublishInterceptor(new AuditInterceptor());
 ```
 
-- 注册只登记描述，实例由 `IMqttZeroClientFactory` 首次 `GetClient` 时创建并长期持有：
-  `factory.GetClient("edge")` 每次返回同一条连接。不带名字的 `AddMqttZeroClient(configure)`
-  注册默认客户端，可直接注入 `IMqttZeroClient`（内部走 `factory.GetClient()`）。
-- 具体实现 `MqttZeroClient` 为 internal；连接操作、发布扩展和健康检查都只依赖
-  `IMqttZeroClient`。
+- 注册使用 named `MqttZeroClientOptions`：`name` 是 options 名称，不是 DI serviceKey。
+  不带名字的重载使用 `Options.DefaultName`。
+- `IMqttZeroClientFactory.CreateClient(name)` 每次都创建独立客户端；调用方负责
+  `ConnectAsync`、业务期持有和 `DisposeAsync`。
+- 具体实现 `MqttZeroClient` 为 internal；连接和发布扩展只依赖 `IMqttZeroClient`。
 - 工厂只由容器提供：`provider.GetRequiredService<IMqttZeroClientFactory>()`，不能直接 new；
   注册一律通过 `AddMqttZeroClient(name, configure)` 完成。
-- 拦截器与传输支持泛型注册（从容器解析单例）或实例注册：
+- 拦截器与传输支持瞬态类型注册或实例注册：
 
   ```csharp
   .AddPublishInterceptor<AuditInterceptor>()
@@ -52,13 +52,13 @@ builder.Services
   .UseTransport<MyTransport>()
   ```
 
-  typed handler 仍以 scoped 注册，每条消息新建 scope 解析；实例与委托 handler 直接调用。
-- `MqttZeroClientHostedService` 在宿主启动时连接所有 `ConnectOnStart = true` 的客户端，
-  停止时逐个发送 DISCONNECT（10 秒上限）。
+  泛型 transport/interceptor 属于创建客户端的专属 scope；客户端释放时一并释放。
+  typed handler 仍以 scoped 注册，每条消息新建 scope 解析；实例与委托 handler 直接调用，
+  实例对象由调用方拥有。
 - 配置在客户端解析时校验：缺端点、`ProtocolVersion = Unknown`、`CleanStart = false`
-  却没有 `ClientId` 都会让宿主启动失败。
-- 工厂只实现 `IAsyncDisposable`：容器需要异步释放（Generic Host 默认如此），
-  释放时断开它创建过的所有客户端。
+  却没有 `ClientId` 都会让 `CreateClient` 失败。
+- Factory 不缓存、不连接、不释放客户端；客户端生命周期必须嵌套在创建它的
+  `ServiceProvider` 生命周期内。
 
 ## 订阅与消息分发
 
@@ -141,8 +141,6 @@ await client.PublishAsync("devices/a", stream, qos);
 
 - `Meter("MqttZero.Client")`：`mqttzero.client.publishes.sent`、
   `mqttzero.client.publishes.received`、`mqttzero.client.reconnects` 与发布确认耗时直方图。
-- `AddMqttZeroClientHealthCheck("edge")`：`Connected` 为 Healthy，`Connecting`/`Reconnecting`
-  为 Degraded，其余 Unhealthy。
 - `IMqttZeroClient.GetDiagnostics()` 返回状态、收发计数、重连次数、未完成发布数与最近错误。
 
 ## 不支持
