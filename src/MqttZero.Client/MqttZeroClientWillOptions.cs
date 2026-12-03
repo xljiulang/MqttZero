@@ -20,12 +20,17 @@ public sealed class MqttZeroClientWillOptions
     /// <summary>
     /// 获取或设置遗嘱的服务质量等级。
     /// </summary>
-    public MqttQualityOfServiceLevel QualityOfService { get; init; }
+    public MqttQualityOfServiceLevel QualityOfServiceLevel { get; init; }
 
     /// <summary>
     /// 获取或设置遗嘱是否作为保留消息发布。
     /// </summary>
     public bool Retain { get; init; }
+
+    /// <summary>
+    /// 获取或设置遗嘱负载格式指示；仅 MQTT 5.0 使用。
+    /// </summary>
+    public MqttPayloadFormatIndicator? PayloadFormatIndicator { get; init; }
 
     /// <summary>
     /// 获取或设置遗嘱延迟发布的秒数；仅 MQTT 5.0 使用。

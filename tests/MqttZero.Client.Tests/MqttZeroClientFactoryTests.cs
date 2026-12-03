@@ -38,7 +38,7 @@ public sealed class MqttZeroClientFactoryTests
                         ClientId = context.ClientId,
                         Topic = context.Topic,
                         Payload = new ReadOnlySequence<byte>(context.Payload.ToArray()),
-                        QualityOfService = context.QualityOfService,
+                        QualityOfServiceLevel = context.QualityOfServiceLevel,
                         ReceivedAt = context.ReceivedAt
                     };
                     return channel.Writer.WriteAsync(snapshot, token);

@@ -32,7 +32,7 @@ public sealed class MqttZeroClientMessageContext
     /// <summary>
     /// 获取投递的服务质量等级。
     /// </summary>
-    public MqttQualityOfServiceLevel QualityOfService { get; init; }
+    public MqttQualityOfServiceLevel QualityOfServiceLevel { get; init; }
 
     /// <summary>
     /// 获取是否为保留消息。
@@ -45,24 +45,9 @@ public sealed class MqttZeroClientMessageContext
     public bool Duplicate { get; init; }
 
     /// <summary>
-    /// 获取用户属性。
+    /// 获取随投递传递的 MQTT 5 属性；MQTT 3.1.1 下恒为共享的空属性实例。
     /// </summary>
-    public IReadOnlyList<MqttUserProperty> UserProperties { get; init; } = [];
-
-    /// <summary>
-    /// 获取内容类型。
-    /// </summary>
-    public string? ContentType { get; init; }
-
-    /// <summary>
-    /// 获取响应主题。
-    /// </summary>
-    public string? ResponseTopic { get; init; }
-
-    /// <summary>
-    /// 获取关联数据。
-    /// </summary>
-    public ReadOnlyMemory<byte>? CorrelationData { get; init; }
+    public MqttPublishProperties Properties { get; init; } = MqttPublishProperties.Empty;
 
     /// <summary>
     /// 获取挂在该投递上的订阅标识符。

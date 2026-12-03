@@ -57,6 +57,20 @@ public sealed class MqttZeroClientOptionsTests
     }
 
     [Fact]
+    public void RejectsV5WillPayloadFormatIndicatorForV311()
+    {
+        MqttZeroClientOptions options = CreateValid();
+        options.ProtocolVersion = MqttProtocolVersion.V311;
+        options.Will = new MqttZeroClientWillOptions
+        {
+            Topic = "test/will",
+            PayloadFormatIndicator = MqttPayloadFormatIndicator.Utf8
+        };
+        Assert.Throws<NotSupportedException>(
+            () => MqttZeroClientOptionsValidator.Validate(options));
+    }
+
+    [Fact]
     public void RejectsV5WillPropertiesForV311()
     {
         MqttZeroClientOptions options = CreateValid();

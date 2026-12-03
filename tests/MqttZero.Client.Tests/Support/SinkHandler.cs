@@ -22,13 +22,10 @@ internal sealed class SinkHandler : IMqttZeroClientHandler
             ClientId = context.ClientId,
             Topic = context.Topic,
             Payload = new ReadOnlySequence<byte>(context.Payload.ToArray()),
-            QualityOfService = context.QualityOfService,
+            QualityOfServiceLevel = context.QualityOfServiceLevel,
             Retain = context.Retain,
             Duplicate = context.Duplicate,
-            UserProperties = context.UserProperties,
-            ContentType = context.ContentType,
-            ResponseTopic = context.ResponseTopic,
-            CorrelationData = context.CorrelationData,
+            Properties = context.Properties,
             SubscriptionIdentifiers = context.SubscriptionIdentifiers,
             ReceivedAt = context.ReceivedAt
         };

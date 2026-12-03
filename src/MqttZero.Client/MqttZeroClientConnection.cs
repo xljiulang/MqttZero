@@ -191,6 +191,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         SemaphoreSlim window = _publishWindow ??
             throw new MqttZeroClientException("The MQTT client is not connected.");
 
+        ValidatePublishMessage(message);
         await window.WaitAsync(cancellationToken).ConfigureAwait(false);
         long started = Stopwatch.GetTimestamp();
         try
@@ -212,6 +213,19 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         finally
         {
             window.Release();
+        }
+    }
+
+    /// <summary>
+    /// 校验发布消息的负载格式；属性在 MQTT 3.1.1 下会被剥离，因此只校验 MQTT 5.0。
+    /// </summary>
+    private void ValidatePublishMessage(MqttZeroPublishMessage message)
+    {
+        if (_protocolVersion == MqttProtocolVersion.V500 &&
+            message.Properties.PayloadFormatIndicator == MqttPayloadFormatIndicator.Utf8 &&
+            !MqttZeroProtocolValidator.IsValidUtf8(message.Payload))
+        {
+            throw new ArgumentException("The MQTT payload is not valid UTF-8.", nameof(message));
         }
     }
 
@@ -277,7 +291,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 packet.Subscriptions.Add(new MqttSubscriptionRequest
                 {
                     TopicFilter = Utf8(subscription.TopicFilter),
-                    QualityOfServiceLevel = subscription.QualityOfService,
+                    QualityOfServiceLevel = subscription.QualityOfServiceLevel,
                     NoLocal = subscription.NoLocal,
                     RetainAsPublished = subscription.RetainAsPublished,
                     RetainHandling = subscription.RetainHandling
@@ -477,13 +491,14 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         packet.HasWill = true;
         packet.WillTopic = Utf8(will.Topic);
         packet.WillPayload = new ReadOnlySequence<byte>(will.Payload);
-        packet.WillQualityOfServiceLevel = will.QualityOfService;
+        packet.WillQualityOfServiceLevel = will.QualityOfServiceLevel;
         packet.WillRetain = will.Retain;
         if (_protocolVersion == MqttProtocolVersion.V500)
         {
             packet.WillDelayInterval = will.DelayInterval ?? 0;
             packet.WillProperties = new MqttPublishProperties
             {
+                PayloadFormatIndicator = will.PayloadFormatIndicator,
                 MessageExpiryInterval = will.MessageExpiryInterval,
                 ContentType = will.ContentType,
                 ResponseTopic = will.ResponseTopic,
@@ -1044,13 +1059,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             ClientId = _clientId,
             Topic = topic,
             Payload = payload,
-            QualityOfService = publish.QualityOfServiceLevel,
+            QualityOfServiceLevel = publish.QualityOfServiceLevel,
             Retain = publish.Retain,
             Duplicate = publish.Duplicate,
-            UserProperties = publish.Properties.UserProperties,
-            ContentType = publish.Properties.ContentType,
-            ResponseTopic = publish.Properties.ResponseTopic,
-            CorrelationData = publish.Properties.CorrelationData,
+            Properties = publish.Properties,
             SubscriptionIdentifiers = publish.SubscriptionIdentifiers,
             ReceivedAt = _timeProvider.GetUtcNow()
         };

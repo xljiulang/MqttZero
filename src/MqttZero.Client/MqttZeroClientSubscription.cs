@@ -15,7 +15,7 @@ public sealed class MqttZeroClientSubscription
     /// <summary>
     /// 获取或设置请求的服务质量等级。
     /// </summary>
-    public MqttQualityOfServiceLevel QualityOfService { get; init; } = MqttQualityOfServiceLevel.AtLeastOnce;
+    public MqttQualityOfServiceLevel QualityOfServiceLevel { get; init; } = MqttQualityOfServiceLevel.AtLeastOnce;
 
     /// <summary>
     /// 获取或设置是否抑制该客户端自身的发布。

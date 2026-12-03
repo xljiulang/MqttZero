@@ -53,7 +53,7 @@ public sealed class MqttZeroClientIntegrationTests
             Assert.Equal(payload, received.Payload.ToArray());
             Assert.Equal(
                 Math.Min((byte)level, (byte)MqttQualityOfServiceLevel.AtLeastOnce),
-                (byte)received.QualityOfService);
+                (byte)received.QualityOfServiceLevel);
         }
 
         await client.DisconnectAsync(cancellationToken: cancellationToken);
@@ -209,7 +209,10 @@ public sealed class MqttZeroClientIntegrationTests
             {
                 Topic = "test/will",
                 Payload = Encoding.UTF8.GetBytes("gone"),
-                QualityOfService = MqttQualityOfServiceLevel.AtLeastOnce
+                QualityOfServiceLevel = MqttQualityOfServiceLevel.AtLeastOnce,
+                PayloadFormatIndicator = MqttPayloadFormatIndicator.Utf8,
+                MessageExpiryInterval = 15,
+                ContentType = "text/plain"
             });
         IMqttZeroClient publisher = publisherProvider.GetClient("publisher");
         await publisher.ConnectAsync(cancellationToken);
@@ -221,8 +224,128 @@ public sealed class MqttZeroClientIntegrationTests
             .WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
         Assert.Equal("test/will", received.Topic);
         Assert.Equal("gone", Encoding.UTF8.GetString(received.Payload.ToArray()));
+        Assert.Equal(MqttPayloadFormatIndicator.Utf8, received.Properties.PayloadFormatIndicator);
+        Assert.Equal(15u, received.Properties.MessageExpiryInterval);
+        Assert.Equal("text/plain", received.Properties.ContentType);
 
         await subscriber.DisconnectAsync(cancellationToken: cancellationToken);
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task DeliversMqtt5PropertiesToHandlers()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        await using TestBrokerHost broker = await TestBrokerHost.StartTcpAsync();
+        await using ServiceProvider provider = ClientTestHost.Build(broker.Port, MqttProtocolVersion.V500);
+        IMqttZeroClient client = provider.GetClient("edge");
+        MessageSink sink = provider.GetRequiredService<MessageSink>();
+        await client.ConnectAsync(cancellationToken);
+
+        byte[] correlationData = Encoding.UTF8.GetBytes("correlation");
+        MqttZeroClientPublishResult result = await client.PublishAsync(
+            new MqttZeroPublishMessage
+            {
+                Topic = "test/properties",
+                Payload = new ReadOnlySequence<byte>(Encoding.UTF8.GetBytes("properties")),
+                QualityOfServiceLevel = MqttQualityOfServiceLevel.AtLeastOnce,
+                Properties = new MqttPublishProperties
+                {
+                    PayloadFormatIndicator = MqttPayloadFormatIndicator.Utf8,
+                    MessageExpiryInterval = 30,
+                    ContentType = "text/plain",
+                    ResponseTopic = "test/reply",
+                    CorrelationData = correlationData,
+                    UserProperties =
+                    [
+                        new MqttUserProperty("trace", "first"),
+                        new MqttUserProperty("trace", "second")
+                    ]
+                }
+            },
+            cancellationToken);
+        Assert.Equal(MqttReasonCode.Success, result.ReasonCode);
+
+        MqttZeroClientMessageContext received = await sink
+            .ReadAsync(cancellationToken)
+            .AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+        Assert.Equal(MqttPayloadFormatIndicator.Utf8, received.Properties.PayloadFormatIndicator);
+        Assert.Equal(30u, received.Properties.MessageExpiryInterval);
+        Assert.Equal("text/plain", received.Properties.ContentType);
+        Assert.Equal("test/reply", received.Properties.ResponseTopic);
+        Assert.Equal(correlationData, received.Properties.CorrelationData?.ToArray());
+        Assert.Equal(2, received.Properties.UserProperties.Count);
+        Assert.Equal("trace", received.Properties.UserProperties[0].Name);
+        Assert.Equal("first", received.Properties.UserProperties[0].Value);
+        Assert.Equal("second", received.Properties.UserProperties[1].Value);
+        Assert.Equal(MqttQualityOfServiceLevel.AtLeastOnce, received.QualityOfServiceLevel);
+        await client.DisconnectAsync(cancellationToken: cancellationToken);
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task StripsPublishPropertiesWhenUsingMqtt311()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        await using TestBrokerHost broker = await TestBrokerHost.StartTcpAsync();
+        await using ServiceProvider provider = ClientTestHost.Build(broker.Port, MqttProtocolVersion.V311);
+        IMqttZeroClient client = provider.GetClient("edge");
+        MessageSink sink = provider.GetRequiredService<MessageSink>();
+        await client.ConnectAsync(cancellationToken);
+
+        await client.PublishAsync(
+            new MqttZeroPublishMessage
+            {
+                Topic = "test/properties",
+                Payload = new ReadOnlySequence<byte>(Encoding.UTF8.GetBytes("v311")),
+                QualityOfServiceLevel = MqttQualityOfServiceLevel.AtLeastOnce,
+                Properties = new MqttPublishProperties
+                {
+                    PayloadFormatIndicator = MqttPayloadFormatIndicator.Utf8,
+                    MessageExpiryInterval = 30,
+                    ContentType = "text/plain",
+                    ResponseTopic = "test/reply",
+                    CorrelationData = Encoding.UTF8.GetBytes("correlation"),
+                    UserProperties = [new MqttUserProperty("trace", "value")]
+                }
+            },
+            cancellationToken);
+
+        MqttZeroClientMessageContext received = await sink
+            .ReadAsync(cancellationToken)
+            .AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+        Assert.Null(received.Properties.PayloadFormatIndicator);
+        Assert.Null(received.Properties.MessageExpiryInterval);
+        Assert.Null(received.Properties.ContentType);
+        Assert.Null(received.Properties.ResponseTopic);
+        Assert.Null(received.Properties.CorrelationData);
+        Assert.Empty(received.Properties.UserProperties);
+        await client.DisconnectAsync(cancellationToken: cancellationToken);
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task RejectsInvalidUtf8PayloadsWhenThePayloadFormatIndicatorIsUtf8()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        await using TestBrokerHost broker = await TestBrokerHost.StartTcpAsync();
+        await using ServiceProvider provider = ClientTestHost.Build(broker.Port, MqttProtocolVersion.V500);
+        IMqttZeroClient client = provider.GetClient("edge");
+        await client.ConnectAsync(cancellationToken);
+
+        await Assert.ThrowsAsync<ArgumentException>(
+            async () => await client.PublishAsync(
+                new MqttZeroPublishMessage
+                {
+                    Topic = "test/properties",
+                    Payload = new ReadOnlySequence<byte>(new byte[] { 0xC3, 0x28 }),
+                    QualityOfServiceLevel = MqttQualityOfServiceLevel.AtLeastOnce,
+                    Properties = new MqttPublishProperties
+                    {
+                        PayloadFormatIndicator = MqttPayloadFormatIndicator.Utf8
+                    }
+                },
+                cancellationToken));
+        await client.DisconnectAsync(cancellationToken: cancellationToken);
     }
 
     [Fact(Timeout = 30_000)]

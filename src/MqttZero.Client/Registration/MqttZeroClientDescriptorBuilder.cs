@@ -51,7 +51,7 @@ internal sealed class MqttZeroClientDescriptorBuilder : IMqttZeroClientBuilder
         return AddMessageHandler<THandler>(new MqttZeroClientSubscription
         {
             TopicFilter = topicFilter,
-            QualityOfService = qualityOfService,
+            QualityOfServiceLevel = qualityOfService,
             NoLocal = noLocal,
             RetainAsPublished = retainAsPublished,
             RetainHandling = retainHandling
@@ -95,7 +95,7 @@ internal sealed class MqttZeroClientDescriptorBuilder : IMqttZeroClientBuilder
             Subscription = new MqttZeroClientSubscription
             {
                 TopicFilter = topicFilter,
-                QualityOfService = qualityOfService,
+                QualityOfServiceLevel = qualityOfService,
                 NoLocal = noLocal,
                 RetainAsPublished = retainAsPublished,
                 RetainHandling = retainHandling
@@ -120,7 +120,7 @@ internal sealed class MqttZeroClientDescriptorBuilder : IMqttZeroClientBuilder
             Subscription = new MqttZeroClientSubscription
             {
                 TopicFilter = topicFilter,
-                QualityOfService = qualityOfService
+                QualityOfServiceLevel = qualityOfService
             },
             Handler = handler
         });

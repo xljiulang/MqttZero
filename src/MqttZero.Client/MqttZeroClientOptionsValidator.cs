@@ -140,6 +140,7 @@ internal static class MqttZeroClientOptionsValidator
 
         if (options.ProtocolVersion == MqttProtocolVersion.V311 &&
             (will.DelayInterval.HasValue ||
+                will.PayloadFormatIndicator.HasValue ||
                 will.MessageExpiryInterval.HasValue ||
                 will.ContentType != null ||
                 will.ResponseTopic != null ||
