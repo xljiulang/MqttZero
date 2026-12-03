@@ -114,7 +114,7 @@ try {
 
     @'
 using MqttZero.Protocol;
-using MqttZero.Publishing;
+using MqttZero;
 using System.Buffers;
 
 MqttZeroPublishMessage message = new()
@@ -208,7 +208,6 @@ app.MapMqttZeroDashboard("/mqttzero");
     @'
 using Microsoft.Extensions.DependencyInjection;
 using MqttZero.Client;
-using MqttZero.Client.DependencyInjection;
 using MqttZero.Protocol;
 
 ServiceCollection services = new();
