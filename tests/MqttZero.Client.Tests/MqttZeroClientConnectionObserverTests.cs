@@ -111,6 +111,53 @@ public sealed class MqttZeroClientConnectionObserverTests
         await client.DisconnectAsync(cancellationToken: cancellationToken);
     }
 
+    [Fact(Timeout = 30_000)]
+    public async Task PassesCallerCancellationTokenToConnectionObservers()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        await using TestBrokerHost broker = await TestBrokerHost.StartTcpAsync();
+        TokenRecordingObserver observer = new();
+        await using ServiceProvider provider = ClientTestHost.Build(
+            broker.Port,
+            MqttProtocolVersion.V500,
+            configure: builder => builder.AddConnectionObserver(observer));
+        await using IMqttZeroClient client = provider.CreateClient("edge");
+        using CancellationTokenSource operationCancellation = new();
+
+        await client.ConnectAsync(operationCancellation.Token);
+        await client.DisconnectAsync(
+            cancellationToken: operationCancellation.Token);
+
+        Assert.Equal(operationCancellation.Token, observer.ConnectedToken);
+        Assert.Equal(operationCancellation.Token, observer.DisconnectedToken);
+        Assert.Equal(MqttZeroClientState.Stopped, client.State);
+        GC.KeepAlive(cancellationToken);
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task CancelledObserverDoesNotChangeConnectedResult()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        await using TestBrokerHost broker = await TestBrokerHost.StartTcpAsync();
+        using CancellationTokenSource observerCancellation = new();
+        RecordingObserver followingObserver = new();
+        await using ServiceProvider provider = ClientTestHost.Build(
+            broker.Port,
+            MqttProtocolVersion.V500,
+            configure: builder => builder
+                .AddConnectionObserver(
+                    new CancellingConnectionObserver(observerCancellation))
+                .AddConnectionObserver(followingObserver));
+        await using IMqttZeroClient client = provider.CreateClient("edge");
+
+        await client.ConnectAsync(observerCancellation.Token);
+
+        Assert.True(observerCancellation.IsCancellationRequested);
+        Assert.Equal(MqttZeroClientState.Connected, client.State);
+        Assert.Single(followingObserver.Connected);
+        await client.DisconnectAsync(cancellationToken: cancellationToken);
+    }
+
     private sealed class RecordingObserver : IMqttZeroClientConnectionObserver
     {
         public ConcurrentQueue<MqttZeroClientConnectedContext> Connected { get; } = [];
@@ -150,6 +197,48 @@ public sealed class MqttZeroClientConnectionObserverTests
             CancellationToken cancellationToken)
         {
             throw new InvalidOperationException("disconnected failure");
+        }
+    }
+
+    private sealed class TokenRecordingObserver : IMqttZeroClientConnectionObserver
+    {
+        public CancellationToken ConnectedToken { get; private set; }
+
+        public CancellationToken DisconnectedToken { get; private set; }
+
+        public ValueTask OnConnectedAsync(
+            MqttZeroClientConnectedContext context,
+            CancellationToken cancellationToken)
+        {
+            ConnectedToken = cancellationToken;
+            return ValueTask.CompletedTask;
+        }
+
+        public ValueTask OnDisconnectedAsync(
+            MqttZeroClientDisconnectedContext context,
+            CancellationToken cancellationToken)
+        {
+            DisconnectedToken = cancellationToken;
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class CancellingConnectionObserver(
+        CancellationTokenSource cancellation) : IMqttZeroClientConnectionObserver
+    {
+        public ValueTask OnConnectedAsync(
+            MqttZeroClientConnectedContext context,
+            CancellationToken cancellationToken)
+        {
+            cancellation.Cancel();
+            throw new OperationCanceledException(cancellationToken);
+        }
+
+        public ValueTask OnDisconnectedAsync(
+            MqttZeroClientDisconnectedContext context,
+            CancellationToken cancellationToken)
+        {
+            return ValueTask.CompletedTask;
         }
     }
 

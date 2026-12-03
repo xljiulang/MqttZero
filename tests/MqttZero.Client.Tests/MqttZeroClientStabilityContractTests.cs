@@ -6,6 +6,74 @@ namespace MqttZero.Client.Tests;
 public sealed class MqttZeroClientStabilityContractTests
 {
     [Fact]
+    public void ClientUsesMessageHandlerAndMinimalContexts()
+    {
+        Type assemblyAnchor = typeof(IMqttZeroClient);
+        Assembly assembly = assemblyAnchor.Assembly;
+
+        Assert.Null(assembly.GetType(
+            "MqttZero.Client.IMqttZeroClientHandler",
+            throwOnError: false));
+        Assert.NotNull(assembly.GetType(
+            "MqttZero.Client.IMqttZeroClientMessageHandler",
+            throwOnError: false));
+
+        AssertContextProperties(
+            typeof(MqttZeroClientMessageContext),
+            ("Client", typeof(IMqttZeroClient)),
+            ("Duplicate", typeof(bool)),
+            ("Payload", typeof(System.Buffers.ReadOnlySequence<byte>)),
+            ("Properties", typeof(MqttZero.Protocol.MqttPublishProperties)),
+            ("QualityOfServiceLevel", typeof(MqttZero.Protocol.MqttQualityOfServiceLevel)),
+            ("ReceivedAt", typeof(DateTimeOffset)),
+            ("Retain", typeof(bool)),
+            ("SubscriptionIdentifiers", typeof(IReadOnlyList<uint>)),
+            ("Topic", typeof(string)));
+        AssertContextProperties(
+            typeof(MqttZeroClientConnectedContext),
+            ("Client", typeof(IMqttZeroClient)),
+            ("EndPoint", typeof(Uri)),
+            ("ProtocolVersion", typeof(MqttZero.Protocol.MqttProtocolVersion)),
+            ("SessionPresent", typeof(bool)));
+        AssertContextProperties(
+            typeof(MqttZeroClientDisconnectedContext),
+            ("Client", typeof(IMqttZeroClient)),
+            ("EndPoint", typeof(Uri)),
+            ("Exception", typeof(Exception)),
+            ("ProtocolVersion", typeof(MqttZero.Protocol.MqttProtocolVersion)),
+            ("SessionPresent", typeof(bool)),
+            ("WasGraceful", typeof(bool)));
+    }
+
+    [Fact]
+    public void PublicClientAsyncMethodsRequireCancellationTokens()
+    {
+        Type[] publicTypes = typeof(IMqttZeroClient).Assembly
+            .GetExportedTypes();
+        MethodInfo[] asyncMethods = publicTypes
+            .SelectMany(static type => type.GetMethods(
+                BindingFlags.Public |
+                BindingFlags.Instance |
+                BindingFlags.Static |
+                BindingFlags.DeclaredOnly))
+            .Where(static method =>
+                IsTaskLike(method.ReturnType) &&
+                method.Name != nameof(IAsyncDisposable.DisposeAsync))
+            .ToArray();
+
+        Assert.NotEmpty(asyncMethods);
+        foreach (MethodInfo method in asyncMethods)
+        {
+            Assert.True(
+                method.GetParameters().Any(
+                    static parameter =>
+                        parameter.ParameterType == typeof(CancellationToken)),
+                $"{method.DeclaringType?.FullName}.{method.Name} " +
+                    "must accept a CancellationToken.");
+        }
+    }
+
+    [Fact]
     public void ClientUsesConnectionObserverInsteadOfConnectionInterceptor()
     {
         Type assemblyAnchor = typeof(IMqttZeroClient);
@@ -72,4 +140,33 @@ public sealed class MqttZeroClientStabilityContractTests
         Assert.Equal(expected, actual.GetGenericArguments()[0]);
     }
 
+    private static void AssertContextProperties(
+        Type contextType,
+        params (string Name, Type Type)[] expected)
+    {
+        PropertyInfo[] properties = contextType
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .OrderBy(static property => property.Name, StringComparer.Ordinal)
+            .ToArray();
+        (string Name, Type Type)[] sortedExpected = expected
+            .OrderBy(static property => property.Name, StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(
+            sortedExpected.Select(static property => property.Name),
+            properties.Select(static property => property.Name));
+        for (int index = 0; index < sortedExpected.Length; index++)
+        {
+            Assert.Equal(sortedExpected[index].Type, properties[index].PropertyType);
+        }
+    }
+
+    private static bool IsTaskLike(Type type)
+    {
+        return type == typeof(Task) ||
+            (type.IsGenericType &&
+                type.GetGenericTypeDefinition() == typeof(Task<>)) ||
+            type == typeof(ValueTask) ||
+            (type.IsGenericType &&
+                type.GetGenericTypeDefinition() == typeof(ValueTask<>));
+    }
 }
