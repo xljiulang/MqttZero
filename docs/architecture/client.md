@@ -3,7 +3,8 @@
 > 上级索引：[文档目录](../README.md)
 
 `MqttZero.Client` 是 MQTT 5.0 / 3.1.1 客户端：连接、订阅、发布、遗嘱、保留消息、
-`$share` 共享订阅、保活与自动重连都由它负责。协议编解码复用 `MqttZero` 的 internal
+`$share` 共享订阅与保活都由它负责。客户端不自动重连，连接生命周期由调用方显式控制。
+协议编解码复用 `MqttZero` 的 internal
 实现，客户端包与 core 包版本锁定同步发版。
 
 ## 传输：`IDuplexPipe` 缝
@@ -34,7 +35,8 @@ builder.Services
         options.ProtocolVersion = MqttProtocolVersion.V500;
     })
     .AddMessageHandler<TelemetryHandler>("devices/+/state")
-    .AddPublishInterceptor(new AuditInterceptor());
+    .AddPublishInterceptor(new AuditInterceptor())
+    .AddConnectionObserver<ConnectionPresenceObserver>();
 ```
 
 - 注册使用 named `MqttZeroClientOptions`：`name` 是 options 名称，不是 DI serviceKey。
@@ -44,17 +46,21 @@ builder.Services
 - 具体实现 `MqttZeroClient` 为 internal；连接和发布扩展只依赖 `IMqttZeroClient`。
 - 工厂只由容器提供：`provider.GetRequiredService<IMqttZeroClientFactory>()`，不能直接 new；
   注册一律通过 `AddMqttZeroClient(name, configure)` 完成。
-- 拦截器与传输支持瞬态类型注册或实例注册：
+- 发布拦截器与传输支持瞬态类型注册或实例注册：
 
   ```csharp
   .AddPublishInterceptor<AuditInterceptor>()
-  .AddConnectionInterceptor<MetricsConnectionInterceptor>()
   .UseTransport<MyTransport>()
   ```
 
   泛型 transport/interceptor 属于创建客户端的专属 scope；客户端释放时一并释放。
   typed handler 仍以 scoped 注册，每条消息新建 scope 解析；实例与委托 handler 直接调用，
   实例对象由调用方拥有。
+- 连接通知使用 `IMqttZeroClientConnectionObserver.OnConnectedAsync` 和
+  `OnDisconnectedAsync`。Context 包含客户端实例、EndPoint、协议版本、SessionPresent
+  和断开原因；Observer 只观察，不参与连接决策。
+- 客户端 Publish Interceptor 的 Context 同样包含当前 `IMqttZeroClient` 实例；
+  Interceptor 可据此关联客户端、执行审计或决定是否继续发布，但不能改变连接决策。
 - 配置在客户端解析时校验：缺端点、`ProtocolVersion = Unknown`、`CleanStart = false`
   却没有 `ClientId` 都会让 `CreateClient` 失败。
 - Factory 不缓存、不连接、不释放客户端；客户端生命周期必须嵌套在创建它的
@@ -104,23 +110,24 @@ await client.PublishAsync("devices/a", writer => writer.WriteAsync(payload, toke
 await client.PublishAsync("devices/a", stream, qos);
 ```
 
-工厂与 Stream 版本复用 `MqttZeroPayloadOwnerFactory` 生成池化多段负载，并按
-`client.MaximumPacketSize` 限流。
+工厂与 Stream 版本复用 `MqttZeroPayloadOwnerFactory` 生成池化多段负载。客户端自身
+`MaximumPacketSize` 限制入站报文；CONNACK 公布的 MaximumPacketSize 限制出站报文。
 
-## 连接、QoS 与重连
+## 连接与 QoS
 
 - `KeepAlive` 无出站流量时发送 PINGREQ，`ResponseTimeout` 内无 PINGRESP 判定链路死亡。
+- CONNACK 的 ServerKeepAlive 会覆盖本地 KeepAlive。
 - QoS 1 等 PUBACK、QoS 2 完成 PUBREC/PUBREL/PUBCOMP 后返回；出站窗口取
   `MaxInflightPublishes` 与 Broker ReceiveMaximum 的较小值。入站 QoS 1 先分发再 PUBACK；
   入站 QoS 2 去重、分发、回 PUBREC，收到 PUBREL 后回 PUBCOMP。
-- 断线后按 `Reconnect.InitialDelay × Multiplier` 指数退避（上限 `MaxDelay`）；
-  协议会话状态（未确认的 QoS 1/2 发布、入站 QoS 2 去重集合、报文标识符）跨连接保留：
-  - CONNACK `SessionPresent = true` 时按报文标识符升序重放：未确认的 PUBLISH 以
-    `DUP=1` 重发，已发 PUBREL 的重发 PUBREL；重放会刷新响应超时基准。
-  - `SessionPresent = false`（或 `CleanStart = true`）时清空会话状态，未完成的发布以
-    `MqttZeroClientSessionLostException` 结束，并按 `Resubscribe` 重新订阅。
-  - 重连被禁用或客户端停止时，未完成发布同样以 `MqttZeroClientSessionLostException`
-    或 `MqttZeroClientException` 结束。
+- 客户端不自动重连。网络断开或显式 Disconnect 时，未完成的 QoS 1/2 发布立即以
+  `MqttZeroClientException` 结束，本地 Inflight、入站 QoS2 状态和 packet id 被清空。
+- 同一客户端可以再次 `ConnectAsync`。每次成功连接都会重新订阅当前期望过滤器，
+  不依赖 SessionPresent，也不会重放上一连接的 Inflight。
+- CONNACK 的 MaximumQos、RetainAvailable、WildcardSubscriptionAvailable、
+  SharedSubscriptionAvailable、SubscriptionIdentifierAvailable 和 MaximumPacketSize
+  在发送前执行本地快速校验，不自动降级。
+- 入站 Topic Alias 按连接维护映射；出站 Topic Alias 不支持。
 - 入站 QoS 2 去重按会话存续：重复的 packet id 只回 PUBREC、不再分发；PUBREL 后清除；
   新会话建立时清空。分发发生在 PUBREC 之前，因此崩溃窗口内是“至少一次”语义。
 - 断开状态下调用 `PublishAsync` 立即抛 `MqttZeroClientException`，v1 没有客户端离线队列。
@@ -146,10 +153,10 @@ await client.PublishAsync("devices/a", stream, qos);
 ## 观测
 
 - `Meter("MqttZero.Client")`：`mqttzero.client.publishes.sent`、
-  `mqttzero.client.publishes.received`、`mqttzero.client.reconnects` 与发布确认耗时直方图。
-- `IMqttZeroClient.GetDiagnostics()` 返回状态、收发计数、重连次数、未完成发布数与最近错误。
+  `mqttzero.client.publishes.received` 与发布确认耗时直方图。
+- `IMqttZeroClient.GetDiagnostics()` 返回状态、收发计数、未完成发布数与最近错误。
 
 ## 不支持
 
-增强认证（AUTH）、MQTT 3.1（`MQIsdp`）、主题别名（宣告上限 0）、磁盘会话持久化、
+增强认证（AUTH）、MQTT 3.1（`MQIsdp`）、出站主题别名、自动重连、磁盘会话持久化、
 QUIC、WebSocket permessage-deflate 与客户端离线队列。

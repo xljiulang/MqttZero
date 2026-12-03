@@ -50,6 +50,38 @@ await client.ConnectAsync(cancellationToken);
 `MqttZeroClientOptions.ConnectOnStart`、客户端 HostedService 和
 `AddMqttZeroClientHealthCheck` 均删除。自动连接及健康检查由持有客户端的业务层自行实现。
 
+### 客户端显式连接与 Observer
+
+客户端不再提供自动重连：
+
+- `MqttZeroClientOptions.Reconnect` 删除；
+- `MqttZeroClientReconnectOptions` 删除；
+- `MqttZeroClientState.Reconnecting` 删除；
+- 网络断开时 Inflight 立即失败并清理本地会话，状态变为 `Stopped`；
+- 同一客户端仍可再次调用 `ConnectAsync`，每次连接都会重新订阅期望过滤器。
+
+客户端 Connection Interceptor 删除，改为非决策型 Observer：
+
+```csharp
+services
+    .AddMqttZeroClient("edge", configure)
+    .AddConnectionObserver<ConnectionPresenceObserver>();
+```
+
+`IMqttZeroClientConnectionObserver` 提供 `OnConnectedAsync` 和 `OnDisconnectedAsync`。
+两个 Context 的 `Client` 属性都指向当前客户端实例；Disconnected Context 还包含
+`WasGraceful`、`Reason`、`Exception` 和最终 State。
+保留的客户端 Publish Interceptor Context 也提供 `Client` 属性，便于拦截器关联
+当前客户端并在需要时触发显式连接管理。
+
+`IMqttZeroClient.UnsubscribeAsync` 现在返回
+`IReadOnlyList<MqttZeroClientUnsubscribeResult>`，调用方可检查 MQTT 5 UNSUBACK
+逐项成功/失败。
+
+服务端 `IMqttZeroUnsubscribeInterceptor`、`MqttZeroUnsubscribeContext` 和
+`AddUnsubscribeInterceptor` 删除。订阅授权由 Subscribe Interceptor、Publish
+Interceptor 和 Enqueue Interceptor负责；客户端始终可以退订已有订阅。
+
 `MqttZeroPublishMessage` 已从 `MqttZero.Publishing` 并入 `MqttZero` 根空间，
 `MqttZero.Publishing` 命名空间不再存在。
 

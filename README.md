@@ -99,6 +99,27 @@ await client.ConnectAsync();
 
 具体实现 `MqttZeroClient` 为 internal，公开入口只有 `IMqttZeroClient`；
 字符串 name 是 `MqttZeroClientOptions` 的 named options 名称。
+客户端不会自动重连。连接断开后可通过 `IMqttZeroClientConnectionObserver`
+收到一次通知，并在需要时由业务再次调用 `ConnectAsync`：
+
+```csharp
+public sealed class PresenceObserver : IMqttZeroClientConnectionObserver
+{
+    public ValueTask OnConnectedAsync(
+        MqttZeroClientConnectedContext context,
+        CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+    public async ValueTask OnDisconnectedAsync(
+        MqttZeroClientDisconnectedContext context,
+        CancellationToken cancellationToken)
+    {
+        await context.Client.ConnectAsync(cancellationToken);
+    }
+}
+```
+
+连接 Observer 与保留的 Publish Interceptor 上下文都通过 `Client` 属性暴露
+当前 `IMqttZeroClient` 实例。业务可在断开通知中针对同一实例显式重新连接。
 
 主题过滤器使用强类型 `MqttZeroTopicFilter`。已注册的过滤器保证 MQTT 语法合法，
 既可以解析字符串，也可以通过隐式转换使用字符串字面量：
@@ -123,8 +144,8 @@ bool matches = filter.Matches("devices/a/state");
 `AddMqttZeroBroker` 注册 Broker、默认 Store、TimeProvider 和接口别名；
 具体实现 `MqttZeroBroker` 为 internal，调用方只解析 `IMqttZeroBroker`。
 
-`MqttZero.Client` 通过 keyed 依赖注入注册连接，传输统一抽象为 `IDuplexPipe`，
-消息由显式注册的 handler 处理；细节见
+`MqttZero.Client` 通过 named options 和瞬态工厂创建连接，传输统一抽象为
+`IDuplexPipe`，消息由显式注册的 handler 处理；细节见
 [`docs/architecture/client.md`](docs/architecture/client.md)。
 
 ### 架构概览
@@ -205,7 +226,6 @@ Will、离线队列与 QoS 1/2 重发保留，完整矩阵见
 builder.Services.AddMqttZero()
     .AddConnectionInterceptor<MqttAuthenticator>()
     .AddSubscribeInterceptor<TopicAcl>()
-    .AddUnsubscribeInterceptor<TopicAcl>()
     .AddEnqueueInterceptor<DeliveryPolicy>()
     .AddConnectionObserver<PresenceObserver>()
     .AddDeliveryObserver<DeliveryMetricsObserver>();
@@ -256,7 +276,9 @@ dotnet run -c Release --project benchmarks/MqttZero.Benchmarks -- --filter '*' -
 ```powershell
 dotnet build MqttZero.slnx -c Release
 dotnet test tests/MqttZero.Tests/MqttZero.Tests.csproj -c Release
+dotnet test tests/MqttZero.Client.Tests/MqttZero.Client.Tests.csproj -c Release
 dotnet test tests/MqttZero.Dashboard.Tests/MqttZero.Dashboard.Tests.csproj -c Release
+dotnet test tests/MqttZero.BrokerBenchmarks.Tests/MqttZero.BrokerBenchmarks.Tests.csproj -c Release
 ./eng/verify-coverage.ps1
 ```
 
@@ -273,9 +295,11 @@ npm run build
 
 ### 已知限制
 
-- 支持 MQTT 5.0 与 MQTT 3.1.1；不支持 MQTT 5 增强认证（AUTH）、自动出站 Topic Alias、
+- 支持 MQTT 5.0 与 MQTT 3.1.1；客户端支持入站 Topic Alias，不支持出站 Topic Alias；
+  不支持 MQTT 5 增强认证（AUTH）、
   MQTT 3.1（`MQIsdp`）、集群与桥接。
-- 客户端只做内存会话恢复：没有磁盘持久化与离线队列，断开期间 `PublishAsync` 直接失败。
+- 客户端不自动重连：连接断开时未完成发布立即失败并清理本地会话；业务收到
+  Connection Observer 后自行决定是否重新 Connect。没有磁盘持久化与离线发布队列。
 - 只提供持久化接口与内存实现：默认 Noop Store 下会话、Will、QoS 1/2 队列与 QoS 2 握手状态
   在进程重启后丢失；Dashboard 的 Live Events 尚未实现。
 - Egress 发送闭环仍在收敛中；每分片时间轮与分片去锁已完成，见
