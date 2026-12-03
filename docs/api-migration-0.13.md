@@ -44,6 +44,19 @@ services
 `MqttZeroPublishMessage` 已从 `MqttZero.Publishing` 并入 `MqttZero` 根空间，
 `MqttZero.Publishing` 命名空间不再存在。
 
+客户端的公开面也收敛到 `MqttZero.Client` 根空间：
+
+| 旧命名空间 | 新命名空间 |
+|---|---|
+| `MqttZero.Client.Handlers`（`IMqttZeroClientHandler`、`MqttZeroClientMessageContext`） | `MqttZero.Client` |
+| `MqttZero.Client.DependencyInjection`（`IMqttZeroClientFactory`、`IMqttZeroClientBuilder`、`MqttZeroClientServiceCollectionExtensions`） | `MqttZero.Client` |
+| `MqttZero.Client.Hosting`（健康检查与宿主服务） | `MqttZero.Client` |
+| `MqttZero.Client.Diagnostics`（`MqttZeroClientDiagnosticsSnapshot`） | `MqttZero.Client` |
+
+`MqttZero.Client.Transport` 与 `MqttZero.Client.Interceptors` 保持不变；
+注册实现（descriptor / registry / factory 实现）移到 internal 的
+`MqttZero.Client.Registration`。
+
 客户端发布消息已与 Broker 共用 `MqttZeroPublishMessage`：
 `QualityOfService` 改名为 `QualityOfServiceLevel`，MQTT 5 属性统一放到
 `Properties`（`MqttPublishProperties`）。

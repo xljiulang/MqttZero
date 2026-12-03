@@ -73,7 +73,6 @@ dotnet run --project samples/MqttZero.Sample
 
 ```csharp
 using MqttZero.Client;
-using MqttZero.Client.DependencyInjection;
 using MqttZero.Protocol;
 
 builder.Services
