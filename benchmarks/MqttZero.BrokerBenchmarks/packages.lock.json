@@ -27,10 +27,40 @@
           "MQTTnet": "5.2.0.1603"
         }
       },
+      "TouchSocket.Mqtt": {
+        "type": "Direct",
+        "requested": "[4.3.11, )",
+        "resolved": "4.3.11",
+        "contentHash": "zGw/kO02LBTw3L2+IgUPoLrHR9wjK1zN7dyyDyHWGqq0bO5z7vdAdurnxVrVQDGpfFsdwYI3zSeO9ZEV/LPBKA==",
+        "dependencies": {
+          "TouchSocket.Http": "4.3.11"
+        }
+      },
       "Microsoft.Extensions.Primitives": {
         "type": "Transitive",
         "resolved": "10.0.0",
         "contentHash": "inRnbpCS0nwO/RuoZIAqxQUuyjaknOOnCEZB55KSMMjRhl0RQDttSmLSGsUJN3RQ3ocf5NDLFd2mOQViHqMK5w=="
+      },
+      "TouchSocket": {
+        "type": "Transitive",
+        "resolved": "4.3.11",
+        "contentHash": "wuo1dfJKk/RncNwmjRqiDpw6UcLaBltPoeTHr70R+1T9lIsq2Vybx8KfPXKDyUo5i+7xINUbgDUa2xCdYDfp0g==",
+        "dependencies": {
+          "TouchSocket.Core": "4.3.11"
+        }
+      },
+      "TouchSocket.Core": {
+        "type": "Transitive",
+        "resolved": "4.3.11",
+        "contentHash": "h2WRNgSh+wPCuBqxWae+aXFWFIhnLvxNh+m38blkNgGhnthrSA8iKASvzRCCeLXIr4yaqHxgQJc+HcCI/HeqzQ=="
+      },
+      "TouchSocket.Http": {
+        "type": "Transitive",
+        "resolved": "4.3.11",
+        "contentHash": "S3R4RcfSsVMBtUxt6x5mUD5W9cvn/XeyCI7uP+e/HYK9qeXaeXZD2adhDCrJkrsiJXE9FZzmjANIaBcRfD5HjQ==",
+        "dependencies": {
+          "TouchSocket": "4.3.11"
+        }
       },
       "mqttzero": {
         "type": "Project"

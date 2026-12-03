@@ -349,6 +349,12 @@ static async Task ServeAsync(Dictionary<string, string> arguments)
         return;
     }
 
+    if (broker == "touchsocket")
+    {
+        await TouchSocketBrokerHost.RunAsync(port, lifetime.Token);
+        return;
+    }
+
     throw new ArgumentException($"Unknown broker '{broker}'.");
 }
 
@@ -357,7 +363,8 @@ static async Task CompareAsync(
     BenchmarkEnvironmentInfo environment,
     BenchmarkRuntimeConfiguration runtimeConfiguration)
 {
-    string[] brokers = ["mqttzero", "mqttnet"];
+    string[] brokers = BenchmarkBrokerList.Parse(
+        GetNullableValue(arguments, "brokers"));
     int[] qosLevels = GetIntArray(arguments, "qos", [0, 1, 2]);
     int[] subscriberCounts = GetIntArray(arguments, "subscribers", [1, 100, 500]);
     int[] payloadSizes = GetIntArray(arguments, "payload", [32, 8 * 1024, 64 * 1024]);

@@ -18,6 +18,7 @@ param(
     [int]$MaxPending = 1024,
     [ValidateSet('5', '3.1.1', 'v5', 'v311')]
     [string]$MqttVersion = '5',
+    [string]$Brokers = 'mqttzero,mqttnet',
     [ValidateRange(0, 256)]
     [int]$EventLoopShards = 0,
     [ValidateRange(0, 256)]
@@ -43,6 +44,20 @@ $benchmarkProject = Join-Path $repoRoot 'benchmarks/MqttZero.BrokerBenchmarks/Mq
 $remoteScript = Join-Path $PSScriptRoot 'run-raw-matrix.sh'
 $sampleScript = Join-Path $repoRoot 'eng/emqtt-bench/sample-process.py'
 $qosValues = @($Qos.Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+$brokerValues = @(
+    $Brokers.Split(',') |
+        ForEach-Object { $_.Trim() } |
+        Where-Object { $_ })
+if ($brokerValues.Count -eq 0) {
+    throw 'Brokers 不能为空。'
+}
+
+foreach ($brokerValue in $brokerValues) {
+    if ($brokerValue -notin @('mqttzero', 'mqttnet', 'touchsocket')) {
+        throw "Brokers 只支持 mqttzero、mqttnet、touchsocket：$brokerValue"
+    }
+}
+
 $subscriberValues = @(
     $Subscribers.Split(',') |
         ForEach-Object { $_.Trim() } |
@@ -180,7 +195,8 @@ foreach ($qosValue in $qosValues) {
                 $(if ($EnableBrokerDiagnostics) { 1 } else { 0 }),
                 $FanoutProbeMilliseconds,
                 "'$remoteCampaign/sample-process.py'",
-                "'$MqttVersion'"
+                "'$MqttVersion'",
+                "'$($brokerValues -join ',')'"
             ) -join ' '
             & ssh @sshArguments $target $remoteCommand
             if ($LASTEXITCODE -ne 0) {
@@ -368,6 +384,39 @@ function Write-RawMatrixSummary {
             $p99Ratio,
             $rssRatio,
             $score)
+
+        $touch = $cellGroup.Group | Where-Object { $_.Broker -eq 'touchsocket' }
+        if ($null -ne $touch) {
+            $touchThroughputRatio = if ($net.Throughput -gt 0) {
+                $touch.Throughput / $net.Throughput
+            } else {
+                0
+            }
+            $touchCpuRatio = if ($touch.CpuMillisecondsPer1000Deliveries -gt 0 -and
+                $net.CpuMillisecondsPer1000Deliveries -gt 0) {
+                $touch.CpuMillisecondsPer1000Deliveries /
+                    $net.CpuMillisecondsPer1000Deliveries
+            } else {
+                0
+            }
+            $touchP99Ratio = if ($net.DeliveryP99 -gt 0) {
+                $touch.DeliveryP99 / $net.DeliveryP99
+            } else {
+                0
+            }
+            $touchRssRatio = if ($net.PeakRssMb -gt 0) {
+                $touch.PeakRssMb / $net.PeakRssMb
+            } else {
+                0
+            }
+            $lines += (
+                '- {0} (touchsocket vs mqttnet): throughput {1:N3}x, CPU/1000 deliveries {2:N3}x, delivery p99 {3:N3}x, RSS {4:N3}x' -f
+                $cellGroup.Name,
+                $touchThroughputRatio,
+                $touchCpuRatio,
+                $touchP99Ratio,
+                $touchRssRatio)
+        }
     }
 
     $timedSummaries = @(

@@ -8,6 +8,7 @@
     <PackageReference Include="MQTTnet" />
     <PackageReference Include="MQTTnet.AspNetCore" />
     <PackageReference Include="MQTTnet.Server" />
+    <PackageReference Include="TouchSocket.Mqtt" />
   </ItemGroup>
 
   <ItemGroup>

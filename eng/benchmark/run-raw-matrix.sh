@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 21 ]]; then
-    echo "usage: $0 <publish-dir> <results-dir> <qos> <subscribers> <payload> <repetitions> <warmup> <seconds> <start-port> <publishers> <max-pending> <event-loop-shards> <io-queue-count> <enable-cpu-trace> <trace-seconds> <trace-profile> <enable-client-timing> <enable-broker-diagnostics> <fanout-probe-ms> <sample-script> <mqtt-version>" >&2
+if [[ $# -ne 22 ]]; then
+    echo "usage: $0 <publish-dir> <results-dir> <qos> <subscribers> <payload> <repetitions> <warmup> <seconds> <start-port> <publishers> <max-pending> <event-loop-shards> <io-queue-count> <enable-cpu-trace> <trace-seconds> <trace-profile> <enable-client-timing> <enable-broker-diagnostics> <fanout-probe-ms> <sample-script> <mqtt-version> <brokers>" >&2
     exit 2
 fi
 
@@ -27,6 +27,7 @@ enable_broker_diagnostics=${18}
 fanout_probe_ms=${19}
 sample_script=${20}
 mqtt_version=${21}
+brokers_csv=${22}
 trace_bin=${DOTNET_TRACE_BIN:-"$HOME/.dotnet/tools/dotnet-trace"}
 client_timing_value=false
 if [[ "$enable_client_timing" == "1" ]]; then
@@ -86,11 +87,32 @@ wait_for_ready() {
     return 1
 }
 
+broker_values=()
+IFS=',' read -r -a raw_brokers <<< "$brokers_csv"
+for raw_broker in "${raw_brokers[@]}"; do
+    broker=$(echo "$raw_broker" | xargs)
+    if [[ -z "$broker" ]]; then
+        continue
+    fi
+    if [[ "$broker" != "mqttzero" && "$broker" != "mqttnet" && "$broker" != "touchsocket" ]]; then
+        echo "unsupported broker: $broker" >&2
+        exit 2
+    fi
+    broker_values+=("$broker")
+done
+if (( ${#broker_values[@]} == 0 )); then
+    echo "broker list is empty" >&2
+    exit 2
+fi
+
 for ((repetition = 1; repetition <= repetitions; repetition++)); do
+    brokers=()
     if ((repetition % 2 == 1)); then
-        brokers=(mqttzero mqttnet)
+        brokers=("${broker_values[@]}")
     else
-        brokers=(mqttnet mqttzero)
+        for ((broker_index = ${#broker_values[@]} - 1; broker_index >= 0; broker_index--)); do
+            brokers+=("${broker_values[$broker_index]}")
+        done
     fi
 
     for broker in "${brokers[@]}"; do

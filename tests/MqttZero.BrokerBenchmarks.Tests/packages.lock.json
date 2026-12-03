@@ -100,6 +100,27 @@
         "resolved": "6.0.1",
         "contentHash": "IQ4NXP/B3Ayzvw0rDQzVTYsCKyy0Jp9KI6aYcK7UnGVlR9+Awz++TIPCQtPYfLJfOpm8ajowMR09V7quD3sEHw=="
       },
+      "TouchSocket": {
+        "type": "Transitive",
+        "resolved": "4.3.11",
+        "contentHash": "wuo1dfJKk/RncNwmjRqiDpw6UcLaBltPoeTHr70R+1T9lIsq2Vybx8KfPXKDyUo5i+7xINUbgDUa2xCdYDfp0g==",
+        "dependencies": {
+          "TouchSocket.Core": "4.3.11"
+        }
+      },
+      "TouchSocket.Core": {
+        "type": "Transitive",
+        "resolved": "4.3.11",
+        "contentHash": "h2WRNgSh+wPCuBqxWae+aXFWFIhnLvxNh+m38blkNgGhnthrSA8iKASvzRCCeLXIr4yaqHxgQJc+HcCI/HeqzQ=="
+      },
+      "TouchSocket.Http": {
+        "type": "Transitive",
+        "resolved": "4.3.11",
+        "contentHash": "S3R4RcfSsVMBtUxt6x5mUD5W9cvn/XeyCI7uP+e/HYK9qeXaeXZD2adhDCrJkrsiJXE9FZzmjANIaBcRfD5HjQ==",
+        "dependencies": {
+          "TouchSocket": "4.3.11"
+        }
+      },
       "xunit.analyzers": {
         "type": "Transitive",
         "resolved": "2.3.0",
@@ -183,7 +204,8 @@
           "MQTTnet": "[5.2.0.1603, )",
           "MQTTnet.AspNetCore": "[5.2.0.1603, )",
           "MQTTnet.Server": "[5.2.0.1603, )",
-          "MqttZero.AspNetCore": "[0.13.0-alpha.1, )"
+          "MqttZero.AspNetCore": "[0.13.0-alpha.1, )",
+          "TouchSocket.Mqtt": "[4.3.11, )"
         }
       },
       "mqttzero.server": {
@@ -264,6 +286,15 @@
         "contentHash": "o0zmNXtDJlDsa3796C6HBrSwwVDOzQRibK9vpixFk38Gu6ZWT+BDBRekgDQ+OjRk3ornjSqkKzBqBzMDLJ2Zdw==",
         "dependencies": {
           "MQTTnet": "5.2.0.1603"
+        }
+      },
+      "TouchSocket.Mqtt": {
+        "type": "CentralTransitive",
+        "requested": "[4.3.11, )",
+        "resolved": "4.3.11",
+        "contentHash": "zGw/kO02LBTw3L2+IgUPoLrHR9wjK1zN7dyyDyHWGqq0bO5z7vdAdurnxVrVQDGpfFsdwYI3zSeO9ZEV/LPBKA==",
+        "dependencies": {
+          "TouchSocket.Http": "4.3.11"
         }
       }
     }
