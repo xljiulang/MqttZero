@@ -51,12 +51,12 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// <param name="receiveMaximum">receive最大。</param>
     /// <param name="maximumPacketSize">最大报文大小。</param>
     /// <param name="timeProvider">时间Provider。</param>
+    /// <param name="protocolVersion">协议版本。</param>
     /// <param name="bufferPool">缓冲区池。</param>
     /// <param name="allowPacketFragmentation">allow报文Fragmentation。</param>
     /// <param name="requestProblemInformation">对应的 requestProblemInformation。</param>
     /// <param name="requestResponseInformation">对应的 requestResponseInformation。</param>
     /// <param name="shardId">分片Id。</param>
-    /// <param name="protocolVersion">协议版本。</param>
     public MqttZeroClientConnection(
         PipeWriter writer,
         EndPoint? remoteEndPoint,
@@ -66,12 +66,12 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         ushort receiveMaximum,
         uint maximumPacketSize,
         TimeProvider timeProvider,
+        MqttProtocolVersion protocolVersion,
         MqttZeroBufferPool? bufferPool = null,
         bool allowPacketFragmentation = true,
         bool requestProblemInformation = true,
         bool requestResponseInformation = false,
-        int shardId = 0,
-        MqttProtocolVersion protocolVersion = MqttProtocolVersion.V500)
+        int shardId = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(shardId);
         _bufferPool = bufferPool ?? MqttZeroBufferPool.Shared;
@@ -557,16 +557,14 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 message.Lease.Properties.IsEmpty)
             {
                 _ = MqttPublishPacketCodec.EncodeToWriter(
-                    view,
-                    ProtocolVersion,
+                    view, ProtocolVersion,
                     _bufferWriter,
                     _writer);
             }
             else
             {
                 MqttPublishPacketCodec.Encode(
-                    view,
-                    ProtocolVersion,
+                    view, ProtocolVersion,
                     _writer);
             }
 
@@ -1023,8 +1021,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         if (frame != null)
         {
             MqttPacketCodec.Encode(
-                packet,
-                ProtocolVersion,
+                packet, ProtocolVersion,
                 frame.Writer);
             await PostControlFrameAsync(frame, cancellationToken)
                 .ConfigureAwait(false);
@@ -1103,8 +1100,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         if (frame != null)
         {
             MqttPacketCodec.Encode(
-                packet,
-                ProtocolVersion,
+                packet, ProtocolVersion,
                 frame.Writer);
             await PostControlFrameAsync(frame, cancellationToken)
                 .ConfigureAwait(false);
@@ -1187,8 +1183,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             if (AllowPacketFragmentation)
             {
                 MqttPublishPacketCodec.Encode(
-                    view,
-                    ProtocolVersion,
+                    view, ProtocolVersion,
                     _writer);
             }
             else
@@ -1197,8 +1192,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                     _bufferPool,
                     encodedLength);
                 MqttPublishPacketCodec.Encode(
-                    view,
-                    ProtocolVersion,
+                    view, ProtocolVersion,
                     packetWriter);
                 _ = await _writer.WriteAsync(
                     packetWriter.WrittenMemory,
@@ -1377,8 +1371,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         if (frame != null)
         {
             MqttPacketCodec.Encode(
-                packet,
-                ProtocolVersion,
+                packet, ProtocolVersion,
                 frame.Writer);
             await PostControlFrameAsync(frame, cancellationToken)
                 .ConfigureAwait(false);

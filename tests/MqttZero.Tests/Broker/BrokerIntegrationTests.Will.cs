@@ -70,10 +70,12 @@ namespace MqttZero.Tests.Broker
                     WillPayload = new ReadOnlySequence<byte>("gone"u8.ToArray()),
                     WillQualityOfServiceLevel = MqttQualityOfServiceLevel.AtLeastOnce
                 },
+                MqttProtocolVersion.V500,
                 writer);
             Assert.True(
                 MqttPacketCodec.TryDecode(
                     new ReadOnlySequence<byte>(writer.WrittenMemory),
+                    MqttProtocolVersion.V500,
                     out MqttPacket? encodedConnect,
                     out _));
             MqttConnectPacket encodedConnectPacket = Assert.IsType<MqttConnectPacket>(encodedConnect);
@@ -179,6 +181,7 @@ namespace MqttZero.Tests.Broker
                     WillPayload = new ReadOnlySequence<byte>("timeout"u8.ToArray()),
                     WillQualityOfServiceLevel = MqttQualityOfServiceLevel.AtLeastOnce
                 },
+                MqttProtocolVersion.V500,
                 writer);
             await stream.WriteAsync(writer.WrittenMemory, cancellationToken);
             byte[] connAck = new byte[5];
@@ -272,6 +275,7 @@ namespace MqttZero.Tests.Broker
                         WillPayload = new ReadOnlySequence<byte>("should-not-publish"u8.ToArray()),
                         WillDelayInterval = 2
                     },
+                    MqttProtocolVersion.V500,
                     writer);
                 await stream.WriteAsync(writer.WrittenMemory, cancellationToken);
                 byte[] connAck = new byte[5];

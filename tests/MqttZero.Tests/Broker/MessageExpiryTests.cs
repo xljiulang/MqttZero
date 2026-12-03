@@ -24,7 +24,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 4096,
-                timeProvider);
+                timeProvider, MqttProtocolVersion.V500);
             MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
                 new ReadOnlySequence<byte>("expiry/topic"u8.ToArray()),
                 new ReadOnlySequence<byte>(
@@ -47,7 +47,7 @@ namespace MqttZero.Tests.Broker
                     TestContext.Current.CancellationToken);
 
                 Assert.True(MqttPacketCodec.TryDecode(
-                    new ReadOnlySequence<byte>(writer.WrittenMemory),
+                    new ReadOnlySequence<byte>(writer.WrittenMemory), MqttProtocolVersion.V500,
                     out MqttPacket? packet,
                     out _));
                 MqttPublishPacket publish = Assert.IsType<MqttPublishPacket>(packet);

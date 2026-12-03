@@ -16,7 +16,7 @@ namespace MqttZero.Tests.Protocol
             ];
 
             Assert.False(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(bytes),
+                new ReadOnlySequence<byte>(bytes), MqttProtocolVersion.V500,
                 out _,
                 out _));
         }
@@ -37,10 +37,10 @@ namespace MqttZero.Tests.Protocol
                 3);
             ArrayBufferWriter<byte> writer = new();
 
-            MqttPublishPacketCodec.Encode(view, writer);
+            MqttPublishPacketCodec.Encode(view, MqttProtocolVersion.V500, writer);
 
             Assert.True(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(writer.WrittenMemory),
+                new ReadOnlySequence<byte>(writer.WrittenMemory), MqttProtocolVersion.V500,
                 out MqttPacket? packet,
                 out _));
             MqttPublishPacket publish = Assert.IsType<MqttPublishPacket>(packet);
@@ -66,13 +66,13 @@ namespace MqttZero.Tests.Protocol
             MqttZeroPacketWriter headerWriter = new();
 
             int encodedLength = MqttPublishPacketCodec.EncodeToWriter(
-                view,
+                view, MqttProtocolVersion.V500,
                 headerWriter,
                 writer);
 
             Assert.Equal(writer.WrittenCount, encodedLength);
             Assert.True(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(writer.WrittenMemory),
+                new ReadOnlySequence<byte>(writer.WrittenMemory), MqttProtocolVersion.V500,
                 out MqttPacket? packet,
                 out _));
             MqttPublishPacket publish = Assert.IsType<MqttPublishPacket>(packet);
@@ -98,7 +98,7 @@ namespace MqttZero.Tests.Protocol
             MqttZeroPacketWriter headerWriter = new();
 
             _ = MqttPublishPacketCodec.EncodeToWriter(
-                view,
+                view, MqttProtocolVersion.V500,
                 headerWriter,
                 writer);
 
@@ -123,7 +123,7 @@ namespace MqttZero.Tests.Protocol
                 null);
             RecordingBufferWriter writer = new(payloadSize + 1024);
 
-            MqttPublishPacketCodec.Encode(view, writer);
+            MqttPublishPacketCodec.Encode(view, MqttProtocolVersion.V500, writer);
 
             Assert.InRange(writer.MaximumSizeHint, 0, 5);
         }
@@ -147,11 +147,11 @@ namespace MqttZero.Tests.Protocol
                 null);
             RecordingBufferWriter writer = new(32 * 1024);
 
-            MqttPublishPacketCodec.Encode(view, writer);
+            MqttPublishPacketCodec.Encode(view, MqttProtocolVersion.V500, writer);
 
             Assert.InRange(writer.MaximumSizeHint, 0, 5);
             Assert.Equal(
-                MqttPublishPacketCodec.GetEncodedLength(view),
+                MqttPublishPacketCodec.GetEncodedLength(view, MqttProtocolVersion.V500),
                 writer.WrittenCount);
         }
 
@@ -171,13 +171,13 @@ namespace MqttZero.Tests.Protocol
                 null,
                 null);
             FixedSegmentBufferWriter writer = new();
-            MqttPublishPacketCodec.Encode(view, writer);
+            MqttPublishPacketCodec.Encode(view, MqttProtocolVersion.V500, writer);
             writer.Reset();
 
             long before = GC.GetAllocatedBytesForCurrentThread();
             for (int index = 0; index < 100; index++)
             {
-                MqttPublishPacketCodec.Encode(view, writer);
+                MqttPublishPacketCodec.Encode(view, MqttProtocolVersion.V500, writer);
                 writer.Reset();
             }
 
@@ -201,9 +201,9 @@ namespace MqttZero.Tests.Protocol
                 5,
                 null);
 
-            int length = MqttPublishPacketCodec.GetEncodedLength(view);
+            int length = MqttPublishPacketCodec.GetEncodedLength(view, MqttProtocolVersion.V500);
             ArrayBufferWriter<byte> writer = new();
-            MqttPublishPacketCodec.Encode(view, writer);
+            MqttPublishPacketCodec.Encode(view, MqttProtocolVersion.V500, writer);
 
             Assert.Equal(writer.WrittenCount, length);
         }
@@ -225,9 +225,9 @@ namespace MqttZero.Tests.Protocol
                 null);
             ArrayBufferWriter<byte> writer = new();
 
-            MqttPublishPacketCodec.Encode(source, writer);
+            MqttPublishPacketCodec.Encode(source, MqttProtocolVersion.V500, writer);
             Assert.True(MqttPublishPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(writer.WrittenMemory),
+                new ReadOnlySequence<byte>(writer.WrittenMemory), MqttProtocolVersion.V500,
                 out MqttZeroPublishView decoded,
                 out _));
 

@@ -10,25 +10,6 @@ namespace MqttZero.Protocol;
 internal static class MqttPublishPacketCodec
 {
     /// <summary>
-    /// 尝试Decode。
-    /// </summary>
-    /// <param name="sequence">序列。</param>
-    /// <param name="view">对应的 view。</param>
-    /// <param name="consumed">对应的 consumed。</param>
-    /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
-    public static bool TryDecode(
-        in ReadOnlySequence<byte> sequence,
-        out MqttZeroPublishView view,
-        out long consumed)
-    {
-        return TryDecode(
-            sequence,
-            MqttProtocolVersion.V500,
-            out view,
-            out consumed);
-    }
-
-    /// <summary>
     /// 按指定协议版本尝试解码。
     /// </summary>
     /// <param name="sequence">序列。</param>
@@ -121,16 +102,6 @@ internal static class MqttPublishPacketCodec
 
         consumed = reader.Consumed + remainingLength;
         return true;
-    }
-
-    /// <summary>
-    /// 编码。
-    /// </summary>
-    /// <param name="view">对应的 view。</param>
-    /// <param name="writer">写入器。</param>
-    public static void Encode(in MqttZeroPublishView view, IBufferWriter<byte> writer)
-    {
-        Encode(view, MqttProtocolVersion.V500, writer);
     }
 
     /// <summary>
@@ -252,25 +223,6 @@ internal static class MqttPublishPacketCodec
     }
 
     /// <summary>
-    /// 编码To写入器。
-    /// </summary>
-    /// <param name="view">对应的 view。</param>
-    /// <param name="headerWriter">头部写入器。</param>
-    /// <param name="writer">写入器。</param>
-    /// <returns>计算得到的数值。</returns>
-    public static int EncodeToWriter(
-        in MqttZeroPublishView view,
-        MqttZeroPacketWriter headerWriter,
-        IBufferWriter<byte> writer)
-    {
-        return EncodeToWriter(
-            view,
-            MqttProtocolVersion.V500,
-            headerWriter,
-            writer);
-    }
-
-    /// <summary>
     /// 按指定协议版本编码发布到写入器。
     /// </summary>
     /// <param name="view">对应的 view。</param>
@@ -297,16 +249,6 @@ internal static class MqttPublishPacketCodec
         WriteMemory(writer, buffer.Header);
         WriteSequence(writer, view.Payload);
         return buffer.Length;
-    }
-
-    /// <summary>
-    /// 获取Encoded长度。
-    /// </summary>
-    /// <param name="view">对应的 view。</param>
-    /// <returns>计算得到的数值。</returns>
-    public static int GetEncodedLength(in MqttZeroPublishView view)
-    {
-        return GetEncodedLength(view, MqttProtocolVersion.V500);
     }
 
     /// <summary>
@@ -504,16 +446,6 @@ internal static class MqttPublishPacketCodec
         }
 
         return length;
-    }
-
-    /// <summary>
-    /// 获取正文长度。
-    /// </summary>
-    /// <param name="view">对应的 view。</param>
-    /// <returns>计算得到的数值。</returns>
-    private static int GetBodyLength(in MqttZeroPublishView view)
-    {
-        return GetBodyLength(view, MqttProtocolVersion.V500);
     }
 
     /// <summary>

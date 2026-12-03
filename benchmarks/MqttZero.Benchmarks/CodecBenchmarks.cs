@@ -6,6 +6,7 @@ using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Configs;
 using MQTTnet.Adapter;
 using MQTTnet.Formatter;
+using MqttProtocolVersion = MqttZero.Protocol.MqttProtocolVersion;
 using MQTTnet.Formatter.V5;
 using MqttNetPublishPacket = MQTTnet.Packets.MqttPublishPacket;
 
@@ -63,7 +64,7 @@ public class CodecBenchmarks
             SubscriptionIdentifiers = [7]
         };
         ArrayBufferWriter<byte> setupWriter = new();
-        MqttPacketCodec.Encode(_mqttZeroPacket, setupWriter);
+        MqttPacketCodec.Encode(_mqttZeroPacket, MqttProtocolVersion.V500, setupWriter);
         byte[] encoded = setupWriter.WrittenSpan.ToArray();
         _mqttZeroDecodeSource = CreateSegmentedSequence(encoded, Segments);
         _lease = MqttZeroMessageLease.CopyFrom(
@@ -117,7 +118,7 @@ public class CodecBenchmarks
     public long DecodeGeneric()
     {
         _ = MqttPacketCodec.TryDecode(
-            _mqttZeroDecodeSource,
+            _mqttZeroDecodeSource, MqttProtocolVersion.V500,
             out _,
             out long consumed);
         return consumed;
@@ -132,7 +133,7 @@ public class CodecBenchmarks
     public long DecodeFast()
     {
         _ = MqttPublishPacketCodec.TryDecode(
-            _mqttZeroDecodeSource,
+            _mqttZeroDecodeSource, MqttProtocolVersion.V500,
             out MqttZeroPublishView view,
             out long consumed);
         return view.Payload.Length + consumed;
@@ -183,7 +184,7 @@ public class CodecBenchmarks
     {
         _mqttZeroWriter.Reset();
         MqttPublishPacketCodec.EncodeToWriter(
-            _queuedMessage.CreateView(false),
+            _queuedMessage.CreateView(false), MqttProtocolVersion.V500,
             _mqttZeroHeaderWriter,
             _mqttZeroWriter);
         return _mqttZeroWriter.WrittenCount;

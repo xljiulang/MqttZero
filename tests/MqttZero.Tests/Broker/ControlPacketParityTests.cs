@@ -58,7 +58,7 @@ namespace MqttZero.Tests.Broker
                 await connection.SendPingRespAsync(TestContext.Current.CancellationToken);
 
                 ArrayBufferWriter<byte> expected = new();
-                MqttPacketCodec.Encode(new MqttPingRespPacket(), expected);
+                MqttPacketCodec.Encode(new MqttPingRespPacket(), MqttProtocolVersion.V500, expected);
                 Assert.Equal(expected.WrittenSpan.ToArray(), writer.ResetAndReadWrittenBytes());
             }
             finally
@@ -83,7 +83,7 @@ namespace MqttZero.Tests.Broker
                     subAck,
                     TestContext.Current.CancellationToken);
                 ArrayBufferWriter<byte> expectedSubAck = new();
-                MqttPacketCodec.Encode(subAck, expectedSubAck);
+                MqttPacketCodec.Encode(subAck, MqttProtocolVersion.V500, expectedSubAck);
                 Assert.Equal(
                     expectedSubAck.WrittenSpan.ToArray(),
                     writer.ResetAndReadWrittenBytes());
@@ -97,7 +97,7 @@ namespace MqttZero.Tests.Broker
                     unsubAck,
                     TestContext.Current.CancellationToken);
                 ArrayBufferWriter<byte> expectedUnsubAck = new();
-                MqttPacketCodec.Encode(unsubAck, expectedUnsubAck);
+                MqttPacketCodec.Encode(unsubAck, MqttProtocolVersion.V500, expectedUnsubAck);
                 Assert.Equal(
                     expectedUnsubAck.WrittenSpan.ToArray(),
                     writer.ResetAndReadWrittenBytes());
@@ -126,7 +126,7 @@ namespace MqttZero.Tests.Broker
                     connAck,
                     TestContext.Current.CancellationToken);
                 ArrayBufferWriter<byte> expectedConnAck = new();
-                MqttPacketCodec.Encode(connAck, expectedConnAck);
+                MqttPacketCodec.Encode(connAck, MqttProtocolVersion.V500, expectedConnAck);
                 Assert.Equal(
                     expectedConnAck.WrittenSpan.ToArray(),
                     writer.ResetAndReadWrittenBytes());
@@ -139,7 +139,7 @@ namespace MqttZero.Tests.Broker
                     disconnect,
                     TestContext.Current.CancellationToken);
                 ArrayBufferWriter<byte> expectedDisconnect = new();
-                MqttPacketCodec.Encode(disconnect, expectedDisconnect);
+                MqttPacketCodec.Encode(disconnect, MqttProtocolVersion.V500, expectedDisconnect);
                 Assert.Equal(
                     expectedDisconnect.WrittenSpan.ToArray(),
                     writer.ResetAndReadWrittenBytes());
@@ -160,7 +160,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System,
+                TimeProvider.System, MqttProtocolVersion.V500,
                 new MqttZeroBufferPool(1024 * 1024));
         }
 
@@ -216,7 +216,7 @@ namespace MqttZero.Tests.Broker
                     ReasonCode = reasonCode
                 }
             };
-            MqttPacketCodec.Encode(packet, writer);
+            MqttPacketCodec.Encode(packet, MqttProtocolVersion.V500, writer);
             return writer.WrittenSpan.ToArray();
         }
 

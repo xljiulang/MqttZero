@@ -25,7 +25,7 @@ namespace MqttZero.Tests
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System,
+                TimeProvider.System, MqttProtocolVersion.V500,
                 bufferPool);
             ReadOnlySequence<byte> topic = new("alias/hot/topic"u8.ToArray());
             connection.SetInboundTopicAlias(1, topic);

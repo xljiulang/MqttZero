@@ -1,4 +1,5 @@
 using MqttZero.Memory;
+using MqttZero.Protocol;
 using MqttZero.Server;
 using MqttZero.Server.Broker;
 using MqttZero.Server.Clients;
@@ -30,7 +31,7 @@ public sealed class MqttZeroSessionEgressTests
             0,
             32,
             1024 * 1024,
-            TimeProvider.System);
+            TimeProvider.System, MqttProtocolVersion.V500);
         MqttZeroSessionState session = new("receiver");
         MqttZeroSessionEgressServices services = new(
             new MqttZeroOptions(),

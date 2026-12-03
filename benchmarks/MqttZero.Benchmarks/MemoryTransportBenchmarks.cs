@@ -3,6 +3,7 @@ using MqttZero.Server.Broker;
 using MqttZero.Server.Clients;
 using MqttZero.Memory;
 using MqttZero.Protocol;
+using MqttProtocolVersion = MqttZero.Protocol.MqttProtocolVersion;
 using MqttZero.Server.Routing;
 using MqttZero.Server.Sessions;
 using System.Buffers;
@@ -65,7 +66,7 @@ public class MemoryTransportBenchmarks : IDisposable
             0,
             32,
             1024 * 1024,
-            TimeProvider.System);
+            TimeProvider.System, MqttProtocolVersion.V500);
         _receiver.Connection = _receiverConnection;
 
         FieldInfo sessionsField = typeof(MqttZeroBroker).GetField(
@@ -87,7 +88,7 @@ public class MemoryTransportBenchmarks : IDisposable
             Payload = new ReadOnlySequence<byte>(new byte[8192])
         };
         ArrayBufferWriter<byte> writer = new();
-        MqttPacketCodec.Encode(packet, writer);
+        MqttPacketCodec.Encode(packet, MqttProtocolVersion.V500, writer);
         _encodedPublish = new ReadOnlySequence<byte>(writer.WrittenMemory);
 
         _mqttNetWriter = new MqttBufferWriter(16 * 1024, 16 * 1024);
@@ -143,7 +144,7 @@ public class MemoryTransportBenchmarks : IDisposable
     {
         _receiverWriter.Reset();
         if (!MqttPublishPacketCodec.TryDecode(
-            _encodedPublish,
+            _encodedPublish, MqttProtocolVersion.V500,
             out MqttZeroPublishView view,
             out long consumed))
         {

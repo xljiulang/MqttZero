@@ -18,7 +18,7 @@ namespace MqttZero.Tests.Protocol
             ];
 
             Assert.False(MqttPublishPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(bytes),
+                new ReadOnlySequence<byte>(bytes), MqttProtocolVersion.V500,
                 out _,
                 out _));
         }
@@ -34,7 +34,7 @@ namespace MqttZero.Tests.Protocol
             ];
 
             Assert.False(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(bytes),
+                new ReadOnlySequence<byte>(bytes), MqttProtocolVersion.V500,
                 out _,
                 out _));
         }
@@ -50,7 +50,7 @@ namespace MqttZero.Tests.Protocol
             ];
 
             Assert.False(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(bytes),
+                new ReadOnlySequence<byte>(bytes), MqttProtocolVersion.V500,
                 out _,
                 out _));
         }
@@ -67,7 +67,7 @@ namespace MqttZero.Tests.Protocol
             ];
 
             Assert.False(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(bytes),
+                new ReadOnlySequence<byte>(bytes), MqttProtocolVersion.V500,
                 out _,
                 out _));
         }
@@ -85,7 +85,7 @@ namespace MqttZero.Tests.Protocol
             ];
 
             Assert.False(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(bytes),
+                new ReadOnlySequence<byte>(bytes), MqttProtocolVersion.V500,
                 out _,
                 out _));
         }
@@ -110,7 +110,7 @@ namespace MqttZero.Tests.Protocol
             byte[] encoded = ProtocolPacketTestHelper.Encode(packet);
 
             Assert.True(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(encoded),
+                new ReadOnlySequence<byte>(encoded), MqttProtocolVersion.V500,
                 out MqttPacket? decoded,
                 out _));
             Assert.Equal(
@@ -139,7 +139,7 @@ namespace MqttZero.Tests.Protocol
             byte[] encoded = ProtocolPacketTestHelper.Encode(packet);
 
             Assert.True(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(encoded),
+                new ReadOnlySequence<byte>(encoded), MqttProtocolVersion.V500,
                 out MqttPacket? decoded,
                 out _));
             Assert.Equal(
@@ -161,7 +161,7 @@ namespace MqttZero.Tests.Protocol
             byte[] bytes = [0x40, 0x04, 0x00, 0x01, 0x01, 0x00];
 
             Assert.False(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(bytes),
+                new ReadOnlySequence<byte>(bytes), MqttProtocolVersion.V500,
                 out _,
                 out _));
         }
@@ -172,7 +172,7 @@ namespace MqttZero.Tests.Protocol
             byte[] bytes = [0x62, 0x04, 0x00, 0x01, 0x01, 0x00];
 
             Assert.False(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(bytes),
+                new ReadOnlySequence<byte>(bytes), MqttProtocolVersion.V500,
                 out _,
                 out _));
         }
@@ -195,7 +195,7 @@ namespace MqttZero.Tests.Protocol
             ];
 
             Assert.False(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(bytes),
+                new ReadOnlySequence<byte>(bytes), MqttProtocolVersion.V500,
                 out _,
                 out _));
         }

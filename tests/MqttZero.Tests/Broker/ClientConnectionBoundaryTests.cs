@@ -59,7 +59,7 @@ namespace MqttZero.Tests.Broker
                 TestContext.Current.CancellationToken);
 
             Assert.True(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(writer.WrittenBytes),
+                new ReadOnlySequence<byte>(writer.WrittenBytes), MqttProtocolVersion.V500,
                 out MqttPacket? packet,
                 out _));
             MqttConnAckPacket connAck = Assert.IsType<MqttConnAckPacket>(packet);
@@ -87,7 +87,7 @@ namespace MqttZero.Tests.Broker
                 TestContext.Current.CancellationToken);
 
             Assert.True(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(writer.WrittenBytes),
+                new ReadOnlySequence<byte>(writer.WrittenBytes), MqttProtocolVersion.V500,
                 out MqttPacket? packet,
                 out _));
             MqttDisconnectPacket disconnect = Assert.IsType<MqttDisconnectPacket>(packet);
@@ -114,7 +114,7 @@ namespace MqttZero.Tests.Broker
                 TestContext.Current.CancellationToken);
 
             Assert.True(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(writer.WrittenBytes),
+                new ReadOnlySequence<byte>(writer.WrittenBytes), MqttProtocolVersion.V500,
                 out MqttPacket? packet,
                 out _));
             Assert.Null(Assert.IsType<MqttConnAckPacket>(packet).ReasonString);
@@ -137,7 +137,7 @@ namespace MqttZero.Tests.Broker
                 TestContext.Current.CancellationToken);
 
             Assert.True(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(writer.WrittenBytes),
+                new ReadOnlySequence<byte>(writer.WrittenBytes), MqttProtocolVersion.V500,
                 out MqttPacket? packet,
                 out _));
             Assert.Empty(Assert.IsType<MqttConnAckPacket>(packet).UserProperties);
@@ -161,7 +161,7 @@ namespace MqttZero.Tests.Broker
                 TestContext.Current.CancellationToken);
 
             Assert.True(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(writer.WrittenBytes),
+                new ReadOnlySequence<byte>(writer.WrittenBytes), MqttProtocolVersion.V500,
                 out MqttPacket? packet,
                 out _));
             Assert.Null(Assert.IsType<MqttSubAckPacket>(packet).ReasonString);
@@ -185,7 +185,7 @@ namespace MqttZero.Tests.Broker
                 TestContext.Current.CancellationToken);
 
             Assert.True(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(writer.WrittenBytes),
+                new ReadOnlySequence<byte>(writer.WrittenBytes), MqttProtocolVersion.V500,
                 out MqttPacket? packet,
                 out _));
             Assert.Empty(Assert.IsType<MqttUnsubAckPacket>(packet).UserProperties);
@@ -208,7 +208,7 @@ namespace MqttZero.Tests.Broker
                 TestContext.Current.CancellationToken);
 
             Assert.True(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(writer.WrittenBytes),
+                new ReadOnlySequence<byte>(writer.WrittenBytes), MqttProtocolVersion.V500,
                 out MqttPacket? packet,
                 out _));
             Assert.Null(Assert.IsType<MqttDisconnectPacket>(packet).ReasonString);
@@ -231,7 +231,7 @@ namespace MqttZero.Tests.Broker
                 TestContext.Current.CancellationToken);
 
             Assert.True(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(writer.WrittenBytes),
+                new ReadOnlySequence<byte>(writer.WrittenBytes), MqttProtocolVersion.V500,
                 out MqttPacket? packet,
                 out _));
             Assert.Null(Assert.IsType<MqttDisconnectPacket>(packet).ServerReference);
@@ -260,7 +260,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024,
-                TimeProvider.System,
+                TimeProvider.System, MqttProtocolVersion.V500,
                 pool);
             connection.SetInboundTopicAlias(
                 1,
@@ -339,7 +339,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 maximumPacketSize,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
         }
 
         private sealed class TrackingPipeWriter : PipeWriter

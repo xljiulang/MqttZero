@@ -608,7 +608,7 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                     }
 
                     if (MqttPacketCodec.TryDecode(
-                            remaining,
+                            remaining, MqttProtocolVersion.V500,
                             out MqttPacket? packet,
                             out long consumed))
                     {
@@ -786,7 +786,7 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
             {
                 timing?.RecordLocked();
                 ArrayBufferWriter<byte> buffer = new(8192);
-                MqttPacketCodec.Encode(packet, buffer);
+                MqttPacketCodec.Encode(packet, MqttProtocolVersion.V500, buffer);
                 await stream.WriteAsync(
                     buffer.WrittenMemory,
                     writeToken).ConfigureAwait(false);
@@ -809,7 +809,7 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
         try
         {
             timing?.RecordLocked();
-            MqttPacketCodec.Encode(packet, writer);
+            MqttPacketCodec.Encode(packet, MqttProtocolVersion.V500, writer);
             FlushResult result = await writer.FlushAsync(writeToken)
                 .ConfigureAwait(false);
             timing?.RecordWritten();

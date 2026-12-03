@@ -75,7 +75,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             CancellationToken cancellationToken =
                 TestContext.Current.CancellationToken;
 

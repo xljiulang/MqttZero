@@ -447,7 +447,7 @@ internal static class SingleSubscriberRttRunner
             CancellationToken cancellationToken)
         {
             _writeBuffer.Clear();
-            MqttPacketCodec.Encode(packet, _writeBuffer);
+            MqttPacketCodec.Encode(packet, MqttProtocolVersion.V500, _writeBuffer);
             await _toBroker.Writer.WriteAsync(
                 _writeBuffer.WrittenMemory,
                 cancellationToken);
@@ -462,7 +462,7 @@ internal static class SingleSubscriberRttRunner
                 ReadResult result = await _fromBroker.Reader.ReadAsync(
                     cancellationToken);
                 if (MqttPacketCodec.TryDecode(
-                    result.Buffer,
+                    result.Buffer, MqttProtocolVersion.V500,
                     out MqttPacket? packet,
                     out long consumed))
                 {

@@ -52,7 +52,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
 
             Assert.Same(remoteEndPoint, connection.RemoteEndPoint);
         }
@@ -69,7 +69,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
 
             await connection.SendPubAckAsync(
                 0x1234,
@@ -93,7 +93,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             using MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
                 new ReadOnlySequence<byte>("a"u8.ToArray()),
                 ReadOnlySequence<byte>.Empty,

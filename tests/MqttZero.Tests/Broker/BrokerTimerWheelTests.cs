@@ -79,6 +79,7 @@ public sealed partial class BrokerIntegrationTests
                 WillQualityOfServiceLevel =
                     MqttQualityOfServiceLevel.AtLeastOnce
             },
+            MqttZero.Protocol.MqttProtocolVersion.V500,
             writer);
         await stream.WriteAsync(
             writer.WrittenMemory,

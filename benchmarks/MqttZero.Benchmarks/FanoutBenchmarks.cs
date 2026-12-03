@@ -82,7 +82,7 @@ public class FanoutBenchmarks : IDisposable
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             receiver.Connection = connection;
             sessions.TryAdd(receiver.ClientId, receiver);
             _receivers[index] = receiver;
@@ -103,7 +103,7 @@ public class FanoutBenchmarks : IDisposable
             0,
             32,
             1024 * 1024,
-            TimeProvider.System);
+            TimeProvider.System, MqttProtocolVersion.V500);
         _lease = MqttZeroMessageLease.BorrowFrom(
             new ReadOnlySequence<byte>("hot/topic"u8.ToArray()),
             ReadOnlySequence<byte>.Empty,

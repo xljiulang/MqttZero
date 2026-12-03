@@ -742,7 +742,7 @@ public sealed class FanoutDispatcherTests
             0,
             32,
             1024 * 1024,
-            TimeProvider.System);
+            TimeProvider.System, MqttProtocolVersion.V500);
 
         await RouteQosZeroAsync(
             broker,
@@ -858,7 +858,7 @@ public sealed class FanoutDispatcherTests
             0,
             32,
             1024 * 1024,
-            TimeProvider.System);
+            TimeProvider.System, MqttProtocolVersion.V500);
         MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
             new ReadOnlySequence<byte>("allocation/topic"u8.ToArray()),
             ReadOnlySequence<byte>.Empty,
@@ -954,7 +954,7 @@ public sealed class FanoutDispatcherTests
             0,
             32,
             1024 * 1024,
-            TimeProvider.System);
+            TimeProvider.System, MqttProtocolVersion.V500);
         await using MqttZeroClientConnection secondConnection = new(
             secondWriter,
             new IPEndPoint(IPAddress.Loopback, 0),
@@ -963,7 +963,7 @@ public sealed class FanoutDispatcherTests
             0,
             32,
             1024 * 1024,
-            TimeProvider.System);
+            TimeProvider.System, MqttProtocolVersion.V500);
         first.Subscriptions.Add(CreateSubscription("concurrent/#"));
         second.Subscriptions.Add(CreateSubscription("concurrent/#"));
         first.Connection = firstConnection;

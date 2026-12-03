@@ -8,7 +8,7 @@ namespace MqttZero.Tests.Support
         public static byte[] Encode(MqttPacket packet)
         {
             ArrayBufferWriter<byte> writer = new();
-            MqttPacketCodec.Encode(packet, writer);
+            MqttPacketCodec.Encode(packet, MqttProtocolVersion.V500, writer);
             return writer.WrittenSpan.ToArray();
         }
     }

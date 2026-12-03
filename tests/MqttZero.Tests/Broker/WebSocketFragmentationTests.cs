@@ -23,7 +23,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System,
+                TimeProvider.System, MqttProtocolVersion.V500,
                 allowPacketFragmentation: false);
             MqttZeroMessageLease lease = MqttZeroMessageLease.BorrowFrom(
                 new ReadOnlySequence<byte>("frame/topic"u8.ToArray()),

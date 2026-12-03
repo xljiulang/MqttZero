@@ -40,7 +40,7 @@ namespace MqttZero.Tests.Protocol
             {
                 byte[] bytes = ProtocolPacketTestHelper.Encode(packet);
                 Assert.True(MqttPacketCodec.TryDecode(
-                    new ReadOnlySequence<byte>(bytes),
+                    new ReadOnlySequence<byte>(bytes), MqttProtocolVersion.V500,
                     out MqttPacket? decoded,
                     out _));
 
@@ -80,7 +80,7 @@ namespace MqttZero.Tests.Protocol
             {
                 byte[] bytes = ProtocolPacketTestHelper.Encode(packet);
                 Assert.True(MqttPacketCodec.TryDecode(
-                    new ReadOnlySequence<byte>(bytes),
+                    new ReadOnlySequence<byte>(bytes), MqttProtocolVersion.V500,
                     out MqttPacket? decoded,
                     out _));
 
@@ -121,7 +121,7 @@ namespace MqttZero.Tests.Protocol
             byte[] bytes = ProtocolPacketTestHelper.Encode(packet);
 
             bool decoded = MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(bytes),
+                new ReadOnlySequence<byte>(bytes), MqttProtocolVersion.V500,
                 out MqttPacket? result,
                 out long consumed);
 
@@ -175,7 +175,7 @@ namespace MqttZero.Tests.Protocol
 
             byte[] bytes = ProtocolPacketTestHelper.Encode(packet);
             bool decoded = MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(bytes),
+                new ReadOnlySequence<byte>(bytes), MqttProtocolVersion.V500,
                 out MqttPacket? result,
                 out long consumed);
 
@@ -195,7 +195,7 @@ namespace MqttZero.Tests.Protocol
 
             byte[] unsubscribeBytes = ProtocolPacketTestHelper.Encode(unsubscribePacket);
             bool decodedUnsubscribe = MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(unsubscribeBytes),
+                new ReadOnlySequence<byte>(unsubscribeBytes), MqttProtocolVersion.V500,
                 out MqttPacket? decodedPacket,
                 out long consumedUnsubscribe);
 
@@ -215,7 +215,7 @@ namespace MqttZero.Tests.Protocol
             };
             byte[] unsubAckBytes = ProtocolPacketTestHelper.Encode(unsubAckPacket);
             bool decodedUnsubAck = MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(unsubAckBytes),
+                new ReadOnlySequence<byte>(unsubAckBytes), MqttProtocolVersion.V500,
                 out MqttPacket? decodedAck,
                 out long consumedUnsubAck);
 
@@ -238,7 +238,7 @@ namespace MqttZero.Tests.Protocol
             ];
 
             Assert.False(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(bytes),
+                new ReadOnlySequence<byte>(bytes), MqttProtocolVersion.V500,
                 out _,
                 out _));
         }
@@ -268,7 +268,7 @@ namespace MqttZero.Tests.Protocol
 
             byte[] bytes = ProtocolPacketTestHelper.Encode(packet);
             bool decoded = MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(bytes),
+                new ReadOnlySequence<byte>(bytes), MqttProtocolVersion.V500,
                 out MqttPacket? result,
                 out _);
 

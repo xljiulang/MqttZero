@@ -60,7 +60,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System,
+                TimeProvider.System, MqttProtocolVersion.V500,
                 pool);
             MqttZeroSessionState sender = new("sender");
             MqttZeroMessageLease borrowed = MqttZeroMessageLease.BorrowFrom(
@@ -159,7 +159,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
                 new ReadOnlySequence<byte>("hot/topic"u8.ToArray()),
                 ReadOnlySequence<byte>.Empty,
@@ -211,7 +211,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttConnAckPacket connAck = new()
             {
                 SessionPresent = true,
@@ -282,7 +282,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System,
+                TimeProvider.System, MqttProtocolVersion.V500,
                 bufferPool,
                 shardId: 1);
             receiver.Connection = receiverConnection;
@@ -301,11 +301,11 @@ namespace MqttZero.Tests.Broker
                 PacketIdentifier = 7
             };
             ArrayBufferWriter<byte> encodedWriter = new();
-            MqttPacketCodec.Encode(packet, encodedWriter);
+            MqttPacketCodec.Encode(packet, MqttProtocolVersion.V500, encodedWriter);
             ReadOnlySequence<byte> encodedPublish = new(encodedWriter.WrittenMemory);
             CancellationToken cancellationToken = TestContext.Current.CancellationToken;
             if (!MqttPublishPacketCodec.TryDecode(
-                encodedPublish,
+                encodedPublish, MqttProtocolVersion.V500,
                 out MqttZeroPublishView view,
                 out _))
             {
@@ -490,7 +490,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             receiver.Connection = receiverConnection;
             Assert.True(sessions.TryAdd(receiver.ClientId, receiver));
             await broker.ResetRouteEpochFromSessionsAsync();
@@ -502,7 +502,7 @@ namespace MqttZero.Tests.Broker
                 Payload = new ReadOnlySequence<byte>(new byte[1024])
             };
             ArrayBufferWriter<byte> encodedWriter = new();
-            MqttPacketCodec.Encode(packet, encodedWriter);
+            MqttPacketCodec.Encode(packet, MqttProtocolVersion.V500, encodedWriter);
             ReadOnlySequence<byte> encodedPublish = new(encodedWriter.WrittenMemory);
             CancellationToken cancellationToken = TestContext.Current.CancellationToken;
 
@@ -552,7 +552,7 @@ namespace MqttZero.Tests.Broker
             CancellationToken cancellationToken)
         {
             if (!MqttPublishPacketCodec.TryDecode(
-                encodedPublish,
+                encodedPublish, MqttProtocolVersion.V500,
                 out MqttZeroPublishView view,
                 out _))
             {

@@ -171,7 +171,7 @@ namespace MqttZero.Tests.Broker
                 keepAliveSeconds: 0,
                 receiveMaximum: 32,
                 maximumPacketSize: 1024 * 1024,
-                timeProvider: TimeProvider.System,
+                timeProvider: TimeProvider.System, MqttProtocolVersion.V500,
                 allowPacketFragmentation: true);
         }
 

@@ -61,7 +61,7 @@ namespace MqttZero.Tests.Protocol
             byte[] bytes = [0x50, 0x04, 0x00, 0x01, 0x91, 0x00];
 
             Assert.True(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(bytes),
+                new ReadOnlySequence<byte>(bytes), MqttProtocolVersion.V500,
                 out MqttPacket? packet,
                 out _));
             MqttPubRecPacket pubRec = Assert.IsType<MqttPubRecPacket>(packet);
@@ -76,7 +76,7 @@ namespace MqttZero.Tests.Protocol
             byte[] bytes = [0xE0, 0x01, 0x95];
 
             Assert.False(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(bytes),
+                new ReadOnlySequence<byte>(bytes), MqttProtocolVersion.V500,
                 out _,
                 out _));
         }
@@ -87,7 +87,7 @@ namespace MqttZero.Tests.Protocol
             byte[] bytes = [0x62, 0x02, 0x00, 0x01];
 
             Assert.True(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(bytes),
+                new ReadOnlySequence<byte>(bytes), MqttProtocolVersion.V500,
                 out MqttPacket? packet,
                 out _));
             MqttPubRelPacket pubRel = Assert.IsType<MqttPubRelPacket>(packet);
@@ -103,7 +103,7 @@ namespace MqttZero.Tests.Protocol
         {
             byte[] bytes = Convert.FromHexString(hex);
             Assert.False(MqttPacketCodec.TryDecode(
-                new ReadOnlySequence<byte>(bytes),
+                new ReadOnlySequence<byte>(bytes), MqttProtocolVersion.V500,
                 out _,
                 out _));
         }

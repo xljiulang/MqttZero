@@ -1,3 +1,4 @@
+using MqttZero.Protocol;
 using MqttZero.Server.Broker;
 using MqttZero.Server.Clients;
 using MqttZero.Server.Routing;
@@ -145,7 +146,7 @@ public sealed class SessionSnapshotConcurrencyTests
             0,
             32,
             1024 * 1024,
-            TimeProvider.System);
+            TimeProvider.System, MqttProtocolVersion.V500);
         connection.ClientInfo = new MqttZeroClientConnectionInfo
         {
             ClientId = "shard-management"
@@ -198,7 +199,7 @@ public sealed class SessionSnapshotConcurrencyTests
             0,
             32,
             1024 * 1024,
-            TimeProvider.System);
+            TimeProvider.System, MqttProtocolVersion.V500);
         await using MqttZeroClientConnection secondConnection = new(
             secondPipe.Writer,
             null,
@@ -207,7 +208,7 @@ public sealed class SessionSnapshotConcurrencyTests
             0,
             32,
             1024 * 1024,
-            TimeProvider.System);
+            TimeProvider.System, MqttProtocolVersion.V500);
         firstConnection.ClientInfo = new MqttZeroClientConnectionInfo
         {
             ClientId = "takeover"
@@ -293,7 +294,7 @@ public sealed class SessionSnapshotConcurrencyTests
             0,
             32,
             1024 * 1024,
-            TimeProvider.System);
+            TimeProvider.System, MqttProtocolVersion.V500);
         connection.ClientInfo = new MqttZeroClientConnectionInfo
         {
             ClientId = "disposed-management"

@@ -253,6 +253,7 @@ namespace MqttZero.Tests.Broker
                     ClientId = new ReadOnlySequence<byte>("lifecycle-client"u8.ToArray()),
                     CleanStart = true
                 },
+                MqttProtocolVersion.V500,
                 writer);
             await input.Writer.WriteAsync(
                 writer.WrittenMemory,
@@ -313,6 +314,7 @@ namespace MqttZero.Tests.Broker
                 ReadResult result = await reader.ReadAsync(cancellationToken);
                 if (MqttPacketCodec.TryDecode(
                     result.Buffer,
+                    MqttProtocolVersion.V500,
                     out MqttPacket? packet,
                     out long consumed))
                 {
@@ -334,7 +336,7 @@ namespace MqttZero.Tests.Broker
             CancellationToken cancellationToken)
         {
             ArrayBufferWriter<byte> buffer = new();
-            MqttPacketCodec.Encode(packet, buffer);
+            MqttPacketCodec.Encode(packet, MqttProtocolVersion.V500, buffer);
             await writer.WriteAsync(
                 buffer.WrittenMemory,
                 cancellationToken);
@@ -350,6 +352,7 @@ namespace MqttZero.Tests.Broker
                     cancellationToken);
                 if (MqttPacketCodec.TryDecode(
                     result.Buffer,
+                    MqttProtocolVersion.V500,
                     out MqttPacket? packet,
                     out long consumed))
                 {
@@ -399,7 +402,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState sender =
                 broker.CreateSessionState("background-sender");
             MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(

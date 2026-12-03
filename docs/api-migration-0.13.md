@@ -153,9 +153,10 @@ kestrel.Listen(IPAddress.Any, 8883, listen => listen.UseHttps(
 
 ## 协议版本
 
-`MqttProtocolVersion` 新增 `V311 = 4`；`MqttZeroClientConnection` 增加可选构造参数
-`protocolVersion`（默认 `V500`）。Broker 同时接受 MQTT 5.0 与 MQTT 3.1.1 客户端，
-跨版本会话接管时以新连接的版本语义为准。
+`MqttProtocolVersion` 新增 `V311 = 4`；`MqttZeroClientConnection` 增加必填构造参数
+`protocolVersion`，`MqttPacketCodec` 与 `MqttPublishPacketCodec` 的编解码方法也要求
+显式传入版本（不再有默认 `V500` 的重载）。Broker 同时接受 MQTT 5.0 与 MQTT 3.1.1
+客户端，跨版本会话接管时以新连接的版本语义为准。
 
 ## 未包含在本轮的改动
 

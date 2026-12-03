@@ -136,7 +136,7 @@ namespace MqttZero.Tests.Broker
             CancellationToken cancellationToken)
         {
             ArrayBufferWriter<byte> writer = new();
-            MqttPacketCodec.Encode(packet, writer);
+            MqttPacketCodec.Encode(packet, MqttProtocolVersion.V500, writer);
             await stream.WriteAsync(writer.WrittenMemory, cancellationToken);
         }
 
@@ -156,7 +156,7 @@ namespace MqttZero.Tests.Broker
 
                 count += read;
                 if (MqttPacketCodec.TryDecode(
-                    new ReadOnlySequence<byte>(buffer, 0, count),
+                    new ReadOnlySequence<byte>(buffer, 0, count), MqttProtocolVersion.V500,
                     out MqttPacket? packet,
                     out _))
                 {

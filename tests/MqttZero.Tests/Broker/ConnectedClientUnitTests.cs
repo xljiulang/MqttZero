@@ -271,7 +271,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System,
+                TimeProvider.System, MqttProtocolVersion.V500,
                 shardId: session.ShardId);
             await using MqttZeroClientConnection connectionLifetime =
                 connection;
@@ -313,7 +313,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System,
+                TimeProvider.System, MqttProtocolVersion.V500,
                 shardId: session.ShardId);
             await using MqttZeroClientConnection connectionLifetime =
                 connection;
@@ -380,7 +380,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             connection.ClientInfo = new MqttZeroClientConnectionInfo
             {
                 ClientId = clientId

@@ -9,25 +9,6 @@ namespace MqttZero.Protocol;
 internal static partial class MqttPacketCodec
 {
     /// <summary>
-    /// 尝试从序列中解码一个 MQTT 报文。
-    /// </summary>
-    /// <param name="sequence">The input byte sequence.</param>
-    /// <param name="packet">The decoded packet when successful.</param>
-    /// <param name="consumed">The number of bytes consumed by the packet.</param>
-    /// <returns><see langword="true"/> when a complete supported packet was decoded.</returns>
-    public static bool TryDecode(
-        in ReadOnlySequence<byte> sequence,
-        out MqttPacket? packet,
-        out long consumed)
-    {
-        return TryDecode(
-            sequence,
-            MqttProtocolVersion.V500,
-            out packet,
-            out consumed);
-    }
-
-    /// <summary>
     /// 尝试按指定协议版本从序列中解码一个 MQTT 报文。
     /// </summary>
     /// <param name="sequence">The input byte sequence.</param>
@@ -128,23 +109,13 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
-    /// 把一个 MQTT 报文编码到缓冲写入器。
-    /// </summary>
-    /// <param name="packet">The packet to encode.</param>
-    /// <param name="writer">The destination buffer writer.</param>
-    /// <exception cref="ArgumentNullException">Thrown when arguments are null.</exception>
-    /// <exception cref="NotSupportedException">Thrown for unsupported packet types.</exception>
-    public static void Encode(MqttPacket packet, IBufferWriter<byte> writer)
-    {
-        Encode(packet, MqttProtocolVersion.V500, writer);
-    }
-
-    /// <summary>
     /// 把一个 MQTT 报文按指定协议版本编码到缓冲写入器。
     /// </summary>
     /// <param name="packet">The packet to encode.</param>
     /// <param name="version">目标协议版本。</param>
     /// <param name="writer">The destination buffer writer.</param>
+    /// <exception cref="ArgumentNullException">Thrown when arguments are null.</exception>
+    /// <exception cref="NotSupportedException">Thrown for unsupported packet types.</exception>
     public static void Encode(
         MqttPacket packet,
         MqttProtocolVersion version,

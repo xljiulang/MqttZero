@@ -33,7 +33,7 @@ public sealed class MqttPublishPropertiesCodecTests
 
         byte[] encoded = ProtocolPacketTestHelper.Encode(packet);
         bool decoded = MqttPacketCodec.TryDecode(
-            new ReadOnlySequence<byte>(encoded),
+            new ReadOnlySequence<byte>(encoded), MqttProtocolVersion.V500,
             out MqttPacket? result,
             out long consumed);
 

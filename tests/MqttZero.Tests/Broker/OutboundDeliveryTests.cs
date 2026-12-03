@@ -43,7 +43,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState receiver = new("receiver", options.MaxMessageQueueLength);
             receiver.Subscriptions.Add(new MqttZeroSubscription(
                 "large/#"u8.ToArray(),
@@ -69,7 +69,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState publisher = new("publisher");
             MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
                 new ReadOnlySequence<byte>("large/topic"u8.ToArray()),
@@ -94,7 +94,7 @@ namespace MqttZero.Tests.Broker
 
                 Assert.True(route.IsCompletedSuccessfully);
                 Assert.True(MqttPacketCodec.TryDecode(
-                    publisherWriter.WrittenSequence,
+                    publisherWriter.WrittenSequence, MqttProtocolVersion.V500,
                     out MqttPacket? packet,
                     out _));
                 MqttPubAckPacket pubAck = Assert.IsType<MqttPubAckPacket>(packet);
@@ -140,7 +140,7 @@ namespace MqttZero.Tests.Broker
                         0,
                         32,
                         1024 * 1024,
-                        TimeProvider.System);
+                        TimeProvider.System, MqttProtocolVersion.V500);
                 MqttZeroSessionState receiver = new(
                     "receiver",
                     options.MaxMessageQueueLength);
@@ -167,7 +167,7 @@ namespace MqttZero.Tests.Broker
                         0,
                         32,
                         1024 * 1024,
-                        TimeProvider.System);
+                        TimeProvider.System, MqttProtocolVersion.V500);
                 MqttZeroSessionState publisher = new("publisher");
                 MqttZeroMessageLease first = CreateQosOneLease(11);
                 MqttZeroMessageLease second = CreateQosOneLease(12);
@@ -251,7 +251,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState receiver = new("receiver", options.MaxMessageQueueLength);
             receiver.Subscriptions.Add(new MqttZeroSubscription(
                 "large/#"u8.ToArray(),
@@ -277,7 +277,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState publisher = new("publisher");
             MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
                 new ReadOnlySequence<byte>("large/topic"u8.ToArray()),
@@ -351,7 +351,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState receiver = new(
                 "receiver",
                 options.MaxMessageQueueLength);
@@ -379,7 +379,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState publisher = new("publisher");
             MqttZeroMessageLease first = CreateQosZeroLease();
             MqttZeroMessageLease second = CreateQosZeroLease();
@@ -439,7 +439,7 @@ namespace MqttZero.Tests.Broker
                     0,
                     32,
                     1024 * 1024,
-                    TimeProvider.System);
+                    TimeProvider.System, MqttProtocolVersion.V500);
                 MqttZeroSessionState receiver = new("receiver");
                 receiver.Connection = subscriberConnection;
                 using CancellationTokenSource pumpLifetime = new();
@@ -513,7 +513,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 1,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState receiver = new(
                 "receiver",
                 options.MaxMessageQueueLength);
@@ -535,7 +535,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState publisher = new("publisher");
             MqttZeroMessageLease first = CreateQosOneLease(1);
             MqttZeroMessageLease second = CreateQosOneLease(2);
@@ -623,7 +623,7 @@ namespace MqttZero.Tests.Broker
                     0,
                     32,
                     1024 * 1024,
-                    TimeProvider.System);
+                    TimeProvider.System, MqttProtocolVersion.V500);
                 MqttZeroSessionState receiver = new(
                     "receiver",
                     options.MaxMessageQueueLength);
@@ -645,7 +645,7 @@ namespace MqttZero.Tests.Broker
                     0,
                     32,
                     1024 * 1024,
-                    TimeProvider.System);
+                    TimeProvider.System, MqttProtocolVersion.V500);
                 MqttZeroSessionState publisher = new("publisher");
                 MqttZeroMessageLease lease = CreateQosOneLease(7);
                 using CancellationTokenSource pumpLifetime = new();
@@ -727,7 +727,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState receiver = new(
                 "receiver",
                 options.MaxMessageQueueLength);
@@ -748,7 +748,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState publisher = new("publisher");
             MqttZeroMessageLease lease = CreateQosOneLease(8);
             using CancellationTokenSource pumpLifetime = new();
@@ -823,7 +823,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState receiver = new(
                 "receiver",
                 options.MaxMessageQueueLength);
@@ -845,7 +845,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState publisher = new("publisher");
 
             for (int index = 0; index < messageCount; index++)
@@ -930,7 +930,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState receiver = new(
                 "failed-qos-zero-flush",
                 options.MaxMessageQueueLength);
@@ -956,7 +956,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState publisher = new("publisher");
             MqttZeroMessageLease lease = CreateQosZeroLease(
                 bufferPool,
@@ -1026,7 +1026,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState receiver = new(
                 "receiver",
                 options.MaxMessageQueueLength);
@@ -1048,7 +1048,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState publisher = new("publisher");
 
             for (int index = 0; index < 2; index++)
@@ -1178,7 +1178,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 2 * 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState receiver = new(
                 "receiver",
                 options.MaxMessageQueueLength);
@@ -1200,7 +1200,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 2 * 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState publisher = new("publisher");
 
             for (int index = 0; index < messageCount; index++)
@@ -1318,7 +1318,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
                 new ReadOnlySequence<byte>("priority/topic"u8.ToArray()),
                 ReadOnlySequence<byte>.Empty,
@@ -1383,7 +1383,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             int egressFrameCount = 0;
             await using MqttZeroSessionEgress egress = new(
                 scheduler,
@@ -1472,7 +1472,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState publisher = new("publisher");
             MqttZeroMessageLease lease = CreateQosZeroLease(
                 bufferPool,
@@ -1529,7 +1529,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState publisher = new("publisher");
             MqttZeroMessageLease first = CreateQosZeroLease(
                 bufferPool,
@@ -1612,7 +1612,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 2 * payloadSize,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroClientConnection secondConnection = new(
                 new TrackingPipeWriter(),
                 new IPEndPoint(IPAddress.Loopback, 0),
@@ -1621,7 +1621,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 2 * payloadSize,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             receiver.Connection = firstConnection;
             AddSession(broker, receiver);
             RebuildRoutes(broker);
@@ -1633,7 +1633,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 2 * payloadSize,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState publisher = new("publisher");
             MqttZeroMessageLease first = CreateQosZeroLease(
                 bufferPool,
@@ -1786,7 +1786,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState receiver = new(
                 "receiver",
                 options.MaxMessageQueueLength);
@@ -1808,7 +1808,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState publisher = new("publisher");
 
             await QueueQosZeroMessagesAsync(
@@ -1863,7 +1863,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 2 * 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState receiver = new(
                 "receiver",
                 options.MaxMessageQueueLength);
@@ -1885,7 +1885,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 2 * 1024 * 1024,
-                TimeProvider.System);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState publisher = new("publisher");
 
             for (int index = 0; index < payloadSizes.Count; index++)

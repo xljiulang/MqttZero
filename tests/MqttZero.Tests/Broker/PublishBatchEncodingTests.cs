@@ -152,7 +152,7 @@ public sealed class PublishBatchEncodingTests
             null,
             ReadOnlyMemory<uint>.Empty,
             null);
-        return MqttPublishPacketCodec.GetEncodedLength(view);
+        return MqttPublishPacketCodec.GetEncodedLength(view, MqttProtocolVersion.V500);
     }
 
     private static MqttZeroClientConnection CreateConnection(
@@ -166,7 +166,7 @@ public sealed class PublishBatchEncodingTests
             keepAliveSeconds: 0,
             receiveMaximum: 32,
             maximumPacketSize: 1024 * 1024,
-            timeProvider: TimeProvider.System,
+            timeProvider: TimeProvider.System, MqttProtocolVersion.V500,
             allowPacketFragmentation: true);
     }
 

@@ -34,7 +34,7 @@ public sealed class SessionShardOwnershipTests
             0,
             32,
             1024 * 1024,
-            TimeProvider.System,
+            TimeProvider.System, MqttProtocolVersion.V500,
             shardId: 0);
         connection.ClientInfo = new MqttZeroClientConnectionInfo
         {

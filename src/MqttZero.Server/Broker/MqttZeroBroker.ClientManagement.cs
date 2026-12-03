@@ -399,7 +399,9 @@ public sealed partial class MqttZeroBroker
                 lease.MessageExpiryInterval,
                 null,
                 null);
-            if (MqttPublishPacketCodec.GetEncodedLength(view) > _options.MaxPacketSize)
+            if (MqttPublishPacketCodec.GetEncodedLength(
+                    view,
+                    MqttProtocolVersion.V500) > _options.MaxPacketSize)
             {
                 throw new InvalidOperationException(
                     "The outbound MQTT packet exceeds the broker maximum packet size.");

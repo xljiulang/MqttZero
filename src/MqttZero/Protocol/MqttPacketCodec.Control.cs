@@ -9,25 +9,6 @@ namespace MqttZero.Protocol;
 internal static partial class MqttPacketCodec
 {
     /// <summary>
-    /// 尝试Decode确认。
-    /// </summary>
-    /// <param name="sequence">序列。</param>
-    /// <param name="view">对应的 view。</param>
-    /// <param name="consumed">对应的 consumed。</param>
-    /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
-    internal static bool TryDecodeAcknowledgement(
-        in ReadOnlySequence<byte> sequence,
-        out MqttZeroAcknowledgementView view,
-        out long consumed)
-    {
-        return TryDecodeAcknowledgement(
-            sequence,
-            MqttProtocolVersion.V500,
-            out view,
-            out consumed);
-    }
-
-    /// <summary>
     /// 按指定协议版本尝试解码确认报文。
     /// </summary>
     /// <param name="sequence">序列。</param>

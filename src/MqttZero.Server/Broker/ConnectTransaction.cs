@@ -65,12 +65,12 @@ internal sealed class ConnectTransaction
             connectPacket.ReceiveMaximum,
             connectPacket.MaximumPacketSize,
             broker.BrokerTimeProvider,
+            connectPacket.ProtocolVersion,
             broker.BufferPool,
             allowPacketFragmentation,
             connectPacket.RequestProblemInformation,
             connectPacket.RequestResponseInformation,
-            sessionShardId,
-            connectPacket.ProtocolVersion);
+            sessionShardId);
         ClientInfo = new MqttZeroClientConnectionInfo
         {
             ClientId = clientId,
