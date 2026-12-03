@@ -277,6 +277,8 @@ dotnet run -c Release --project benchmarks/MqttZero.Benchmarks -- --filter '*' -
 
 零分配口径只覆盖预热后的单线程同步 Broker 核心热路径；Kestrel/TLS/WebSocket、连接建立、
 订阅变更、Retained 更新、管理 API、日志、异常、Observer 与异步拦截器续接允许分配。
+Client 在 Broker 公布 `MaximumPacketSize` 时使用 core 的纯整数报文长度计算完成预检，
+不会再为每个出站报文创建临时 `ArrayBufferWriter` 或复制 Payload。
 端到端对比与门禁口径见 [`docs/performance/positioning.md`](docs/performance/positioning.md)
 与 [`perf/baseline/README.md`](perf/baseline/README.md)。
 
