@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Connections;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using System.Buffers;
+using System.Reflection;
 using System.Runtime.InteropServices;
 
 namespace MqttZero.Tests.AspNetCore;
@@ -144,6 +145,28 @@ public sealed class MqttZeroKestrelBufferPoolTests
         Assert.Same(firstOwner, firstReused);
         Assert.Same(secondOwner, secondReused);
         Assert.NotSame(firstReused, secondReused);
+    }
+
+    [Fact]
+    public void DependencyInjectionRegistersOneSingletonFactory()
+    {
+        WebApplicationBuilder builder = WebApplication.CreateBuilder();
+        builder.Services.AddMqttZero();
+
+        ServiceDescriptor descriptor = Assert.Single(
+            builder.Services,
+            static service =>
+                service.ServiceType ==
+                typeof(MqttZeroKestrelMemoryPoolFactory));
+        Assert.Equal(ServiceLifetime.Singleton, descriptor.Lifetime);
+
+        using WebApplication app = builder.Build();
+        MqttZeroKestrelMemoryPoolFactory factory = app.Services
+            .GetRequiredService<MqttZeroKestrelMemoryPoolFactory>();
+        IMemoryPoolFactory<byte> registered = app.Services
+            .GetRequiredService<IMemoryPoolFactory<byte>>();
+
+        Assert.Same(factory, registered);
     }
 
     [Theory]
@@ -357,6 +380,28 @@ public sealed class MqttZeroKestrelBufferPoolTests
 
             Assert.Equal(0, pool.CachedBufferCountForTest);
         });
+    }
+
+    [Fact]
+    public void StopClearsCachedOwnersAndRejectsLateReturns()
+    {
+        MqttZeroKestrelBlockBufferPool buffers = new(
+            capacity: 4,
+            blockSize: 8192);
+        MqttZeroKestrelBlockOwnerPool pool = new(buffers, capacity: 4);
+        MqttZeroKestrelBlockOwner cached = pool.Rent(8192);
+        MqttZeroKestrelBlockOwner late = pool.Rent(8192);
+        cached.Dispose();
+
+        pool.Stop();
+        late.Dispose();
+
+        FieldInfo ownersField = typeof(MqttZeroKestrelBlockOwnerPool)
+            .GetField(
+                "_owners",
+                BindingFlags.Instance | BindingFlags.NonPublic)!;
+        Array owners = (Array)ownersField.GetValue(pool)!;
+        Assert.All(owners.Cast<object?>(), Assert.Null);
     }
 
     private static MqttZeroKestrelMemoryPoolFactory CreateFactory()
