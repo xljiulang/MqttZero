@@ -97,8 +97,15 @@ await client.PublishAsync("devices/a", stream, qos);
   `MaxInflightPublishes` 与 Broker ReceiveMaximum 的较小值。入站 QoS 1 先分发再 PUBACK；
   入站 QoS 2 去重、分发、回 PUBREC，收到 PUBREL 后回 PUBCOMP。
 - 断线后按 `Reconnect.InitialDelay × Multiplier` 指数退避（上限 `MaxDelay`）；
-  会话未恢复（`SessionPresent = false`）时按 `Resubscribe` 重新订阅注册表与显式订阅，
-  未完成的 QoS 1/2 发布以 `MqttZeroClientSessionLostException` 结束。
+  协议会话状态（未确认的 QoS 1/2 发布、入站 QoS 2 去重集合、报文标识符）跨连接保留：
+  - CONNACK `SessionPresent = true` 时按报文标识符升序重放：未确认的 PUBLISH 以
+    `DUP=1` 重发，已发 PUBREL 的重发 PUBREL；重放会刷新响应超时基准。
+  - `SessionPresent = false`（或 `CleanStart = true`）时清空会话状态，未完成的发布以
+    `MqttZeroClientSessionLostException` 结束，并按 `Resubscribe` 重新订阅。
+  - 重连被禁用或客户端停止时，未完成发布同样以 `MqttZeroClientSessionLostException`
+    或 `MqttZeroClientException` 结束。
+- 入站 QoS 2 去重按会话存续：重复的 packet id 只回 PUBREC、不再分发；PUBREL 后清除；
+  新会话建立时清空。分发发生在 PUBREC 之前，因此崩溃窗口内是“至少一次”语义。
 - 断开状态下调用 `PublishAsync` 立即抛 `MqttZeroClientException`，v1 没有客户端离线队列。
 
 ## 遗嘱、保留与共享订阅
