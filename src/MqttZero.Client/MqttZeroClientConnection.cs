@@ -10,6 +10,8 @@ using System.Runtime.CompilerServices;
 using System.Net.Sockets;
 using System.Text;
 
+using MqttZero.Publishing;
+
 namespace MqttZero.Client;
 
 /// <summary>
@@ -196,7 +198,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// <returns>发布确认结果。</returns>
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public async ValueTask<MqttZeroClientPublishResult> PublishAsync(
-        MqttZeroClientPublishMessage message,
+        MqttZeroPublishMessage message,
         CancellationToken cancellationToken)
     {
         SemaphoreSlim window = _publishWindow ??
@@ -207,7 +209,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         long started = Stopwatch.GetTimestamp();
         try
         {
-            MqttZeroClientPublishResult result = message.QualityOfService switch
+            MqttZeroClientPublishResult result = message.QualityOfServiceLevel switch
             {
                 MqttQualityOfServiceLevel.AtMostOnce => await PublishQos0Async(
                     message,
@@ -566,7 +568,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// </summary>
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     private async ValueTask<MqttZeroClientPublishResult> PublishQos0Async(
-        MqttZeroClientPublishMessage message,
+        MqttZeroPublishMessage message,
         CancellationToken cancellationToken)
     {
         byte[] topicBuffer = RentTopic(message.Topic, out ReadOnlySequence<byte> topic);
@@ -589,7 +591,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// </summary>
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     private async ValueTask<MqttZeroClientPublishResult> PublishQos1Async(
-        MqttZeroClientPublishMessage message,
+        MqttZeroPublishMessage message,
         CancellationToken cancellationToken)
     {
         ushort packetIdentifier = _packetIdentifiers.Rent();
@@ -622,7 +624,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// </summary>
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     private async ValueTask<MqttZeroClientPublishResult> PublishQos2Async(
-        MqttZeroClientPublishMessage message,
+        MqttZeroPublishMessage message,
         CancellationToken cancellationToken)
     {
         ushort packetIdentifier = _packetIdentifiers.Rent();
@@ -687,7 +689,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// 租用一个 PUBLISH 报文并填充字段。
     /// </summary>
     private MqttPublishPacket RentPublishPacket(
-        MqttZeroClientPublishMessage message,
+        MqttZeroPublishMessage message,
         ReadOnlySequence<byte> topic,
         ushort packetIdentifier)
     {
@@ -697,29 +699,14 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             : new MqttPublishPacket();
         packet.TopicName = topic;
         packet.Payload = message.Payload;
-        packet.QualityOfServiceLevel = message.QualityOfService;
+        packet.QualityOfServiceLevel = message.QualityOfServiceLevel;
         packet.PacketIdentifier = packetIdentifier;
         packet.Retain = message.Retain;
         packet.Duplicate = false;
         packet.TopicAlias = null;
         packet.SubscriptionIdentifiers = Array.Empty<uint>();
-        bool hasProperties = _protocolVersion == MqttProtocolVersion.V500 &&
-            (message.PayloadFormatIndicator.HasValue ||
-                message.MessageExpiryInterval.HasValue ||
-                message.ContentType != null ||
-                message.ResponseTopic != null ||
-                message.CorrelationData.HasValue ||
-                message.UserProperties.Count > 0);
-        packet.Properties = hasProperties
-            ? new MqttPublishProperties
-            {
-                PayloadFormatIndicator = message.PayloadFormatIndicator,
-                MessageExpiryInterval = message.MessageExpiryInterval,
-                ContentType = message.ContentType,
-                ResponseTopic = message.ResponseTopic,
-                CorrelationData = message.CorrelationData,
-                UserProperties = message.UserProperties
-            }
+        packet.Properties = _protocolVersion == MqttProtocolVersion.V500
+            ? message.Properties
             : MqttPublishProperties.Empty;
         return packet;
     }

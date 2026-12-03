@@ -6,6 +6,8 @@ using System.Buffers;
 using System.IO.Pipelines;
 using System.Text;
 
+using MqttZero.Publishing;
+
 namespace MqttZero.Client;
 
 /// <summary>
@@ -170,14 +172,14 @@ public sealed class MqttZeroClient : IMqttZeroClient
 
     /// <inheritdoc />
     public async ValueTask<MqttZeroClientPublishResult> PublishAsync(
-        MqttZeroClientPublishMessage message,
+        MqttZeroPublishMessage message,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(message);
         MqttZeroClientConnection connection = _connection ??
             throw new MqttZeroClientException(
                 $"The MQTT client '{_name}' is not connected.");
-        MqttZeroClientPublishMessage effective = message;
+        MqttZeroPublishMessage effective = message;
         if (_publishInterceptors.Count > 0)
         {
             MqttZeroClientPublishContext context = new()

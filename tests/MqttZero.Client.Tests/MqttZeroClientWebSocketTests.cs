@@ -6,6 +6,8 @@ using MqttZero.Protocol;
 using System.Buffers;
 using System.Text;
 
+using MqttZero.Publishing;
+
 namespace MqttZero.Client.Tests;
 
 public sealed class MqttZeroClientWebSocketTests
@@ -29,11 +31,11 @@ public sealed class MqttZeroClientWebSocketTests
 
         byte[] payload = Encoding.UTF8.GetBytes("web-socket");
         await client.PublishAsync(
-            new MqttZeroClientPublishMessage
+            new MqttZeroPublishMessage
             {
                 Topic = "test/ws",
                 Payload = new ReadOnlySequence<byte>(payload),
-                QualityOfService = MqttQualityOfServiceLevel.AtLeastOnce
+                QualityOfServiceLevel = MqttQualityOfServiceLevel.AtLeastOnce
             },
             cancellationToken);
         MqttZeroClientMessageContext received = await sink
@@ -66,11 +68,11 @@ public sealed class MqttZeroClientWebSocketTests
 
         byte[] payload = Encoding.UTF8.GetBytes("secure-web-socket");
         await client.PublishAsync(
-            new MqttZeroClientPublishMessage
+            new MqttZeroPublishMessage
             {
                 Topic = "test/wss",
                 Payload = new ReadOnlySequence<byte>(payload),
-                QualityOfService = MqttQualityOfServiceLevel.AtLeastOnce
+                QualityOfServiceLevel = MqttQualityOfServiceLevel.AtLeastOnce
             },
             cancellationToken);
         MqttZeroClientMessageContext received = await sink

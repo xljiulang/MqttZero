@@ -7,6 +7,8 @@ using System.Buffers;
 using System.Globalization;
 using System.Text;
 
+using MqttZero.Publishing;
+
 namespace MqttZero.Client.Sample;
 
 internal sealed class SamplePublisher : BackgroundService
@@ -33,12 +35,12 @@ internal sealed class SamplePublisher : BackgroundService
             try
             {
                 await _client.PublishAsync(
-                    new MqttZeroClientPublishMessage
+                    new MqttZeroPublishMessage
                     {
                         Topic = "samples/time",
                         Payload = new ReadOnlySequence<byte>(
                             Encoding.UTF8.GetBytes(value)),
-                        QualityOfService = MqttQualityOfServiceLevel.AtLeastOnce
+                        QualityOfServiceLevel = MqttQualityOfServiceLevel.AtLeastOnce
                     },
                     stoppingToken).ConfigureAwait(false);
             }

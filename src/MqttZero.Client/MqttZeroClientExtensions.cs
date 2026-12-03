@@ -3,6 +3,8 @@ using MqttZero.Memory;
 using System.Buffers;
 using System.IO.Pipelines;
 
+using MqttZero.Publishing;
+
 namespace MqttZero.Client;
 
 /// <summary>
@@ -30,11 +32,11 @@ public static class MqttZeroClientExtensions
     {
         ArgumentNullException.ThrowIfNull(client);
         return client.PublishAsync(
-            new MqttZeroClientPublishMessage
+            new MqttZeroPublishMessage
             {
                 Topic = topic,
                 Payload = payload,
-                QualityOfService = qualityOfService,
+                QualityOfServiceLevel = qualityOfService,
                 Retain = retain
             },
             cancellationToken);
@@ -101,11 +103,11 @@ public static class MqttZeroClientExtensions
                 },
                 cancellationToken).ConfigureAwait(false);
         return await client.PublishAsync(
-            new MqttZeroClientPublishMessage
+            new MqttZeroPublishMessage
             {
                 Topic = topic,
                 Payload = owner.Payload,
-                QualityOfService = qualityOfService,
+                QualityOfServiceLevel = qualityOfService,
                 Retain = retain
             },
             cancellationToken).ConfigureAwait(false);

@@ -1,3 +1,5 @@
+using MqttZero.Publishing;
+
 namespace MqttZero.Client;
 
 /// <summary>
@@ -59,7 +61,7 @@ public interface IMqttZeroClient : IAsyncDisposable
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>发布确认结果。</returns>
     ValueTask<MqttZeroClientPublishResult> PublishAsync(
-        MqttZeroClientPublishMessage message,
+        MqttZeroPublishMessage message,
         CancellationToken cancellationToken = default);
 
     /// <summary>

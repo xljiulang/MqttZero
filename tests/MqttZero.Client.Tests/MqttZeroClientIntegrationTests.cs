@@ -8,6 +8,8 @@ using System.Buffers;
 using System.Globalization;
 using System.Text;
 
+using MqttZero.Publishing;
+
 namespace MqttZero.Client.Tests;
 
 public sealed class MqttZeroClientIntegrationTests
@@ -35,11 +37,11 @@ public sealed class MqttZeroClientIntegrationTests
         {
             byte[] payload = Encoding.UTF8.GetBytes($"payload-{(byte)level}");
             MqttZeroClientPublishResult result = await client.PublishAsync(
-                new MqttZeroClientPublishMessage
+                new MqttZeroPublishMessage
                 {
                     Topic = "test/topic",
                     Payload = new ReadOnlySequence<byte>(payload),
-                    QualityOfService = level
+                    QualityOfServiceLevel = level
                 },
                 cancellationToken);
             if (level != MqttQualityOfServiceLevel.AtMostOnce)
@@ -74,11 +76,11 @@ public sealed class MqttZeroClientIntegrationTests
         IMqttZeroClient publisher = publisherProvider.GetClient("publisher");
         await publisher.ConnectAsync(cancellationToken);
         await publisher.PublishAsync(
-            new MqttZeroClientPublishMessage
+            new MqttZeroPublishMessage
             {
                 Topic = "test/retained",
                 Payload = new ReadOnlySequence<byte>(Encoding.UTF8.GetBytes("retained-value")),
-                QualityOfService = MqttQualityOfServiceLevel.AtLeastOnce,
+                QualityOfServiceLevel = MqttQualityOfServiceLevel.AtLeastOnce,
                 Retain = true
             },
             cancellationToken);
@@ -144,13 +146,13 @@ public sealed class MqttZeroClientIntegrationTests
         for (int index = 0; index < messageCount; index++)
         {
             await publisher.PublishAsync(
-                new MqttZeroClientPublishMessage
+                new MqttZeroPublishMessage
                 {
                     Topic = "test/shared",
                     Payload = new ReadOnlySequence<byte>(
                         Encoding.UTF8.GetBytes(
                             index.ToString(CultureInfo.InvariantCulture))),
-                    QualityOfService = MqttQualityOfServiceLevel.AtLeastOnce
+                    QualityOfServiceLevel = MqttQualityOfServiceLevel.AtLeastOnce
                 },
                 cancellationToken);
         }
@@ -270,11 +272,11 @@ public sealed class MqttZeroClientIntegrationTests
 
         byte[] payload = Encoding.UTF8.GetBytes("reconnected");
         await client.PublishAsync(
-            new MqttZeroClientPublishMessage
+            new MqttZeroPublishMessage
             {
                 Topic = "test/reconnect",
                 Payload = new ReadOnlySequence<byte>(payload),
-                QualityOfService = MqttQualityOfServiceLevel.AtLeastOnce
+                QualityOfServiceLevel = MqttQualityOfServiceLevel.AtLeastOnce
             },
             cancellationToken);
         MqttZeroClientMessageContext received = await sink

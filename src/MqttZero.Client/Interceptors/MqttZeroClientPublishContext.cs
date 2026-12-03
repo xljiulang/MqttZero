@@ -1,3 +1,5 @@
+using MqttZero.Publishing;
+
 namespace MqttZero.Client.Interceptors;
 
 /// <summary>
@@ -8,7 +10,7 @@ public sealed class MqttZeroClientPublishContext
     /// <summary>
     /// 获取或设置待发布的消息。
     /// </summary>
-    public required MqttZeroClientPublishMessage Message { get; set; }
+    public required MqttZeroPublishMessage Message { get; set; }
 
     /// <summary>
     /// 获取客户端注册名。
