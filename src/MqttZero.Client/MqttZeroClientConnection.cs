@@ -33,6 +33,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     private readonly TimeProvider _timeProvider;
     private readonly MqttZeroClientSession _session;
     private readonly SemaphoreSlim _writeLock = new(1, 1);
+    private readonly SemaphoreSlim _pingLock = new(1, 1);
     private readonly CancellationTokenSource _lifetime = new();
     private readonly ConcurrentDictionary<ushort, TaskCompletionSource<MqttPacket>> _controlPending = new();
     private readonly MqttZeroBoundedObjectPool<MqttPublishPacket> _publishPacketPool = new(1_024);
@@ -52,6 +53,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     private TimeSpan _effectiveKeepAlive;
     private long _lastWriteTimestamp;
     private long _pingTimestamp;
+    private TaskCompletionSource? _pingResponse;
     private bool _disposed;
 
     /// <summary>
@@ -175,7 +177,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// </summary>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
-    public async ValueTask ConnectAsync(CancellationToken cancellationToken)
+    public async ValueTask<MqttZeroClientConnectResult> ConnectAsync(
+        CancellationToken cancellationToken)
     {
         await WriteAsync(BuildConnectPacket(), cancellationToken).ConfigureAwait(false);
 
@@ -224,6 +227,56 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 RunKeepAliveLoopAsync,
                 CancellationToken.None);
         }
+
+        return CreateConnectResult(connAck);
+    }
+
+    /// <summary>
+    /// 创建稳定的 CONNACK 快照。
+    /// </summary>
+    private static MqttZeroClientConnectResult CreateConnectResult(
+        MqttConnAckPacket connAck)
+    {
+        return new MqttZeroClientConnectResult
+        {
+            SessionPresent = connAck.SessionPresent,
+            MaximumQoS = connAck.MaximumQos ??
+                MqttQualityOfServiceLevel.ExactlyOnce,
+            ReceiveMaximum = connAck.ReceiveMaximum ?? ushort.MaxValue,
+            MaximumPacketSize = connAck.MaximumPacketSize ?? uint.MaxValue,
+            RetainAvailable = connAck.RetainAvailable ?? true,
+            WildcardSubscriptionAvailable =
+                connAck.WildcardSubscriptionAvailable ?? true,
+            SubscriptionIdentifiersAvailable =
+                connAck.SubscriptionIdentifierAvailable ?? true,
+            SharedSubscriptionAvailable =
+                connAck.SharedSubscriptionAvailable ?? true,
+            TopicAliasMaximum = connAck.TopicAliasMaximum ?? 0,
+            SessionExpiryInterval = connAck.SessionExpiryInterval,
+            ServerKeepAlive = connAck.ServerKeepAlive,
+            AssignedClientIdentifier = connAck.AssignedClientIdentifier,
+            ServerReference = connAck.ServerReference,
+            ResponseInformation = connAck.ResponseInformation,
+            ReasonString = connAck.ReasonString,
+            AuthenticationMethod = connAck.AuthenticationMethod,
+            AuthenticationData = CopyAuthenticationData(
+                connAck.AuthenticationData),
+            UserProperties = [.. connAck.UserProperties]
+        };
+    }
+
+    /// <summary>
+    /// 复制非空认证数据，避免把协议缺省的空值暴露为“存在”。
+    /// </summary>
+    private static ReadOnlyMemory<byte>? CopyAuthenticationData(
+        ReadOnlyMemory<byte>? value)
+    {
+        if (!value.HasValue || value.Value.Length == 0)
+        {
+            return null;
+        }
+
+        return value.Value.ToArray();
     }
 
     /// <summary>
@@ -514,6 +567,50 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     }
 
     /// <summary>
+    /// 发送 PINGREQ 并等待 PINGRESP。
+    /// </summary>
+    public async ValueTask PingAsync(CancellationToken cancellationToken)
+    {
+        await _pingLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        TaskCompletionSource response = new(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            if (Interlocked.CompareExchange(
+                    ref _pingResponse,
+                    response,
+                    null) != null)
+            {
+                throw new InvalidOperationException(
+                    "A PINGRESP is already pending.");
+            }
+
+            Interlocked.Exchange(ref _pingTimestamp, Stopwatch.GetTimestamp());
+            try
+            {
+                await WriteAsync(new MqttPingReqPacket(), cancellationToken)
+                    .ConfigureAwait(false);
+                await response.Task
+                    .WaitAsync(_options.ResponseTimeout, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (TimeoutException exception)
+            {
+                Close("the broker did not answer PINGREQ in time");
+                throw new TimeoutException(
+                    $"The MQTT client '{_clientName}' did not receive PINGRESP in time.",
+                    exception);
+            }
+        }
+        finally
+        {
+            Interlocked.CompareExchange(ref _pingResponse, null, response);
+            Interlocked.Exchange(ref _pingTimestamp, 0);
+            _pingLock.Release();
+        }
+    }
+
+    /// <summary>
     /// 发送 DISCONNECT。
     /// </summary>
     /// <param name="options">断开参数。</param>
@@ -563,6 +660,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         }
 
         _writeLock.Dispose();
+        _pingLock.Dispose();
         _publishWindow?.Dispose();
         _lifetime.Dispose();
     }
@@ -1072,6 +1170,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 break;
             case MqttPingRespPacket:
                 Interlocked.Exchange(ref _pingTimestamp, 0);
+                Volatile.Read(ref _pingResponse)?.TrySetResult();
                 break;
             case MqttPublishPacket publish:
                 await HandlePublishAsync(publish).ConfigureAwait(false);
@@ -1412,17 +1511,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                     continue;
                 }
 
-                Interlocked.Exchange(ref _pingTimestamp, Stopwatch.GetTimestamp());
-                try
-                {
-                    await WriteAsync(new MqttPingReqPacket(), _lifetime.Token)
-                        .ConfigureAwait(false);
-                }
-                catch
-                {
-                    Interlocked.Exchange(ref _pingTimestamp, 0);
-                    throw;
-                }
+                await PingAsync(_lifetime.Token).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException)
@@ -1506,6 +1595,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             pair.Value.TrySetException(new MqttZeroClientSessionLostException(
                 $"The MQTT connection to '{_clientName}' was lost before the acknowledgement arrived."));
         }
+
+        Volatile.Read(ref _pingResponse)?.TrySetException(
+            new MqttZeroClientSessionLostException(
+                $"The MQTT connection to '{_clientName}' was lost before PINGRESP arrived."));
 
         _completion.TrySetResult();
     }

@@ -32,6 +32,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     private MqttZeroClientConnection? _connection;
     private Task? _monitorTask;
     private Task? _disposeTask;
+    private MqttZeroClientConnectResult? _connectResult;
     private TaskCompletionSource? _operationsDrained;
     private int _activeOperations;
     private bool _operationsClosed;
@@ -147,19 +148,24 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     }
 
     /// <inheritdoc />
-    public async ValueTask ConnectAsync(CancellationToken cancellationToken = default)
+    public async ValueTask<MqttZeroClientConnectResult> ConnectAsync(
+        CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
         MqttZeroClientConnectedContext? connectedContext = null;
+        MqttZeroClientConnectResult? connectResult = null;
         await _lifecycleLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             ThrowIfDisposed();
             if (State == MqttZeroClientState.Connected)
             {
-                return;
+                return _connectResult ??
+                    throw new MqttZeroClientException(
+                        "The connected MQTT client has no connection result.");
             }
 
+            _connectResult = null;
             SetState(MqttZeroClientState.Connecting);
             MqttZeroClientConnection? connection = null;
             try
@@ -176,7 +182,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
                     {
                         connection = await CreateConnectionAsync(connectTimeout.Token)
                             .ConfigureAwait(false);
-                        await connection
+                        connectResult = await connection
                             .ConnectAsync(connectTimeout.Token)
                             .ConfigureAwait(false);
                     }
@@ -194,6 +200,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
                     .ConfigureAwait(false);
 
                 Volatile.Write(ref _connection, connection);
+                _connectResult = connectResult;
                 OpenOperations();
                 SetState(MqttZeroClientState.Connected);
                 connectedContext = CreateConnectedContext(connection);
@@ -245,6 +252,10 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         {
             connectedNotifications.TrySetResult();
         }
+
+        return connectResult ??
+            throw new MqttZeroClientException(
+                "The MQTT connection did not produce a result.");
     }
 
     /// <inheritdoc />
@@ -378,6 +389,22 @@ internal sealed class MqttZeroClient : IMqttZeroClient
                     .ConfigureAwait(false);
             _subscriptions.ApplyUnsubscribeResults(results);
             return results;
+        }
+        finally
+        {
+            ExitOperation();
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask PingAsync(CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        EnterOperation();
+        try
+        {
+            MqttZeroClientConnection connection = GetConnection();
+            await connection.PingAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {

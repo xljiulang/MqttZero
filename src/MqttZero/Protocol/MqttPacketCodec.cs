@@ -69,6 +69,7 @@ internal static partial class MqttPacketCodec
             MqttPacketType.Unsubscribe => TryDecodeUnsubscribe(firstByte, version, ref bodyReader, out packet),
             MqttPacketType.UnsubAck => TryDecodeUnsubAck(firstByte, version, ref bodyReader, out packet),
             MqttPacketType.PingReq => TryDecodePingReq(firstByte, ref bodyReader, out packet),
+            MqttPacketType.PingResp => TryDecodePingResp(firstByte, ref bodyReader, out packet),
             MqttPacketType.Disconnect => TryDecodeDisconnect(firstByte, version, ref bodyReader, out packet),
             _ => false
         };

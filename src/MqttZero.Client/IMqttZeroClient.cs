@@ -43,7 +43,8 @@ public interface IMqttZeroClient : IAsyncDisposable
     /// </summary>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
-    ValueTask ConnectAsync(CancellationToken cancellationToken = default);
+    ValueTask<MqttZeroClientConnectResult> ConnectAsync(
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 优雅断开当前连接；之后仍可显式再次连接。
@@ -84,6 +85,13 @@ public interface IMqttZeroClient : IAsyncDisposable
     ValueTask<IReadOnlyList<MqttZeroClientUnsubscribeResult>> UnsubscribeAsync(
         IReadOnlyList<MqttZeroTopicFilter> topicFilters,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 发送 PINGREQ 并等待 PINGRESP。
+    /// </summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>表示异步操作的任务。</returns>
+    ValueTask PingAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 获取诊断快照。

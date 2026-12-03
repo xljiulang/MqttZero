@@ -518,6 +518,24 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
+    /// 尝试解码 PINGRESP。
+    /// </summary>
+    private static bool TryDecodePingResp(
+        byte firstByte,
+        ref SequenceReader<byte> reader,
+        out MqttPacket? packet)
+    {
+        packet = null;
+        if ((firstByte & 0x0F) != 0)
+        {
+            return false;
+        }
+
+        packet = new MqttPingRespPacket();
+        return reader.Remaining == 0;
+    }
+
+    /// <summary>
     /// 尝试Decode断开。
     /// </summary>
     /// <param name="firstByte">第一个字节。</param>
