@@ -7,6 +7,56 @@ namespace MqttZero.Client.Tests;
 
 public sealed class MqttZeroClientLifecycleConcurrencyTests
 {
+    [Fact(Timeout = 10_000)]
+    public async Task ConcurrentDisposeCallsWaitForTheSameCompletion()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        ControlledClientTransport transport = new();
+        await using ServiceProvider provider = ClientTestHost.Build(
+            1883,
+            MqttProtocolVersion.V500,
+            topicFilter: null,
+            transport: transport);
+        IMqttZeroClient client = provider.CreateClient("edge");
+        await ConnectAsync(transport, client, cancellationToken);
+        transport.BlockWrites = true;
+
+        Task firstDispose = client.DisposeAsync().AsTask();
+        await transport.WaitForBlockedWriteAsync(cancellationToken);
+        Task secondDispose = client.DisposeAsync().AsTask();
+        await Task.Delay(50, cancellationToken);
+        Assert.False(secondDispose.IsCompleted);
+
+        transport.ReleaseBlockedWrite();
+        await Task.WhenAll(firstDispose, secondDispose);
+    }
+
+    [Fact(Timeout = 10_000)]
+    public async Task DisconnectPropagatesCancellationAfterCleanup()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        ControlledClientTransport transport = new();
+        await using ServiceProvider provider = ClientTestHost.Build(
+            1883,
+            MqttProtocolVersion.V500,
+            topicFilter: null,
+            transport: transport);
+        await using IMqttZeroClient client = provider.CreateClient("edge");
+        await ConnectAsync(transport, client, cancellationToken);
+        transport.BlockWrites = true;
+        using CancellationTokenSource operationCancellation =
+            CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+
+        Task disconnecting = client.DisconnectAsync(
+            cancellationToken: operationCancellation.Token).AsTask();
+        await transport.WaitForBlockedWriteAsync(cancellationToken);
+        operationCancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => disconnecting);
+        Assert.Equal(MqttZeroClientState.Stopped, client.State);
+    }
+
     [Fact(Timeout = 30_000)]
     public async Task ConcurrentConnectCallsCreateOneConnection()
     {
@@ -112,6 +162,24 @@ public sealed class MqttZeroClientLifecycleConcurrencyTests
                 MqttProtocolVersion.V500,
                 TimeSpan.FromSeconds(5),
                 cancellationToken));
+    }
+
+    private static async Task ConnectAsync(
+        ControlledClientTransport transport,
+        IMqttZeroClient client,
+        CancellationToken cancellationToken)
+    {
+        Task connecting = client.ConnectAsync(cancellationToken).AsTask();
+        _ = Assert.IsType<MqttConnectPacket>(
+            await transport.ReadAsync(
+                MqttProtocolVersion.V500,
+                TimeSpan.FromSeconds(5),
+                cancellationToken));
+        await transport.SendAsync(
+            new MqttConnAckPacket { ReasonCode = MqttReasonCode.Success },
+            MqttProtocolVersion.V500,
+            cancellationToken);
+        await connecting;
     }
 
     private sealed class RecordingObserver(
