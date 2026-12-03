@@ -151,6 +151,12 @@ kestrel.Listen(IPAddress.Any, 8883, listen => listen.UseHttps(
 `MqttZeroTransportInfo.IsSecure` 与客户端证书改从连接上的 `ITlsConnectionFeature`
 读取，因此自定义 `UseHttps` 的 TCP 监听也能正确上报。
 
+## 协议版本
+
+`MqttProtocolVersion` 新增 `V311 = 4`；`MqttZeroClientConnection` 增加可选构造参数
+`protocolVersion`（默认 `V500`）。Broker 同时接受 MQTT 5.0 与 MQTT 3.1.1 客户端，
+跨版本会话接管时以新连接的版本语义为准。
+
 ## 未包含在本轮的改动
 
 `MqttZeroPersistedMessage.Kind` 与 `MqttZeroPersistedDeliveryState` 仍有语义重叠

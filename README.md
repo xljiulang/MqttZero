@@ -26,7 +26,7 @@ MQTTZero 是直接运行在 ASP.NET Core / Kestrel 上的 MQTT 5 Broker：设备
 ## 不适用场景
 
 - 需要集群、跨机房桥接或大规模水平扩展（当前是单机 Broker）。
-- 需要 MQTT 3.1.1 或 MQTT 5 增强认证（AUTH）流程。
+- 需要 MQTT 5 增强认证（AUTH）流程。
 - 需要开箱即用的数据库持久化 Store（当前只提供接口与内存实现）。
 
 ## 成熟度与许可
@@ -231,7 +231,8 @@ npm run build
 
 ### 已知限制
 
-- 不支持 MQTT 5 增强认证（AUTH）、自动出站 Topic Alias、MQTT 3.1.1、集群与桥接，也不提供客户端 SDK。
+- 支持 MQTT 5.0 与 MQTT 3.1.1 客户端；不支持 MQTT 5 增强认证（AUTH）、自动出站 Topic Alias、
+  MQTT 3.1（`MQIsdp`）、集群与桥接，也不提供客户端 SDK。
 - 只提供持久化接口与内存实现：默认 Noop Store 下会话、Will、QoS 1/2 队列与 QoS 2 握手状态
   在进程重启后丢失；Dashboard 的 Live Events 尚未实现。
 - Egress 发送闭环仍在收敛中；每分片时间轮与分片去锁已完成，见

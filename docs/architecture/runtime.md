@@ -107,6 +107,20 @@ Kestrel 监听（TCP / TLS / WebSocket）
 - 尚未关闭：单订阅 64 KiB 的交付 p99 绝对值仍由订阅端积压主导，只能以比值判定；
   大载荷高扇出相对 MQTTnet 的领先仍不成立。
 
+## 协议版本
+
+- 单条连接只使用一种线格式：CONNECT 的 protocol level 决定是 MQTT 5.0（5）还是
+  MQTT 3.1.1（4）；3.1（`MQIsdp`）直接拒绝。
+- 内部只维护 v5 语义：v3 入站补默认值（无属性、无 Receive Maximum、无订阅选项），
+  出站按连接版本裁剪属性、订阅标识符与消息过期字段。
+- 会话仍按 ClientId 索引：跨版本重连允许接管，**新连接的版本语义生效**——每次
+  CONNECT 重新计算有效过期时间（v3 `CleanSession=false` → `uint.MaxValue`，
+  仍受 `MaxSessionExpiryInterval` 封顶），并在复用会话时刷新 `ExpiryInterval`；
+  无限过期不调度 SessionExpiry 定时器。
+- `CleanSession`/`Clean Start` 语义一致：`true` 丢弃旧会话，`false` 复用并回
+  Session Present=1。遗嘱取最新一次 CONNECT。
+- `$share/...` 在 v3 与 v5 下都按共享订阅处理；共享订阅不投保留消息（v5 §4.8.2）。
+
 ## 相关文档
 
 - [`../protocol/mqtt5-properties.md`](../protocol/mqtt5-properties.md)：报文与属性端到端矩阵。
