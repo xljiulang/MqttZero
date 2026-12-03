@@ -73,6 +73,27 @@ services
 `QualityOfService` 改名为 `QualityOfServiceLevel`，MQTT 5 属性统一放到
 `Properties`（`MqttPublishProperties`）。
 
+### 客户端入站消息改用 `Properties` 并统一 QoS 命名
+
+`MqttZeroClientMessageContext` 的四个扁平属性被 `Properties` 取代，形状与
+`MqttZeroPublishMessage` 一致；`PayloadFormatIndicator` 与 `MessageExpiryInterval`
+因此首次对 handler 可见（此前被丢弃）。投递元数据（`Duplicate`、`SubscriptionIdentifiers`、
+`ReceivedAt`、`ClientName`、`ClientId`）仍在上下文顶层。
+
+| 旧成员 | 新成员 |
+|---|---|
+| `MqttZeroClientMessageContext.UserProperties` | `Properties.UserProperties` |
+| `MqttZeroClientMessageContext.ContentType` | `Properties.ContentType` |
+| `MqttZeroClientMessageContext.ResponseTopic` | `Properties.ResponseTopic` |
+| `MqttZeroClientMessageContext.CorrelationData` | `Properties.CorrelationData` |
+| `MqttZeroClientMessageContext.QualityOfService` | `QualityOfServiceLevel` |
+| `MqttZeroClientWillOptions.QualityOfService` | `QualityOfServiceLevel` |
+| `MqttZeroClientSubscription.QualityOfService` | `QualityOfServiceLevel` |
+
+同期变更：`MqttZeroClientWillOptions` 新增 `PayloadFormatIndicator`；客户端在
+`PayloadFormatIndicator = Utf8` 时校验负载是否为合法 UTF-8；MQTT 3.1.1 下发布属性
+继续被静默剥离，遗嘱属性仍在配置校验期抛 `NotSupportedException`。
+
 ### 共享类型下移
 
 以下类型从 `MqttZero` 移到 `MqttZero.Server`：

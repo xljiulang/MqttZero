@@ -74,6 +74,12 @@ builder.Services
 - `MqttZeroClientMessageContext.Payload` 是零拷贝的 `ReadOnlySequence<byte>`，直接指向接收缓冲：
   只在 `IMqttZeroClientHandler.HandleAsync` 执行期间有效，需要跨消息持有必须先复制
   （`context.Payload.ToArray()`）；`Payload.Length` 因此是 `long`。
+- 消息内容与公共 `MqttZeroPublishMessage` 同形：`Topic`、`Payload`、`QualityOfServiceLevel`、
+  `Retain`，MQTT 5 属性统一放在 `context.Properties`（`MqttPublishProperties`，含
+  `PayloadFormatIndicator`、`MessageExpiryInterval`、`ContentType`、`ResponseTopic`、
+  `CorrelationData`、`UserProperties`）；MQTT 3.1.1 下恒为共享的 `MqttPublishProperties.Empty`。
+- 投递元数据留在上下文顶层：`ClientName`、`ClientId`、`Duplicate`、`SubscriptionIdentifiers`、
+  `ReceivedAt`——它们描述的是“这一次投递”，而不是消息本身，也不进发布消息。
 - 发布侧 `MqttZeroPublishMessage.Payload` 也是 `ReadOnlySequence<byte>`，多段负载原样编码；
   遗嘱 `MqttZeroClientWillOptions.Payload` 保持 `ReadOnlyMemory<byte>`，低频负载不追求零拷贝。
 - 业务侧可以用公开的 `MqttZeroTopicFilter` 复用同一套匹配语义：
@@ -113,15 +119,21 @@ await client.PublishAsync("devices/a", stream, qos);
 
 ## 遗嘱、保留与共享订阅
 
-- 遗嘱来自 `MqttZeroClientOptions.Will`，只在未发送 DISCONNECT 的断开上生效。
+- 遗嘱来自 `MqttZeroClientOptions.Will`，只在未发送 DISCONNECT 的断开上生效；
+  遗嘱属性与发布属性同源，支持 `PayloadFormatIndicator`、`MessageExpiryInterval`、
+  `ContentType`、`ResponseTopic`、`CorrelationData`、`UserProperties` 与 `DelayInterval`。
 - 保留消息用 `Retain = true` 发布，空负载清除；收到的保留消息在上下文标记 `Retain`。
 - `$share/{group}/{filter}` 原样下发；共享订阅与 `NoLocal = true` 组合会在订阅前报错。
 
 ## MQTT 3.1.1
 
-`ProtocolVersion = V311` 时：不发任何属性，`CleanStart` 映射为 CleanSession；
-发布或遗嘱携带 MQTT 5 专属属性（用户属性、ContentType、ResponseTopic、MessageExpiry 等）
-会抛 `NotSupportedException`。
+`ProtocolVersion = V311` 时：不发任何属性，`CleanStart` 映射为 CleanSession。属性处理遵循
+“配置期严格、运行期宽容”：
+
+- 发布时携带的 MQTT 5 专属属性（用户属性、ContentType、ResponseTopic、MessageExpiry 等）
+  **静默剥离**，不抛异常——同一份发布代码可以同时在 v3/v5 连接上运行；
+- 遗嘱是连接前声明的配置，携带上述属性会在客户端校验期抛 `NotSupportedException`，
+  避免配置写错却毫无提示。
 
 ## 观测
 
