@@ -57,6 +57,14 @@ services
 注册实现（descriptor / registry / factory 实现）移到 internal 的
 `MqttZero.Client.Registration`。
 
+### 客户端入站负载改为 `ReadOnlySequence<byte>`
+
+`MqttZeroClientMessageContext.Payload` 由 `ReadOnlyMemory<byte>` 改为 `ReadOnlySequence<byte>`，
+分发时不再复制负载。该序列直接指向接收缓冲，只在 `IMqttZeroClientHandler.HandleAsync`
+执行期间有效；需要跨消息持有必须先复制（`context.Payload.ToArray()`），`Payload.Length`
+相应变为 `long`。遗嘱 `MqttZeroClientWillOptions.Payload` 与
+`MqttPublishProperties.CorrelationData` 仍是 `ReadOnlyMemory<byte>`。
+
 `MqttZero.AspNetCore` 的 `MqttZeroConnectionHandler` 与 `MqttZeroHealthCheck`
 降为 internal：它们只由同程序集的 `UseMqttZero`、`MapMqttZero`、
 `AddMqttZeroHealthCheck` 使用，不再出现在公开面。

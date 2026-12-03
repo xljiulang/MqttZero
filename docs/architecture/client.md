@@ -71,8 +71,11 @@ builder.Services
   同一条消息命中同一 handler 的多个过滤器只调用一次。
 - 分发在同一连接内串行、按到达顺序执行；handler 不应同步阻塞，长任务自行投递。
   handler 抛出的非取消异常会记录日志与计数，消息仍按 QoS 语义确认，不重投。
-- `MqttZeroClientMessageContext.Payload` 是分发前复制的 `ReadOnlyMemory<byte>`；
-  发布侧 `MqttZeroPublishMessage.Payload` 是 `ReadOnlySequence<byte>`，多段负载原样编码。
+- `MqttZeroClientMessageContext.Payload` 是零拷贝的 `ReadOnlySequence<byte>`，直接指向接收缓冲：
+  只在 `IMqttZeroClientHandler.HandleAsync` 执行期间有效，需要跨消息持有必须先复制
+  （`context.Payload.ToArray()`）；`Payload.Length` 因此是 `long`。
+- 发布侧 `MqttZeroPublishMessage.Payload` 也是 `ReadOnlySequence<byte>`，多段负载原样编码；
+  遗嘱 `MqttZeroClientWillOptions.Payload` 保持 `ReadOnlyMemory<byte>`，低频负载不追求零拷贝。
 - 业务侧可以用公开的 `MqttZeroTopicFilter` 复用同一套匹配语义：
   `MqttZeroTopicFilter.Matches("devices/+/state", topic)`、`IsShared`、`Normalize`。
 
