@@ -147,44 +147,6 @@ public static class MqttZeroClientBuilderExtensions
     }
 
     /// <summary>
-    /// 注册发布拦截器实例。
-    /// </summary>
-    /// <param name="builder">客户端注册上下文。</param>
-    /// <param name="interceptor">拦截器实例。</param>
-    /// <returns>同一个构建器。</returns>
-    public static IMqttZeroClientBuilder AddPublishInterceptor(
-        this IMqttZeroClientBuilder builder,
-        IMqttZeroClientPublishInterceptor interceptor)
-    {
-        ArgumentNullException.ThrowIfNull(builder);
-        ArgumentNullException.ThrowIfNull(interceptor);
-        builder.Services.Configure<MqttZeroClientOptions>(
-            builder.Name,
-            options => options.PublishInterceptors.Add(_ => interceptor));
-        return builder;
-    }
-
-    /// <summary>
-    /// 注册瞬态发布拦截器。
-    /// </summary>
-    /// <typeparam name="TInterceptor">拦截器类型。</typeparam>
-    /// <param name="builder">客户端注册上下文。</param>
-    /// <returns>同一个构建器。</returns>
-    public static IMqttZeroClientBuilder AddPublishInterceptor<
-        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TInterceptor>(
-        this IMqttZeroClientBuilder builder)
-        where TInterceptor : class, IMqttZeroClientPublishInterceptor
-    {
-        ArgumentNullException.ThrowIfNull(builder);
-        builder.Services.TryAddTransient<TInterceptor>();
-        builder.Services.Configure<MqttZeroClientOptions>(
-            builder.Name,
-            options => options.PublishInterceptors.Add(
-                static provider => provider.GetRequiredService<TInterceptor>()));
-        return builder;
-    }
-
-    /// <summary>
     /// 注册连接 Observer 实例。
     /// </summary>
     /// <param name="builder">客户端注册上下文。</param>

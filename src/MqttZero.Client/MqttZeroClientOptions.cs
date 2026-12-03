@@ -101,11 +101,6 @@ public sealed class MqttZeroClientOptions
     internal List<MqttZeroClientMessageHandlerRegistration> HandlerRegistrations { get; } = [];
 
     /// <summary>
-    /// 获取发布拦截器工厂集合。
-    /// </summary>
-    internal List<Func<IServiceProvider, IMqttZeroClientPublishInterceptor>> PublishInterceptors { get; } = [];
-
-    /// <summary>
     /// 获取连接拦截器工厂集合。
     /// </summary>
     internal List<Func<IServiceProvider, IMqttZeroClientConnectionObserver>> ConnectionObservers { get; } = [];

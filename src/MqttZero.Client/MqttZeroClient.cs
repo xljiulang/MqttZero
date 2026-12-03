@@ -19,7 +19,6 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     private readonly IMqttZeroClientTransport _transport;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IReadOnlyList<MqttZeroClientMessageHandlerRegistration> _handlers;
-    private readonly IReadOnlyList<IMqttZeroClientPublishInterceptor> _publishInterceptors;
     private readonly IReadOnlyList<IMqttZeroClientConnectionObserver> _connectionObservers;
     private readonly MqttZeroClientSubscriptionRegistry _subscriptions;
     private readonly ILogger _logger;
@@ -42,7 +41,6 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         AsyncServiceScope dependencyScope,
         IServiceScopeFactory scopeFactory,
         IReadOnlyList<MqttZeroClientMessageHandlerRegistration> handlers,
-        IReadOnlyList<IMqttZeroClientPublishInterceptor> publishInterceptors,
         IReadOnlyList<IMqttZeroClientConnectionObserver> connectionObservers,
         ILogger<MqttZeroClient> logger,
         TimeProvider timeProvider)
@@ -61,7 +59,6 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         _transport = transport;
         _scopeFactory = scopeFactory;
         _handlers = handlers;
-        _publishInterceptors = publishInterceptors;
         _connectionObservers = connectionObservers;
         _subscriptions = new MqttZeroClientSubscriptionRegistry(handlers);
         _logger = logger;
@@ -271,31 +268,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(message);
         MqttZeroClientConnection connection = GetConnection();
-        MqttZeroPublishMessage effective = message;
-        if (_publishInterceptors.Count > 0)
-        {
-            MqttZeroClientPublishContext context = new()
-            {
-                Client = this,
-                Message = message,
-                ClientName = _name
-            };
-            foreach (IMqttZeroClientPublishInterceptor interceptor in _publishInterceptors)
-            {
-                MqttZeroClientInterceptionResult result = await interceptor
-                    .InterceptAsync(context, cancellationToken)
-                    .ConfigureAwait(false);
-                if (result.IsRejected)
-                {
-                    throw new MqttZeroClientException(
-                        $"The publish was rejected by '{interceptor.GetType().Name}': {result.ReasonString ?? result.ReasonCode.ToString()}.");
-                }
-            }
-
-            effective = context.Message;
-        }
-
-        return await connection.PublishAsync(effective, cancellationToken)
+        return await connection.PublishAsync(message, cancellationToken)
             .ConfigureAwait(false);
     }
 

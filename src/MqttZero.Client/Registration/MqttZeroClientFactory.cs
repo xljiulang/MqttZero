@@ -55,12 +55,6 @@ internal sealed class MqttZeroClientFactory : IMqttZeroClientFactory
             IMqttZeroClientTransport transport = options.TransportFactory == null
                 ? new MqttZeroDefaultClientTransport()
                 : options.TransportFactory(services);
-            List<IMqttZeroClientPublishInterceptor> publishInterceptors = [];
-            foreach (Func<IServiceProvider, IMqttZeroClientPublishInterceptor> factory in options.PublishInterceptors)
-            {
-                publishInterceptors.Add(factory(services));
-            }
-
             List<IMqttZeroClientConnectionObserver> connectionObservers = [];
             foreach (Func<IServiceProvider, IMqttZeroClientConnectionObserver> factory in options.ConnectionObservers)
             {
@@ -74,7 +68,6 @@ internal sealed class MqttZeroClientFactory : IMqttZeroClientFactory
                 scope,
                 _scopeFactory,
                 options.HandlerRegistrations,
-                publishInterceptors,
                 connectionObservers,
                 _loggerFactory.CreateLogger<MqttZeroClient>(),
                 _timeProvider);

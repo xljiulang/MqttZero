@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using MqttZero.Client.Interceptors;
 using MqttZero.Client.Transport;
 using MqttZero.Protocol;
 using System.IO.Pipelines;
@@ -15,7 +14,6 @@ public sealed class MqttZeroClientDependencyLifetimeTests
         services.AddSingleton<DependencyTracker>();
         services.AddMqttZeroClient("edge", ConfigureValidOptions)
             .UseTransport<TrackedTransport>()
-            .AddPublishInterceptor<TrackedPublishInterceptor>()
             .AddConnectionObserver<TrackedConnectionObserver>();
         await using ServiceProvider provider = services.BuildServiceProvider();
         IMqttZeroClientFactory factory =
@@ -27,7 +25,6 @@ public sealed class MqttZeroClientDependencyLifetimeTests
 
         Assert.NotSame(first, second);
         Assert.Equal(2, tracker.CreatedCount<TrackedTransport>());
-        Assert.Equal(2, tracker.CreatedCount<TrackedPublishInterceptor>());
         Assert.Equal(2, tracker.CreatedCount<TrackedConnectionObserver>());
     }
 
@@ -37,8 +34,7 @@ public sealed class MqttZeroClientDependencyLifetimeTests
         ServiceCollection services = CreateServices();
         services.AddSingleton<DependencyTracker>();
         services.AddMqttZeroClient("edge", ConfigureValidOptions)
-            .UseTransport<TrackedTransport>()
-            .AddPublishInterceptor<TrackedPublishInterceptor>();
+            .UseTransport<TrackedTransport>();
         await using ServiceProvider provider = services.BuildServiceProvider();
         IMqttZeroClientFactory factory =
             provider.GetRequiredService<IMqttZeroClientFactory>();
@@ -49,18 +45,15 @@ public sealed class MqttZeroClientDependencyLifetimeTests
         await first.DisposeAsync();
 
         Assert.Equal(1, tracker.DisposedCount<TrackedTransport>());
-        Assert.Equal(1, tracker.DisposedCount<TrackedPublishInterceptor>());
     }
 
     [Fact]
     public async Task DoesNotDisposeCallerOwnedDependencies()
     {
         OwnedTransport transport = new();
-        OwnedPublishInterceptor interceptor = new();
         ServiceCollection services = CreateServices();
         services.AddMqttZeroClient("edge", ConfigureValidOptions)
-            .UseTransport(transport)
-            .AddPublishInterceptor(interceptor);
+            .UseTransport(transport);
         await using ServiceProvider provider = services.BuildServiceProvider();
         IMqttZeroClientFactory factory =
             provider.GetRequiredService<IMqttZeroClientFactory>();
@@ -69,7 +62,6 @@ public sealed class MqttZeroClientDependencyLifetimeTests
         await client.DisposeAsync();
 
         Assert.False(transport.IsDisposed);
-        Assert.False(interceptor.IsDisposed);
     }
 
     [Fact]
@@ -182,30 +174,6 @@ public sealed class MqttZeroClientDependencyLifetimeTests
         }
     }
 
-    private sealed class TrackedPublishInterceptor
-        : IMqttZeroClientPublishInterceptor, IDisposable
-    {
-        private readonly DependencyTracker _tracker;
-
-        public TrackedPublishInterceptor(DependencyTracker tracker)
-        {
-            _tracker = tracker;
-            tracker.Register(this);
-        }
-
-        public ValueTask<MqttZeroClientInterceptionResult> InterceptAsync(
-            MqttZeroClientPublishContext context,
-            CancellationToken cancellationToken)
-        {
-            return ValueTask.FromResult(MqttZeroClientInterceptionResult.Continue);
-        }
-
-        public void Dispose()
-        {
-            _tracker.MarkDisposed(this);
-        }
-    }
-
     private sealed class TrackedConnectionObserver
         : IMqttZeroClientConnectionObserver, IDisposable
     {
@@ -279,21 +247,4 @@ public sealed class MqttZeroClientDependencyLifetimeTests
         }
     }
 
-    private sealed class OwnedPublishInterceptor
-        : IMqttZeroClientPublishInterceptor, IDisposable
-    {
-        public bool IsDisposed { get; private set; }
-
-        public ValueTask<MqttZeroClientInterceptionResult> InterceptAsync(
-            MqttZeroClientPublishContext context,
-            CancellationToken cancellationToken)
-        {
-            return ValueTask.FromResult(MqttZeroClientInterceptionResult.Continue);
-        }
-
-        public void Dispose()
-        {
-            IsDisposed = true;
-        }
-    }
 }

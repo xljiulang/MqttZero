@@ -123,6 +123,26 @@ public sealed class MqttZeroClientStabilityContractTests
     }
 
     [Fact]
+    public void ClientRemovesPublishInterceptorApi()
+    {
+        Assembly assembly = typeof(IMqttZeroClient).Assembly;
+
+        Assert.Null(assembly.GetType(
+            "MqttZero.Client.Interceptors.IMqttZeroClientPublishInterceptor",
+            throwOnError: false));
+        Assert.Null(assembly.GetType(
+            "MqttZero.Client.Interceptors.MqttZeroClientPublishContext",
+            throwOnError: false));
+        Assert.Null(assembly.GetType(
+            "MqttZero.Client.Interceptors.MqttZeroClientInterceptionResult",
+            throwOnError: false));
+        Assert.DoesNotContain(
+            typeof(MqttZeroClientBuilderExtensions).GetMethods(
+                BindingFlags.Public | BindingFlags.Static),
+            static method => method.Name == "AddPublishInterceptor");
+    }
+
+    [Fact]
     public void UnsubscribeReturnsPerFilterResults()
     {
         MethodInfo method = typeof(IMqttZeroClient)
