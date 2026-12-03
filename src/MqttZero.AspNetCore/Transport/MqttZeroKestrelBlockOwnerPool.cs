@@ -66,10 +66,7 @@ internal sealed class MqttZeroKestrelBlockOwnerPool
             _buffers.ReturnFixed(buffer);
         }
 
-        if (Volatile.Read(ref _stopped) == 0)
-        {
-            AddOwner(owner);
-        }
+        AddOwner(owner);
     }
 
     /// <summary>
@@ -77,7 +74,23 @@ internal sealed class MqttZeroKestrelBlockOwnerPool
     /// </summary>
     public void Stop()
     {
-        Volatile.Write(ref _stopped, 1);
+        bool lockTaken = false;
+        try
+        {
+            _lock.Enter(ref lockTaken);
+            if (Interlocked.Exchange(ref _stopped, 1) == 0)
+            {
+                Array.Clear(_owners);
+                _index = 0;
+            }
+        }
+        finally
+        {
+            if (lockTaken)
+            {
+                _lock.Exit(false);
+            }
+        }
     }
 
     /// <summary>
@@ -90,6 +103,9 @@ internal sealed class MqttZeroKestrelBlockOwnerPool
         try
         {
             _lock.Enter(ref lockTaken);
+            ObjectDisposedException.ThrowIf(
+                Volatile.Read(ref _stopped) != 0,
+                this);
             if (_index == 0)
             {
                 return null;
@@ -119,7 +135,8 @@ internal sealed class MqttZeroKestrelBlockOwnerPool
         try
         {
             _lock.Enter(ref lockTaken);
-            if (_index < _owners.Length)
+            if (Volatile.Read(ref _stopped) == 0 &&
+                _index < _owners.Length)
             {
                 _owners[_index++] = owner;
             }
