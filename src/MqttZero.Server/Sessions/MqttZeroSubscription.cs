@@ -21,12 +21,8 @@ internal sealed class MqttZeroSubscription
     internal static bool IsSharedTopicFilter(
         ReadOnlySequence<byte> topicFilter)
     {
-        if (topicFilter.IsSingleSegment)
-        {
-            return topicFilter.FirstSpan.StartsWith(SharedPrefix);
-        }
-
-        return topicFilter.ToArray().AsSpan().StartsWith(SharedPrefix);
+        return MqttZeroTopicFilter.IsShared(
+            Encoding.UTF8.GetString(topicFilter));
     }
 
     /// <summary>
