@@ -1,5 +1,6 @@
 using MqttZero.Memory;
 using MqttZero.Server.Egress;
+using System.Collections.Concurrent;
 
 using MqttZero.Server.Memory;
 
@@ -40,5 +41,64 @@ public sealed class MqttZeroEgressControlFramePoolTests
         Assert.Equal(0, reused.Qos1PublishReceivedTimestampTicks);
         Assert.Equal(0, reused.Qos1InboundQueuedTimestampTicks);
         Assert.Equal(0, reused.Qos1PubAckQueuedTimestampTicks);
+    }
+
+    [Fact(Timeout = 10_000)]
+    public void ConcurrentReleaseAndDisposeLeaveNoRetainedFrames()
+    {
+        const int frameCount = 64;
+        using MqttZeroBufferPool buffers = new(1024 * 1024);
+        MqttZeroEgressControlFramePool pool = new(buffers);
+        MqttZeroEgressControlFrame[] frames =
+            Enumerable.Range(0, frameCount)
+                .Select(_ => pool.Rent(1))
+                .ToArray();
+        using Barrier barrier = new(frameCount + 2);
+        ConcurrentQueue<Exception> failures = new();
+        Thread[] workers = frames
+            .Select(frame => new Thread(() =>
+            {
+                try
+                {
+                    barrier.SignalAndWait(
+                        TestContext.Current.CancellationToken);
+                    frame.Release();
+                }
+                catch (Exception exception)
+                {
+                    failures.Enqueue(exception);
+                }
+            }))
+            .ToArray();
+        Thread disposing = new(() =>
+        {
+            try
+            {
+                barrier.SignalAndWait(
+                    TestContext.Current.CancellationToken);
+                pool.Dispose();
+            }
+            catch (Exception exception)
+            {
+                failures.Enqueue(exception);
+            }
+        });
+
+        foreach (Thread worker in workers)
+        {
+            worker.Start();
+        }
+
+        disposing.Start();
+        barrier.SignalAndWait(TestContext.Current.CancellationToken);
+        foreach (Thread worker in workers)
+        {
+            worker.Join();
+        }
+
+        disposing.Join();
+        Assert.Empty(failures);
+        Assert.Equal(0, pool.RetainedCount);
+        Assert.Equal(0, buffers.RentedBytes);
     }
 }

@@ -8,6 +8,7 @@ using System.Buffers;
 using System.Text;
 
 using MqttZero.Server.Memory;
+using System.Collections.Concurrent;
 
 namespace MqttZero.Tests.Broker;
 
@@ -161,6 +162,49 @@ public sealed class QosZeroFanoutPipelineTests
 
         MqttZeroRoutePlanBufferPoolSnapshot snapshot = pool.GetSnapshot();
         Assert.Equal(8, snapshot.AvailableCount);
+        Assert.Equal(0, snapshot.InUseCount);
+    }
+
+    [Fact(Timeout = 10_000)]
+    public void RouteBufferPoolConcurrentReturnsNeverExceedAvailableCountLimit()
+    {
+        const int workerCount = 64;
+        using MqttZeroRoutePlanBufferPool pool = new(1);
+        MqttZeroRoutePlanBuffer[] buffers = Enumerable.Range(0, workerCount)
+            .Select(_ => pool.Rent())
+            .ToArray();
+        using Barrier barrier = new(workerCount + 1);
+        ConcurrentQueue<Exception> failures = new();
+        Thread[] workers = buffers
+            .Select(buffer => new Thread(() =>
+            {
+                try
+                {
+                    barrier.SignalAndWait(
+                        TestContext.Current.CancellationToken);
+                    pool.Return(buffer);
+                }
+                catch (Exception exception)
+                {
+                    failures.Enqueue(exception);
+                }
+            }))
+            .ToArray();
+
+        foreach (Thread worker in workers)
+        {
+            worker.Start();
+        }
+
+        barrier.SignalAndWait(TestContext.Current.CancellationToken);
+        foreach (Thread worker in workers)
+        {
+            worker.Join();
+        }
+
+        MqttZeroRoutePlanBufferPoolSnapshot snapshot = pool.GetSnapshot();
+        Assert.Empty(failures);
+        Assert.InRange(snapshot.AvailableCount, 0, 8);
         Assert.Equal(0, snapshot.InUseCount);
     }
 

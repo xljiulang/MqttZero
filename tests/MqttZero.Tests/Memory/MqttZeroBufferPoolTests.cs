@@ -5,6 +5,8 @@ using MqttZero.Protocol;
 using MqttZero.Server.Routing;
 using MqttZero.Server.Sessions;
 using MqttZero.Server.Memory;
+using System.Buffers;
+using System.Collections.Concurrent;
 
 namespace MqttZero.Tests.Memory
 {
@@ -259,6 +261,99 @@ namespace MqttZero.Tests.Memory
             pool.Dispose();
 
             Assert.Throws<ObjectDisposedException>(() => pool.Rent(1));
+        }
+
+        [Fact(Timeout = 10_000)]
+        public void ConcurrentReturnsDuringDisposeDoNotRemainCached()
+        {
+            const int bufferCount = 64;
+            TrackingArrayPool source = new();
+            MqttZeroBufferPool pool = new(
+                maximumBytes: 1024 * 1024,
+                source);
+            byte[][] buffers = Enumerable.Range(0, bufferCount)
+                .Select(_ => pool.Rent(256))
+                .ToArray();
+            using Barrier barrier = new(bufferCount + 2);
+            ConcurrentQueue<Exception> failures = new();
+            Thread[] workers = buffers
+                .Select(buffer => new Thread(() =>
+                {
+                    try
+                    {
+                        barrier.SignalAndWait(
+                            TestContext.Current.CancellationToken);
+                        pool.Return(buffer);
+                    }
+                    catch (Exception exception)
+                    {
+                        failures.Enqueue(exception);
+                    }
+                }))
+                .ToArray();
+            Thread disposing = new(() =>
+            {
+                try
+                {
+                    barrier.SignalAndWait(
+                        TestContext.Current.CancellationToken);
+                    pool.Dispose();
+                }
+                catch (Exception exception)
+                {
+                    failures.Enqueue(exception);
+                }
+            });
+
+            foreach (Thread worker in workers)
+            {
+                worker.Start();
+            }
+
+            disposing.Start();
+            barrier.SignalAndWait(TestContext.Current.CancellationToken);
+            foreach (Thread worker in workers)
+            {
+                worker.Join();
+            }
+
+            disposing.Join();
+            MqttZeroBufferPoolSnapshot snapshot = pool.GetSnapshot();
+            Assert.Empty(failures);
+            Assert.Equal(0, snapshot.CachedBytes);
+            Assert.Equal(0, snapshot.CommittedBytes);
+            Assert.Equal(bufferCount, source.ReturnedCount);
+        }
+
+        private sealed class TrackingArrayPool : ArrayPool<byte>
+        {
+            private int _returnedCount;
+
+            public int ReturnedCount
+            {
+                get
+                {
+                    return Volatile.Read(ref _returnedCount);
+                }
+            }
+
+            public override byte[] Rent(int minimumLength)
+            {
+                return new byte[minimumLength];
+            }
+
+            public override void Return(
+                byte[] array,
+                bool clearArray = false)
+            {
+                ArgumentNullException.ThrowIfNull(array);
+                if (clearArray)
+                {
+                    Array.Clear(array);
+                }
+
+                Interlocked.Increment(ref _returnedCount);
+            }
         }
     }
 }
