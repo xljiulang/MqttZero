@@ -85,9 +85,13 @@ builder.Services
 - 发布侧 `MqttZeroPublishMessage.Payload` 也是 `ReadOnlySequence<byte>`，多段负载原样编码；
   遗嘱 `MqttZeroClientWillOptions.Payload` 保持 `ReadOnlyMemory<byte>`，低频负载不追求零拷贝。
 - 业务侧可以用公开的 `MqttZeroTopicFilter` 复用同一套匹配语义：
-  `MqttZeroTopicFilter.Matches("devices/+/state", topic)`、`IsShared`、`Normalize`。
-  `Matches` 严格拒绝非法过滤器、非法主题名、共享组名中的通配符以及保留 `$`
-  主题被顶层 `#`/`+` 匹配；`+` 可以匹配空主题层级。
+  `new MqttZeroTopicFilter("devices/+/state").Matches(topic)`。
+  `MqttZeroTopicFilter` 是已校验的不可变强类型：`Value` 保留完整字符串，
+  `MatchFilter` 是去除共享前缀后的匹配过滤器，`IsShared`/`SharedGroup` 提供共享订阅信息。
+  实例严格拒绝非法过滤器、非法主题名、共享组名中的通配符以及保留 `$` 主题被顶层
+  `#`/`+` 匹配；`+` 可以匹配空主题层级。
+- 强类型实现 `IParsable`、`ISpanParsable`、`IEquatable` 和 ordinal `IComparable`。
+  隐式字符串转换等同于 `Parse`，非法字符串抛 `FormatException`；JSON 序列化形态仍为字符串。
 
 ## 发布扩展
 

@@ -100,6 +100,14 @@ await client.ConnectAsync();
 具体实现 `MqttZeroClient` 为 internal，公开入口只有 `IMqttZeroClient`；
 字符串 name 是 `MqttZeroClientOptions` 的 named options 名称。
 
+主题过滤器使用强类型 `MqttZeroTopicFilter`。已注册的过滤器保证 MQTT 语法合法，
+既可以解析字符串，也可以通过隐式转换使用字符串字面量：
+
+```csharp
+MqttZeroTopicFilter filter = "devices/+/state";
+bool matches = filter.Matches("devices/a/state");
+```
+
 ### 项目与命名空间
 
 | 项目 | 职责 | 命名空间 |

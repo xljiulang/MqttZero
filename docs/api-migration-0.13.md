@@ -65,6 +65,25 @@ await client.ConnectAsync(cancellationToken);
 注册上下文与 factory 实现位于 internal 的 `MqttZero.Client.Registration`；
 handler、interceptor 和 transport 注册描述保存在 named options 中。
 
+### TopicFilter 改为强类型
+
+`MqttZeroTopicFilter` 从静态工具类改为不可变强类型，公开订阅 API 不再接受裸
+`string TopicFilter`：
+
+| 旧写法 | 新写法 |
+|---|---|
+| `MqttZeroTopicFilter.Matches(filter, topic)` | `new MqttZeroTopicFilter(filter).Matches(topic)` |
+| `MqttZeroTopicFilter.Normalize(filter)` | `new MqttZeroTopicFilter(filter).MatchFilter` |
+| `MqttZeroTopicFilter.IsShared(filter)` | `new MqttZeroTopicFilter(filter).IsShared` |
+| `IReadOnlyList<string> topicFilters` | `IReadOnlyList<MqttZeroTopicFilter> topicFilters` |
+| `TopicFilter = "devices/#"` | `TopicFilter = new MqttZeroTopicFilter("devices/#")` |
+
+字符串字面量仍可通过隐式转换直接用于参数和属性。`MqttZeroTopicFilter` 实现
+`IParsable`/`ISpanParsable`；`TryParse` 对非法输入返回 false，`Parse` 和隐式转换抛
+`FormatException`。实例一旦创建就保证合法，JSON 序列化为原始字符串。
+服务端管理 API 收到非法 wire 过滤器时抛 `ArgumentException`，因为强类型结果不再
+能够表示“带有非法 TopicFilter 的失败结果”；正常网络报文仍由 Packet Codec 在解码阶段拒绝。
+
 ### 客户端入站负载改为 `ReadOnlySequence<byte>`
 
 `MqttZeroClientMessageContext.Payload` 由 `ReadOnlyMemory<byte>` 改为 `ReadOnlySequence<byte>`，
