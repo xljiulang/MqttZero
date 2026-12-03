@@ -1,0 +1,42 @@
+using Microsoft.Extensions.DependencyInjection;
+using MqttZero.Client.DependencyInjection;
+using MqttZero.Protocol;
+
+namespace MqttZero.Client.Tests.Support;
+
+internal static class ClientTestHost
+{
+    public static ServiceProvider Build(
+        int port,
+        MqttProtocolVersion version,
+        string name = "edge",
+        string? topicFilter = "test/#",
+        bool webSocket = false,
+        Action<IMqttZeroClientBuilder>? configure = null,
+        Action<MqttZeroClientOptions>? configureOptions = null)
+    {
+        ServiceCollection services = new();
+        services.AddLogging();
+        services.AddSingleton<MessageSink>();
+        string scheme = webSocket ? "ws" : "mqtt";
+        string path = webSocket ? "/mqtt" : string.Empty;
+        IMqttZeroClientBuilder builder = services.AddMqttZeroClient(
+            name,
+            options =>
+            {
+                options.EndPoint = new Uri($"{scheme}://127.0.0.1:{port}{path}");
+                options.ProtocolVersion = version;
+                options.ClientId = $"{name}-{Guid.NewGuid():N}";
+                options.ConnectOnStart = false;
+                options.Reconnect.Enabled = false;
+                configureOptions?.Invoke(options);
+            });
+        if (topicFilter != null)
+        {
+            builder.AddHandler<SinkHandler>(topicFilter);
+        }
+
+        configure?.Invoke(builder);
+        return services.BuildServiceProvider();
+    }
+}

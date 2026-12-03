@@ -31,19 +31,23 @@ namespace MqttZero.Tests
             new(StringComparer.OrdinalIgnoreCase)
             {
                 ["src/MqttZero"] = "MqttZero",
+                ["src/MqttZero.Client"] = "MqttZero.Client",
                 ["src/MqttZero.Server"] = "MqttZero.Server",
                 ["src/MqttZero.AspNetCore"] = "MqttZero.AspNetCore",
                 ["src/MqttZero.AspNetCore.Dashboard"] = "MqttZero.AspNetCore.Dashboard",
                 ["tests/MqttZero.Tests"] = "MqttZero.Tests",
+                ["tests/MqttZero.Client.Tests"] = "MqttZero.Client.Tests",
                 ["tests/MqttZero.Dashboard.Tests"] = "MqttZero.Dashboard.Tests",
                 ["benchmarks/MqttZero.Benchmarks"] = "MqttZero.Benchmarks",
-                ["samples/MqttZero.Sample"] = "MqttZero.Sample"
+                ["samples/MqttZero.Sample"] = "MqttZero.Sample",
+                ["samples/MqttZero.Client.Sample"] = "MqttZero.Client.Sample"
             };
 
         private static readonly HashSet<string> NamespaceOptionalFiles =
             new(StringComparer.OrdinalIgnoreCase)
             {
                 "Program.cs",
+                "GlobalUsings.cs",
                 "TestAssembly.cs"
             };
 

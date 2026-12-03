@@ -1,0 +1,82 @@
+using MqttZero.Protocol;
+
+namespace MqttZero.Client.Tests;
+
+public sealed class MqttZeroClientOptionsTests
+{
+    [Fact]
+    public void AcceptsAValidConfiguration()
+    {
+        MqttZeroClientOptionsValidator.Validate(CreateValid());
+    }
+
+    [Fact]
+    public void RejectsMissingEndPoint()
+    {
+        MqttZeroClientOptions options = CreateValid();
+        options.EndPoint = null;
+        Assert.Throws<ArgumentException>(
+            () => MqttZeroClientOptionsValidator.Validate(options));
+    }
+
+    [Fact]
+    public void RejectsUnknownProtocolVersion()
+    {
+        MqttZeroClientOptions options = CreateValid();
+        options.ProtocolVersion = MqttProtocolVersion.Unknown;
+        Assert.Throws<ArgumentException>(
+            () => MqttZeroClientOptionsValidator.Validate(options));
+    }
+
+    [Fact]
+    public void RequiresClientIdWhenSessionIsPersistent()
+    {
+        MqttZeroClientOptions options = CreateValid();
+        options.ClientId = null;
+        options.CleanStart = false;
+        Assert.Throws<ArgumentException>(
+            () => MqttZeroClientOptionsValidator.Validate(options));
+    }
+
+    [Fact]
+    public void RejectsZeroInflightWindow()
+    {
+        MqttZeroClientOptions options = CreateValid();
+        options.MaxInflightPublishes = 0;
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => MqttZeroClientOptionsValidator.Validate(options));
+    }
+
+    [Fact]
+    public void RejectsNegativeKeepAlive()
+    {
+        MqttZeroClientOptions options = CreateValid();
+        options.KeepAlive = TimeSpan.FromSeconds(-1);
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => MqttZeroClientOptionsValidator.Validate(options));
+    }
+
+    [Fact]
+    public void RejectsV5WillPropertiesForV311()
+    {
+        MqttZeroClientOptions options = CreateValid();
+        options.ProtocolVersion = MqttProtocolVersion.V311;
+        options.Will = new MqttZeroClientWillOptions
+        {
+            Topic = "test/will",
+            ContentType = "text/plain"
+        };
+        Assert.Throws<NotSupportedException>(
+            () => MqttZeroClientOptionsValidator.Validate(options));
+    }
+
+    private static MqttZeroClientOptions CreateValid()
+    {
+        return new MqttZeroClientOptions
+        {
+            EndPoint = new Uri("mqtt://127.0.0.1:1883"),
+            ClientId = "options-test",
+            ProtocolVersion = MqttProtocolVersion.V500
+        };
+    }
+}

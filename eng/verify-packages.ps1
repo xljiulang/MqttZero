@@ -23,6 +23,12 @@ try {
         throw 'MqttZero pack failed.'
     }
 
+    dotnet pack src/MqttZero.Client/MqttZero.Client.csproj -c Release --no-restore `
+        -o $packageDirectory
+    if ($LASTEXITCODE -ne 0) {
+        throw 'MqttZero.Client pack failed.'
+    }
+
     dotnet pack src/MqttZero.Server/MqttZero.Server.csproj -c Release --no-restore `
         -o $packageDirectory
     if ($LASTEXITCODE -ne 0) {
@@ -131,6 +137,56 @@ app.MapMqttZeroDashboard("/mqttzero");
     }
 
     dotnet build $dashboardProjectPath -c Release --no-restore
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Fresh NuGet consumer build failed.'
+    }
+
+    $clientConsumerDirectory = Join-Path $consumerRoot 'Client'
+    New-Item -ItemType Directory -Force -Path $clientConsumerDirectory | Out-Null
+    $clientProjectPath = Join-Path $clientConsumerDirectory 'PackageConsumer.csproj'
+    $clientProgramPath = Join-Path $clientConsumerDirectory 'Program.cs'
+
+    @"
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
+    <PackageReference Include="MqttZero.Client" Version="$packageVersion" />
+  </ItemGroup>
+</Project>
+"@ | Set-Content -LiteralPath $clientProjectPath -Encoding utf8NoBOM
+
+    @'
+using Microsoft.Extensions.DependencyInjection;
+using MqttZero.Client;
+using MqttZero.Client.DependencyInjection;
+using MqttZero.Protocol;
+
+ServiceCollection services = new();
+services
+    .AddMqttZeroClient("consumer", options =>
+    {
+        options.EndPoint = new Uri("mqtt://127.0.0.1:1883");
+        options.ProtocolVersion = MqttProtocolVersion.V500;
+        options.ConnectOnStart = false;
+    })
+    .AddHandler("consumer/#", static (context, cancellationToken) => ValueTask.CompletedTask);
+using ServiceProvider provider = services.BuildServiceProvider();
+IMqttZeroClient client = provider.GetRequiredKeyedService<IMqttZeroClient>("consumer");
+_ = client.ClientId;
+'@ | Set-Content -LiteralPath $clientProgramPath -Encoding utf8NoBOM
+
+    dotnet restore $clientProjectPath --source $packageDirectory
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Fresh NuGet consumer restore failed.'
+    }
+
+    dotnet build $clientProjectPath -c Release --no-restore
     if ($LASTEXITCODE -ne 0) {
         throw 'Fresh NuGet consumer build failed.'
     }
