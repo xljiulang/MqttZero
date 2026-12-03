@@ -1,6 +1,8 @@
 using MqttZero.Server;
 using MqttZero.Server.Broker;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Tests.Broker;
 
 public sealed class BrokerMemorySnapshotTests
@@ -39,7 +41,7 @@ public sealed class BrokerMemorySnapshotTests
             snapshot.ObjectPools.LeaseCount,
             0,
             MqttZero.Memory.MqttZeroBoundedObjectPool<
-                MqttZero.Memory.MqttZeroMessageLease>.DefaultCapacity);
+                MqttZero.Server.Memory.MqttZeroMessageLease>.DefaultCapacity);
         Assert.InRange(
             snapshot.ObjectPools.QueuedMessageCount,
             0,

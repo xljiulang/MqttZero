@@ -2,6 +2,8 @@ using MqttZero.Memory;
 using MqttZero.Protocol;
 using System.Buffers;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Server.Sessions;
 
 /// <summary>

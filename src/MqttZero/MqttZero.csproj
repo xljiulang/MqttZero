@@ -2,7 +2,7 @@
   <PropertyGroup>
     <RootNamespace>MqttZero</RootNamespace>
     <AssemblyName>MqttZero</AssemblyName>
-    <Description>Shared MQTT 5 value types and memory primitives for MQTTZero servers.</Description>
+    <Description>Shared MQTT protocol types and publishing primitives for MQTTZero.</Description>
     <PackageId>MqttZero</PackageId>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <IsPackable>true</IsPackable>

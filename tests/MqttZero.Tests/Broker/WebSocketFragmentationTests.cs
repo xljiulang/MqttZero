@@ -7,6 +7,8 @@ using MqttZero.Tests.Support;
 using System.Buffers;
 using System.Net;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Tests.Broker
 {
     public sealed class WebSocketFragmentationTests

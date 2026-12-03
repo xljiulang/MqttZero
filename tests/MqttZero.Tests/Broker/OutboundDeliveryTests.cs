@@ -19,6 +19,8 @@ using System.IO.Pipelines;
 using System.Net;
 using System.Reflection;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Tests.Broker
 {
     public sealed class OutboundDeliveryTests

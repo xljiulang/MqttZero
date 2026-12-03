@@ -10,6 +10,8 @@ using MqttProtocolVersion = MqttZero.Protocol.MqttProtocolVersion;
 using MQTTnet.Formatter.V5;
 using MqttNetPublishPacket = MQTTnet.Packets.MqttPublishPacket;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Benchmarks;
 
 /// <summary>

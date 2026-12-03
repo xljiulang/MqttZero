@@ -4,6 +4,8 @@ using MqttZero.Server.Egress;
 using MqttZero.Server.Scheduling;
 using System.IO.Pipelines;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Tests.Egress;
 
 public sealed class MqttZeroEgressFlushTests

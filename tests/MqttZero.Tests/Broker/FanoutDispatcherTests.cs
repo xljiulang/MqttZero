@@ -14,6 +14,8 @@ using System.Net;
 using System.Reflection;
 using System.Text;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Tests.Broker;
 
 public sealed class FanoutDispatcherTests

@@ -15,6 +15,8 @@ using MqttZero.Server.Observers;
 using MqttZero.Server.Clients;
 using MqttZero.Server.Egress;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Server.Broker;
 
 /// <summary>

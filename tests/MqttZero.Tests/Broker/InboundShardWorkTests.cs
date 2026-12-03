@@ -5,6 +5,8 @@ using MqttZero.Server.Scheduling;
 using MqttZero.Server.Sessions;
 using System.Buffers;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Tests.Broker;
 
 public sealed class InboundShardWorkTests

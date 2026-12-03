@@ -11,6 +11,8 @@ using MqttZero.Server.Sessions;
 using System.Buffers;
 using System.Text;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Server.Broker;
 
 /// <summary>

@@ -1,5 +1,7 @@
 using MqttZero.Memory;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Tests.Memory
 {
     public sealed class MqttZeroPooledBufferWriterTests

@@ -2,6 +2,8 @@ using MqttZero.Memory;
 using MqttZero.Server.Clients;
 using MqttZero.Server.Sessions;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Server.Broker;
 
 /// <summary>

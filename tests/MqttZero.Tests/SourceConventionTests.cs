@@ -9,6 +9,8 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Tests
 {
     public sealed class SourceConventionTests
@@ -23,8 +25,7 @@ namespace MqttZero.Tests
             new(StringComparer.OrdinalIgnoreCase)
             {
                 "MqttZeroPayloadOwner.cs",
-                "MqttZeroPayloadOwnerFactory.cs",
-                "MqttZeroPooledTopicAlias.cs"
+                "MqttZeroPayloadOwnerFactory.cs"
             };
 
         private static readonly Dictionary<string, string> ProjectRootNamespaces =

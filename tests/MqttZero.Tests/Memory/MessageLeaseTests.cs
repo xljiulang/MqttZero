@@ -2,6 +2,8 @@ using MqttZero.Memory;
 using MqttZero.Protocol;
 using System.Buffers;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Tests.Memory
 {
     public sealed class MessageLeaseTests

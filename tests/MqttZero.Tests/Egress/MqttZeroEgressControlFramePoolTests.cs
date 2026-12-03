@@ -1,6 +1,8 @@
 using MqttZero.Memory;
 using MqttZero.Server.Egress;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Tests.Egress;
 
 public sealed class MqttZeroEgressControlFramePoolTests

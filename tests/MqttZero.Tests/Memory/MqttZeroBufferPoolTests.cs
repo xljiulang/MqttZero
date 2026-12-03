@@ -4,6 +4,8 @@ using MqttZero.Memory;
 using MqttZero.Protocol;
 using MqttZero.Server.Routing;
 using MqttZero.Server.Sessions;
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Tests.Memory
 {
     public sealed class MqttZeroBufferPoolTests

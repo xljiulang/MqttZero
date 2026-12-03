@@ -7,6 +7,8 @@ using MqttZero.Server.Storage;
 using System.Buffers;
 using System.Text;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Server.Broker;
 
 /// <summary>

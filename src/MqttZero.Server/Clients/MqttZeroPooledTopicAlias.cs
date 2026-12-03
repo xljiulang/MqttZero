@@ -1,4 +1,4 @@
-namespace MqttZero;
+namespace MqttZero.Server.Clients;
 
 /// <summary>
 /// 池化存储的主题别名。

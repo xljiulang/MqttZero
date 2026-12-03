@@ -14,6 +14,8 @@ using System.Diagnostics;
 using System.IO.Pipelines;
 using System.Text;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Server.Broker;
 
 /// <summary>

@@ -5,6 +5,8 @@ using MqttZero.Server.Scheduling;
 using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Server.Broker;
 
 /// <summary>

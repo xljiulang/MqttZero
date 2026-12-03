@@ -6,6 +6,8 @@ using System.Buffers;
 using System.IO.Pipelines;
 using System.Net;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Tests.Broker
 {
     public sealed class MessageExpiryTests

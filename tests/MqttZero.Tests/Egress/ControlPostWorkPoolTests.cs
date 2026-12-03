@@ -3,6 +3,8 @@ using MqttZero.Server.Broker;
 using MqttZero.Server.Egress;
 using MqttZero.Server.Scheduling;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Tests.Egress;
 
 public sealed class ControlPostWorkPoolTests

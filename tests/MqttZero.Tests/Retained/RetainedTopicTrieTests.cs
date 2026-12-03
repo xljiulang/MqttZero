@@ -4,6 +4,8 @@ using MqttZero.Server.Retained;
 using System.Buffers;
 using System.Text;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Tests.Retained;
 
 public sealed class RetainedTopicTrieTests

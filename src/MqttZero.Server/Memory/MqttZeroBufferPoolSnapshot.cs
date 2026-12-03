@@ -1,4 +1,6 @@
-namespace MqttZero.Memory;
+using MqttZero.Server.Memory;
+
+namespace MqttZero.Server.Memory;
 
 /// <summary>
 /// 缓冲区池的租出、缓存与提交字节快照。

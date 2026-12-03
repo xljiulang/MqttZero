@@ -1,6 +1,8 @@
 using System.Buffers;
 
-namespace MqttZero.Memory;
+using MqttZero.Server.Memory;
+
+namespace MqttZero.Server.Memory;
 
 /// <summary>
 /// 从缓冲池租用内存的 IBufferWriter 实现。

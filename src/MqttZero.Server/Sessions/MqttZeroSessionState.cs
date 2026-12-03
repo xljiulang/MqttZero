@@ -6,6 +6,8 @@ using MqttZero.Server.Scheduling;
 using System.Collections.Concurrent;
 using System.Text;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Server.Sessions;
 
 /// <summary>

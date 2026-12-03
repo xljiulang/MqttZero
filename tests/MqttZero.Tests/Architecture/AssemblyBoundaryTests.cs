@@ -8,6 +8,18 @@ namespace MqttZero.Tests.Architecture
         {
             AssertAssembly("MqttZero.Publishing.MqttZeroPublishMessage, MqttZero", "MqttZero");
             AssertAssembly("MqttZero.MqttZeroPayloadOwner, MqttZero", "MqttZero");
+            AssertAssembly("MqttZero.Protocol.MqttZeroTopicFilter, MqttZero", "MqttZero");
+        }
+
+        [Fact]
+        public void ServerOnlyMemoryTypesLiveInTheServerAssembly()
+        {
+            AssertAssembly(
+                "MqttZero.Server.Memory.MqttZeroMessageLease, MqttZero.Server",
+                "MqttZero.Server");
+            AssertAssembly(
+                "MqttZero.Server.Memory.MqttZeroBufferPool, MqttZero.Server",
+                "MqttZero.Server");
         }
 
         [Fact]

@@ -10,6 +10,8 @@ using MqttZero.Memory;
 using System.Buffers;
 using System.Reflection;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Tests.Storage
 {
     public sealed class PersistenceStoreTests

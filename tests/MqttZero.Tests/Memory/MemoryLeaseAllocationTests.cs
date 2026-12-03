@@ -12,6 +12,8 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Tests.Memory
 {
     public sealed class MemoryLeaseAllocationTests

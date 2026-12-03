@@ -1,6 +1,8 @@
 using System.Buffers;
 
-namespace MqttZero.Memory;
+using MqttZero.Server.Memory;
+
+namespace MqttZero.Server.Memory;
 
 /// <summary>
 /// 不保留缓存的 ArrayPool 适配器。

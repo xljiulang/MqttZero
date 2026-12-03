@@ -3,6 +3,8 @@ using MqttZero.Server.Broker;
 using MqttZero.Server.Observers;
 using MqttZero.Server.Sessions;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Server.Egress;
 
 /// <summary>

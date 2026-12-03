@@ -1,7 +1,10 @@
+using MqttZero.Memory;
 using MqttZero.Protocol;
 using System.Buffers;
 
-namespace MqttZero.Memory;
+using MqttZero.Server.Memory;
+
+namespace MqttZero.Server.Memory;
 
 /// <summary>
 /// 引用计数的消息租约，共享主题、属性与负载。

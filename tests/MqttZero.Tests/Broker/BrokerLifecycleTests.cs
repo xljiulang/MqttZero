@@ -17,6 +17,8 @@ using System.Reflection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using MqttZero.AspNetCore;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Tests.Broker
 {
     public sealed class BrokerLifecycleTests

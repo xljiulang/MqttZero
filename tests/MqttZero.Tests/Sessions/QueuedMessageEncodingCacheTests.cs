@@ -3,6 +3,8 @@ using MqttZero.Protocol;
 using MqttZero.Server.Sessions;
 using System.Buffers;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Tests.Sessions
 {
     public sealed class QueuedMessageEncodingCacheTests

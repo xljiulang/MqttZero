@@ -9,6 +9,8 @@ using System.Buffers.Binary;
 using System.IO.Pipelines;
 using System.Net;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Server.Clients;
 
 /// <summary>

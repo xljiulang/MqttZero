@@ -2,7 +2,9 @@ using MqttZero.Protocol;
 using System.Buffers;
 using System.Collections.Concurrent;
 
-namespace MqttZero.Memory;
+using MqttZero.Server.Memory;
+
+namespace MqttZero.Server.Memory;
 
 /// <summary>
 /// 受字节预算约束、按桶分级的缓冲区池。

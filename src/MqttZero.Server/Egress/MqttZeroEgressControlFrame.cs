@@ -1,6 +1,8 @@
 using MqttZero.Memory;
 using System.Threading.Tasks.Sources;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Server.Egress;
 
 /// <summary>

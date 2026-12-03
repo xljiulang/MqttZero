@@ -8,6 +8,8 @@ using System.IO.Pipelines;
 using System.Net;
 using System.Net.Sockets;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Tests.Broker
 {
     public sealed class ClientEndpointTests

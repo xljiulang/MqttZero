@@ -8,6 +8,8 @@ using MqttZero.Server.Sessions;
 using System.Buffers;
 using System.Reflection;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Tests
 {
     public sealed class RetainedLeaseTests

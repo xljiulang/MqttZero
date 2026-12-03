@@ -13,6 +13,8 @@ using MqttZero.Protocol;
 using MqttZero.Server.Routing;
 using MqttZero.Server.Sessions;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Benchmarks;
 
 /// <summary>

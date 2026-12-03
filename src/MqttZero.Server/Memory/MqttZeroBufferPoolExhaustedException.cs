@@ -1,5 +1,7 @@
 using MqttZero.Protocol;
-namespace MqttZero.Memory;
+using MqttZero.Server.Memory;
+
+namespace MqttZero.Server.Memory;
 
 /// <summary>
 /// 预算内无法满足租用时抛出的异常。

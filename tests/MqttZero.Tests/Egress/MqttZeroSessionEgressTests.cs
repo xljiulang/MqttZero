@@ -10,6 +10,8 @@ using MqttZero.Server.Sessions;
 using System.IO.Pipelines;
 using System.Net;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Tests.Egress;
 
 public sealed class MqttZeroSessionEgressTests

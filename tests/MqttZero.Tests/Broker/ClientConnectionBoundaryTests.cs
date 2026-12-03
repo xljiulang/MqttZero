@@ -5,6 +5,8 @@ using MqttZero.Server.Observers;
 using System.Buffers;
 using System.IO.Pipelines;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Tests.Broker
 {
     public sealed class ClientConnectionBoundaryTests

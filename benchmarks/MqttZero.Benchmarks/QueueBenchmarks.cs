@@ -3,6 +3,8 @@ using MqttZero.Memory;
 using MqttZero.Protocol;
 using MqttZero.Server.Sessions;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Benchmarks;
 
 /// <summary>

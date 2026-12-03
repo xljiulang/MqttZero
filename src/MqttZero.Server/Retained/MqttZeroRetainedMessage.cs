@@ -1,6 +1,8 @@
 using MqttZero.Memory;
 using MqttZero.Protocol;
 using MqttZero.Server.Scheduling;
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Server.Retained;
 
 /// <summary>

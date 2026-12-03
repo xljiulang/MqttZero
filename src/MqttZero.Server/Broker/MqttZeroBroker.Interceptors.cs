@@ -3,6 +3,8 @@ using MqttZero.Memory;
 using MqttZero.Protocol;
 using MqttZero.Server.Clients;
 
+using MqttZero.Server.Memory;
+
 namespace MqttZero.Server.Broker;
 
 /// <summary>
