@@ -333,10 +333,10 @@ internal sealed class MqttZeroBufferPool : IDisposable
     }
 
     /// <summary>
-    /// 获取Bucket索引。
+    /// 获取能容纳指定长度的最小缓存桶索引。
     /// </summary>
     /// <param name="length">长度。</param>
-    /// <returns>计算得到的数值。</returns>
+    /// <returns>缓存桶索引。</returns>
     private static int GetBucketIndex(int length)
     {
         if (length <= MinimumBucketSize)

@@ -9,10 +9,10 @@ namespace MqttZero.Protocol;
 internal static class MqttZeroPublishPropertyTransformer
 {
     /// <summary>
-    /// 获取长度Without消息Expiry。
+    /// 计算排除 Message Expiry Interval 后的属性编码长度。
     /// </summary>
     /// <param name="properties">属性。</param>
-    /// <returns>计算得到的数值。</returns>
+    /// <returns>排除 Message Expiry Interval 后的属性字节数。</returns>
     public static int GetLengthWithoutMessageExpiry(ReadOnlySequence<byte> properties)
     {
         if (properties.IsEmpty)
@@ -99,7 +99,7 @@ internal static class MqttZeroPublishPropertyTransformer
     }
 
     /// <summary>
-    /// 写入Without消息Expiry。
+    /// 写出属性并替换或移除 Message Expiry Interval。
     /// </summary>
     /// <param name="writer">写入器。</param>
     /// <param name="properties">属性。</param>
@@ -167,10 +167,10 @@ internal static class MqttZeroPublishPropertyTransformer
     /// <summary>
     /// 写入Without消息Expiry。
     /// </summary>
-    /// <param name="destination">对应的 destination。</param>
+    /// <param name="destination">目标缓冲区。</param>
     /// <param name="properties">属性。</param>
     /// <param name="messageExpiryInterval">消息Expiry间隔。</param>
-    /// <returns>计算得到的数值。</returns>
+    /// <returns>写入目标缓冲区的字节数。</returns>
     public static int WriteWithoutMessageExpiry(
         Span<byte> destination,
         ReadOnlySequence<byte> properties,

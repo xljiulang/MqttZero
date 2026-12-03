@@ -1,4 +1,5 @@
 using MqttZero.Protocol;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MqttZero.Server;
 
@@ -8,22 +9,23 @@ namespace MqttZero.Server;
 internal static class MqttZeroOptionsValidator
 {
     /// <summary>
-    /// 校验。
+    /// 校验 Broker 启动前必须满足的整数、时长和字符串约束。
     /// </summary>
     /// <param name="options">选项。</param>
     public static void Validate(MqttZeroOptions options)
     {
+        ArgumentNullException.ThrowIfNull(options);
         ValidatePositive(
             options.MaxActiveConnections,
             nameof(options.MaxActiveConnections));
         ValidatePositive(options.MaxSessions, nameof(options.MaxSessions));
-        if (options.EventLoopShardCount < 0 ||
-            options.EventLoopShardCount > 256)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(options),
-                "MqttZeroOptions.EventLoopShardCount must be between 0 and 256.");
-        }
+        ArgumentOutOfRangeException.ThrowIfNegative(
+            options.EventLoopShardCount,
+            nameof(options.EventLoopShardCount));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(
+            options.EventLoopShardCount,
+            256,
+            nameof(options.EventLoopShardCount));
 
         ValidatePositive(
             options.MaxSubscriptionsPerSession,
@@ -38,37 +40,25 @@ internal static class MqttZeroOptionsValidator
         ValidatePositive(
             options.OutboundBatchDuration,
             nameof(options.OutboundBatchDuration));
-        if (options.OutboundBatchBytes > options.MaxBufferedBytes)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(options),
-                "MqttZeroOptions.OutboundBatchBytes cannot exceed MaxBufferedBytes.");
-        }
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
+            options.MaxBufferedBytes,
+            nameof(options.MaxBufferedBytes));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(
+            options.OutboundBatchBytes,
+            options.MaxBufferedBytes,
+            nameof(options.OutboundBatchBytes));
 
         ValidatePositive(options.MaxAwaitingPubRel, nameof(options.MaxAwaitingPubRel));
         ValidatePositive(
             options.MaxMessageQueueLength,
             nameof(options.MaxMessageQueueLength));
         ValidatePositive(options.MaxPacketSize, nameof(options.MaxPacketSize));
-        if (options.MaxBufferedBytes <= 0)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(options),
-                "MqttZeroOptions.MaxBufferedBytes must be positive.");
-        }
-
-        if (options.MaxRetainedMessages < 0)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(options),
-                "MqttZeroOptions.MaxRetainedMessages cannot be negative.");
-        }
-        if (options.MaxRetainedBytes <= 0)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(options),
-                "MqttZeroOptions.MaxRetainedBytes must be positive.");
-        }
+        ArgumentOutOfRangeException.ThrowIfNegative(
+            options.MaxRetainedMessages,
+            nameof(options.MaxRetainedMessages));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
+            options.MaxRetainedBytes,
+            nameof(options.MaxRetainedBytes));
 
         ValidatePositive(options.ConnectTimeout, nameof(options.ConnectTimeout));
         ValidatePositive(
@@ -80,33 +70,31 @@ internal static class MqttZeroOptionsValidator
         if (options.MaxSessionExpiryInterval.HasValue &&
             options.MaxSessionExpiryInterval.Value < TimeSpan.Zero)
         {
-            throw new ArgumentOutOfRangeException(
-                nameof(options),
+            ThrowOutOfRange(
+                nameof(options.MaxSessionExpiryInterval),
+                options.MaxSessionExpiryInterval.Value,
                 "MqttZeroOptions.MaxSessionExpiryInterval cannot be negative.");
         }
 
-        ValidateUtf8String(
+        MqttZeroProtocolValidator.ValidateUtf8String(
             options.ResponseInformation,
-            nameof(options.ResponseInformation));
+            nameof(MqttZeroOptions.ResponseInformation));
     }
 
     /// <summary>
-    /// 校验Positive。
+    /// 校验整数配置为正数。
     /// </summary>
     /// <param name="value">值。</param>
     /// <param name="propertyName">属性名称。</param>
     private static void ValidatePositive(int value, string propertyName)
     {
-        if (value <= 0)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(value),
-                $"MqttZeroOptions.{propertyName} must be positive.");
-        }
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
+            value,
+            propertyName);
     }
 
     /// <summary>
-    /// 校验Positive。
+    /// 校验时长配置为正数。
     /// </summary>
     /// <param name="value">值。</param>
     /// <param name="propertyName">属性名称。</param>
@@ -114,26 +102,28 @@ internal static class MqttZeroOptionsValidator
     {
         if (value <= TimeSpan.Zero)
         {
-            throw new ArgumentOutOfRangeException(
-                nameof(value),
+            ThrowOutOfRange(
+                propertyName,
+                value,
                 $"MqttZeroOptions.{propertyName} must be positive.");
         }
     }
 
     /// <summary>
-    /// 校验UTF-8字符串。
+    /// 抛出指向配置属性的范围异常。
     /// </summary>
-    /// <param name="value">值。</param>
-    /// <param name="propertyName">属性名称。</param>
-    private static void ValidateUtf8String(string? value, string propertyName)
+    /// <param name="propertyName">配置属性名称。</param>
+    /// <param name="actualValue">实际值。</param>
+    /// <param name="message">异常消息。</param>
+    [DoesNotReturn]
+    private static void ThrowOutOfRange(
+        string propertyName,
+        object actualValue,
+        string message)
     {
-        if (value == null)
-        {
-            return;
-        }
-
-        MqttZeroProtocolValidator.ValidateUtf8String(
-            value,
-            nameof(value));
+        throw new ArgumentOutOfRangeException(
+            propertyName,
+            actualValue,
+            message);
     }
 }

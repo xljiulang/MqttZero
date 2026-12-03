@@ -33,7 +33,7 @@ internal sealed class MqttZeroBoundedObjectPool<T>
     public int Capacity { get; }
 
     /// <summary>
-    /// Count 的值。
+    /// 获取当前缓存对象数。
     /// </summary>
     public int Count
     {
@@ -44,7 +44,7 @@ internal sealed class MqttZeroBoundedObjectPool<T>
     }
 
     /// <summary>
-    /// 尝试租用。
+    /// 尝试从缓存取出一个对象。
     /// </summary>
     /// <param name="item">项。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
@@ -61,10 +61,10 @@ internal sealed class MqttZeroBoundedObjectPool<T>
     }
 
     /// <summary>
-    /// 归还。
+    /// 在容量允许时缓存对象。
     /// </summary>
     /// <param name="item">项。</param>
-    /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
+    /// <returns>对象进入缓存时为 <see langword="true"/>；缓存已满时为 <see langword="false"/>。</returns>
     public bool Return(T item)
     {
         ArgumentNullException.ThrowIfNull(item);

@@ -12,7 +12,7 @@ internal static class MqttZeroProtocolValidator
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
     /// <summary>
-    /// 判断是否Valid主题名称。
+    /// 判断 UTF-8 序列是否为非空且不含通配符的 MQTT Topic Name。
     /// </summary>
     /// <param name="topic">主题。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
@@ -42,7 +42,7 @@ internal static class MqttZeroProtocolValidator
     }
 
     /// <summary>
-    /// 判断字符串是否为合法且可编码到 MQTT UTF-8 字段的主题名。
+    /// 判断字符跨度是否为可编码到 MQTT UTF-8 字段的主题名。
     /// </summary>
     /// <param name="topic">主题名。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
@@ -55,7 +55,7 @@ internal static class MqttZeroProtocolValidator
     }
 
     /// <summary>
-    /// 判断字符串是否为合法且可编码到 MQTT UTF-8 字段的主题名。
+    /// 判断字符串是否为可编码到 MQTT UTF-8 字段的主题名。
     /// </summary>
     /// <param name="topic">主题名。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
@@ -216,7 +216,7 @@ internal static class MqttZeroProtocolValidator
     }
 
     /// <summary>
-    /// 判断是否Valid主题过滤器。
+    /// 判断 UTF-8 序列是否为合法 MQTT Topic Filter。
     /// </summary>
     /// <param name="topicFilter">主题过滤器。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
@@ -247,7 +247,7 @@ internal static class MqttZeroProtocolValidator
     }
 
     /// <summary>
-    /// 判断是否ValidPub确认原因代码。
+    /// 判断原因码是否允许出现在 PUBACK 或 PUBREC 中。
     /// </summary>
     /// <param name="reasonCode">原因代码。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
@@ -267,7 +267,7 @@ internal static class MqttZeroProtocolValidator
     }
 
     /// <summary>
-    /// 判断是否ValidPubRel原因代码。
+    /// 判断原因码是否允许出现在 PUBREL 或 PUBCOMP 中。
     /// </summary>
     /// <param name="reasonCode">原因代码。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
@@ -279,7 +279,7 @@ internal static class MqttZeroProtocolValidator
     }
 
     /// <summary>
-    /// 判断是否ValidConn确认原因代码。
+    /// 判断原因码是否允许出现在 CONNACK 中。
     /// </summary>
     /// <param name="reasonCode">原因代码。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
@@ -309,7 +309,7 @@ internal static class MqttZeroProtocolValidator
     }
 
     /// <summary>
-    /// 判断是否Valid断开原因代码。
+    /// 判断原因码是否允许出现在 DISCONNECT 中。
     /// </summary>
     /// <param name="reasonCode">原因代码。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
@@ -349,7 +349,7 @@ internal static class MqttZeroProtocolValidator
     }
 
     /// <summary>
-    /// 判断是否ValidSub确认原因代码。
+    /// 判断原因码是否允许出现在 SUBACK 中。
     /// </summary>
     /// <param name="reasonCode">原因代码。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
@@ -361,7 +361,7 @@ internal static class MqttZeroProtocolValidator
     }
 
     /// <summary>
-    /// 判断是否ValidUnsub确认原因代码。
+    /// 判断原因码是否允许出现在 UNSUBACK 中。
     /// </summary>
     /// <param name="reasonCode">原因代码。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
@@ -371,7 +371,7 @@ internal static class MqttZeroProtocolValidator
     }
 
     /// <summary>
-    /// 判断是否Valid主题过滤器缓冲区。
+    /// 校验单个 UTF-8 缓冲区中的 Topic Filter 语法。
     /// </summary>
     /// <param name="topicFilter">主题过滤器。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
@@ -438,7 +438,7 @@ internal static class MqttZeroProtocolValidator
     }
 
     /// <summary>
-    /// 判断是否ValidUTF-8。
+    /// 判断字节序列是否为不含 NUL 的合法 MQTT UTF-8。
     /// </summary>
     /// <param name="value">值。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>

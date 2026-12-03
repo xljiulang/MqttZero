@@ -989,7 +989,7 @@ internal static class Mqtt5PropertyReader
     /// </summary>
     /// <param name="reader">读取器。</param>
     /// <param name="value">值。</param>
-    /// <param name="isTopicName">is主题名称。</param>
+    /// <param name="isTopicName">是否按 Topic Name 规则额外校验。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     private static bool TryReadUtf8String(
         ref SequenceReader<byte> reader,

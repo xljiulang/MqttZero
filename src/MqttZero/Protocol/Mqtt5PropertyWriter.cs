@@ -13,7 +13,7 @@ internal static class Mqtt5PropertyWriter
     /// 获取连接属性长度。
     /// </summary>
     /// <param name="packet">报文。</param>
-    /// <returns>计算得到的数值。</returns>
+    /// <returns>CONNECT 属性段的编码字节数。</returns>
     public static int GetConnectPropertiesLength(MqttConnectPacket packet)
     {
         int length = 0;
@@ -124,7 +124,7 @@ internal static class Mqtt5PropertyWriter
     /// 获取遗嘱属性长度。
     /// </summary>
     /// <param name="packet">报文。</param>
-    /// <returns>计算得到的数值。</returns>
+    /// <returns>Will 属性段的编码字节数。</returns>
     public static int GetWillPropertiesLength(MqttConnectPacket packet)
     {
         MqttPublishProperties properties = packet.WillProperties;
@@ -167,7 +167,7 @@ internal static class Mqtt5PropertyWriter
     /// 获取发布属性长度。
     /// </summary>
     /// <param name="packet">报文。</param>
-    /// <returns>计算得到的数值。</returns>
+    /// <returns>PUBLISH 属性段的编码字节数。</returns>
     public static int GetPublishPropertiesLength(MqttPublishPacket packet)
     {
         return GetMessagePropertiesLength(
@@ -198,7 +198,7 @@ internal static class Mqtt5PropertyWriter
     /// 获取Conn确认属性长度。
     /// </summary>
     /// <param name="packet">报文。</param>
-    /// <returns>计算得到的数值。</returns>
+    /// <returns>CONNACK 属性段的编码字节数。</returns>
     public static int GetConnAckPropertiesLength(MqttConnAckPacket packet)
     {
         int length = 0;
@@ -378,7 +378,7 @@ internal static class Mqtt5PropertyWriter
     /// 获取断开属性长度。
     /// </summary>
     /// <param name="packet">报文。</param>
-    /// <returns>计算得到的数值。</returns>
+    /// <returns>DISCONNECT 属性段的编码字节数。</returns>
     public static int GetDisconnectPropertiesLength(MqttDisconnectPacket packet)
     {
         int length = packet.SessionExpiryInterval.HasValue ? 5 : 0;
@@ -431,7 +431,7 @@ internal static class Mqtt5PropertyWriter
     /// 获取订阅属性长度。
     /// </summary>
     /// <param name="packet">报文。</param>
-    /// <returns>计算得到的数值。</returns>
+    /// <returns>SUBSCRIBE 属性段的编码字节数。</returns>
     public static int GetSubscribePropertiesLength(MqttSubscribePacket packet)
     {
         int length = 0;
@@ -472,7 +472,7 @@ internal static class Mqtt5PropertyWriter
     /// 获取退订属性长度。
     /// </summary>
     /// <param name="packet">报文。</param>
-    /// <returns>计算得到的数值。</returns>
+    /// <returns>UNSUBSCRIBE 属性段的编码字节数。</returns>
     public static int GetUnsubscribePropertiesLength(MqttUnsubscribePacket packet)
     {
         return GetUserPropertiesLength(packet.UserProperties);
@@ -497,7 +497,7 @@ internal static class Mqtt5PropertyWriter
     /// </summary>
     /// <param name="reasonString">原因字符串。</param>
     /// <param name="userProperties">用户属性。</param>
-    /// <returns>计算得到的数值。</returns>
+    /// <returns>原因字符串和用户属性的编码字节数。</returns>
     public static int GetReasonPropertiesLength(
         string? reasonString,
         IReadOnlyList<MqttUserProperty> userProperties)
@@ -533,7 +533,7 @@ internal static class Mqtt5PropertyWriter
     /// <param name="properties">属性。</param>
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
     /// <param name="topicAlias">主题别名。</param>
-    /// <returns>计算得到的数值。</returns>
+    /// <returns>消息属性段的编码字节数。</returns>
     private static int GetMessagePropertiesLength(
         MqttPublishProperties properties,
         IReadOnlyList<uint> subscriptionIdentifiers,
@@ -671,7 +671,7 @@ internal static class Mqtt5PropertyWriter
     /// 获取用户属性长度。
     /// </summary>
     /// <param name="userProperties">用户属性。</param>
-    /// <returns>计算得到的数值。</returns>
+    /// <returns>全部用户属性的编码字节数。</returns>
     private static int GetUserPropertiesLength(
         IReadOnlyList<MqttUserProperty>? userProperties)
     {
@@ -825,7 +825,7 @@ internal static class Mqtt5PropertyWriter
     /// 获取UTF-8属性长度。
     /// </summary>
     /// <param name="value">值。</param>
-    /// <returns>计算得到的数值。</returns>
+    /// <returns>带长度前缀的 UTF-8 属性编码字节数。</returns>
     private static int GetUtf8PropertyLength(string value)
     {
         return 3 + Encoding.UTF8.GetByteCount(value);
@@ -915,7 +915,7 @@ internal static class Mqtt5PropertyWriter
     /// 获取Availability属性长度。
     /// </summary>
     /// <param name="value">值。</param>
-    /// <returns>计算得到的数值。</returns>
+    /// <returns>能力位属性存在时的编码字节数。</returns>
     private static int GetAvailabilityPropertyLength(bool? value)
     {
         return value == false ? 2 : 0;

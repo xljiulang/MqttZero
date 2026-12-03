@@ -10,7 +10,7 @@ namespace MqttZero.Server.Memory;
 internal sealed class MqttZeroNoCacheArrayPool : ArrayPool<byte>
 {
     /// <summary>
-    /// Instance 的值。
+    /// 获取无缓存池的单例。
     /// </summary>
     public static MqttZeroNoCacheArrayPool Instance { get; } = new();
 
@@ -22,7 +22,7 @@ internal sealed class MqttZeroNoCacheArrayPool : ArrayPool<byte>
     }
 
     /// <summary>
-    /// 租用。
+    /// 分配一个不小于请求长度的新数组。
     /// </summary>
     /// <param name="minimumLength">最小长度。</param>
     /// <returns>字节数组。</returns>
@@ -33,12 +33,13 @@ internal sealed class MqttZeroNoCacheArrayPool : ArrayPool<byte>
     }
 
     /// <summary>
-    /// 归还。
+    /// 丢弃数组，并在请求时清零。
     /// </summary>
-    /// <param name="array">对应的 array。</param>
-    /// <param name="clearArray">对应的 clearArray。</param>
+    /// <param name="array">调用方归还的数组，不能为 null。</param>
+    /// <param name="clearArray">是否在丢弃前清零数组。</param>
     public override void Return(byte[] array, bool clearArray = false)
     {
+        ArgumentNullException.ThrowIfNull(array);
         if (clearArray)
         {
             Array.Clear(array);
