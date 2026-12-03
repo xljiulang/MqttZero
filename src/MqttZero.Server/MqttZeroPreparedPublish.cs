@@ -18,16 +18,19 @@ internal readonly struct MqttZeroPreparedPublish
     /// <param name="result">结果。</param>
     /// <param name="reasonCode">原因代码。</param>
     /// <param name="usesSourceLease">uses来源租约。</param>
+    /// <param name="reasonString">可选原因字符串。</param>
     public MqttZeroPreparedPublish(
         MqttZeroMessageLease? lease,
         MqttZeroInterceptionResult result,
         MqttReasonCode reasonCode,
-        bool usesSourceLease)
+        bool usesSourceLease,
+        string? reasonString = null)
     {
         Lease = lease;
         Result = result;
         ReasonCode = reasonCode;
         UsesSourceLease = usesSourceLease;
+        ReasonString = reasonString;
     }
 
     /// <summary>
@@ -44,6 +47,11 @@ internal readonly struct MqttZeroPreparedPublish
     /// 原因代码。
     /// </summary>
     public MqttReasonCode ReasonCode { get; }
+
+    /// <summary>
+    /// 可选原因字符串。
+    /// </summary>
+    public string? ReasonString { get; }
 
     /// <summary>
     /// Uses来源租约。

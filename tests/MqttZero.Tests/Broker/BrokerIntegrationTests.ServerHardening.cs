@@ -448,6 +448,188 @@ namespace MqttZero.Tests.Broker
             Assert.Equal(40, session.SubscriptionCount);
         }
 
+        [Fact(Timeout = 30_000)]
+        public async Task PublishInterceptorReasonStringIsReturnedInAcknowledgements()
+        {
+            int port = GetFreePort();
+            await using WebApplication app = await StartServerHardeningBrokerAsync(
+                port,
+                builder => builder
+                    .AddPublishInterceptor<ServerHardeningPublishReasonInterceptor>());
+            using TcpClient client = new();
+            await client.ConnectAsync(
+                IPAddress.Loopback,
+                port,
+                TestContext.Current.CancellationToken);
+            NetworkStream stream = client.GetStream();
+            await SendPacketAsync(
+                stream,
+                new MqttConnectPacket
+                {
+                    ClientId = new ReadOnlySequence<byte>(
+                        "publish-reason-client"u8.ToArray()),
+                    CleanStart = true
+                },
+                TestContext.Current.CancellationToken);
+            _ = Assert.IsType<MqttConnAckPacket>(
+                await ReadPacketAsync(
+                    stream,
+                    TestContext.Current.CancellationToken));
+
+            await SendPacketAsync(
+                stream,
+                new MqttPublishPacket
+                {
+                    PacketIdentifier = 7,
+                    TopicName = new ReadOnlySequence<byte>(
+                        "server-hardening/reason-qos1"u8.ToArray()),
+                    Payload = new ReadOnlySequence<byte>("first"u8.ToArray()),
+                    QualityOfServiceLevel =
+                        MqttQualityOfServiceLevel.AtLeastOnce
+                },
+                TestContext.Current.CancellationToken);
+            MqttPubAckPacket pubAck = Assert.IsType<MqttPubAckPacket>(
+                await ReadPacketAsync(
+                    stream,
+                    TestContext.Current.CancellationToken));
+            Assert.Equal(MqttReasonCode.NotAuthorized, pubAck.ReasonCode);
+            Assert.Equal("blocked", pubAck.ReasonString);
+
+            await SendPacketAsync(
+                stream,
+                new MqttPublishPacket
+                {
+                    PacketIdentifier = 8,
+                    TopicName = new ReadOnlySequence<byte>(
+                        "server-hardening/reason-qos2"u8.ToArray()),
+                    Payload = new ReadOnlySequence<byte>("second"u8.ToArray()),
+                    QualityOfServiceLevel =
+                        MqttQualityOfServiceLevel.ExactlyOnce
+                },
+                TestContext.Current.CancellationToken);
+            MqttPubRecPacket pubRec = Assert.IsType<MqttPubRecPacket>(
+                await ReadPacketAsync(
+                    stream,
+                    TestContext.Current.CancellationToken));
+            Assert.Equal(MqttReasonCode.NotAuthorized, pubRec.ReasonCode);
+            Assert.Equal("blocked", pubRec.ReasonString);
+        }
+
+        [Fact(Timeout = 30_000)]
+        public async Task PublishInterceptorCloseReasonStringIsReturnedInDisconnect()
+        {
+            int port = GetFreePort();
+            await using WebApplication app = await StartServerHardeningBrokerAsync(
+                port,
+                builder => builder
+                    .AddPublishInterceptor<ServerHardeningPublishCloseInterceptor>());
+            using TcpClient client = new();
+            await client.ConnectAsync(
+                IPAddress.Loopback,
+                port,
+                TestContext.Current.CancellationToken);
+            NetworkStream stream = client.GetStream();
+            await SendPacketAsync(
+                stream,
+                new MqttConnectPacket
+                {
+                    ClientId = new ReadOnlySequence<byte>(
+                        "publish-close-reason-client"u8.ToArray()),
+                    CleanStart = true
+                },
+                TestContext.Current.CancellationToken);
+            _ = Assert.IsType<MqttConnAckPacket>(
+                await ReadPacketAsync(
+                    stream,
+                    TestContext.Current.CancellationToken));
+
+            await SendPacketAsync(
+                stream,
+                new MqttPublishPacket
+                {
+                    PacketIdentifier = 9,
+                    TopicName = new ReadOnlySequence<byte>(
+                        "server-hardening/close"u8.ToArray()),
+                    Payload = new ReadOnlySequence<byte>("close"u8.ToArray()),
+                    QualityOfServiceLevel =
+                        MqttQualityOfServiceLevel.AtLeastOnce
+                },
+                TestContext.Current.CancellationToken);
+            MqttDisconnectPacket disconnect = Assert.IsType<MqttDisconnectPacket>(
+                await ReadPacketAsync(
+                    stream,
+                    TestContext.Current.CancellationToken));
+            Assert.Equal(MqttReasonCode.NotAuthorized, disconnect.ReasonCode);
+            Assert.Equal("closed", disconnect.ReasonString);
+        }
+
+        [Fact(Timeout = 30_000)]
+        public async Task SubAckReasonStringIsReturnedOnlyForConsistentFailures()
+        {
+            int port = GetFreePort();
+            await using WebApplication app = await StartServerHardeningBrokerAsync(
+                port,
+                builder => builder
+                    .AddSubscribeInterceptor<
+                        ServerHardeningSubscribeReasonInterceptor>());
+            using TcpClient client = new();
+            await client.ConnectAsync(
+                IPAddress.Loopback,
+                port,
+                TestContext.Current.CancellationToken);
+            NetworkStream stream = client.GetStream();
+            await SendPacketAsync(
+                stream,
+                new MqttConnectPacket
+                {
+                    ClientId = new ReadOnlySequence<byte>(
+                        "subscribe-reason-client"u8.ToArray()),
+                    CleanStart = true
+                },
+                TestContext.Current.CancellationToken);
+            _ = Assert.IsType<MqttConnAckPacket>(
+                await ReadPacketAsync(
+                    stream,
+                    TestContext.Current.CancellationToken));
+
+            await SendPacketAsync(
+                stream,
+                new MqttSubscribePacket
+                {
+                    PacketIdentifier = 1,
+                    Subscriptions =
+                    [
+                        CreateSubscription("allowed/#"),
+                        CreateSubscription("blocked-a/#"),
+                        CreateSubscription("blocked-b/#")
+                    ]
+                },
+                TestContext.Current.CancellationToken);
+            MqttSubAckPacket consistent = Assert.IsType<MqttSubAckPacket>(
+                await ReadPacketAsync(
+                    stream,
+                    TestContext.Current.CancellationToken));
+            Assert.Equal("blocked", consistent.ReasonString);
+
+            await SendPacketAsync(
+                stream,
+                new MqttSubscribePacket
+                {
+                    PacketIdentifier = 2,
+                    Subscriptions =
+                    [
+                        CreateSubscription("conflict-a/#"),
+                        CreateSubscription("conflict-b/#")
+                    ]
+                },
+                TestContext.Current.CancellationToken);
+            MqttSubAckPacket conflict = Assert.IsType<MqttSubAckPacket>(
+                await ReadPacketAsync(
+                    stream,
+                    TestContext.Current.CancellationToken));
+            Assert.Null(conflict.ReasonString);
+        }
+
         private sealed class RejectServerHardeningSubscriptionInterceptor
             : IMqttZeroSubscribeInterceptor
         {
@@ -492,6 +674,92 @@ namespace MqttZero.Tests.Broker
                 _recorder.Disconnected.TrySetResult(context);
                 return ValueTask.CompletedTask;
             }
+        }
+
+        private sealed class ServerHardeningPublishReasonInterceptor
+            : IMqttZeroPublishInterceptor
+        {
+            public ValueTask<MqttZeroInterceptionResult> InterceptAsync(
+                MqttZeroPublishContext context,
+                CancellationToken cancellationToken)
+            {
+                context.ResultReasonCode = MqttReasonCode.NotAuthorized;
+                context.ReasonString = "blocked";
+                return ValueTask.FromResult(
+                    MqttZeroInterceptionResult.Consume);
+            }
+        }
+
+        private sealed class ServerHardeningPublishCloseInterceptor
+            : IMqttZeroPublishInterceptor
+        {
+            public ValueTask<MqttZeroInterceptionResult> InterceptAsync(
+                MqttZeroPublishContext context,
+                CancellationToken cancellationToken)
+            {
+                context.ResultReasonCode = MqttReasonCode.NotAuthorized;
+                context.ReasonString = "closed";
+                return ValueTask.FromResult(
+                    MqttZeroInterceptionResult.CloseConnection);
+            }
+        }
+
+        private sealed class ServerHardeningSubscribeReasonInterceptor
+            : IMqttZeroSubscribeInterceptor
+        {
+            public ValueTask<MqttZeroInterceptionResult> InterceptAsync(
+                MqttZeroSubscribeContext context,
+                CancellationToken cancellationToken)
+            {
+                string filter = System.Text.Encoding.UTF8.GetString(
+                    context.TopicFilter.FirstSpan);
+                if (filter.StartsWith("allowed/", StringComparison.Ordinal))
+                {
+                    return ValueTask.FromResult(
+                        MqttZeroInterceptionResult.Continue);
+                }
+
+                context.ReasonString = filter.StartsWith(
+                    "conflict-a/",
+                    StringComparison.Ordinal)
+                    ? "first"
+                    : filter.StartsWith(
+                        "conflict-b/",
+                        StringComparison.Ordinal)
+                        ? "second"
+                        : "blocked";
+                return ValueTask.FromResult(
+                    MqttZeroInterceptionResult.Consume);
+            }
+        }
+
+        private static MqttSubscriptionRequest CreateSubscription(
+            string topicFilter)
+        {
+            return new MqttSubscriptionRequest
+            {
+                TopicFilter = new ReadOnlySequence<byte>(
+                    System.Text.Encoding.UTF8.GetBytes(topicFilter))
+            };
+        }
+
+        private static async Task<WebApplication>
+            StartServerHardeningBrokerAsync(
+                int port,
+                Action<IMqttZeroBuilder> configure)
+        {
+            WebApplicationBuilder builder = WebApplication.CreateBuilder();
+            builder.Logging.ClearProviders();
+            builder.WebHost.ConfigureKestrel(
+                kestrel => kestrel.Listen(
+                    IPAddress.Loopback,
+                    port,
+                    listen => listen.UseMqttZero()));
+            IMqttZeroBuilder mqttZeroBuilder = builder.Services.AddMqttZero();
+            configure(mqttZeroBuilder);
+            WebApplication app = builder.Build();
+            await app.StartAsync(TestContext.Current.CancellationToken);
+            return app;
         }
 
         private static async Task<MqttPacket?> ReadPacketOrEndAsync(

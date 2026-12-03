@@ -85,6 +85,35 @@ internal readonly struct MqttZeroControlPacketSize
     }
 
     /// <summary>
+    /// 单报文标识符确认报文。
+    /// </summary>
+    /// <param name="version">协议版本。</param>
+    /// <param name="propertiesLength">属性长度。</param>
+    /// <param name="includeReason">是否包含原因代码。</param>
+    /// <returns>对应的结果。</returns>
+    public static MqttZeroControlPacketSize ForAcknowledgement(
+        MqttProtocolVersion version,
+        int propertiesLength,
+        bool includeReason)
+    {
+        if (!version.SupportsProperties())
+        {
+            return new MqttZeroControlPacketSize(0, 2);
+        }
+
+        if (!includeReason)
+        {
+            return new MqttZeroControlPacketSize(0, 2);
+        }
+
+        return new MqttZeroControlPacketSize(
+            propertiesLength,
+            3 +
+                MqttZeroWireFormat.GetVariableByteIntegerSize(propertiesLength) +
+                propertiesLength);
+    }
+
+    /// <summary>
     /// Unsub确认。
     /// </summary>
     /// <param name="version">协议版本。</param>

@@ -191,6 +191,7 @@ internal sealed partial class MqttZeroBroker
             session,
             nameof(ProcessSubscribeAsync));
         byte[] reasonCodes = new byte[packet.Subscriptions.Count];
+        string?[] reasonStrings = new string?[packet.Subscriptions.Count];
         bool[] existed = new bool[packet.Subscriptions.Count];
         bool[] subscribed = new bool[packet.Subscriptions.Count];
         bool changed = false;
@@ -216,6 +217,7 @@ internal sealed partial class MqttZeroBroker
             }
 
             reasonCodes[index] = (byte)decision.ReasonCode;
+            reasonStrings[index] = decision.ReasonString;
             existed[index] = decision.Existed;
             subscribed[index] =
                 decision.Outcome == MqttZeroSubscriptionOutcome.Subscribed;
@@ -225,7 +227,10 @@ internal sealed partial class MqttZeroBroker
         MqttSubAckPacket subAck = new()
         {
             PacketIdentifier = packet.PacketIdentifier,
-            ReasonCodes = reasonCodes
+            ReasonCodes = reasonCodes,
+            ReasonString = ResolveSubAckReasonString(
+                reasonCodes,
+                reasonStrings)
         };
         connection.EnsureSubAckCanBeSent(subAck);
         if (changed)

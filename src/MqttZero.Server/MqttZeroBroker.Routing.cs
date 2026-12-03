@@ -90,6 +90,7 @@ internal sealed partial class MqttZeroBroker
                 prepared.ReasonCode == MqttReasonCode.Success
                     ? MqttReasonCode.NotAuthorized
                     : prepared.ReasonCode,
+                prepared.ReasonString,
                 cancellationToken).ConfigureAwait(false);
             return false;
         }
@@ -97,9 +98,10 @@ internal sealed partial class MqttZeroBroker
         if (prepared.Result != MqttZeroInterceptionResult.Continue ||
             prepared.Lease == null)
         {
-            await connection.SendPubRecAsync(
+            await connection.SendPubRecWithReasonAsync(
                 packetIdentifier,
                 prepared.ReasonCode,
+                prepared.ReasonString,
                 cancellationToken).ConfigureAwait(false);
             return false;
         }
@@ -613,7 +615,8 @@ internal sealed partial class MqttZeroBroker
                     null,
                     interception,
                     context.ResultReasonCode,
-                    false);
+                    false,
+                    context.ReasonString);
             }
 
             MqttZeroMessageLease effectiveLease = MqttZeroMessageLease.CopyFrom(

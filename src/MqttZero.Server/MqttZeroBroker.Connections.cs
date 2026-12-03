@@ -897,6 +897,7 @@ internal sealed partial class MqttZeroBroker
                 prepared.ReasonCode == MqttReasonCode.Success
                     ? MqttReasonCode.NotAuthorized
                     : prepared.ReasonCode,
+                prepared.ReasonString,
                 cancellationToken).ConfigureAwait(false);
             return PublishDispatchResult.Stop;
         }
@@ -904,9 +905,10 @@ internal sealed partial class MqttZeroBroker
         if (prepared.Result != MqttZeroInterceptionResult.Continue ||
             prepared.Lease == null)
         {
-            await connection.SendPubAckAsync(
+            await connection.SendPubAckWithReasonAsync(
                 ackPacketIdentifier,
                 prepared.ReasonCode,
+                prepared.ReasonString,
                 cancellationToken).ConfigureAwait(false);
             return PublishDispatchResult.NotTransferred;
         }

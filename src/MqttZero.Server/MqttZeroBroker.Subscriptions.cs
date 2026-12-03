@@ -61,12 +61,16 @@ internal sealed partial class MqttZeroBroker
                 .ConfigureAwait(false);
         if (interception == MqttZeroInterceptionResult.CloseConnection)
         {
-            return MqttZeroSubscriptionDecision.Closed(context.ReasonCode);
+            return MqttZeroSubscriptionDecision.Closed(
+                context.ReasonCode,
+                context.ReasonString);
         }
 
         if (interception == MqttZeroInterceptionResult.Consume)
         {
-            return MqttZeroSubscriptionDecision.Consumed(context.ReasonCode);
+            return MqttZeroSubscriptionDecision.Consumed(
+                context.ReasonCode,
+                context.ReasonString);
         }
 
         byte[] filter = request.TopicFilter.ToArray();
@@ -195,6 +199,53 @@ internal sealed partial class MqttZeroBroker
         return request.RetainHandling !=
                 MqttRetainHandling.SendAtSubscribeIfNewSubscriptionOnly ||
             !existed;
+    }
+
+    /// <summary>
+    /// 仅在所有失败项具有一致原因码和原因字符串时返回共享 SUBACK 原因字符串。
+    /// </summary>
+    private static string? ResolveSubAckReasonString(
+        ReadOnlySpan<byte> reasonCodes,
+        ReadOnlySpan<string?> reasonStrings)
+    {
+        MqttReasonCode? failureCode = null;
+        string? failureReason = null;
+        for (int index = 0; index < reasonCodes.Length; index++)
+        {
+            MqttReasonCode reasonCode = (MqttReasonCode)reasonCodes[index];
+            if (reasonCode is
+                MqttReasonCode.Success or
+                MqttReasonCode.GrantedQos1 or
+                MqttReasonCode.GrantedQos2)
+            {
+                continue;
+            }
+
+            string? reasonString = reasonStrings[index];
+            if (string.IsNullOrEmpty(reasonString))
+            {
+                return null;
+            }
+
+            if (failureCode.HasValue)
+            {
+                if (failureCode.Value != reasonCode ||
+                    !string.Equals(
+                        failureReason,
+                        reasonString,
+                        StringComparison.Ordinal))
+                {
+                    return null;
+                }
+            }
+            else
+            {
+                failureCode = reasonCode;
+                failureReason = reasonString;
+            }
+        }
+
+        return failureReason;
     }
 
     /// <summary>

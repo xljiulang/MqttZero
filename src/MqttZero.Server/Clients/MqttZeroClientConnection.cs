@@ -744,6 +744,28 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     }
 
     /// <summary>
+    /// 发送带可选原因字符串的 PUBACK。
+    /// </summary>
+    /// <param name="packetIdentifier">报文标识符。</param>
+    /// <param name="reasonCode">原因代码。</param>
+    /// <param name="reasonString">可选原因字符串。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>表示异步操作的任务。</returns>
+    internal ValueTask SendPubAckWithReasonAsync(
+        ushort packetIdentifier,
+        MqttReasonCode reasonCode,
+        string? reasonString,
+        CancellationToken cancellationToken)
+    {
+        return SendAcknowledgementWithReasonAsync(
+            MqttPacketType.PubAck,
+            packetIdentifier,
+            reasonCode,
+            reasonString,
+            cancellationToken);
+    }
+
+    /// <summary>
     /// 发送带 QoS 1 阶段诊断的 PUBACK。
     /// </summary>
     /// <param name="packetIdentifier">报文标识符。</param>
@@ -787,6 +809,28 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             MqttPacketType.PubRec,
             packetIdentifier,
             reasonCode,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// 发送带可选原因字符串的 PUBREC。
+    /// </summary>
+    /// <param name="packetIdentifier">报文标识符。</param>
+    /// <param name="reasonCode">原因代码。</param>
+    /// <param name="reasonString">可选原因字符串。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>表示异步操作的任务。</returns>
+    internal ValueTask SendPubRecWithReasonAsync(
+        ushort packetIdentifier,
+        MqttReasonCode reasonCode,
+        string? reasonString,
+        CancellationToken cancellationToken)
+    {
+        return SendAcknowledgementWithReasonAsync(
+            MqttPacketType.PubRec,
+            packetIdentifier,
+            reasonCode,
+            reasonString,
             cancellationToken);
     }
 
@@ -881,6 +925,69 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             coalesceOnShard,
             publishReceivedTimestampTicks,
             inboundQueuedTimestampTicks);
+    }
+
+    private async ValueTask SendAcknowledgementWithReasonAsync(
+        MqttPacketType packetType,
+        ushort packetIdentifier,
+        MqttReasonCode reasonCode,
+        string? reasonString,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(reasonString) ||
+            !RequestProblemInformation ||
+            !ProtocolVersion.SupportsProperties())
+        {
+            await SendAcknowledgementAsync(
+                packetType,
+                packetIdentifier,
+                reasonCode,
+                cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        MqttPacket packet = packetType switch
+        {
+            MqttPacketType.PubAck => new MqttPubAckPacket
+            {
+                PacketIdentifier = packetIdentifier,
+                ReasonCode = reasonCode,
+                ReasonString = reasonString
+            },
+            MqttPacketType.PubRec => new MqttPubRecPacket
+            {
+                PacketIdentifier = packetIdentifier,
+                ReasonCode = reasonCode,
+                ReasonString = reasonString
+            },
+            _ => throw new ArgumentOutOfRangeException(nameof(packetType))
+        };
+        int propertiesLength =
+            Mqtt5PropertyWriter.GetReasonPropertiesLength(
+                reasonString,
+                Array.Empty<MqttUserProperty>());
+        bool includeReason =
+            reasonCode != MqttReasonCode.Success ||
+            propertiesLength > 0;
+        MqttZeroControlPacketSize size =
+            MqttZeroControlPacketSize.ForAcknowledgement(
+                ProtocolVersion,
+                propertiesLength,
+                includeReason);
+        if (size.EncodedLength > MaximumPacketSize)
+        {
+            await SendAcknowledgementAsync(
+                packetType,
+                packetIdentifier,
+                reasonCode,
+                cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        await SendControlPacketAsync(
+            packet,
+            size,
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -1632,6 +1739,24 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttReasonCode reasonCode,
         CancellationToken cancellationToken)
     {
+        await CloseAsync(
+            reasonCode,
+            reasonString: null,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 关闭连接并发送可选原因字符串。
+    /// </summary>
+    /// <param name="reasonCode">原因代码。</param>
+    /// <param name="reasonString">可选原因字符串。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>表示异步操作的任务。</returns>
+    internal async ValueTask CloseAsync(
+        MqttReasonCode reasonCode,
+        string? reasonString,
+        CancellationToken cancellationToken)
+    {
         if (Volatile.Read(ref _disposed) != 0)
         {
             return;
@@ -1650,7 +1775,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             await SendDisconnectAsync(
                 new MqttDisconnectPacket
                 {
-                    ReasonCode = reasonCode
+                    ReasonCode = reasonCode,
+                    ReasonString = reasonString
                 },
                 cancellationToken).ConfigureAwait(false);
         }

@@ -100,14 +100,16 @@ internal sealed partial class MqttZeroBroker
                 context.ResultReasonCode == MqttReasonCode.Success
                     ? MqttReasonCode.NotAuthorized
                     : context.ResultReasonCode,
+                context.ReasonString,
                 cancellationToken).ConfigureAwait(false);
         }
         else if (!suppressPublisherAck &&
             lease.QualityOfServiceLevel == MqttQualityOfServiceLevel.AtLeastOnce)
         {
-            await senderConnection.SendPubAckAsync(
+            await senderConnection.SendPubAckWithReasonAsync(
                 lease.PacketIdentifier,
                 context.ResultReasonCode,
+                context.ReasonString,
                 cancellationToken).ConfigureAwait(false);
         }
 
