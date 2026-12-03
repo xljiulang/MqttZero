@@ -174,7 +174,7 @@ bool matches = filter.Matches("devices/a/state");
 | `OutboundBatchMessages` / `OutboundBatchBytes` / `OutboundBatchDuration` | `128` / `512 KiB` / `500 µs` | 单批出站组批预算 |
 | `MaxPacketSize` | `1 MiB` | 接受的单个 MQTT 报文上限 |
 | `MaxBufferedBytes` | `512 MiB` | 池化字节总预算 |
-| `MqttZeroKestrelMemoryPoolOptions.IdleCacheCapacityBytes` | `32 MiB` | Kestrel Socket 固定 8 KiB buffer 的空闲缓存上限 |
+| `MqttZeroKestrelMemoryPoolOptions.MaxCachedBlockCount` | `4096` | Kestrel Socket 固定 8 KiB buffer 的空闲缓存块数上限 |
 | `MaxRetainedMessages` / `MaxRetainedBytes` | `0`（不限数量）/ `256 MiB` | Retained 预算 |
 | `ConnectTimeout` / `IncompletePacketTimeout` | `15 s` / `30 s` | CONNECT 与半包等待上限 |
 | `KeepAliveCheckInterval` | `500 ms` | 同时驱动 KeepAlive、Will、Session 与 Retained 到期 |
@@ -189,7 +189,10 @@ Kestrel 的 `IOQueueCount` 仍由宿主按 `SocketTransportOptions` 自行配置
 ```csharp
 builder.Services.AddMqttZero()
     .ConfigureKestrelMemoryPool(options =>
-        options.IdleCacheCapacityBytes = 32L * 1024 * 1024);
+    {
+        options.BlockSizeBytes = 8 * 1024;
+        options.MaxCachedBlockCount = 4096;
+    });
 ```
 
 `ActiveConnectionCount` 表示已接受、尚未完成清理的 TCP/TLS/WebSocket 连接数（含尚未完成
