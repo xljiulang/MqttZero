@@ -12,13 +12,19 @@ internal static class ClientTestHost
         string name = "edge",
         string? topicFilter = "test/#",
         bool webSocket = false,
+        bool secureWebSocket = false,
+        string? expectedServerThumbprint = null,
         Action<IMqttZeroClientBuilder>? configure = null,
         Action<MqttZeroClientOptions>? configureOptions = null)
     {
         ServiceCollection services = new();
         services.AddLogging();
         services.AddSingleton<MessageSink>();
-        string scheme = webSocket ? "ws" : "mqtt";
+        string scheme = secureWebSocket
+            ? "wss"
+            : webSocket
+                ? "ws"
+                : "mqtt";
         string path = webSocket ? "/mqtt" : string.Empty;
         IMqttZeroClientBuilder builder = services.AddMqttZeroClient(
             name,
@@ -29,6 +35,17 @@ internal static class ClientTestHost
                 options.ClientId = $"{name}-{Guid.NewGuid():N}";
                 options.ConnectOnStart = false;
                 options.Reconnect.Enabled = false;
+                if (secureWebSocket)
+                {
+                    options.Tls.RemoteCertificateValidationCallback =
+                        (_, certificate, _, _) =>
+                            certificate != null &&
+                            string.Equals(
+                                certificate.GetCertHashString(),
+                                expectedServerThumbprint,
+                                StringComparison.OrdinalIgnoreCase);
+                }
+
                 configureOptions?.Invoke(options);
             });
         if (topicFilter != null)

@@ -44,4 +44,41 @@ public sealed class MqttZeroClientWebSocketTests
 
         await client.DisconnectAsync(cancellationToken: cancellationToken);
     }
+
+    [Theory(Timeout = 30_000)]
+    [InlineData(MqttProtocolVersion.V500)]
+    [InlineData(MqttProtocolVersion.V311)]
+    public async Task PublishesAndReceivesOverSecureWebSocket(MqttProtocolVersion version)
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        await using TestBrokerHost broker = await TestBrokerHost.StartSecureWebSocketAsync();
+        using ServiceProvider provider = ClientTestHost.Build(
+            broker.Port,
+            version,
+            webSocket: true,
+            secureWebSocket: true,
+            expectedServerThumbprint: broker.CertificateThumbprint);
+        IMqttZeroClient client = provider.GetRequiredKeyedService<IMqttZeroClient>("edge");
+        MessageSink sink = provider.GetRequiredService<MessageSink>();
+        await client.ConnectAsync(cancellationToken);
+        Assert.Equal(MqttZeroClientState.Connected, client.State);
+        Assert.Equal(MqttZeroClientTransportKind.WebSocketTls, client.TransportKind);
+
+        byte[] payload = Encoding.UTF8.GetBytes("secure-web-socket");
+        await client.PublishAsync(
+            new MqttZeroClientPublishMessage
+            {
+                Topic = "test/wss",
+                Payload = new ReadOnlySequence<byte>(payload),
+                QualityOfService = MqttQualityOfServiceLevel.AtLeastOnce
+            },
+            cancellationToken);
+        MqttZeroClientMessageContext received = await sink
+            .ReadAsync(cancellationToken)
+            .AsTask()
+            .WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+        Assert.Equal(payload, received.Payload.ToArray());
+
+        await client.DisconnectAsync(cancellationToken: cancellationToken);
+    }
 }
