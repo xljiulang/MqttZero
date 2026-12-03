@@ -304,6 +304,150 @@ namespace MqttZero.Tests.Broker
             Assert.Equal(MqttReasonCode.ProtocolError, disconnect.ReasonCode);
         }
 
+        [Fact(Timeout = 30_000)]
+        public async Task OversizedSubAckClosesWithoutCommittingSubscription()
+        {
+            int port = GetFreePort();
+            await using WebApplication app = await StartTcpBrokerAsync(port);
+            MqttZeroBroker broker = app.Services.GetRequiredService<MqttZeroBroker>();
+            using TcpClient client = new();
+            await client.ConnectAsync(
+                IPAddress.Loopback,
+                port,
+                TestContext.Current.CancellationToken);
+            NetworkStream stream = client.GetStream();
+            await SendPacketAsync(
+                stream,
+                new MqttConnectPacket
+                {
+                    ClientId = new ReadOnlySequence<byte>(
+                        "oversized-suback-client"u8.ToArray()),
+                    CleanStart = false,
+                    SessionExpiryInterval = 60,
+                    MaximumPacketSize = 32
+                },
+                TestContext.Current.CancellationToken);
+            _ = Assert.IsType<MqttConnAckPacket>(
+                await ReadPacketAsync(
+                    stream,
+                    TestContext.Current.CancellationToken));
+
+            await SendPacketAsync(
+                stream,
+                new MqttSubscribePacket
+                {
+                    PacketIdentifier = 1,
+                    Subscriptions = Enumerable.Range(0, 40)
+                        .Select(index => new MqttSubscriptionRequest
+                        {
+                            TopicFilter = new ReadOnlySequence<byte>(
+                                System.Text.Encoding.UTF8.GetBytes(
+                                    $"oversized/{index}"))
+                        })
+                        .ToList()
+                },
+                TestContext.Current.CancellationToken);
+            using CancellationTokenSource timeout =
+                CancellationTokenSource.CreateLinkedTokenSource(
+                    TestContext.Current.CancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(5));
+            MqttPacket? packet = await ReadPacketOrEndAsync(stream, timeout.Token);
+            Assert.True(
+                packet == null || packet is MqttDisconnectPacket,
+                $"Unexpected packet type '{packet?.PacketType}'.");
+            await WaitForSessionDisconnectedAsync(
+                broker,
+                "oversized-suback-client",
+                TestContext.Current.CancellationToken);
+
+            MqttZeroSessionSnapshot session = Assert.Single(
+                broker.GetSessionSnapshots(),
+                item => item.ClientId == "oversized-suback-client");
+            Assert.Equal(0, session.SubscriptionCount);
+        }
+
+        [Fact(Timeout = 30_000)]
+        public async Task OversizedUnsubAckClosesWithoutRemovingSubscriptions()
+        {
+            int port = GetFreePort();
+            await using WebApplication app = await StartTcpBrokerAsync(port);
+            MqttZeroBroker broker = app.Services.GetRequiredService<MqttZeroBroker>();
+            using TcpClient client = new();
+            await client.ConnectAsync(
+                IPAddress.Loopback,
+                port,
+                TestContext.Current.CancellationToken);
+            NetworkStream stream = client.GetStream();
+            await SendPacketAsync(
+                stream,
+                new MqttConnectPacket
+                {
+                    ClientId = new ReadOnlySequence<byte>(
+                        "oversized-unsuback-client"u8.ToArray()),
+                    CleanStart = false,
+                    SessionExpiryInterval = 60,
+                    MaximumPacketSize = 32
+                },
+                TestContext.Current.CancellationToken);
+            _ = Assert.IsType<MqttConnAckPacket>(
+                await ReadPacketAsync(
+                    stream,
+                    TestContext.Current.CancellationToken));
+            for (int index = 0; index < 40; index++)
+            {
+                await SendPacketAsync(
+                    stream,
+                    new MqttSubscribePacket
+                    {
+                        PacketIdentifier = (ushort)(index + 1),
+                        Subscriptions =
+                        [
+                            new MqttSubscriptionRequest
+                            {
+                                TopicFilter = new ReadOnlySequence<byte>(
+                                    System.Text.Encoding.UTF8.GetBytes(
+                                        $"oversized-unsub/{index}"))
+                            }
+                        ]
+                    },
+                    TestContext.Current.CancellationToken);
+                _ = Assert.IsType<MqttSubAckPacket>(
+                    await ReadPacketAsync(
+                        stream,
+                        TestContext.Current.CancellationToken));
+            }
+
+            await SendPacketAsync(
+                stream,
+                new MqttUnsubscribePacket
+                {
+                    PacketIdentifier = 20,
+                    TopicFilters = Enumerable.Range(0, 40)
+                        .Select(index => new ReadOnlySequence<byte>(
+                            System.Text.Encoding.UTF8.GetBytes(
+                                $"oversized-unsub/{index}")))
+                        .ToList()
+                },
+                TestContext.Current.CancellationToken);
+            using CancellationTokenSource timeout =
+                CancellationTokenSource.CreateLinkedTokenSource(
+                    TestContext.Current.CancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(5));
+            MqttPacket? packet = await ReadPacketOrEndAsync(stream, timeout.Token);
+            Assert.True(
+                packet == null || packet is MqttDisconnectPacket,
+                $"Unexpected packet type '{packet?.PacketType}'.");
+            await WaitForSessionDisconnectedAsync(
+                broker,
+                "oversized-unsuback-client",
+                TestContext.Current.CancellationToken);
+
+            MqttZeroSessionSnapshot session = Assert.Single(
+                broker.GetSessionSnapshots(),
+                item => item.ClientId == "oversized-unsuback-client");
+            Assert.Equal(40, session.SubscriptionCount);
+        }
+
         private sealed class RejectServerHardeningSubscriptionInterceptor
             : IMqttZeroSubscribeInterceptor
         {
@@ -348,6 +492,47 @@ namespace MqttZero.Tests.Broker
                 _recorder.Disconnected.TrySetResult(context);
                 return ValueTask.CompletedTask;
             }
+        }
+
+        private static async Task<MqttPacket?> ReadPacketOrEndAsync(
+            NetworkStream stream,
+            CancellationToken cancellationToken)
+        {
+            byte[] buffer = new byte[65536];
+            int count = await stream.ReadAsync(
+                buffer.AsMemory(0, 1),
+                cancellationToken);
+            if (count == 0)
+            {
+                return null;
+            }
+
+            while (count < buffer.Length)
+            {
+                if (MqttPacketCodec.TryDecode(
+                        new ReadOnlySequence<byte>(buffer, 0, count),
+                        MqttProtocolVersion.V500,
+                        out MqttPacket? packet,
+                        out _))
+                {
+                    return packet ??
+                        throw new InvalidOperationException(
+                            "Decoded packet was null.");
+                }
+
+                int read = await stream.ReadAsync(
+                    buffer.AsMemory(count, 1),
+                    cancellationToken);
+                if (read == 0)
+                {
+                    throw new EndOfStreamException();
+                }
+
+                count += read;
+            }
+
+            throw new InvalidOperationException(
+                "MQTT packet exceeded the test buffer.");
         }
     }
 }

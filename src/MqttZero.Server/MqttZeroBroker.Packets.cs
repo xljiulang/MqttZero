@@ -222,6 +222,12 @@ internal sealed partial class MqttZeroBroker
             changed |= decision.Outcome == MqttZeroSubscriptionOutcome.Subscribed;
         }
 
+        MqttSubAckPacket subAck = new()
+        {
+            PacketIdentifier = packet.PacketIdentifier,
+            ReasonCodes = reasonCodes
+        };
+        connection.EnsureSubAckCanBeSent(subAck);
         if (changed)
         {
             await CommitSubscriptionsAsync(
@@ -232,11 +238,7 @@ internal sealed partial class MqttZeroBroker
         }
 
         await connection.SendSubAckAsync(
-            new MqttSubAckPacket
-            {
-                PacketIdentifier = packet.PacketIdentifier,
-                ReasonCodes = reasonCodes
-            },
+            subAck,
             cancellationToken).ConfigureAwait(false);
 
         for (int index = 0; index < packet.Subscriptions.Count; index++)
@@ -298,6 +300,12 @@ internal sealed partial class MqttZeroBroker
             changed |= decision.Changed;
         }
 
+        MqttUnsubAckPacket unsubAck = new()
+        {
+            PacketIdentifier = packet.PacketIdentifier,
+            ReasonCodes = reasonCodes
+        };
+        connection.EnsureUnsubAckCanBeSent(unsubAck);
         if (changed)
         {
             await CommitSubscriptionsAsync(
@@ -308,11 +316,7 @@ internal sealed partial class MqttZeroBroker
         }
 
         await connection.SendUnsubAckAsync(
-            new MqttUnsubAckPacket
-            {
-                PacketIdentifier = packet.PacketIdentifier,
-                ReasonCodes = reasonCodes
-            },
+            unsubAck,
             cancellationToken).ConfigureAwait(false);
     }
 
