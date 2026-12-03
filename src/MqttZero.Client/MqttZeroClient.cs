@@ -12,7 +12,7 @@ namespace MqttZero.Client;
 /// <summary>
 /// 默认的 MQTT 客户端实现。
 /// </summary>
-public sealed class MqttZeroClient : IMqttZeroClient
+internal sealed class MqttZeroClient : IMqttZeroClient
 {
     private readonly string _name;
     private readonly string _clientId;

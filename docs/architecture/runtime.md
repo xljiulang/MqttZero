@@ -30,7 +30,8 @@ Kestrel 监听（TCP / TLS / WebSocket）
 - `MqttZero.AspNetCore` 是普通上层消费者，不通过 `InternalsVisibleTo` 读取
   `MqttZero` 或 `MqttZero.Server` 的内部类型。
 - `MqttZero.Server.AddMqttZeroBroker` 是核心服务的公开注册入口；它注册
-  `TimeProvider`、默认 Noop Store、`MqttZeroBroker` 和 `IMqttZeroBroker`。
+  `TimeProvider`、默认 Noop Store、internal `MqttZeroBroker` 和公开
+  `IMqttZeroBroker`。生命周期、连接接收、发布与管理操作都通过接口完成。
 - Noop Store 实现仍为 Server internal。调用方可以注册任意一个、两个或三个自定义
   Store，未注册的接口继续由 Server 默认实现补齐。
 - AspNetCore 只负责 Kestrel 接入、连接处理器、HostedService、Kestrel MemoryPool

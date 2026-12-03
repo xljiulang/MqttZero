@@ -11,29 +11,31 @@ namespace MqttZero.Tests.Broker
     public sealed class BrokerInterfaceTests
     {
         [Fact]
-        public async Task AddMqttZeroRegistersConcreteAndInterfaceAsSameSingleton()
+        public async Task AddMqttZeroRegistersTheBrokerInterfaceAsASingleton()
         {
             ServiceCollection services = new();
             services.AddMqttZero(options => options.MaxPacketSize = 256);
             await using ServiceProvider provider = services.BuildServiceProvider();
 
-            MqttZeroBroker concrete = provider.GetRequiredService<MqttZeroBroker>();
             IMqttZeroBroker broker = provider.GetRequiredService<IMqttZeroBroker>();
+            IMqttZeroBroker resolvedAgain =
+                provider.GetRequiredService<IMqttZeroBroker>();
 
-            Assert.Same(concrete, broker);
+            Assert.Same(broker, resolvedAgain);
             Assert.Equal(256, broker.MaximumPacketSize);
         }
 
         [Fact]
         public async Task InterfaceConveniencePublishUsesTheBrokerPipeline()
         {
-            MqttZeroBroker concrete = MqttZeroBroker.Create(
-                new MqttZeroOptions(),
-                TimeProvider.System);
-            await concrete.StartAsync(TestContext.Current.CancellationToken);
+            ServiceCollection services = new();
+            services.AddMqttZeroBroker();
+            await using ServiceProvider provider = services.BuildServiceProvider();
+            IMqttZeroBroker broker = provider.GetRequiredService<IMqttZeroBroker>();
+            await broker.StartAsync(TestContext.Current.CancellationToken);
             try
             {
-                await ((IMqttZeroBroker)concrete).PublishAsync(
+                await broker.PublishAsync(
                     "api/interface",
                     new ReadOnlySequence<byte>("interface"u8.ToArray()),
                     MqttQualityOfServiceLevel.AtMostOnce,
@@ -41,13 +43,13 @@ namespace MqttZero.Tests.Broker
                     TestContext.Current.CancellationToken);
 
                 MqttZeroRetainedMessageSnapshot retained =
-                    Assert.Single(concrete.GetRetainedMessageSnapshots());
+                    Assert.Single(broker.GetRetainedMessageSnapshots());
                 Assert.Equal("api/interface", retained.Topic);
                 Assert.Equal(9, retained.PayloadLength);
             }
             finally
             {
-                await concrete.DisposeAsync();
+                await broker.StopAsync(TestContext.Current.CancellationToken);
             }
         }
 

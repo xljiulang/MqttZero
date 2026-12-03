@@ -17,7 +17,7 @@ namespace MqttZero.Server;
 /// <summary>
 /// MQTT 5 Broker 主体，按连接、会话、路由、投递与生命周期拆成多个分部文件。
 /// </summary>
-public sealed partial class MqttZeroBroker
+internal sealed partial class MqttZeroBroker
 {
     /// <summary>
     /// 获取已连接客户端在某一时刻的快照。

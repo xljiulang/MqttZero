@@ -89,6 +89,7 @@ dotnet run --project samples/MqttZero.Client.Sample
 ```
 
 连接由容器内的 `IMqttZeroClientFactory` 持有：`factory.GetClient("edge")` 返回同一条长连接。
+具体实现 `MqttZeroClient` 为 internal，公开入口只有 `IMqttZeroClient`。
 
 ### 项目与命名空间
 
@@ -102,7 +103,8 @@ dotnet run --project samples/MqttZero.Client.Sample
 
 `MqttZero.AspNetCore` 是普通上层集成项目，不依赖 `MqttZero` 或
 `MqttZero.Server` 的 internal 成员。Server 通过公开
-`AddMqttZeroBroker` 注册 Broker、默认 Store、TimeProvider 和接口别名。
+`AddMqttZeroBroker` 注册 Broker、默认 Store、TimeProvider 和接口别名；
+具体实现 `MqttZeroBroker` 为 internal，调用方只解析 `IMqttZeroBroker`。
 
 `MqttZero.Client` 通过 keyed 依赖注入注册连接，传输统一抽象为 `IDuplexPipe`，
 消息由显式注册的 handler 处理；细节见

@@ -312,6 +312,25 @@ namespace MqttZero.Dashboard.Tests
                 return ValueTask.CompletedTask;
             }
 
+            public ValueTask StartAsync(
+                CancellationToken cancellationToken = default)
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            public ValueTask StopAsync(
+                CancellationToken cancellationToken = default)
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            public ValueTask AcceptConnectionAsync(
+                MqttZeroTransportConnection transport,
+                CancellationToken cancellationToken = default)
+            {
+                throw new NotSupportedException();
+            }
+
             public IReadOnlyList<MqttZeroClientSnapshot> GetClientSnapshots()
             {
                 return Clients;

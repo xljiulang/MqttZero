@@ -24,7 +24,7 @@ namespace MqttZero.Server;
 /// <summary>
 /// MQTT 5 Broker 主体，按连接、会话、路由、投递与生命周期拆成多个分部文件。
 /// </summary>
-public sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
+internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
 {
     // Lock hierarchy: _lifecycleGate -> _routeMutationGate, and
     // _retainedMutationGate -> _retainedGate. _sessionGate and _retainedGate

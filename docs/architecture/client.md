@@ -40,6 +40,8 @@ builder.Services
 - 注册只登记描述，实例由 `IMqttZeroClientFactory` 首次 `GetClient` 时创建并长期持有：
   `factory.GetClient("edge")` 每次返回同一条连接。不带名字的 `AddMqttZeroClient(configure)`
   注册默认客户端，可直接注入 `IMqttZeroClient`（内部走 `factory.GetClient()`）。
+- 具体实现 `MqttZeroClient` 为 internal；连接操作、发布扩展和健康检查都只依赖
+  `IMqttZeroClient`。
 - 工厂只由容器提供：`provider.GetRequiredService<IMqttZeroClientFactory>()`，不能直接 new；
   注册一律通过 `AddMqttZeroClient(name, configure)` 完成。
 - 拦截器与传输支持泛型注册（从容器解析单例）或实例注册：

@@ -9,13 +9,13 @@ namespace MqttZero.AspNetCore;
 /// </summary>
 internal sealed class MqttZeroHostedService : IHostedService
 {
-    private readonly MqttZeroBroker _broker;
+    private readonly IMqttZeroBroker _broker;
 
     /// <summary>
     /// 初始化 MqttZeroHostedService 的新实例。
     /// </summary>
     /// <param name="broker">对应的 broker。</param>
-    public MqttZeroHostedService(MqttZeroBroker broker)
+    public MqttZeroHostedService(IMqttZeroBroker broker)
     {
         _broker = broker;
     }

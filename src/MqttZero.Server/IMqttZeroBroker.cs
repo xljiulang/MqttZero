@@ -46,6 +46,30 @@ public interface IMqttZeroBroker
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// 启动 Broker 与维护调度器。
+    /// </summary>
+    /// <param name="cancellationToken">用于取消启动操作的令牌。</param>
+    /// <returns>表示启动操作的异步任务。</returns>
+    ValueTask StartAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 停止 Broker 并排空连接。
+    /// </summary>
+    /// <param name="cancellationToken">用于取消停止操作的令牌。</param>
+    /// <returns>表示停止操作的异步任务。</returns>
+    ValueTask StopAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 处理一条已受理的连接，直到它断开。
+    /// </summary>
+    /// <param name="transport">传输资源和连接元数据。</param>
+    /// <param name="cancellationToken">用于终止连接的令牌。</param>
+    /// <returns>表示连接处理过程的任务。</returns>
+    ValueTask AcceptConnectionAsync(
+        MqttZeroTransportConnection transport,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// 获取已连接客户端在某一时刻的快照。
     /// </summary>
     /// <returns>客户端快照集合。</returns>

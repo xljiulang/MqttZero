@@ -20,7 +20,7 @@ internal sealed class MqttZeroConnectionHandler : ConnectionHandler
     internal static readonly object EndpointOptionsKey = new();
 
     private readonly IHostApplicationLifetime _applicationLifetime;
-    private readonly MqttZeroBroker _broker;
+    private readonly IMqttZeroBroker _broker;
 
     /// <summary>
     /// 初始化连接处理程序的新实例。
@@ -28,7 +28,7 @@ internal sealed class MqttZeroConnectionHandler : ConnectionHandler
     /// <param name="broker">The MQTTZero broker.</param>
     /// <param name="applicationLifetime">The host application lifetime.</param>
     public MqttZeroConnectionHandler(
-        MqttZeroBroker broker,
+        IMqttZeroBroker broker,
         IHostApplicationLifetime applicationLifetime)
     {
         _broker = broker;

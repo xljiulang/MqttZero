@@ -34,6 +34,36 @@ public sealed class PublicApiSurfaceTests
     }
 
     [Fact]
+    public void BrokerImplementationIsInternalAndInterfaceIsPublic()
+    {
+        Assert.False(typeof(MqttZeroBroker).IsPublic);
+        Assert.True(typeof(IMqttZeroBroker).IsPublic);
+        Assert.True(typeof(IMqttZeroBroker).IsAssignableFrom(typeof(MqttZeroBroker)));
+    }
+
+    [Fact]
+    public void BrokerInterfaceExposesHostLifecycleAndConnectionAcceptance()
+    {
+        MethodInfo start = typeof(IMqttZeroBroker).GetMethod(
+            "StartAsync")!;
+        MethodInfo stop = typeof(IMqttZeroBroker).GetMethod(
+            "StopAsync")!;
+        MethodInfo accept = typeof(IMqttZeroBroker).GetMethod(
+            "AcceptConnectionAsync")!;
+
+        Assert.Equal(typeof(ValueTask), start.ReturnType);
+        Assert.Equal(typeof(ValueTask), stop.ReturnType);
+        Assert.Equal(typeof(ValueTask), accept.ReturnType);
+        Assert.Equal(typeof(CancellationToken), start.GetParameters()[0].ParameterType);
+        Assert.Equal(typeof(CancellationToken), stop.GetParameters()[0].ParameterType);
+        Assert.Equal(
+            typeof(MqttZeroTransportConnection),
+            accept.GetParameters()[0].ParameterType);
+        Assert.Equal(typeof(CancellationToken), accept.GetParameters()[1].ParameterType);
+        Assert.True(typeof(MqttZeroTransportConnection).IsPublic);
+    }
+
+    [Fact]
     public void PublicBrokerContractsDoNotExposeInternalTypes()
     {
         AssertNoInternalTypes(typeof(IMqttZeroBroker));

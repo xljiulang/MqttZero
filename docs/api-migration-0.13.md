@@ -192,9 +192,14 @@ services.AddMqttZeroBroker(options =>
 ```
 
 该入口使用 `TryAddSingleton` 注册默认 Noop Store、`TimeProvider`、
-`MqttZeroBroker` 和 `IMqttZeroBroker`，并调用 `AddLogging()` 保证
+internal `MqttZeroBroker` 和公开 `IMqttZeroBroker`，并调用 `AddLogging()` 保证
 `ILogger<MqttZeroBroker>` 可以安全解析。自定义 Store 可以注册在调用之前或之后，
 也可以只覆盖其中一个接口；后续调用 `AddLogging()` 仍可为该实例追加 Provider。
+
+`MqttZeroBroker` 与 `MqttZeroClient` 都是 internal 实现类。应用不能直接解析、
+构造或注入具体实现，应分别使用 `IMqttZeroBroker` 与 `IMqttZeroClient`。
+`IMqttZeroBroker` 同时公开 Start、Stop 和连接接收能力，供宿主接入层使用；
+客户端工厂、发布扩展和 Broker 扩展方法的参数类型也都保持为接口。
 
 传输适配器除了公开的 `MqttZeroTransportConnection` 外，可使用公开的
 `AcceptedTimestampTicks` 传递诊断时间戳，并通过
