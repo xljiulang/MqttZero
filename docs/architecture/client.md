@@ -35,7 +35,6 @@ builder.Services
         options.ProtocolVersion = MqttProtocolVersion.V500;
     })
     .AddMessageHandler<TelemetryHandler>("devices/+/state")
-    .AddPublishInterceptor(new AuditInterceptor())
     .AddConnectionObserver<ConnectionPresenceObserver>();
 ```
 
@@ -46,21 +45,19 @@ builder.Services
 - 具体实现 `MqttZeroClient` 为 internal；连接和发布扩展只依赖 `IMqttZeroClient`。
 - 工厂只由容器提供：`provider.GetRequiredService<IMqttZeroClientFactory>()`，不能直接 new；
   注册一律通过 `AddMqttZeroClient(name, configure)` 完成。
-- 发布拦截器与传输支持瞬态类型注册或实例注册：
+- 传输支持瞬态类型注册或实例注册：
 
   ```csharp
-  .AddPublishInterceptor<AuditInterceptor>()
   .UseTransport<MyTransport>()
   ```
 
-  泛型 transport/interceptor 属于创建客户端的专属 scope；客户端释放时一并释放。
+  泛型 transport 属于创建客户端的专属 scope；客户端释放时一并释放。
   typed handler 仍以 scoped 注册，每条消息新建 scope 解析；实例与委托 handler 直接调用，
   实例对象由调用方拥有。
 - 连接通知使用 `IMqttZeroClientConnectionObserver.OnConnectedAsync` 和
   `OnDisconnectedAsync`。Context 包含客户端实例、EndPoint、协议版本、SessionPresent
-  和断开原因；Observer 只观察，不参与连接决策。
-- 客户端 Publish Interceptor 的 Context 同样包含当前 `IMqttZeroClient` 实例；
-  Interceptor 可据此关联客户端、执行审计或决定是否继续发布，但不能改变连接决策。
+  和断开结果；Observer 只观察，不参与连接决策。调用方传给 Connect/Disconnect 的
+  取消令牌会原样传给对应 Observer。
 - 配置在客户端解析时校验：缺端点、`ProtocolVersion = Unknown`、`CleanStart = false`
   却没有 `ClientId` 都会让 `CreateClient` 失败。
 - Factory 不缓存、不连接、不释放客户端；客户端生命周期必须嵌套在创建它的
@@ -80,14 +77,14 @@ builder.Services
 - 分发在同一连接内串行、按到达顺序执行；handler 不应同步阻塞，长任务自行投递。
   handler 抛出的非取消异常会记录日志与计数，消息仍按 QoS 语义确认，不重投。
 - `MqttZeroClientMessageContext.Payload` 是零拷贝的 `ReadOnlySequence<byte>`，直接指向接收缓冲：
-  只在 `IMqttZeroClientHandler.HandleAsync` 执行期间有效，需要跨消息持有必须先复制
+  只在 `IMqttZeroClientMessageHandler.HandleAsync` 执行期间有效，需要跨消息持有必须先复制
   （`context.Payload.ToArray()`）；`Payload.Length` 因此是 `long`。
 - 消息内容与公共 `MqttZeroPublishMessage` 同形：`Topic`、`Payload`、`QualityOfServiceLevel`、
   `Retain`，MQTT 5 属性统一放在 `context.Properties`（`MqttPublishProperties`，含
   `PayloadFormatIndicator`、`MessageExpiryInterval`、`ContentType`、`ResponseTopic`、
   `CorrelationData`、`UserProperties`）；MQTT 3.1.1 下恒为共享的 `MqttPublishProperties.Empty`。
-- 投递元数据留在上下文顶层：`ClientName`、`ClientId`、`Duplicate`、`SubscriptionIdentifiers`、
-  `ReceivedAt`——它们描述的是“这一次投递”，而不是消息本身，也不进发布消息。
+- 当前客户端通过 `Client` 暴露；投递元数据 `Duplicate`、`SubscriptionIdentifiers`、
+  `ReceivedAt` 留在上下文顶层——它们描述的是“这一次投递”，而不是消息本身，也不进发布消息。
 - 发布侧 `MqttZeroPublishMessage.Payload` 也是 `ReadOnlySequence<byte>`，多段负载原样编码；
   遗嘱 `MqttZeroClientWillOptions.Payload` 保持 `ReadOnlyMemory<byte>`，低频负载不追求零拷贝。
 - 业务侧可以用公开的 `MqttZeroTopicFilter` 复用同一套匹配语义：
@@ -112,6 +109,8 @@ await client.PublishAsync("devices/a", stream, qos);
 
 工厂与 Stream 版本复用 `MqttZeroPayloadOwnerFactory` 生成池化多段负载。客户端自身
 `MaximumPacketSize` 限制入站报文；CONNACK 公布的 MaximumPacketSize 限制出站报文。
+客户端不再提供 Publish Interceptor；需要在发送前审计或修改消息时，应由调用方在
+`PublishAsync` 前完成。
 
 ## 连接与 QoS
 

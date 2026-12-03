@@ -37,7 +37,7 @@ services
 |---|---|
 | `[FromKeyedServices("edge")] IMqttZeroClient` | `factory.CreateClient("edge")` |
 | `.AddHandler<T>(filter)` | `.AddMessageHandler<T>(filter)` |
-| `.AddPublishInterceptor<T>()` | `.AddPublishInterceptor<T>()`（每客户端瞬态）或 `.AddPublishInterceptor(instance)` |
+| 客户端 `.AddPublishInterceptor(...)` | 删除；在调用 `PublishAsync` 前处理消息 |
 | `.UseTransport<T>()` | `.UseTransport<T>()`（每客户端瞬态）或 `.UseTransport(instance)` |
 | 默认客户端注入 `IMqttZeroClient` | 删除；调用 `factory.CreateClient()` |
 | `MqttZeroClientPublishMessage` | 删除，改用 `MqttZero.MqttZeroPublishMessage` |
@@ -70,9 +70,13 @@ services
 
 `IMqttZeroClientConnectionObserver` 提供 `OnConnectedAsync` 和 `OnDisconnectedAsync`。
 两个 Context 的 `Client` 属性都指向当前客户端实例；Disconnected Context 还包含
-`WasGraceful`、`Reason`、`Exception` 和最终 State。
-保留的客户端 Publish Interceptor Context 也提供 `Client` 属性，便于拦截器关联
-当前客户端并在需要时触发显式连接管理。
+`WasGraceful` 和 `Exception`。客户端 Publish Interceptor、Publish Context 和
+Interception Result 均删除；发送前修改或拒绝由调用方在 `PublishAsync` 前完成。
+
+`IMqttZeroClientHandler` 重命名为 `IMqttZeroClientMessageHandler`。消息 Context 通过
+`Client` 暴露当前客户端，并删除重复的 `ClientName`、`ClientId`；连接 Context 同样
+删除这两个重复字段。Connected Context 保留 EndPoint、ProtocolVersion 和
+SessionPresent，Disconnected Context 额外保留 WasGraceful 和 Exception。
 
 `IMqttZeroClient.UnsubscribeAsync` 现在返回
 `IReadOnlyList<MqttZeroClientUnsubscribeResult>`，调用方可检查 MQTT 5 UNSUBACK
@@ -89,14 +93,14 @@ Interceptor 和 Enqueue Interceptor负责；客户端始终可以退订已有订
 
 | 旧命名空间 | 新命名空间 |
 |---|---|
-| `MqttZero.Client.Handlers`（`IMqttZeroClientHandler`、`MqttZeroClientMessageContext`） | `MqttZero.Client` |
+| `MqttZero.Client.Handlers`（`IMqttZeroClientMessageHandler`、`MqttZeroClientMessageContext`） | `MqttZero.Client` |
 | `MqttZero.Client.DependencyInjection`（`IMqttZeroClientFactory`、`IMqttZeroClientBuilder`、`MqttZeroClientServiceCollectionExtensions`） | `MqttZero.Client` |
 | `MqttZero.Client.Hosting`（健康检查与宿主服务） | 删除 |
 | `MqttZero.Client.Diagnostics`（`MqttZeroClientDiagnosticsSnapshot`） | `MqttZero.Client` |
 
-`MqttZero.Client.Transport` 与 `MqttZero.Client.Interceptors` 保持不变；
+`MqttZero.Client.Transport` 保持；客户端 `MqttZero.Client.Interceptors` 整体删除；
 注册上下文与 factory 实现位于 internal 的 `MqttZero.Client.Registration`；
-handler、interceptor 和 transport 注册描述保存在 named options 中。
+message handler、connection observer 和 transport 注册描述保存在 named options 中。
 
 ### TopicFilter 改为强类型
 
@@ -120,7 +124,7 @@ handler、interceptor 和 transport 注册描述保存在 named options 中。
 ### 客户端入站负载改为 `ReadOnlySequence<byte>`
 
 `MqttZeroClientMessageContext.Payload` 由 `ReadOnlyMemory<byte>` 改为 `ReadOnlySequence<byte>`，
-分发时不再复制负载。该序列直接指向接收缓冲，只在 `IMqttZeroClientHandler.HandleAsync`
+分发时不再复制负载。该序列直接指向接收缓冲，只在 `IMqttZeroClientMessageHandler.HandleAsync`
 执行期间有效；需要跨消息持有必须先复制（`context.Payload.ToArray()`），`Payload.Length`
 相应变为 `long`。遗嘱 `MqttZeroClientWillOptions.Payload` 与
 `MqttPublishProperties.CorrelationData` 仍是 `ReadOnlyMemory<byte>`。
@@ -138,7 +142,7 @@ handler、interceptor 和 transport 注册描述保存在 named options 中。
 `MqttZeroClientMessageContext` 的四个扁平属性被 `Properties` 取代，形状与
 `MqttZeroPublishMessage` 一致；`PayloadFormatIndicator` 与 `MessageExpiryInterval`
 因此首次对 handler 可见（此前被丢弃）。投递元数据（`Duplicate`、`SubscriptionIdentifiers`、
-`ReceivedAt`、`ClientName`、`ClientId`）仍在上下文顶层。
+`ReceivedAt`）仍在上下文顶层；客户端身份通过 `Client.Name` 与 `Client.ClientId` 获取。
 
 | 旧成员 | 新成员 |
 |---|---|

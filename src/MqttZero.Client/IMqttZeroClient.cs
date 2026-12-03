@@ -46,7 +46,7 @@ public interface IMqttZeroClient : IAsyncDisposable
     ValueTask ConnectAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 优雅断开连接并停止重连。
+    /// 优雅断开当前连接；之后仍可显式再次连接。
     /// </summary>
     /// <param name="options">断开参数。</param>
     /// <param name="cancellationToken">取消令牌。</param>

@@ -118,8 +118,8 @@ public sealed class PresenceObserver : IMqttZeroClientConnectionObserver
 }
 ```
 
-连接 Observer 与保留的 Publish Interceptor 上下文都通过 `Client` 属性暴露
-当前 `IMqttZeroClient` 实例。业务可在断开通知中针对同一实例显式重新连接。
+连接 Observer 和消息 Handler 的 Context 都通过 `Client` 属性暴露当前
+`IMqttZeroClient` 实例。业务可在断开通知中针对同一实例显式重新连接。
 
 主题过滤器使用强类型 `MqttZeroTopicFilter`。已注册的过滤器保证 MQTT 语法合法，
 既可以解析字符串，也可以通过隐式转换使用字符串字面量：
