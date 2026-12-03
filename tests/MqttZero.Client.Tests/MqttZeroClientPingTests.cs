@@ -64,6 +64,45 @@ public sealed class MqttZeroClientPingTests
         }
     }
 
+    [Fact(Timeout = 10_000)]
+    public async Task ConcurrentPingsAreSerialized()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        ScriptedClientTransport transport = new();
+        await using ServiceProvider provider = ClientTestHost.Build(
+            1883,
+            MqttProtocolVersion.V500,
+            topicFilter: null,
+            transport: transport);
+        await using IMqttZeroClient client = provider.CreateClient("edge");
+        await ConnectAsync(transport, client, cancellationToken);
+
+        Task first = client.PingAsync(cancellationToken).AsTask();
+        Task second = client.PingAsync(cancellationToken).AsTask();
+        _ = Assert.IsType<MqttPingReqPacket>(
+            await transport.ReadAsync(
+                MqttProtocolVersion.V500,
+                TimeSpan.FromSeconds(5),
+                cancellationToken));
+        await transport.SendAsync(
+            new MqttPingRespPacket(),
+            MqttProtocolVersion.V500,
+            cancellationToken);
+        await first;
+
+        _ = Assert.IsType<MqttPingReqPacket>(
+            await transport.ReadAsync(
+                MqttProtocolVersion.V500,
+                TimeSpan.FromSeconds(5),
+                cancellationToken));
+        await transport.SendAsync(
+            new MqttPingRespPacket(),
+            MqttProtocolVersion.V500,
+            cancellationToken);
+        await second;
+        await client.DisconnectAsync(cancellationToken: cancellationToken);
+    }
+
     private static async Task ConnectAsync(
         ScriptedClientTransport transport,
         IMqttZeroClient client,
