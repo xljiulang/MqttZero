@@ -1,5 +1,6 @@
 using MqttZero.Protocol;
 using MqttZero.Memory;
+using MqttZero.IO;
 using System.Buffers;
 using System.IO.Pipelines;
 
@@ -142,41 +143,12 @@ public static class MqttZeroClientExtensions
         ArgumentNullException.ThrowIfNull(payload);
         return client.PublishAsync(
             topic,
-            writer => CopyToPipeAsync(payload, writer, cancellationToken),
+            writer => MqttZeroStreamCopy.CopyToPipeAsync(
+                payload,
+                writer,
+                cancellationToken),
             qualityOfService,
             retain,
             cancellationToken);
-    }
-
-    /// <summary>
-    /// 把流内容复制到管道。
-    /// </summary>
-    private static async ValueTask CopyToPipeAsync(
-        Stream source,
-        PipeWriter destination,
-        CancellationToken cancellationToken)
-    {
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(16 * 1024);
-        try
-        {
-            while (true)
-            {
-                int read = await source
-                    .ReadAsync(buffer, cancellationToken)
-                    .ConfigureAwait(false);
-                if (read == 0)
-                {
-                    return;
-                }
-
-                await destination
-                    .WriteAsync(buffer.AsMemory(0, read), cancellationToken)
-                    .ConfigureAwait(false);
-            }
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
-        }
     }
 }

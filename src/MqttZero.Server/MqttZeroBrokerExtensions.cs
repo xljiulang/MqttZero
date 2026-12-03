@@ -1,5 +1,6 @@
 using MqttZero.Memory;
 using MqttZero.Protocol;
+using MqttZero.IO;
 using System.Buffers;
 using System.IO.Pipelines;
 
@@ -114,44 +115,10 @@ public static class MqttZeroBrokerExtensions
 
         async ValueTask WritePayloadAsync(PipeWriter writer)
         {
-            await CopyToPipeAsync(
+            await MqttZeroStreamCopy.CopyToPipeAsync(
                 payload,
                 writer,
                 cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    /// <summary>
-    /// 复制ToPipe。
-    /// </summary>
-    /// <param name="source">来源。</param>
-    /// <param name="destination">对应的 destination。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
-    /// <returns>表示异步操作的任务。</returns>
-    private static async ValueTask CopyToPipeAsync(
-        Stream source,
-        PipeWriter destination,
-        CancellationToken cancellationToken)
-    {
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(16 * 1024);
-        try
-        {
-            while (true)
-            {
-                int read = await source.ReadAsync(buffer, cancellationToken)
-                    .ConfigureAwait(false);
-                if (read == 0)
-                {
-                    return;
-                }
-
-                await destination.WriteAsync(buffer.AsMemory(0, read), cancellationToken)
-                    .ConfigureAwait(false);
-            }
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 }
