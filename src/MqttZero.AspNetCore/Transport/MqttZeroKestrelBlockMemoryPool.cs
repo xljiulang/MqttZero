@@ -27,8 +27,7 @@ internal sealed class MqttZeroKestrelBlockMemoryPool : MemoryPool<byte>
     /// <summary>
     /// 获取首选最大缓冲区大小。
     /// </summary>
-    public override int MaxBufferSize =>
-        MqttZeroKestrelBlockBufferBucket.BlockSize;
+    public override int MaxBufferSize => _buffers.BlockSize;
 
     /// <summary>
     /// 租用 Kestrel Block Owner。

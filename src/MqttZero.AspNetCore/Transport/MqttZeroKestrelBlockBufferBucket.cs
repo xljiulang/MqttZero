@@ -4,15 +4,11 @@ using System.Threading;
 namespace MqttZero.AspNetCore.Transport;
 
 /// <summary>
-/// 缓存固定 8 KiB pinned buffer。
+/// 缓存固定大小 pinned buffer。
 /// </summary>
 internal sealed class MqttZeroKestrelBlockBufferBucket
 {
-    /// <summary>
-    /// Kestrel Block Buffer 的固定大小。
-    /// </summary>
-    public const int BlockSize = 8192;
-
+    private readonly int _blockSize;
     private readonly byte[]?[] _buffers;
     private SpinLock _lock = new(Debugger.IsAttached);
     private int _index;
@@ -21,11 +17,21 @@ internal sealed class MqttZeroKestrelBlockBufferBucket
     /// 初始化固定容量 buffer 桶。
     /// </summary>
     /// <param name="capacity">最大缓存 buffer 数。</param>
-    public MqttZeroKestrelBlockBufferBucket(int capacity)
+    /// <param name="blockSize">固定块大小。</param>
+    public MqttZeroKestrelBlockBufferBucket(
+        int capacity,
+        int blockSize)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(blockSize);
+        _blockSize = blockSize;
         _buffers = new byte[capacity][];
     }
+
+    /// <summary>
+    /// 获取固定块大小。
+    /// </summary>
+    public int BlockSize => _blockSize;
 
     /// <summary>
     /// 获取当前缓存 buffer 数。
@@ -62,7 +68,7 @@ internal sealed class MqttZeroKestrelBlockBufferBucket
         }
 
         return GC.AllocateUninitializedArray<byte>(
-            BlockSize,
+            _blockSize,
             pinned: true);
     }
 
@@ -72,7 +78,7 @@ internal sealed class MqttZeroKestrelBlockBufferBucket
     /// <param name="buffer">字节数组。</param>
     public void Return(byte[] buffer)
     {
-        if (buffer.Length != BlockSize)
+        if (buffer.Length != _blockSize)
         {
             return;
         }

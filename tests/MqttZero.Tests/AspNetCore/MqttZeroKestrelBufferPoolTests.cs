@@ -287,6 +287,77 @@ public sealed class MqttZeroKestrelBufferPoolTests
             GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
+    [Fact]
+    public void OptionsExposeTheDefaultBlockSize()
+    {
+        MqttZeroKestrelMemoryPoolOptions options = new();
+
+        Assert.Equal(8 * 1024, options.BlockSizeBytes);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(1023)]
+    [InlineData(12_000)]
+    [InlineData(2 * 1024 * 1024)]
+    public void InvalidBlockSizeIsRejected(int blockSize)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new MqttZeroKestrelMemoryPoolFactory(
+                Options.Create(new MqttZeroKestrelMemoryPoolOptions
+                {
+                    BlockSizeBytes = blockSize
+                })));
+    }
+
+    [Fact]
+    public void CacheCapacityIsConvertedWithTheConfiguredBlockSize()
+    {
+        MqttZeroKestrelMemoryPoolFactory factory = new(
+            Options.Create(new MqttZeroKestrelMemoryPoolOptions
+            {
+                IdleCacheCapacityBytes = 32L * 1024 * 1024,
+                BlockSizeBytes = 16 * 1024
+            }));
+
+        Assert.Equal(2048, factory.ArrayCountForTest);
+        Assert.Equal(16 * 1024, factory.BlockSize);
+    }
+
+    [Fact]
+    public void BlockSizeControlsTheFixedBlockAndFallbackBoundary()
+    {
+        MqttZeroKestrelMemoryPoolFactory factory = new(
+            Options.Create(new MqttZeroKestrelMemoryPoolOptions
+            {
+                BlockSizeBytes = 16 * 1024
+            }));
+        using MemoryPool<byte> pool = factory.Create();
+
+        using IMemoryOwner<byte> fixedOwner = pool.Rent(16 * 1024);
+        using IMemoryOwner<byte> fallback = pool.Rent(16 * 1024 + 1);
+
+        Assert.Equal(16 * 1024, pool.MaxBufferSize);
+        Assert.Equal(16 * 1024, fixedOwner.Memory.Length);
+        Assert.True(fallback.Memory.Length > 16 * 1024);
+    }
+
+    [Fact]
+    public void BuffersFromAnotherBlockSizeAreNotCached()
+    {
+        RunOnFreshThread(() =>
+        {
+            MqttZeroKestrelBlockBufferPool pool = new(
+                capacity: 4,
+                blockSize: 16 * 1024);
+
+            pool.ReturnFixed(new byte[8 * 1024]);
+
+            Assert.Equal(0, pool.CachedBufferCountForTest);
+        });
+    }
+
     private static MqttZeroKestrelMemoryPoolFactory CreateFactory()
     {
         return new MqttZeroKestrelMemoryPoolFactory(

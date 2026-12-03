@@ -159,6 +159,10 @@ static async Task ServeAsync(Dictionary<string, string> arguments)
         arguments,
         "kestrel-cache-bytes",
         0);
+    int kestrelBlockBytes = GetInt(
+        arguments,
+        "kestrel-block-bytes",
+        0);
 
     BenchmarkTopologyOptions topologyOptions =
         BenchmarkTopologyOptions.Parse(arguments);
@@ -220,10 +224,20 @@ static async Task ServeAsync(Dictionary<string, string> arguments)
 
                 egressOptions.ApplyTo(options);
             });
-        if (kestrelCacheBytes > 0)
+        if (kestrelCacheBytes > 0 || kestrelBlockBytes > 0)
         {
             mqttZeroBuilder.ConfigureKestrelMemoryPool(options =>
-                options.IdleCacheCapacityBytes = kestrelCacheBytes);
+            {
+                if (kestrelCacheBytes > 0)
+                {
+                    options.IdleCacheCapacityBytes = kestrelCacheBytes;
+                }
+
+                if (kestrelBlockBytes > 0)
+                {
+                    options.BlockSizeBytes = kestrelBlockBytes;
+                }
+            });
         }
         if (topologyOptions.IoQueueCount > 0)
         {
@@ -639,6 +653,14 @@ static async Task RunAbAsync(
         candidateArguments,
         "kestrel-cache-bytes",
         0);
+    int baselineKestrelBlockBytes = GetInt(
+        baselineArguments,
+        "kestrel-block-bytes",
+        0);
+    int candidateKestrelBlockBytes = GetInt(
+        candidateArguments,
+        "kestrel-block-bytes",
+        0);
     BrokerAbVariantInfo baseline = new(
         "baseline",
         Path.GetFullPath(baselineAssembly),
@@ -647,7 +669,8 @@ static async Task RunAbAsync(
         BenchmarkEgressOptions.Parse(baselineArguments),
         CreateKestrelMemoryPoolInfo(
             baselineKestrelMemoryPool,
-            baselineKestrelCacheBytes));
+            baselineKestrelCacheBytes,
+            baselineKestrelBlockBytes));
     BrokerAbVariantInfo candidate = new(
         "candidate",
         Path.GetFullPath(candidateAssembly),
@@ -656,7 +679,8 @@ static async Task RunAbAsync(
         BenchmarkEgressOptions.Parse(candidateArguments),
         CreateKestrelMemoryPoolInfo(
             candidateKestrelMemoryPool,
-            candidateKestrelCacheBytes));
+            candidateKestrelCacheBytes,
+            candidateKestrelBlockBytes));
     int qos = GetInt(arguments, "qos", 1);
     int subscribers = GetInt(arguments, "subscribers", 100);
     int payloadSize = GetInt(arguments, "payload", 64 * 1024);
@@ -727,7 +751,10 @@ static async Task RunAbAsync(
                     : candidateKestrelMemoryPool,
                 kestrelCacheBytes: variant.Name == "baseline"
                     ? baselineKestrelCacheBytes
-                    : candidateKestrelCacheBytes);
+                    : candidateKestrelCacheBytes,
+                kestrelBlockBytes: variant.Name == "baseline"
+                    ? baselineKestrelBlockBytes
+                    : candidateKestrelBlockBytes);
             long started = Stopwatch.GetTimestamp();
             try
             {
@@ -1444,6 +1471,10 @@ static async Task RunExternalMemoryAsync(
         arguments,
         "kestrel-cache-bytes",
         0);
+    int kestrelBlockBytes = GetInt(
+        arguments,
+        "kestrel-block-bytes",
+        0);
     string? brokerCommit = GetNullableValue(arguments, "broker-commit");
     BenchmarkTopologyOptions topologyOptions =
         BenchmarkTopologyOptions.Parse(arguments);
@@ -1471,7 +1502,8 @@ static async Task RunExternalMemoryAsync(
         bufferQuota,
         probeMilliseconds,
         kestrelMemoryPool: useKestrelMemoryPool,
-        kestrelCacheBytes: kestrelCacheBytes);
+        kestrelCacheBytes: kestrelCacheBytes,
+        kestrelBlockBytes: kestrelBlockBytes);
     BenchmarkMemoryProbeCollector collector = new();
     using CancellationTokenSource probeLifetime = new();
     Task probeTask = ReadProbeLinesAsync(
@@ -1602,7 +1634,8 @@ static async Task RunExternalMemoryAsync(
                 idleSnapshot,
                 CreateKestrelMemoryPoolInfo(
                     useKestrelMemoryPool,
-                    kestrelCacheBytes)));
+                    kestrelCacheBytes,
+                    kestrelBlockBytes)));
         await BenchmarkOutputWriter.WriteAsync(
             GetNullableValue(arguments, "output"),
             benchmark,
@@ -2238,7 +2271,8 @@ static Process StartServerProcess(
     int controlProbeMilliseconds = 0,
     bool diagnostics = false,
     bool kestrelMemoryPool = false,
-    long kestrelCacheBytes = 0)
+    long kestrelCacheBytes = 0,
+    int kestrelBlockBytes = 0)
 {
     ProcessStartInfo startInfo = new()
     {
@@ -2311,6 +2345,13 @@ static Process StartServerProcess(
             kestrelCacheBytes.ToString(CultureInfo.InvariantCulture));
     }
 
+    if (kestrelBlockBytes > 0)
+    {
+        startInfo.ArgumentList.Add("--kestrel-block-bytes");
+        startInfo.ArgumentList.Add(
+            kestrelBlockBytes.ToString(CultureInfo.InvariantCulture));
+    }
+
     foreach (KeyValuePair<string, string> variable in
         runtimeConfiguration.CreateBrokerEnvironmentVariables())
     {
@@ -2381,23 +2422,28 @@ static MqttClientOptions CreateClientOptions(int port, string clientId)
 
 static BenchmarkKestrelMemoryPoolInfo CreateKestrelMemoryPoolInfo(
     bool enabled,
-    long requestedCacheBytes)
+    long requestedCacheBytes,
+    int requestedBlockBytes)
 {
     if (!enabled)
     {
-        return new(false, 0, 0);
+        return new(false, 0, 0, 0);
     }
 
+    MqttZeroKestrelMemoryPoolOptions defaults = new();
     long cacheBytes = requestedCacheBytes == 0
-        ? new MqttZeroKestrelMemoryPoolOptions()
-            .IdleCacheCapacityBytes
+        ? defaults.IdleCacheCapacityBytes
         : requestedCacheBytes;
+    int blockBytes = requestedBlockBytes == 0
+        ? defaults.BlockSizeBytes
+        : requestedBlockBytes;
     return new(
         true,
         cacheBytes,
         MqttZero.AspNetCore.Transport
             .MqttZeroKestrelMemoryPoolFactory
-            .CalculateArrayCount(cacheBytes));
+            .CalculateArrayCount(cacheBytes, blockBytes),
+        blockBytes);
 }
 
 static double PercentileMicroseconds(long[] samples, int count, double percentile)

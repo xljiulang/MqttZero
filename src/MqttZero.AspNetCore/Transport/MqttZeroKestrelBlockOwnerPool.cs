@@ -38,7 +38,7 @@ internal sealed class MqttZeroKestrelBlockOwnerPool
     {
         MqttZeroKestrelBlockOwner? owner = TakeOwner();
         owner ??= new MqttZeroKestrelBlockOwner(this);
-        if (size > MqttZeroKestrelBlockBufferBucket.BlockSize)
+        if (size > _buffers.BlockSize)
         {
             owner.Activate(ArrayPool<byte>.Shared.Rent(size), true);
         }
