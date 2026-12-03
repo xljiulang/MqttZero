@@ -29,19 +29,16 @@ services
 
 ### 客户端从 keyed services 迁移到工厂
 
-客户端不再使用 keyed 注册，构造器也保持 internal；唯一构造入口是
-`MqttZeroClientFactory`：
+客户端不再使用 keyed 注册，构造器也保持 internal；连接由容器内的
+`IMqttZeroClientFactory` 创建并持有：
 
 | 旧写法 | 新写法 |
 |---|---|
 | `[FromKeyedServices("edge")] IMqttZeroClient` | `IMqttZeroClientFactory.GetClient("edge")` |
 | `.AddHandler<T>(filter)` | `.AddMessageHandler<T>(filter)` |
-| `.AddPublishInterceptor<T>()` | `.AddPublishInterceptor(new T())` |
-| `.UseTransport<T>()` | `.UseTransport(new T())` |
+| `.AddPublishInterceptor<T>()` | `.AddPublishInterceptor<T>()`（DI 单例）或 `.AddPublishInterceptor(new T())` |
+| `.UseTransport<T>()` | `.UseTransport<T>()`（DI 单例）或 `.UseTransport(new T())` |
 | 默认客户端注入 `IMqttZeroClient` | 不变（内部走工厂） |
-
-非 DI 用法：`new MqttZeroClientFactory(scopeFactory?, loggerFactory?, timeProvider?)`
-后调用 `AddClient(name, configure)` 或 `AddDefaultClient(configure)`。
 
 ### 共享类型下移
 

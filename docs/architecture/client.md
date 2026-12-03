@@ -40,26 +40,23 @@ builder.Services
 - 注册只登记描述，实例由 `IMqttZeroClientFactory` 首次 `GetClient` 时创建并长期持有：
   `factory.GetClient("edge")` 每次返回同一条连接。不带名字的 `AddMqttZeroClient(configure)`
   注册默认客户端，可直接注入 `IMqttZeroClient`（内部走 `factory.GetClient()`）。
-- 非 DI 场景直接用公开工厂：
+- 工厂只由容器提供：`provider.GetRequiredService<IMqttZeroClientFactory>()`，不能直接 new；
+  注册一律通过 `AddMqttZeroClient(name, configure)` 完成。
+- 拦截器与传输支持泛型注册（从容器解析单例）或实例注册：
 
   ```csharp
-  await using MqttZeroClientFactory factory = new();
-  factory.AddDefaultClient(options =>
-      {
-          options.EndPoint = new Uri("mqtt://localhost:1883");
-          options.ProtocolVersion = MqttProtocolVersion.V500;
-      })
-      .AddMessageHandler("devices/#", static (context, token) => ValueTask.CompletedTask);
-  IMqttZeroClient client = factory.GetClient();
+  .AddPublishInterceptor<AuditInterceptor>()
+  .AddConnectionInterceptor<MetricsConnectionInterceptor>()
+  .UseTransport<MyTransport>()
   ```
 
-  typed handler 需要传入 `IServiceScopeFactory`（把 handler 注册到自己的 provider），
-  实例与委托 handler 不需要。
+  typed handler 仍以 scoped 注册，每条消息新建 scope 解析；实例与委托 handler 直接调用。
 - `MqttZeroClientHostedService` 在宿主启动时连接所有 `ConnectOnStart = true` 的客户端，
   停止时逐个发送 DISCONNECT（10 秒上限）。
 - 配置在客户端解析时校验：缺端点、`ProtocolVersion = Unknown`、`CleanStart = false`
   却没有 `ClientId` 都会让宿主启动失败。
-- `MqttZeroClientFactory` 实现 `IAsyncDisposable`，释放时断开它创建过的所有客户端。
+- 工厂只实现 `IAsyncDisposable`：容器需要异步释放（Generic Host 默认如此），
+  释放时断开它创建过的所有客户端。
 
 ## 订阅与消息分发
 

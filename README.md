@@ -89,8 +89,7 @@ builder.Services
 dotnet run --project samples/MqttZero.Client.Sample
 ```
 
-连接由 `IMqttZeroClientFactory` 持有：`factory.GetClient("edge")` 返回同一条长连接；
-非 DI 场景可直接 `new MqttZeroClientFactory()` 后 `AddClient/AddDefaultClient` 注册。
+连接由容器内的 `IMqttZeroClientFactory` 持有：`factory.GetClient("edge")` 返回同一条长连接。
 
 ### 项目与命名空间
 
