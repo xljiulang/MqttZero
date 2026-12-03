@@ -8,9 +8,9 @@ namespace MqttZero.Client.Tests;
 public sealed class MqttZeroClientRegistrationTests
 {
     [Fact]
-    public void ReturnsTheSameInstancePerName()
+    public async Task ReturnsTheSameInstancePerName()
     {
-        using ServiceProvider provider = ClientTestHost.Build(
+        await using ServiceProvider provider = ClientTestHost.Build(
             1883,
             MqttProtocolVersion.V500);
         IMqttZeroClientFactory factory =
@@ -24,7 +24,7 @@ public sealed class MqttZeroClientRegistrationTests
     }
 
     [Fact]
-    public void ResolvesTheDefaultClientAsTheInterface()
+    public async Task ResolvesTheDefaultClientAsTheInterface()
     {
         ServiceCollection services = new();
         services.AddLogging();
@@ -35,7 +35,7 @@ public sealed class MqttZeroClientRegistrationTests
             options.ConnectOnStart = false;
             options.Reconnect.Enabled = false;
         });
-        using ServiceProvider provider = services.BuildServiceProvider();
+        await using ServiceProvider provider = services.BuildServiceProvider();
         IMqttZeroClientFactory factory =
             provider.GetRequiredService<IMqttZeroClientFactory>();
         Assert.True(factory.HasDefaultClient);
@@ -47,9 +47,9 @@ public sealed class MqttZeroClientRegistrationTests
     }
 
     [Fact]
-    public void ThrowsForUnknownClientNames()
+    public async Task ThrowsForUnknownClientNames()
     {
-        using ServiceProvider provider = ClientTestHost.Build(
+        await using ServiceProvider provider = ClientTestHost.Build(
             1883,
             MqttProtocolVersion.V500);
         IMqttZeroClientFactory factory =
@@ -61,7 +61,7 @@ public sealed class MqttZeroClientRegistrationTests
     }
 
     [Fact]
-    public void InvalidOptionsFailWhenTheClientIsResolved()
+    public async Task InvalidOptionsFailWhenTheClientIsResolved()
     {
         ServiceCollection services = new();
         services.AddLogging();
@@ -70,16 +70,16 @@ public sealed class MqttZeroClientRegistrationTests
             options.ProtocolVersion = MqttProtocolVersion.V500;
             options.ConnectOnStart = false;
         });
-        using ServiceProvider provider = services.BuildServiceProvider();
+        await using ServiceProvider provider = services.BuildServiceProvider();
         IMqttZeroClientFactory factory =
             provider.GetRequiredService<IMqttZeroClientFactory>();
         Assert.Throws<ArgumentException>(() => factory.GetClient("edge"));
     }
 
     [Fact]
-    public void HandlersAreRegisteredAsScopedServices()
+    public async Task HandlersAreRegisteredAsScopedServices()
     {
-        using ServiceProvider provider = ClientTestHost.Build(
+        await using ServiceProvider provider = ClientTestHost.Build(
             1883,
             MqttProtocolVersion.V500);
         using IServiceScope scope = provider.CreateScope();
@@ -92,7 +92,7 @@ public sealed class MqttZeroClientRegistrationTests
     }
 
     [Fact]
-    public void RepeatedRegistrationMergesTheConfiguration()
+    public async Task RepeatedRegistrationMergesTheConfiguration()
     {
         ServiceCollection services = new();
         services.AddLogging();
@@ -107,7 +107,7 @@ public sealed class MqttZeroClientRegistrationTests
         {
             options.ClientId = "configured-twice";
         });
-        using ServiceProvider provider = services.BuildServiceProvider();
+        await using ServiceProvider provider = services.BuildServiceProvider();
         IMqttZeroClientFactory factory =
             provider.GetRequiredService<IMqttZeroClientFactory>();
         IMqttZeroClient first = factory.GetClient("edge");

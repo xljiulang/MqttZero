@@ -1,5 +1,6 @@
 using MqttZero.Protocol;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using System.Diagnostics.CodeAnalysis;
 
 namespace MqttZero.Client.DependencyInjection;
@@ -10,14 +11,14 @@ namespace MqttZero.Client.DependencyInjection;
 internal sealed class MqttZeroClientDescriptorBuilder : IMqttZeroClientBuilder
 {
     private readonly MqttZeroClientDescriptor _descriptor;
-    private readonly IServiceCollection? _services;
+    private readonly IServiceCollection _services;
 
     /// <summary>
     /// 初始化构建器。
     /// </summary>
     public MqttZeroClientDescriptorBuilder(
         MqttZeroClientDescriptor descriptor,
-        IServiceCollection? services)
+        IServiceCollection services)
     {
         _descriptor = descriptor;
         _services = services;
@@ -66,7 +67,7 @@ internal sealed class MqttZeroClientDescriptorBuilder : IMqttZeroClientBuilder
         where THandler : class, IMqttZeroClientHandler
     {
         ArgumentNullException.ThrowIfNull(subscription);
-        _services?.AddScoped<THandler>();
+        _services.AddScoped<THandler>();
         _descriptor.Handlers.Add(new MqttZeroClientTypedHandlerRegistration
         {
             Subscription = subscription,
@@ -133,7 +134,20 @@ internal sealed class MqttZeroClientDescriptorBuilder : IMqttZeroClientBuilder
         IMqttZeroClientPublishInterceptor interceptor)
     {
         ArgumentNullException.ThrowIfNull(interceptor);
-        _descriptor.PublishInterceptors.Add(interceptor);
+        _descriptor.PublishInterceptors.Add(_ => interceptor);
+        return this;
+    }
+
+    /// <summary>
+    /// 从容器解析并注册发布拦截器。
+    /// </summary>
+    public IMqttZeroClientBuilder AddPublishInterceptor<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TInterceptor>()
+        where TInterceptor : class, IMqttZeroClientPublishInterceptor
+    {
+        _services.TryAddSingleton<TInterceptor>();
+        _descriptor.PublishInterceptors.Add(
+            static provider => provider.GetRequiredService<TInterceptor>());
         return this;
     }
 
@@ -144,7 +158,20 @@ internal sealed class MqttZeroClientDescriptorBuilder : IMqttZeroClientBuilder
         IMqttZeroClientConnectionInterceptor interceptor)
     {
         ArgumentNullException.ThrowIfNull(interceptor);
-        _descriptor.ConnectionInterceptors.Add(interceptor);
+        _descriptor.ConnectionInterceptors.Add(_ => interceptor);
+        return this;
+    }
+
+    /// <summary>
+    /// 从容器解析并注册连接拦截器。
+    /// </summary>
+    public IMqttZeroClientBuilder AddConnectionInterceptor<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TInterceptor>()
+        where TInterceptor : class, IMqttZeroClientConnectionInterceptor
+    {
+        _services.TryAddSingleton<TInterceptor>();
+        _descriptor.ConnectionInterceptors.Add(
+            static provider => provider.GetRequiredService<TInterceptor>());
         return this;
     }
 
@@ -154,7 +181,20 @@ internal sealed class MqttZeroClientDescriptorBuilder : IMqttZeroClientBuilder
     public IMqttZeroClientBuilder UseTransport(IMqttZeroClientTransport transport)
     {
         ArgumentNullException.ThrowIfNull(transport);
-        _descriptor.Transport = transport;
+        _descriptor.Transport = _ => transport;
+        return this;
+    }
+
+    /// <summary>
+    /// 从容器解析并使用自定义传输。
+    /// </summary>
+    public IMqttZeroClientBuilder UseTransport<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TTransport>()
+        where TTransport : class, IMqttZeroClientTransport
+    {
+        _services.TryAddSingleton<TTransport>();
+        _descriptor.Transport = static provider =>
+            provider.GetRequiredService<TTransport>();
         return this;
     }
 }

@@ -22,7 +22,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     private readonly string _clientName;
     private readonly string _clientId;
     private readonly IDuplexPipe _pipe;
-    private readonly IServiceScopeFactory? _scopeFactory;
+    private readonly IServiceScopeFactory _scopeFactory;
     private readonly MqttZeroClientTypedHandlerGroup[] _typedGroups;
     private readonly MqttZeroClientInstanceHandlerRegistration[] _instances;
     private readonly MqttZeroClientDelegateHandlerRegistration[] _delegates;
@@ -55,7 +55,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         string clientId,
         MqttZeroClientOptions options,
         IDuplexPipe pipe,
-        IServiceScopeFactory? scopeFactory,
+        IServiceScopeFactory scopeFactory,
         IReadOnlyList<MqttZeroClientHandlerRegistration> handlers,
         ILogger logger,
         MqttZeroClientDiagnostics diagnostics,
@@ -976,10 +976,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                     continue;
                 }
 
-                IServiceScopeFactory scopeFactory = _scopeFactory ??
-                    throw new MqttZeroClientException(
-                        $"MQTT client '{_clientName}' uses typed handlers but no scope factory is available.");
-                scope ??= scopeFactory.CreateScope();
+                scope ??= _scopeFactory.CreateScope();
                 IMqttZeroClientHandler handler = group.Factory(scope.ServiceProvider);
                 await InvokeAsync(handler.HandleAsync, context, topic)
                     .ConfigureAwait(false);

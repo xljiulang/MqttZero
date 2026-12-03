@@ -11,7 +11,7 @@ namespace MqttZero.Client;
 /// <summary>
 /// 默认的 MQTT 客户端实现。
 /// </summary>
-public sealed class MqttZeroClient : IMqttZeroClient, IDisposable
+public sealed class MqttZeroClient : IMqttZeroClient
 {
     private readonly string _name;
     private readonly string _clientId;
@@ -19,7 +19,7 @@ public sealed class MqttZeroClient : IMqttZeroClient, IDisposable
     private readonly MqttZeroClientOptions _options;
     private readonly IMqttZeroClientTransport _transport;
     private readonly IReadOnlyList<MqttZeroClientHandlerRegistration> _handlers;
-    private readonly IServiceScopeFactory? _scopeFactory;
+    private readonly IServiceScopeFactory _scopeFactory;
     private readonly IReadOnlyList<IMqttZeroClientPublishInterceptor> _publishInterceptors;
     private readonly IReadOnlyList<IMqttZeroClientConnectionInterceptor> _connectionInterceptors;
     private readonly ILogger _logger;
@@ -41,7 +41,7 @@ public sealed class MqttZeroClient : IMqttZeroClient, IDisposable
         string name,
         IOptions<MqttZeroClientOptions> options,
         IMqttZeroClientTransport transport,
-        IServiceScopeFactory? scopeFactory,
+        IServiceScopeFactory scopeFactory,
         IReadOnlyList<MqttZeroClientHandlerRegistration> handlers,
         IReadOnlyList<IMqttZeroClientPublishInterceptor> publishInterceptors,
         IReadOnlyList<IMqttZeroClientConnectionInterceptor> connectionInterceptors,
@@ -70,13 +70,6 @@ public sealed class MqttZeroClient : IMqttZeroClient, IDisposable
         _clientId = value.ClientId ?? $"mqttzero-{Guid.NewGuid():N}";
         foreach (MqttZeroClientHandlerRegistration registration in handlers)
         {
-            if (registration is MqttZeroClientTypedHandlerRegistration &&
-                scopeFactory == null)
-            {
-                throw new InvalidOperationException(
-                    $"MQTT client '{name}' uses typed handlers but no IServiceScopeFactory was provided.");
-            }
-
             _subscriptions.TryAdd(
                 registration.Subscription.TopicFilter,
                 registration.Subscription);
@@ -274,14 +267,6 @@ public sealed class MqttZeroClient : IMqttZeroClient, IDisposable
             .ConfigureAwait(false);
         _lifetime.Dispose();
         _connectLock.Dispose();
-    }
-
-    /// <summary>
-    /// 同步释放客户端；宿主同步释放容器时使用。
-    /// </summary>
-    public void Dispose()
-    {
-        DisposeAsync().AsTask().GetAwaiter().GetResult();
     }
 
     /// <summary>

@@ -17,7 +17,7 @@ public sealed class MqttZeroClientWebSocketTests
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         await using TestBrokerHost broker = await TestBrokerHost.StartWebSocketAsync();
-        using ServiceProvider provider = ClientTestHost.Build(
+        await using ServiceProvider provider = ClientTestHost.Build(
             broker.Port,
             version,
             webSocket: true);
@@ -52,7 +52,7 @@ public sealed class MqttZeroClientWebSocketTests
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         await using TestBrokerHost broker = await TestBrokerHost.StartSecureWebSocketAsync();
-        using ServiceProvider provider = ClientTestHost.Build(
+        await using ServiceProvider provider = ClientTestHost.Build(
             broker.Port,
             version,
             webSocket: true,

@@ -14,38 +14,40 @@ namespace MqttZero.Client.Tests;
 public sealed class MqttZeroClientFactoryTests
 {
     [Fact(Timeout = 30_000)]
-    public async Task PublishesThroughDelegateHandlersWithoutDi()
+    public async Task PublishesThroughDelegateHandlers()
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         await using TestBrokerHost broker = await TestBrokerHost.StartTcpAsync();
         Channel<MqttZeroClientMessageContext> channel =
             Channel.CreateUnbounded<MqttZeroClientMessageContext>();
-        await using MqttZeroClientFactory factory = new();
-        factory.AddDefaultClient(options =>
-        {
-            options.EndPoint = new Uri($"mqtt://127.0.0.1:{broker.Port}");
-            options.ProtocolVersion = MqttProtocolVersion.V500;
-            options.ConnectOnStart = false;
-            options.Reconnect.Enabled = false;
-        })
-        .AddMessageHandler(
-            "test/#",
-            (context, token) =>
+        ServiceCollection services = new();
+        services.AddLogging();
+        services.AddMqttZeroClient(
+            "edge",
+            options =>
             {
-                MqttZeroClientMessageContext snapshot = new()
+                options.EndPoint = new Uri($"mqtt://127.0.0.1:{broker.Port}");
+                options.ProtocolVersion = MqttProtocolVersion.V500;
+                options.ConnectOnStart = false;
+                options.Reconnect.Enabled = false;
+            })
+            .AddMessageHandler(
+                "test/#",
+                (context, token) =>
                 {
-                    ClientName = context.ClientName,
-                    ClientId = context.ClientId,
-                    Topic = context.Topic,
-                    Payload = context.Payload.ToArray(),
-                    QualityOfService = context.QualityOfService,
-                    ReceivedAt = context.ReceivedAt
-                };
-                return channel.Writer.WriteAsync(snapshot, token);
-            });
-
-        Assert.True(factory.HasDefaultClient);
-        IMqttZeroClient client = factory.GetClient();
+                    MqttZeroClientMessageContext snapshot = new()
+                    {
+                        ClientName = context.ClientName,
+                        ClientId = context.ClientId,
+                        Topic = context.Topic,
+                        Payload = context.Payload.ToArray(),
+                        QualityOfService = context.QualityOfService,
+                        ReceivedAt = context.ReceivedAt
+                    };
+                    return channel.Writer.WriteAsync(snapshot, token);
+                });
+        await using ServiceProvider provider = services.BuildServiceProvider();
+        IMqttZeroClient client = provider.GetClient("edge");
         await client.ConnectAsync(cancellationToken);
         await client.PublishAsync(
             "test/direct",
@@ -57,29 +59,30 @@ public sealed class MqttZeroClientFactoryTests
             .ReadAsync(cancellationToken);
         Assert.Equal("test/direct", received.Topic);
         Assert.Equal("hello", Encoding.UTF8.GetString(received.Payload.ToArray()));
-
-        await factory.DisposeAsync();
-        Assert.Equal(MqttZeroClientState.Stopped, client.State);
+        await client.DisconnectAsync(cancellationToken: cancellationToken);
     }
 
     [Fact(Timeout = 30_000)]
-    public async Task PublishesThroughInstanceHandlersWithoutDi()
+    public async Task PublishesThroughInstanceHandlers()
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         await using TestBrokerHost broker = await TestBrokerHost.StartTcpAsync();
         MessageSink sink = new();
         SinkHandler handler = new(sink);
-        await using MqttZeroClientFactory factory = new();
-        factory.AddClient("edge", options =>
-        {
-            options.EndPoint = new Uri($"mqtt://127.0.0.1:{broker.Port}");
-            options.ProtocolVersion = MqttProtocolVersion.V500;
-            options.ConnectOnStart = false;
-            options.Reconnect.Enabled = false;
-        })
-        .AddMessageHandler(handler, "test/#");
-
-        IMqttZeroClient client = factory.GetClient("edge");
+        ServiceCollection services = new();
+        services.AddLogging();
+        services.AddMqttZeroClient(
+            "edge",
+            options =>
+            {
+                options.EndPoint = new Uri($"mqtt://127.0.0.1:{broker.Port}");
+                options.ProtocolVersion = MqttProtocolVersion.V500;
+                options.ConnectOnStart = false;
+                options.Reconnect.Enabled = false;
+            })
+            .AddMessageHandler(handler, "test/#");
+        await using ServiceProvider provider = services.BuildServiceProvider();
+        IMqttZeroClient client = provider.GetClient("edge");
         await client.ConnectAsync(cancellationToken);
         await client.PublishAsync(
             "test/instance",
@@ -87,34 +90,21 @@ public sealed class MqttZeroClientFactoryTests
             MqttQualityOfServiceLevel.AtLeastOnce,
             cancellationToken: cancellationToken);
 
-        MqttZeroClientMessageContext received = await sink
-            .ReadAsync(cancellationToken);
+        MqttZeroClientMessageContext received = await sink.ReadAsync(cancellationToken);
         Assert.Equal("test/instance", received.Topic);
         await client.DisconnectAsync(cancellationToken: cancellationToken);
     }
 
     [Fact(Timeout = 30_000)]
-    public async Task PublishesThroughTypedHandlersWithAScopeFactory()
+    public async Task PublishesThroughTypedHandlers()
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         await using TestBrokerHost broker = await TestBrokerHost.StartTcpAsync();
-        ServiceCollection services = new();
-        services.AddLogging();
-        services.AddSingleton<MessageSink>();
-        services.AddScoped<SinkHandler>();
-        await using ServiceProvider provider = services.BuildServiceProvider();
-        await using MqttZeroClientFactory factory = new(
-            scopeFactory: provider.GetRequiredService<IServiceScopeFactory>());
-        factory.AddClient("edge", options =>
-        {
-            options.EndPoint = new Uri($"mqtt://127.0.0.1:{broker.Port}");
-            options.ProtocolVersion = MqttProtocolVersion.V500;
-            options.ConnectOnStart = false;
-            options.Reconnect.Enabled = false;
-        })
-        .AddMessageHandler<SinkHandler>("test/#");
-
-        IMqttZeroClient client = factory.GetClient("edge");
+        await using ServiceProvider provider = ClientTestHost.Build(
+            broker.Port,
+            MqttProtocolVersion.V500);
+        IMqttZeroClient client = provider.GetClient("edge");
+        MessageSink sink = provider.GetRequiredService<MessageSink>();
         await client.ConnectAsync(cancellationToken);
         await client.PublishAsync(
             "test/typed",
@@ -122,27 +112,59 @@ public sealed class MqttZeroClientFactoryTests
             MqttQualityOfServiceLevel.AtLeastOnce,
             cancellationToken: cancellationToken);
 
-        MessageSink sink = provider.GetRequiredService<MessageSink>();
-        MqttZeroClientMessageContext received = await sink
-            .ReadAsync(cancellationToken);
+        MqttZeroClientMessageContext received = await sink.ReadAsync(cancellationToken);
         Assert.Equal("test/typed", received.Topic);
         await client.DisconnectAsync(cancellationToken: cancellationToken);
     }
 
-    [Fact]
-    public void RejectsRegistrationAfterTheClientIsCreated()
+    [Fact(Timeout = 30_000)]
+    public async Task ResolvesGenericInterceptorsAndTransports()
     {
-        MqttZeroClientFactory factory = new();
-        factory.AddClient("edge", options =>
-        {
-            options.EndPoint = new Uri("mqtt://127.0.0.1:1883");
-            options.ProtocolVersion = MqttProtocolVersion.V500;
-            options.ConnectOnStart = false;
-            options.Reconnect.Enabled = false;
-        });
-        _ = factory.GetClient("edge");
-        Assert.Throws<InvalidOperationException>(
-            () => factory.AddClient("edge", options => options.ClientId = "late"));
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        await using TestBrokerHost broker = await TestBrokerHost.StartTcpAsync();
+        ServiceCollection services = new();
+        services.AddLogging();
+        services.AddMqttZeroClient(
+            "edge",
+            options =>
+            {
+                options.EndPoint = new Uri($"mqtt://127.0.0.1:{broker.Port}");
+                options.ProtocolVersion = MqttProtocolVersion.V500;
+                options.ConnectOnStart = false;
+                options.Reconnect.Enabled = false;
+            })
+            .AddPublishInterceptor<CountingPublishInterceptor>()
+            .UseTransport<AbortableTransport>();
+        await using ServiceProvider provider = services.BuildServiceProvider();
+        IMqttZeroClient client = provider.GetClient("edge");
+        await client.ConnectAsync(cancellationToken);
+
+        await client.PublishAsync(
+            "test/generic",
+            new ReadOnlySequence<byte>(Encoding.UTF8.GetBytes("generic")),
+            MqttQualityOfServiceLevel.AtMostOnce,
+            cancellationToken: cancellationToken);
+
+        CountingPublishInterceptor interceptor =
+            provider.GetRequiredService<CountingPublishInterceptor>();
+        Assert.Equal(1, interceptor.Count);
+        AbortableTransport transport = provider.GetRequiredService<AbortableTransport>();
+        Assert.True(transport.HasPipe);
+        await client.DisconnectAsync(cancellationToken: cancellationToken);
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task StopsClientsWhenTheContainerIsDisposed()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        await using TestBrokerHost broker = await TestBrokerHost.StartTcpAsync();
+        await using ServiceProvider provider = ClientTestHost.Build(
+            broker.Port,
+            MqttProtocolVersion.V500);
+        IMqttZeroClient client = provider.GetClient("edge");
+        await client.ConnectAsync(cancellationToken);
+        await provider.DisposeAsync();
+        Assert.Equal(MqttZeroClientState.Stopped, client.State);
     }
 
     [Fact(Timeout = 30_000)]
@@ -160,7 +182,7 @@ public sealed class MqttZeroClientFactoryTests
             options.Reconnect.Enabled = false;
         });
         services.AddHealthChecks().AddMqttZeroClientHealthCheck();
-        using ServiceProvider provider = services.BuildServiceProvider();
+        await using ServiceProvider provider = services.BuildServiceProvider();
         HealthCheckService healthChecks =
             provider.GetRequiredService<HealthCheckService>();
         IMqttZeroClient client = provider.GetRequiredService<IMqttZeroClient>();

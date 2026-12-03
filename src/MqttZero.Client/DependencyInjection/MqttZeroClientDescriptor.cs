@@ -21,17 +21,17 @@ internal sealed class MqttZeroClientDescriptor
     public List<MqttZeroClientHandlerRegistration> Handlers { get; } = [];
 
     /// <summary>
-    /// 获取发布拦截器列表。
+    /// 获取发布拦截器解析工厂列表。
     /// </summary>
-    public List<IMqttZeroClientPublishInterceptor> PublishInterceptors { get; } = [];
+    public List<Func<IServiceProvider, IMqttZeroClientPublishInterceptor>> PublishInterceptors { get; } = [];
 
     /// <summary>
-    /// 获取连接拦截器列表。
+    /// 获取连接拦截器解析工厂列表。
     /// </summary>
-    public List<IMqttZeroClientConnectionInterceptor> ConnectionInterceptors { get; } = [];
+    public List<Func<IServiceProvider, IMqttZeroClientConnectionInterceptor>> ConnectionInterceptors { get; } = [];
 
     /// <summary>
-    /// 获取或设置自定义传输。
+    /// 获取或设置自定义传输解析工厂。
     /// </summary>
-    public IMqttZeroClientTransport? Transport { get; set; }
+    public Func<IServiceProvider, IMqttZeroClientTransport>? Transport { get; set; }
 }

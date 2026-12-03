@@ -14,7 +14,7 @@ public sealed class MqttZeroClientPublishExtensionTests
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         await using TestBrokerHost broker = await TestBrokerHost.StartTcpAsync();
-        using ServiceProvider provider = ClientTestHost.Build(
+        await using ServiceProvider provider = ClientTestHost.Build(
             broker.Port,
             MqttProtocolVersion.V500);
         IMqttZeroClient client = provider.GetClient("edge");
@@ -37,7 +37,7 @@ public sealed class MqttZeroClientPublishExtensionTests
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         await using TestBrokerHost broker = await TestBrokerHost.StartTcpAsync();
-        using ServiceProvider provider = ClientTestHost.Build(
+        await using ServiceProvider provider = ClientTestHost.Build(
             broker.Port,
             MqttProtocolVersion.V500);
         IMqttZeroClient client = provider.GetClient("edge");
@@ -60,7 +60,7 @@ public sealed class MqttZeroClientPublishExtensionTests
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         await using TestBrokerHost broker = await TestBrokerHost.StartTcpAsync();
-        using ServiceProvider provider = ClientTestHost.Build(
+        await using ServiceProvider provider = ClientTestHost.Build(
             broker.Port,
             MqttProtocolVersion.V500);
         IMqttZeroClient client = provider.GetClient("edge");
@@ -91,7 +91,7 @@ public sealed class MqttZeroClientPublishExtensionTests
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         await using TestBrokerHost broker = await TestBrokerHost.StartTcpAsync();
-        using ServiceProvider provider = ClientTestHost.Build(
+        await using ServiceProvider provider = ClientTestHost.Build(
             broker.Port,
             MqttProtocolVersion.V500);
         IMqttZeroClient client = provider.GetClient("edge");
@@ -115,7 +115,7 @@ public sealed class MqttZeroClientPublishExtensionTests
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         await using TestBrokerHost broker = await TestBrokerHost.StartTcpAsync();
-        using ServiceProvider provider = ClientTestHost.Build(
+        await using ServiceProvider provider = ClientTestHost.Build(
             broker.Port,
             MqttProtocolVersion.V500,
             configureOptions: options => options.MaximumPacketSize = 128);

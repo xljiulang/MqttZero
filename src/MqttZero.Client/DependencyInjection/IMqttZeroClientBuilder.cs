@@ -82,6 +82,15 @@ public interface IMqttZeroClientBuilder
         IMqttZeroClientPublishInterceptor interceptor);
 
     /// <summary>
+    /// 从容器解析并注册发布拦截器。
+    /// </summary>
+    /// <typeparam name="TInterceptor">拦截器类型。</typeparam>
+    /// <returns>同一个构建器。</returns>
+    IMqttZeroClientBuilder AddPublishInterceptor<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TInterceptor>()
+        where TInterceptor : class, IMqttZeroClientPublishInterceptor;
+
+    /// <summary>
     /// 注册连接拦截器。
     /// </summary>
     /// <param name="interceptor">拦截器实例。</param>
@@ -90,9 +99,27 @@ public interface IMqttZeroClientBuilder
         IMqttZeroClientConnectionInterceptor interceptor);
 
     /// <summary>
+    /// 从容器解析并注册连接拦截器。
+    /// </summary>
+    /// <typeparam name="TInterceptor">拦截器类型。</typeparam>
+    /// <returns>同一个构建器。</returns>
+    IMqttZeroClientBuilder AddConnectionInterceptor<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TInterceptor>()
+        where TInterceptor : class, IMqttZeroClientConnectionInterceptor;
+
+    /// <summary>
     /// 使用自定义传输。
     /// </summary>
     /// <param name="transport">传输实例。</param>
     /// <returns>同一个构建器。</returns>
     IMqttZeroClientBuilder UseTransport(IMqttZeroClientTransport transport);
+
+    /// <summary>
+    /// 从容器解析并使用自定义传输。
+    /// </summary>
+    /// <typeparam name="TTransport">传输类型。</typeparam>
+    /// <returns>同一个构建器。</returns>
+    IMqttZeroClientBuilder UseTransport<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TTransport>()
+        where TTransport : class, IMqttZeroClientTransport;
 }
