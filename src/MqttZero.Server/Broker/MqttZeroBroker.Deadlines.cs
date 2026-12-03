@@ -35,7 +35,8 @@ public sealed partial class MqttZeroBroker
 
         DateTimeOffset? sessionExpiresAt = null;
         if (session.DisconnectedAt.HasValue &&
-            session.ExpiryInterval > 0)
+            session.ExpiryInterval > 0 &&
+            session.ExpiryInterval != uint.MaxValue)
         {
             sessionExpiresAt = session.DisconnectedAt.Value
                 .AddSeconds(session.ExpiryInterval);

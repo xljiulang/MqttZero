@@ -20,6 +20,27 @@ internal static partial class MqttPacketCodec
         out MqttPacket? packet,
         out long consumed)
     {
+        return TryDecode(
+            sequence,
+            MqttProtocolVersion.V500,
+            out packet,
+            out consumed);
+    }
+
+    /// <summary>
+    /// 尝试按指定协议版本从序列中解码一个 MQTT 报文。
+    /// </summary>
+    /// <param name="sequence">The input byte sequence.</param>
+    /// <param name="version">连接使用的协议版本；CONNECT 会自行探测。</param>
+    /// <param name="packet">The decoded packet when successful.</param>
+    /// <param name="consumed">The number of bytes consumed by the packet.</param>
+    /// <returns><see langword="true"/> when a complete supported packet was decoded.</returns>
+    public static bool TryDecode(
+        in ReadOnlySequence<byte> sequence,
+        MqttProtocolVersion version,
+        out MqttPacket? packet,
+        out long consumed)
+    {
         packet = null;
         consumed = 0;
 
@@ -50,18 +71,18 @@ internal static partial class MqttPacketCodec
         bool success = packetType switch
         {
             MqttPacketType.Connect => TryDecodeConnect(firstByte, ref bodyReader, out packet),
-            MqttPacketType.ConnAck => TryDecodeConnAck(firstByte, ref bodyReader, out packet),
-            MqttPacketType.Publish => TryDecodePublish(firstByte, ref bodyReader, out packet),
-            MqttPacketType.PubAck => TryDecodePubAck(firstByte, ref bodyReader, out packet),
-            MqttPacketType.PubRec => TryDecodePubRec(firstByte, ref bodyReader, out packet),
-            MqttPacketType.PubRel => TryDecodePubRel(firstByte, ref bodyReader, out packet),
-            MqttPacketType.PubComp => TryDecodePubComp(firstByte, ref bodyReader, out packet),
-            MqttPacketType.Subscribe => TryDecodeSubscribe(firstByte, ref bodyReader, out packet),
-            MqttPacketType.SubAck => TryDecodeSubAck(firstByte, ref bodyReader, out packet),
-            MqttPacketType.Unsubscribe => TryDecodeUnsubscribe(firstByte, ref bodyReader, out packet),
-            MqttPacketType.UnsubAck => TryDecodeUnsubAck(firstByte, ref bodyReader, out packet),
+            MqttPacketType.ConnAck => TryDecodeConnAck(firstByte, version, ref bodyReader, out packet),
+            MqttPacketType.Publish => TryDecodePublish(firstByte, version, ref bodyReader, out packet),
+            MqttPacketType.PubAck => TryDecodePubAck(firstByte, version, ref bodyReader, out packet),
+            MqttPacketType.PubRec => TryDecodePubRec(firstByte, version, ref bodyReader, out packet),
+            MqttPacketType.PubRel => TryDecodePubRel(firstByte, version, ref bodyReader, out packet),
+            MqttPacketType.PubComp => TryDecodePubComp(firstByte, version, ref bodyReader, out packet),
+            MqttPacketType.Subscribe => TryDecodeSubscribe(firstByte, version, ref bodyReader, out packet),
+            MqttPacketType.SubAck => TryDecodeSubAck(firstByte, version, ref bodyReader, out packet),
+            MqttPacketType.Unsubscribe => TryDecodeUnsubscribe(firstByte, version, ref bodyReader, out packet),
+            MqttPacketType.UnsubAck => TryDecodeUnsubAck(firstByte, version, ref bodyReader, out packet),
             MqttPacketType.PingReq => TryDecodePingReq(firstByte, ref bodyReader, out packet),
-            MqttPacketType.Disconnect => TryDecodeDisconnect(firstByte, ref bodyReader, out packet),
+            MqttPacketType.Disconnect => TryDecodeDisconnect(firstByte, version, ref bodyReader, out packet),
             _ => false
         };
 
@@ -115,22 +136,36 @@ internal static partial class MqttPacketCodec
     /// <exception cref="NotSupportedException">Thrown for unsupported packet types.</exception>
     public static void Encode(MqttPacket packet, IBufferWriter<byte> writer)
     {
+        Encode(packet, MqttProtocolVersion.V500, writer);
+    }
+
+    /// <summary>
+    /// 把一个 MQTT 报文按指定协议版本编码到缓冲写入器。
+    /// </summary>
+    /// <param name="packet">The packet to encode.</param>
+    /// <param name="version">目标协议版本。</param>
+    /// <param name="writer">The destination buffer writer.</param>
+    public static void Encode(
+        MqttPacket packet,
+        MqttProtocolVersion version,
+        IBufferWriter<byte> writer)
+    {
         ArgumentNullException.ThrowIfNull(packet);
         ArgumentNullException.ThrowIfNull(writer);
 
         switch (packet)
         {
             case MqttConnectPacket connectPacket:
-                EncodeConnect(connectPacket, writer);
+                EncodeConnect(connectPacket, version, writer);
                 break;
             case MqttConnAckPacket connAckPacket:
-                EncodeConnAck(connAckPacket, writer);
+                EncodeConnAck(connAckPacket, version, writer);
                 break;
             case MqttPublishPacket publishPacket:
-                EncodePublish(publishPacket, writer);
+                EncodePublish(publishPacket, version, writer);
                 break;
             case MqttPubAckPacket pubAckPacket:
-                EncodePubAck(pubAckPacket, writer);
+                EncodePubAck(pubAckPacket, version, writer);
                 break;
             case MqttPubRecPacket pubRecPacket:
                 EncodeAcknowledgement(
@@ -139,6 +174,7 @@ internal static partial class MqttPacketCodec
                     pubRecPacket.ReasonCode,
                     pubRecPacket.ReasonString,
                     pubRecPacket.UserProperties,
+                    version,
                     writer);
                 break;
             case MqttPubRelPacket pubRelPacket:
@@ -148,6 +184,7 @@ internal static partial class MqttPacketCodec
                     pubRelPacket.ReasonCode,
                     pubRelPacket.ReasonString,
                     pubRelPacket.UserProperties,
+                    version,
                     writer);
                 break;
             case MqttPubCompPacket pubCompPacket:
@@ -157,19 +194,20 @@ internal static partial class MqttPacketCodec
                     pubCompPacket.ReasonCode,
                     pubCompPacket.ReasonString,
                     pubCompPacket.UserProperties,
+                    version,
                     writer);
                 break;
             case MqttSubscribePacket subscribePacket:
-                EncodeSubscribe(subscribePacket, writer);
+                EncodeSubscribe(subscribePacket, version, writer);
                 break;
             case MqttSubAckPacket subAckPacket:
-                EncodeSubAck(subAckPacket, writer);
+                EncodeSubAck(subAckPacket, version, writer);
                 break;
             case MqttUnsubscribePacket unsubscribePacket:
-                EncodeUnsubscribe(unsubscribePacket, writer);
+                EncodeUnsubscribe(unsubscribePacket, version, writer);
                 break;
             case MqttUnsubAckPacket unsubAckPacket:
-                EncodeUnsubAck(unsubAckPacket, writer);
+                EncodeUnsubAck(unsubAckPacket, version, writer);
                 break;
             case MqttPingReqPacket:
                 EncodeEmptyPacket(MqttPacketType.PingReq, writer);
@@ -178,7 +216,7 @@ internal static partial class MqttPacketCodec
                 EncodeEmptyPacket(MqttPacketType.PingResp, writer);
                 break;
             case MqttDisconnectPacket disconnectPacket:
-                EncodeDisconnect(disconnectPacket, writer);
+                EncodeDisconnect(disconnectPacket, version, writer);
                 break;
             default:
                 throw new NotSupportedException($"Packet type '{packet.PacketType}' is not supported.");

@@ -336,4 +336,22 @@ public sealed partial class MqttZeroBroker
         return Math.Min(requestedExpiry, maximumExpiry);
     }
 
+    /// <summary>
+    /// 按协议版本解析会话的有效过期时间。
+    /// </summary>
+    /// <param name="connectPacket">连接报文。</param>
+    /// <returns>有效过期时间（秒）。</returns>
+    internal uint ResolveSessionExpiry(MqttConnectPacket connectPacket)
+    {
+        ArgumentNullException.ThrowIfNull(connectPacket);
+        if (connectPacket.ProtocolVersion == MqttProtocolVersion.V311)
+        {
+            return ClampSessionExpiry(
+                connectPacket.CleanStart ? 0 : uint.MaxValue);
+        }
+
+        return ClampSessionExpiry(
+            connectPacket.SessionExpiryInterval ?? 0);
+    }
+
 }

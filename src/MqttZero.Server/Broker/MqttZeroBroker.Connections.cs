@@ -227,6 +227,8 @@ public sealed partial class MqttZeroBroker
 
             if (!MqttPacketCodec.TryDecode(
                     context.Buffer,
+                    context.Connection?.ProtocolVersion ??
+                        MqttProtocolVersion.V500,
                     out MqttPacket? packet,
                     out long consumed) ||
                 packet == null)
@@ -295,6 +297,7 @@ public sealed partial class MqttZeroBroker
                 : 0;
         if (!MqttPublishPacketCodec.TryDecode(
                 context.Buffer,
+                context.Connection.ProtocolVersion,
                 out MqttZeroPublishView publishView,
                 out long publishConsumed))
         {
@@ -1024,6 +1027,7 @@ public sealed partial class MqttZeroBroker
         MqttZeroSessionState session = context.Session;
         if (MqttPacketCodec.TryDecodeAcknowledgement(
                 context.Buffer,
+                connection.ProtocolVersion,
                 out MqttZeroAcknowledgementView acknowledgement,
                 out long acknowledgementConsumed))
         {
@@ -1037,7 +1041,8 @@ public sealed partial class MqttZeroBroker
                 {
                     _fanoutDiagnostics.RecordAcknowledgementBatch(
                         CountContiguousPubAcks(
-                            context.Buffer.Slice(acknowledgementConsumed)));
+                            context.Buffer.Slice(acknowledgementConsumed),
+                            connection.ProtocolVersion));
                 }
 
                 await EnqueueAcknowledgementAsync(
@@ -1091,14 +1096,17 @@ public sealed partial class MqttZeroBroker
     /// 统计当前读取缓冲区中从首条确认开始连续出现的 PUBACK 数量。
     /// </summary>
     /// <param name="buffer">从下一条报文开始读取的缓冲区。</param>
+    /// <param name="version">协议版本。</param>
     /// <returns>当前缓冲区内可连续识别的 PUBACK 数量，至少为 1。</returns>
     private static int CountContiguousPubAcks(
-        ReadOnlySequence<byte> buffer)
+        ReadOnlySequence<byte> buffer,
+        MqttProtocolVersion version)
     {
         int count = 1;
         while (!buffer.IsEmpty &&
             MqttPacketCodec.TryDecodeAcknowledgement(
                 buffer,
+                version,
                 out MqttZeroAcknowledgementView acknowledgement,
                 out long consumed) &&
             acknowledgement.PacketType == MqttPacketType.PubAck)
@@ -1780,6 +1788,12 @@ public sealed partial class MqttZeroBroker
             restoreLifecycle.WillDueAt;
         transaction.PreviousPumpSession = existing;
         transaction.PreviousPump = existing.TakeEgress();
+        existing.UpdateLifecycle(
+            lifecycle => lifecycle with
+            {
+                CleanStart = connectPacket.CleanStart,
+                ExpiryInterval = transaction.EffectiveExpiry
+            });
     }
 
     /// <summary>

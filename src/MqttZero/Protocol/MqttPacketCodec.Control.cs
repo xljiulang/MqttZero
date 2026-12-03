@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Buffers.Binary;
 
 namespace MqttZero.Protocol;
 
@@ -16,6 +17,27 @@ internal static partial class MqttPacketCodec
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     internal static bool TryDecodeAcknowledgement(
         in ReadOnlySequence<byte> sequence,
+        out MqttZeroAcknowledgementView view,
+        out long consumed)
+    {
+        return TryDecodeAcknowledgement(
+            sequence,
+            MqttProtocolVersion.V500,
+            out view,
+            out consumed);
+    }
+
+    /// <summary>
+    /// 按指定协议版本尝试解码确认报文。
+    /// </summary>
+    /// <param name="sequence">序列。</param>
+    /// <param name="version">协议版本。</param>
+    /// <param name="view">对应的 view。</param>
+    /// <param name="consumed">对应的 consumed。</param>
+    /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
+    internal static bool TryDecodeAcknowledgement(
+        in ReadOnlySequence<byte> sequence,
+        MqttProtocolVersion version,
         out MqttZeroAcknowledgementView view,
         out long consumed)
     {
@@ -50,7 +72,7 @@ internal static partial class MqttPacketCodec
         }
 
         MqttReasonCode reasonCode = MqttReasonCode.Success;
-        if (bodyReader.Remaining > 0)
+        if (version.SupportsReasonCodes() && bodyReader.Remaining > 0)
         {
             if (!bodyReader.TryRead(out byte encodedReasonCode))
             {
@@ -126,11 +148,13 @@ internal static partial class MqttPacketCodec
     /// 尝试DecodeConn确认。
     /// </summary>
     /// <param name="firstByte">第一个字节。</param>
+    /// <param name="version">协议版本。</param>
     /// <param name="reader">读取器。</param>
     /// <param name="packet">报文。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     private static bool TryDecodeConnAck(
         byte firstByte,
+        MqttProtocolVersion version,
         ref SequenceReader<byte> reader,
         out MqttPacket? packet)
     {
@@ -138,7 +162,30 @@ internal static partial class MqttPacketCodec
         if ((firstByte & 0x0F) != 0 ||
             !reader.TryRead(out byte acknowledgeFlags) ||
             (acknowledgeFlags & 0xFE) != 0 ||
-            !reader.TryRead(out byte reasonCode) ||
+            !reader.TryRead(out byte reasonCode))
+        {
+            return false;
+        }
+
+        if (!version.SupportsProperties())
+        {
+            if (reader.Remaining != 0 ||
+                !TryMapV311ConnAckReturnCode(
+                    reasonCode,
+                    out MqttReasonCode v311ReasonCode))
+            {
+                return false;
+            }
+
+            packet = new MqttConnAckPacket
+            {
+                SessionPresent = (acknowledgeFlags & 0x01) != 0,
+                ReasonCode = v311ReasonCode
+            };
+            return true;
+        }
+
+        if (
             !TryReadProperties(ref reader, out ReadOnlySequence<byte> properties) ||
             reader.Remaining != 0)
         {
@@ -167,14 +214,39 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
+    /// 把 MQTT 3.1.1 的 CONNACK 返回码映射为原因码。
+    /// </summary>
+    /// <param name="returnCode">返回码。</param>
+    /// <param name="reasonCode">原因码。</param>
+    /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
+    private static bool TryMapV311ConnAckReturnCode(
+        byte returnCode,
+        out MqttReasonCode reasonCode)
+    {
+        reasonCode = returnCode switch
+        {
+            0 => MqttReasonCode.Success,
+            1 => MqttReasonCode.UnsupportedProtocolVersion,
+            2 => MqttReasonCode.ClientIdentifierNotValid,
+            3 => MqttReasonCode.ServerUnavailable,
+            4 => MqttReasonCode.BadUserNameOrPassword,
+            5 => MqttReasonCode.NotAuthorized,
+            _ => MqttReasonCode.UnspecifiedError
+        };
+        return returnCode <= 5;
+    }
+
+    /// <summary>
     /// 尝试DecodePub确认。
     /// </summary>
     /// <param name="firstByte">第一个字节。</param>
+    /// <param name="version">协议版本。</param>
     /// <param name="reader">读取器。</param>
     /// <param name="packet">报文。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     private static bool TryDecodePubAck(
         byte firstByte,
+        MqttProtocolVersion version,
         ref SequenceReader<byte> reader,
         out MqttPacket? packet)
     {
@@ -182,6 +254,7 @@ internal static partial class MqttPacketCodec
         if ((firstByte & 0x0F) != 0 ||
             !TryReadAcknowledgement(
                 ref reader,
+                version,
                 out ushort packetIdentifier,
                 out MqttReasonCode reasonCode,
                 out string? reasonString,
@@ -205,11 +278,13 @@ internal static partial class MqttPacketCodec
     /// 尝试DecodePubRec。
     /// </summary>
     /// <param name="firstByte">第一个字节。</param>
+    /// <param name="version">协议版本。</param>
     /// <param name="reader">读取器。</param>
     /// <param name="packet">报文。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     private static bool TryDecodePubRec(
         byte firstByte,
+        MqttProtocolVersion version,
         ref SequenceReader<byte> reader,
         out MqttPacket? packet)
     {
@@ -217,6 +292,7 @@ internal static partial class MqttPacketCodec
         if ((firstByte & 0x0F) != 0 ||
             !TryReadAcknowledgement(
                 ref reader,
+                version,
                 out ushort packetIdentifier,
                 out MqttReasonCode reasonCode,
                 out string? reasonString,
@@ -239,11 +315,13 @@ internal static partial class MqttPacketCodec
     /// 尝试DecodePubRel。
     /// </summary>
     /// <param name="firstByte">第一个字节。</param>
+    /// <param name="version">协议版本。</param>
     /// <param name="reader">读取器。</param>
     /// <param name="packet">报文。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     private static bool TryDecodePubRel(
         byte firstByte,
+        MqttProtocolVersion version,
         ref SequenceReader<byte> reader,
         out MqttPacket? packet)
     {
@@ -251,6 +329,7 @@ internal static partial class MqttPacketCodec
         if ((firstByte & 0x0F) != 0x02 ||
             !TryReadAcknowledgement(
                 ref reader,
+                version,
                 out ushort packetIdentifier,
                 out MqttReasonCode reasonCode,
                 out string? reasonString,
@@ -273,11 +352,13 @@ internal static partial class MqttPacketCodec
     /// 尝试DecodePubComp。
     /// </summary>
     /// <param name="firstByte">第一个字节。</param>
+    /// <param name="version">协议版本。</param>
     /// <param name="reader">读取器。</param>
     /// <param name="packet">报文。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     private static bool TryDecodePubComp(
         byte firstByte,
+        MqttProtocolVersion version,
         ref SequenceReader<byte> reader,
         out MqttPacket? packet)
     {
@@ -285,6 +366,7 @@ internal static partial class MqttPacketCodec
         if ((firstByte & 0x0F) != 0 ||
             !TryReadAcknowledgement(
                 ref reader,
+                version,
                 out ushort packetIdentifier,
                 out MqttReasonCode reasonCode,
                 out string? reasonString,
@@ -307,6 +389,7 @@ internal static partial class MqttPacketCodec
     /// 尝试读取确认。
     /// </summary>
     /// <param name="reader">读取器。</param>
+    /// <param name="version">协议版本。</param>
     /// <param name="packetIdentifier">报文标识符。</param>
     /// <param name="reasonCode">原因代码。</param>
     /// <param name="reasonString">原因字符串。</param>
@@ -314,6 +397,7 @@ internal static partial class MqttPacketCodec
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     private static bool TryReadAcknowledgement(
         ref SequenceReader<byte> reader,
+        MqttProtocolVersion version,
         out ushort packetIdentifier,
         out MqttReasonCode reasonCode,
         out string? reasonString,
@@ -330,6 +414,11 @@ internal static partial class MqttPacketCodec
         if (packetIdentifier == 0)
         {
             return false;
+        }
+
+        if (!version.SupportsReasonCodes())
+        {
+            return reader.Remaining == 0;
         }
 
         if (reader.Remaining > 0)
@@ -360,6 +449,7 @@ internal static partial class MqttPacketCodec
     /// 编码确认。
     /// </summary>
     /// <param name="firstByte">第一个字节。</param>
+    /// <param name="version">协议版本。</param>
     /// <param name="packetIdentifier">报文标识符。</param>
     /// <param name="reasonCode">原因代码。</param>
     /// <param name="reasonString">原因字符串。</param>
@@ -371,6 +461,7 @@ internal static partial class MqttPacketCodec
         MqttReasonCode reasonCode,
         string? reasonString,
         IReadOnlyList<MqttUserProperty> userProperties,
+        MqttProtocolVersion version,
         IBufferWriter<byte> writer)
     {
         if (packetIdentifier == 0)
@@ -385,6 +476,18 @@ internal static partial class MqttPacketCodec
                 !MqttZeroProtocolValidator.IsValidPubRelReasonCode(reasonCode)))
         {
             throw new ArgumentException("The MQTT acknowledgement reason code is invalid.");
+        }
+
+        if (!version.SupportsReasonCodes())
+        {
+            Span<byte> v311Header = writer.GetSpan(4);
+            v311Header[0] = firstByte;
+            v311Header[1] = 2;
+            BinaryPrimitives.WriteUInt16BigEndian(
+                v311Header[2..],
+                packetIdentifier);
+            writer.Advance(4);
+            return;
         }
 
         int propertiesLength = Mqtt5PropertyWriter.GetReasonPropertiesLength(
@@ -437,11 +540,13 @@ internal static partial class MqttPacketCodec
     /// 尝试Decode断开。
     /// </summary>
     /// <param name="firstByte">第一个字节。</param>
+    /// <param name="version">协议版本。</param>
     /// <param name="reader">读取器。</param>
     /// <param name="packet">报文。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     private static bool TryDecodeDisconnect(
         byte firstByte,
+        MqttProtocolVersion version,
         ref SequenceReader<byte> reader,
         out MqttPacket? packet)
     {
@@ -449,6 +554,20 @@ internal static partial class MqttPacketCodec
         if ((firstByte & 0x0F) != 0)
         {
             return false;
+        }
+
+        if (!version.SupportsReasonCodes())
+        {
+            if (reader.Remaining != 0)
+            {
+                return false;
+            }
+
+            packet = new MqttDisconnectPacket
+            {
+                ReasonCode = MqttReasonCode.Success
+            };
+            return true;
         }
 
         MqttReasonCode reasonCode = MqttReasonCode.Success;
@@ -487,13 +606,30 @@ internal static partial class MqttPacketCodec
     /// 编码Pub确认。
     /// </summary>
     /// <param name="packet">报文。</param>
+    /// <param name="version">协议版本。</param>
     /// <param name="writer">写入器。</param>
-    private static void EncodePubAck(MqttPubAckPacket packet, IBufferWriter<byte> writer)
+    private static void EncodePubAck(
+        MqttPubAckPacket packet,
+        MqttProtocolVersion version,
+        IBufferWriter<byte> writer)
     {
         if (packet.PacketIdentifier == 0 ||
             !MqttZeroProtocolValidator.IsValidPubAckReasonCode(packet.ReasonCode))
         {
             throw new ArgumentException("The MQTT PUBACK packet is invalid.", nameof(packet));
+        }
+
+        if (!version.SupportsReasonCodes())
+        {
+            Span<byte> v311Header = writer.GetSpan(4);
+            v311Header[0] =
+                MqttPacketHeader.GetFirstByte(MqttPacketType.PubAck);
+            v311Header[1] = 2;
+            BinaryPrimitives.WriteUInt16BigEndian(
+                v311Header[2..],
+                packet.PacketIdentifier);
+            writer.Advance(4);
+            return;
         }
 
         int propertiesLength = Mqtt5PropertyWriter.GetReasonPropertiesLength(
@@ -538,12 +674,22 @@ internal static partial class MqttPacketCodec
     /// 编码断开。
     /// </summary>
     /// <param name="packet">报文。</param>
+    /// <param name="version">协议版本。</param>
     /// <param name="writer">写入器。</param>
-    private static void EncodeDisconnect(MqttDisconnectPacket packet, IBufferWriter<byte> writer)
+    private static void EncodeDisconnect(
+        MqttDisconnectPacket packet,
+        MqttProtocolVersion version,
+        IBufferWriter<byte> writer)
     {
         if (!MqttZeroProtocolValidator.IsValidDisconnectReasonCode(packet.ReasonCode))
         {
             throw new ArgumentException("The MQTT DISCONNECT reason code is invalid.");
+        }
+
+        if (!version.SupportsReasonCodes())
+        {
+            EncodeEmptyPacket(MqttPacketType.Disconnect, writer);
+            return;
         }
 
         int propertiesLength = Mqtt5PropertyWriter.GetDisconnectPropertiesLength(packet);

@@ -12,11 +12,13 @@ internal static partial class MqttPacketCodec
     /// 尝试Decode发布。
     /// </summary>
     /// <param name="firstByte">第一个字节。</param>
+    /// <param name="version">协议版本。</param>
     /// <param name="reader">读取器。</param>
     /// <param name="packet">报文。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     private static bool TryDecodePublish(
         byte firstByte,
+        MqttProtocolVersion version,
         ref SequenceReader<byte> reader,
         out MqttPacket? packet)
     {
@@ -39,7 +41,9 @@ internal static partial class MqttPacketCodec
             return false;
         }
 
-        if (!TryReadProperties(ref reader, out ReadOnlySequence<byte> properties))
+        ReadOnlySequence<byte> properties = ReadOnlySequence<byte>.Empty;
+        if (version.SupportsProperties() &&
+            !TryReadProperties(ref reader, out properties))
         {
             return false;
         }
@@ -56,7 +60,10 @@ internal static partial class MqttPacketCodec
             Retain = (firstByte & 0x01) != 0
         };
 
-        if (!Mqtt5PropertyReader.TryReadPublish(properties, (MqttPublishPacket)packet))
+        if (version.SupportsProperties() &&
+            !Mqtt5PropertyReader.TryReadPublish(
+                properties,
+                (MqttPublishPacket)packet))
         {
             packet = null;
             return false;
@@ -79,8 +86,12 @@ internal static partial class MqttPacketCodec
     /// 编码发布。
     /// </summary>
     /// <param name="packet">报文。</param>
+    /// <param name="version">协议版本。</param>
     /// <param name="writer">写入器。</param>
-    private static void EncodePublish(MqttPublishPacket packet, IBufferWriter<byte> writer)
+    private static void EncodePublish(
+        MqttPublishPacket packet,
+        MqttProtocolVersion version,
+        IBufferWriter<byte> writer)
     {
         if ((byte)packet.QualityOfServiceLevel >
                 (byte)MqttQualityOfServiceLevel.ExactlyOnce ||
@@ -92,18 +103,25 @@ internal static partial class MqttPacketCodec
 
         if ((!packet.TopicName.IsEmpty &&
                 !MqttZeroProtocolValidator.IsValidTopicName(packet.TopicName)) ||
-            (packet.TopicName.IsEmpty && !packet.TopicAlias.HasValue))
+            (packet.TopicName.IsEmpty &&
+                (!version.SupportsTopicAlias() ||
+                    !packet.TopicAlias.HasValue)))
         {
             throw new ArgumentException("The MQTT PUBLISH topic name is invalid.", nameof(packet));
         }
 
-        int propertiesLength = Mqtt5PropertyWriter.GetPublishPropertiesLength(packet);
+        int propertiesLength = version.SupportsProperties()
+            ? Mqtt5PropertyWriter.GetPublishPropertiesLength(packet)
+            : 0;
         int bodyLength =
             2 +
             (int)packet.TopicName.Length +
             (packet.QualityOfServiceLevel == MqttQualityOfServiceLevel.AtMostOnce ? 0 : 2) +
-            MqttZeroWireFormat.GetVariableByteIntegerSize(propertiesLength) +
-            propertiesLength +
+            (version.SupportsProperties()
+                ? MqttZeroWireFormat.GetVariableByteIntegerSize(
+                      propertiesLength) +
+                  propertiesLength
+                : 0) +
             (int)packet.Payload.Length;
 
         Span<byte> fixedHeader = writer.GetSpan(1 + 4);
@@ -129,7 +147,11 @@ internal static partial class MqttPacketCodec
             WriteUInt16(writer, packet.PacketIdentifier);
         }
 
-        Mqtt5PropertyWriter.WritePublishProperties(packet, writer);
+        if (version.SupportsProperties())
+        {
+            Mqtt5PropertyWriter.WritePublishProperties(packet, writer);
+        }
+
         WriteSequence(writer, packet.Payload);
     }
 

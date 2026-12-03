@@ -56,6 +56,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// <param name="requestProblemInformation">对应的 requestProblemInformation。</param>
     /// <param name="requestResponseInformation">对应的 requestResponseInformation。</param>
     /// <param name="shardId">分片Id。</param>
+    /// <param name="protocolVersion">协议版本。</param>
     public MqttZeroClientConnection(
         PipeWriter writer,
         EndPoint? remoteEndPoint,
@@ -69,7 +70,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         bool allowPacketFragmentation = true,
         bool requestProblemInformation = true,
         bool requestResponseInformation = false,
-        int shardId = 0)
+        int shardId = 0,
+        MqttProtocolVersion protocolVersion = MqttProtocolVersion.V500)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(shardId);
         _bufferPool = bufferPool ?? MqttZeroBufferPool.Shared;
@@ -87,6 +89,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         AllowPacketFragmentation = allowPacketFragmentation;
         RequestProblemInformation = requestProblemInformation;
         RequestResponseInformation = requestResponseInformation;
+        ProtocolVersion = protocolVersion;
         Volatile.Write(
             ref _lastPacketReceivedTicks,
             timeProvider.GetUtcNow().UtcTicks);
@@ -107,6 +110,11 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// 分片Id。
     /// </summary>
     internal int ShardId { get; set; }
+
+    /// <summary>
+    /// 协议版本。
+    /// </summary>
+    internal MqttProtocolVersion ProtocolVersion { get; }
 
     /// <summary>
     /// Egress 的值。
@@ -339,7 +347,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         using (await EnterWriteAsync(cancellationToken).ConfigureAwait(false))
         {
             _bufferWriter.Clear();
-            MqttPacketCodec.Encode(packet, _bufferWriter);
+            MqttPacketCodec.Encode(packet, ProtocolVersion, _bufferWriter);
             if (_bufferWriter.WrittenCount > MaximumPacketSize)
             {
                 throw new InvalidOperationException(
@@ -533,9 +541,12 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 message.SubscriptionIdentifiers,
                 null);
             int encodedLength =
+                ProtocolVersion.SupportsProperties() &&
                 message.IsEncodedLengthValidFor(MaximumPacketSize)
                     ? message.EncodedLength
-                    : MqttPublishPacketCodec.GetEncodedLength(view);
+                    : MqttPublishPacketCodec.GetEncodedLength(
+                        view,
+                        ProtocolVersion);
             if (encodedLength > MaximumPacketSize)
             {
                 throw new InvalidOperationException(
@@ -547,12 +558,16 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             {
                 _ = MqttPublishPacketCodec.EncodeToWriter(
                     view,
+                    ProtocolVersion,
                     _bufferWriter,
                     _writer);
             }
             else
             {
-                MqttPublishPacketCodec.Encode(view, _writer);
+                MqttPublishPacketCodec.Encode(
+                    view,
+                    ProtocolVersion,
+                    _writer);
             }
 
             encodedBytes += encodedLength;
@@ -917,6 +932,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         CancellationToken cancellationToken)
     {
         MqttZeroControlPacketSize size = MqttZeroControlPacketSize.ForReasonCodeList(
+            ProtocolVersion,
             Mqtt5PropertyWriter.GetReasonPropertiesLength(
                 packet.ReasonString,
                 packet.UserProperties),
@@ -927,6 +943,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             packet.ReasonString = null;
             packet.UserProperties = Array.Empty<MqttUserProperty>();
             size = MqttZeroControlPacketSize.ForReasonCodeList(
+                ProtocolVersion,
                 0,
                 packet.ReasonCodes.Length);
         }
@@ -945,7 +962,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttUnsubAckPacket packet,
         CancellationToken cancellationToken)
     {
-        MqttZeroControlPacketSize size = MqttZeroControlPacketSize.ForReasonCodeList(
+        MqttZeroControlPacketSize size = MqttZeroControlPacketSize.ForUnsubAck(
+            ProtocolVersion,
             Mqtt5PropertyWriter.GetReasonPropertiesLength(
                 packet.ReasonString,
                 packet.UserProperties),
@@ -955,7 +973,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         {
             packet.ReasonString = null;
             packet.UserProperties = Array.Empty<MqttUserProperty>();
-            size = MqttZeroControlPacketSize.ForReasonCodeList(
+            size = MqttZeroControlPacketSize.ForUnsubAck(
+                ProtocolVersion,
                 0,
                 packet.ReasonCodes.Length);
         }
@@ -981,6 +1000,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         }
 
         MqttZeroControlPacketSize size = MqttZeroControlPacketSize.ForConnAck(
+            ProtocolVersion,
             Mqtt5PropertyWriter.GetConnAckPropertiesLength(packet));
         if (size.EncodedLength > MaximumPacketSize &&
             (packet.ReasonString != null || packet.UserProperties.Count > 0))
@@ -988,6 +1008,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             packet.ReasonString = null;
             packet.UserProperties = Array.Empty<MqttUserProperty>();
             size = MqttZeroControlPacketSize.ForConnAck(
+                ProtocolVersion,
                 Mqtt5PropertyWriter.GetConnAckPropertiesLength(packet));
         }
 
@@ -1001,7 +1022,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             TryRentEgressControlFrame(size.EncodedLength);
         if (frame != null)
         {
-            MqttPacketCodec.Encode(packet, frame.Writer);
+            MqttPacketCodec.Encode(
+                packet,
+                ProtocolVersion,
+                frame.Writer);
             await PostControlFrameAsync(frame, cancellationToken)
                 .ConfigureAwait(false);
             return;
@@ -1012,17 +1036,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             BeginControlWrite();
             try
             {
-                Span<byte> fixedHeader = _writer.GetSpan(5);
-                fixedHeader[0] = MqttPacketHeader.GetFirstByte(MqttPacketType.ConnAck);
-                int lengthBytes = MqttZeroWireFormat.WriteVariableByteInteger(
-                    fixedHeader[1..],
-                    size.BodyLength);
-                _writer.Advance(1 + lengthBytes);
-                Span<byte> acknowledgeHeader = _writer.GetSpan(2);
-                acknowledgeHeader[0] = packet.SessionPresent ? (byte)1 : (byte)0;
-                acknowledgeHeader[1] = (byte)packet.ReasonCode;
-                _writer.Advance(2);
-                Mqtt5PropertyWriter.WriteConnAckProperties(packet, _writer);
+                MqttPacketCodec.Encode(packet, ProtocolVersion, _writer);
                 _ = await _writer.FlushAsync(cancellationToken).ConfigureAwait(false);
                 MarkPacketSent(size.EncodedLength, false);
             }
@@ -1056,6 +1070,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             packet.ReasonCode != MqttReasonCode.Success ||
             propertiesLength > 0;
         MqttZeroControlPacketSize size = MqttZeroControlPacketSize.ForDisconnect(
+            ProtocolVersion,
             propertiesLength,
             includeDetail);
         if (size.EncodedLength > MaximumPacketSize &&
@@ -1072,6 +1087,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 packet.ReasonCode != MqttReasonCode.Success ||
                 propertiesLength > 0;
             size = MqttZeroControlPacketSize.ForDisconnect(
+                ProtocolVersion,
                 propertiesLength,
                 includeDetail);
         }
@@ -1086,7 +1102,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             TryRentEgressControlFrame(size.EncodedLength);
         if (frame != null)
         {
-            MqttPacketCodec.Encode(packet, frame.Writer);
+            MqttPacketCodec.Encode(
+                packet,
+                ProtocolVersion,
+                frame.Writer);
             await PostControlFrameAsync(frame, cancellationToken)
                 .ConfigureAwait(false);
             return;
@@ -1097,19 +1116,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             BeginControlWrite();
             try
             {
-                Span<byte> fixedHeader = _writer.GetSpan(5);
-                fixedHeader[0] = MqttPacketHeader.GetFirstByte(MqttPacketType.Disconnect);
-                int lengthBytes = MqttZeroWireFormat.WriteVariableByteInteger(
-                    fixedHeader[1..],
-                    size.BodyLength);
-                _writer.Advance(1 + lengthBytes);
-                if (includeDetail)
-                {
-                    _writer.GetSpan(1)[0] = (byte)packet.ReasonCode;
-                    _writer.Advance(1);
-                    Mqtt5PropertyWriter.WriteDisconnectProperties(packet, _writer);
-                }
-
+                MqttPacketCodec.Encode(packet, ProtocolVersion, _writer);
                 _ = await _writer.FlushAsync(cancellationToken).ConfigureAwait(false);
                 MarkPacketSent(size.EncodedLength, false);
             }
@@ -1179,14 +1186,20 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 null);
             if (AllowPacketFragmentation)
             {
-                MqttPublishPacketCodec.Encode(view, _writer);
+                MqttPublishPacketCodec.Encode(
+                    view,
+                    ProtocolVersion,
+                    _writer);
             }
             else
             {
                 using MqttZeroPooledBufferWriter packetWriter = new(
                     _bufferPool,
                     encodedLength);
-                MqttPublishPacketCodec.Encode(view, packetWriter);
+                MqttPublishPacketCodec.Encode(
+                    view,
+                    ProtocolVersion,
+                    packetWriter);
                 _ = await _writer.WriteAsync(
                     packetWriter.WrittenMemory,
                     cancellationToken).ConfigureAwait(false);
@@ -1211,7 +1224,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// <param name="remainingExpiry">对应的 remainingExpiry。</param>
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
     /// <returns>计算得到的数值。</returns>
-    private static int GetPublishEncodedLength(
+    private int GetPublishEncodedLength(
         ReadOnlySequence<byte> topic,
         ReadOnlySequence<byte> properties,
         ReadOnlySequence<byte> payload,
@@ -1234,7 +1247,9 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             null,
             subscriptionIdentifiers,
             null);
-        return MqttPublishPacketCodec.GetEncodedLength(view);
+        return MqttPublishPacketCodec.GetEncodedLength(
+            view,
+            ProtocolVersion);
     }
 
     /// <summary>
@@ -1361,7 +1376,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             TryRentEgressControlFrame(size.EncodedLength);
         if (frame != null)
         {
-            MqttPacketCodec.Encode(packet, frame.Writer);
+            MqttPacketCodec.Encode(
+                packet,
+                ProtocolVersion,
+                frame.Writer);
             await PostControlFrameAsync(frame, cancellationToken)
                 .ConfigureAwait(false);
             return;
@@ -1394,7 +1412,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             BeginControlWrite();
             try
             {
-                MqttPacketCodec.Encode(packet, _writer);
+                MqttPacketCodec.Encode(packet, ProtocolVersion, _writer);
                 _ = await _writer.FlushAsync(cancellationToken).ConfigureAwait(false);
                 MarkPacketSent(size.EncodedLength, false);
             }
@@ -1427,7 +1445,9 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         long publishReceivedTimestampTicks = 0,
         long inboundQueuedTimestampTicks = 0)
     {
-        bool includeReason = reasonCode != MqttReasonCode.Success;
+        bool includeReason =
+            ProtocolVersion.SupportsReasonCodes() &&
+            reasonCode != MqttReasonCode.Success;
         int encodedLength = includeReason ? 6 : 4;
         if (encodedLength > MaximumPacketSize)
         {

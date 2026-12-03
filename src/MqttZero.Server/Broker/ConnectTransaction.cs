@@ -54,8 +54,7 @@ internal sealed class ConnectTransaction
         ConnectPacket = connectPacket;
         ClientId = clientId;
         AssignedClientIdentifier = assignedClientIdentifier;
-        EffectiveExpiry = broker.ClampSessionExpiry(
-            connectPacket.SessionExpiryInterval ?? 0);
+        EffectiveExpiry = broker.ResolveSessionExpiry(connectPacket);
         Now = broker.BrokerTimeProvider.GetUtcNow();
         NewConnection = new MqttZeroClientConnection(
             output,
@@ -70,7 +69,8 @@ internal sealed class ConnectTransaction
             allowPacketFragmentation,
             connectPacket.RequestProblemInformation,
             connectPacket.RequestResponseInformation,
-            sessionShardId);
+            sessionShardId,
+            connectPacket.ProtocolVersion);
         ClientInfo = new MqttZeroClientConnectionInfo
         {
             ClientId = clientId,

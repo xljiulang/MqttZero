@@ -26,12 +26,29 @@ internal static partial class MqttPacketCodec
             protocolName.Length != 4 ||
             !protocolName.FirstSpan.SequenceEqual("MQTT"u8) ||
             !reader.TryRead(out byte protocolVersion) ||
-            protocolVersion != (byte)MqttProtocolVersion.V500 ||
             !reader.TryRead(out byte connectFlags) ||
             (connectFlags & 0x01) != 0 ||
-            !MqttZeroWireFormat.TryReadUInt16(ref reader, out ushort keepAliveSeconds) ||
-            !TryReadProperties(ref reader, out ReadOnlySequence<byte> properties) ||
-            !TryReadUtf8(ref reader, out ReadOnlySequence<byte> clientId))
+            !MqttZeroWireFormat.TryReadUInt16(
+                ref reader,
+                out ushort keepAliveSeconds))
+        {
+            return false;
+        }
+
+        MqttProtocolVersion version = (MqttProtocolVersion)protocolVersion;
+        if (version is not MqttProtocolVersion.V311 and not MqttProtocolVersion.V500)
+        {
+            return false;
+        }
+
+        ReadOnlySequence<byte> properties = ReadOnlySequence<byte>.Empty;
+        if (version.SupportsProperties() &&
+            !TryReadProperties(ref reader, out properties))
+        {
+            return false;
+        }
+
+        if (!TryReadUtf8(ref reader, out ReadOnlySequence<byte> clientId))
         {
             return false;
         }
@@ -53,7 +70,8 @@ internal static partial class MqttPacketCodec
         ReadOnlySequence<byte> willPayload = ReadOnlySequence<byte>.Empty;
         if (hasWill)
         {
-            if (!TryReadProperties(ref reader, out willProperties) ||
+            if ((version.SupportsProperties() &&
+                    !TryReadProperties(ref reader, out willProperties)) ||
                 !TryReadUtf8(ref reader, out willTopic) ||
                 !TryReadBinary(ref reader, out willPayload))
             {
@@ -90,9 +108,19 @@ internal static partial class MqttPacketCodec
             WillPayload = willPayload
         };
 
-        if (!Mqtt5PropertyReader.TryReadConnect(properties, (MqttConnectPacket)packet) ||
-            !Mqtt5PropertyReader.TryReadWill(willProperties, (MqttConnectPacket)packet) ||
-            (hasWill && !MqttZeroProtocolValidator.IsValidTopicName(willTopic)))
+        if (version.SupportsProperties() &&
+            (!Mqtt5PropertyReader.TryReadConnect(
+                properties,
+                (MqttConnectPacket)packet) ||
+                !Mqtt5PropertyReader.TryReadWill(
+                    willProperties,
+                    (MqttConnectPacket)packet)))
+        {
+            packet = null;
+            return false;
+        }
+
+        if (hasWill && !MqttZeroProtocolValidator.IsValidTopicName(willTopic))
         {
             packet = null;
             return false;
@@ -105,8 +133,12 @@ internal static partial class MqttPacketCodec
     /// 编码连接。
     /// </summary>
     /// <param name="packet">报文。</param>
+    /// <param name="version">协议版本。</param>
     /// <param name="writer">写入器。</param>
-    private static void EncodeConnect(MqttConnectPacket packet, IBufferWriter<byte> writer)
+    private static void EncodeConnect(
+        MqttConnectPacket packet,
+        MqttProtocolVersion version,
+        IBufferWriter<byte> writer)
     {
         if (packet.HasWill &&
             !MqttZeroProtocolValidator.IsValidTopicName(packet.WillTopic))
@@ -114,21 +146,31 @@ internal static partial class MqttPacketCodec
             throw new ArgumentException("The MQTT Will topic is invalid.", nameof(packet));
         }
 
-        int connectPropertiesLength =
-            Mqtt5PropertyWriter.GetConnectPropertiesLength(packet);
+        int connectPropertiesLength = version.SupportsProperties()
+            ? Mqtt5PropertyWriter.GetConnectPropertiesLength(packet)
+            : 0;
         int willPropertiesLength = packet.HasWill
-            ? Mqtt5PropertyWriter.GetWillPropertiesLength(packet)
+            ? version.SupportsProperties()
+                ? Mqtt5PropertyWriter.GetWillPropertiesLength(packet)
+                : 0
             : 0;
         int bodyLength = 10 +
-            MqttZeroWireFormat.GetVariableByteIntegerSize(connectPropertiesLength) +
-            connectPropertiesLength +
+            (version.SupportsProperties()
+                ? MqttZeroWireFormat.GetVariableByteIntegerSize(
+                      connectPropertiesLength) +
+                  connectPropertiesLength
+                : 0) +
             2 +
             (int)packet.ClientId.Length;
 
         if (packet.HasWill)
         {
-            bodyLength += MqttZeroWireFormat.GetVariableByteIntegerSize(willPropertiesLength) +
-                willPropertiesLength +
+            bodyLength +=
+                (version.SupportsProperties()
+                    ? MqttZeroWireFormat.GetVariableByteIntegerSize(
+                          willPropertiesLength) +
+                      willPropertiesLength
+                    : 0) +
                 2 +
                 (int)packet.WillTopic.Length +
                 2 +
@@ -151,15 +193,23 @@ internal static partial class MqttPacketCodec
         writer.Advance(1 + lengthBytes);
 
         WriteUtf8(writer, "MQTT"u8);
-        WriteByte(writer, (byte)packet.ProtocolVersion);
+        WriteByte(writer, (byte)version);
         WriteByte(writer, BuildConnectFlags(packet));
         WriteUInt16(writer, packet.KeepAliveSeconds);
-        Mqtt5PropertyWriter.WriteConnectProperties(packet, writer);
+        if (version.SupportsProperties())
+        {
+            Mqtt5PropertyWriter.WriteConnectProperties(packet, writer);
+        }
+
         WriteUtf8(writer, packet.ClientId);
 
         if (packet.HasWill)
         {
-            Mqtt5PropertyWriter.WriteWillProperties(packet, writer);
+            if (version.SupportsProperties())
+            {
+                Mqtt5PropertyWriter.WriteWillProperties(packet, writer);
+            }
+
             WriteUtf8(writer, packet.WillTopic);
             WriteBinary(writer, packet.WillPayload);
         }
@@ -179,13 +229,29 @@ internal static partial class MqttPacketCodec
     /// 编码Conn确认。
     /// </summary>
     /// <param name="packet">报文。</param>
+    /// <param name="version">协议版本。</param>
     /// <param name="writer">写入器。</param>
-    private static void EncodeConnAck(MqttConnAckPacket packet, IBufferWriter<byte> writer)
+    private static void EncodeConnAck(
+        MqttConnAckPacket packet,
+        MqttProtocolVersion version,
+        IBufferWriter<byte> writer)
     {
         if (!MqttZeroProtocolValidator.IsValidConnAckReasonCode(packet.ReasonCode) ||
             (packet.SessionPresent && packet.ReasonCode != MqttReasonCode.Success))
         {
             throw new ArgumentException("The MQTT CONNACK packet is invalid.", nameof(packet));
+        }
+
+        if (!version.SupportsProperties())
+        {
+            byte returnCode = GetV311ConnAckReturnCode(packet.ReasonCode);
+            Span<byte> v311Header = writer.GetSpan(4);
+            v311Header[0] = MqttPacketHeader.GetFirstByte(MqttPacketType.ConnAck);
+            v311Header[1] = 2;
+            v311Header[2] = packet.SessionPresent ? (byte)1 : (byte)0;
+            v311Header[3] = returnCode;
+            writer.Advance(4);
+            return;
         }
 
         int propertiesLength = Mqtt5PropertyWriter.GetConnAckPropertiesLength(packet);
@@ -201,6 +267,30 @@ internal static partial class MqttPacketCodec
         WriteByte(writer, packet.SessionPresent ? (byte)1 : (byte)0);
         WriteByte(writer, (byte)packet.ReasonCode);
         Mqtt5PropertyWriter.WriteConnAckProperties(packet, writer);
+    }
+
+    /// <summary>
+    /// 把原因码映射为 MQTT 3.1.1 的 CONNACK 返回码。
+    /// </summary>
+    /// <param name="reasonCode">原因码。</param>
+    /// <returns>返回码。</returns>
+    private static byte GetV311ConnAckReturnCode(MqttReasonCode reasonCode)
+    {
+        return reasonCode switch
+        {
+            MqttReasonCode.Success => 0,
+            MqttReasonCode.UnsupportedProtocolVersion => 1,
+            MqttReasonCode.ClientIdentifierNotValid => 2,
+            MqttReasonCode.ServerUnavailable or
+                MqttReasonCode.ServerBusy or
+                MqttReasonCode.SessionTakenOver => 3,
+            MqttReasonCode.BadUserNameOrPassword or
+                MqttReasonCode.BadAuthenticationMethod => 4,
+            MqttReasonCode.NotAuthorized or
+                MqttReasonCode.QuotaExceeded or
+                MqttReasonCode.Banned => 5,
+            _ => 3
+        };
     }
 
     /// <summary>

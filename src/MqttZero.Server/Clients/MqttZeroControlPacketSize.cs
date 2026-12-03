@@ -42,11 +42,18 @@ internal readonly struct MqttZeroControlPacketSize
     /// </summary>
     /// <param name="propertiesLength">属性长度。</param>
     /// <param name="reasonCodeCount">原因代码数量。</param>
+    /// <param name="version">协议版本。</param>
     /// <returns>对应的结果。</returns>
     public static MqttZeroControlPacketSize ForReasonCodeList(
+        MqttProtocolVersion version,
         int propertiesLength,
         int reasonCodeCount)
     {
+        if (!version.SupportsProperties())
+        {
+            return new MqttZeroControlPacketSize(0, 2 + reasonCodeCount);
+        }
+
         return new MqttZeroControlPacketSize(
             propertiesLength,
             2 +
@@ -59,9 +66,17 @@ internal readonly struct MqttZeroControlPacketSize
     /// Conn确认。
     /// </summary>
     /// <param name="propertiesLength">属性长度。</param>
+    /// <param name="version">协议版本。</param>
     /// <returns>对应的结果。</returns>
-    public static MqttZeroControlPacketSize ForConnAck(int propertiesLength)
+    public static MqttZeroControlPacketSize ForConnAck(
+        MqttProtocolVersion version,
+        int propertiesLength)
     {
+        if (!version.SupportsProperties())
+        {
+            return new MqttZeroControlPacketSize(0, 2);
+        }
+
         return new MqttZeroControlPacketSize(
             propertiesLength,
             2 +
@@ -70,15 +85,45 @@ internal readonly struct MqttZeroControlPacketSize
     }
 
     /// <summary>
+    /// Unsub确认。
+    /// </summary>
+    /// <param name="version">协议版本。</param>
+    /// <param name="propertiesLength">属性长度。</param>
+    /// <param name="reasonCodeCount">原因代码数量。</param>
+    /// <returns>对应的结果。</returns>
+    public static MqttZeroControlPacketSize ForUnsubAck(
+        MqttProtocolVersion version,
+        int propertiesLength,
+        int reasonCodeCount)
+    {
+        if (!version.SupportsProperties())
+        {
+            return new MqttZeroControlPacketSize(0, 2);
+        }
+
+        return ForReasonCodeList(
+            version,
+            propertiesLength,
+            reasonCodeCount);
+    }
+
+    /// <summary>
     /// 断开。
     /// </summary>
     /// <param name="propertiesLength">属性长度。</param>
     /// <param name="includeDetail">对应的 includeDetail。</param>
+    /// <param name="version">协议版本。</param>
     /// <returns>对应的结果。</returns>
     public static MqttZeroControlPacketSize ForDisconnect(
+        MqttProtocolVersion version,
         int propertiesLength,
         bool includeDetail)
     {
+        if (!version.SupportsProperties())
+        {
+            return new MqttZeroControlPacketSize(0, 0);
+        }
+
         if (!includeDetail)
         {
             return new MqttZeroControlPacketSize(0, 0);

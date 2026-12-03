@@ -192,6 +192,12 @@ public sealed partial class MqttZeroBroker
         MqttSubscriptionRequest request,
         bool existed)
     {
+        if (MqttZeroSubscription.IsSharedTopicFilter(
+                request.TopicFilter))
+        {
+            return false;
+        }
+
         if (request.RetainHandling == MqttRetainHandling.DoNotSendOnSubscribe)
         {
             return false;
