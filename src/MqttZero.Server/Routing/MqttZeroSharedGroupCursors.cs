@@ -27,17 +27,6 @@ internal sealed class MqttZeroSharedGroupCursors
     /// <returns>The cursor owned by the shared group.</returns>
     public MqttZeroSharedGroupCursor Resolve(MqttZeroSharedGroupKey key)
     {
-        return GetOrAddCursor(key);
-    }
-
-    /// <summary>
-    /// 获取OrAdd游标。
-    /// </summary>
-    /// <param name="key">键。</param>
-    /// <returns>对应的结果。</returns>
-    private MqttZeroSharedGroupCursor GetOrAddCursor(
-        MqttZeroSharedGroupKey key)
-    {
         while (true)
         {
             if (_cursors.TryGetValue(

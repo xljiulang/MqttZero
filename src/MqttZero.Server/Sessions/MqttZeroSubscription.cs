@@ -14,18 +14,6 @@ internal sealed class MqttZeroSubscription
     private static readonly byte[] SharedPrefix = "$share/"u8.ToArray();
 
     /// <summary>
-    /// 判断主题过滤器是否使用共享订阅前缀。
-    /// </summary>
-    /// <param name="topicFilter">主题过滤器。</param>
-    /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
-    internal static bool IsSharedTopicFilter(
-        ReadOnlySequence<byte> topicFilter)
-    {
-        return MqttZeroProtocolValidator.IsSharedTopicFilter(
-            topicFilter);
-    }
-
-    /// <summary>
     /// 初始化 MqttZeroSubscription 的新实例。
     /// </summary>
     /// <param name="topicFilter">主题过滤器。</param>

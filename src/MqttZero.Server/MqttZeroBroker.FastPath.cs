@@ -17,27 +17,6 @@ namespace MqttZero.Server;
 internal sealed partial class MqttZeroBroker
 {
     /// <summary>
-    /// 投递租约To会话Test。
-    /// </summary>
-    /// <param name="session">会话。</param>
-    /// <param name="lease">租约。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
-    /// <returns>表示异步操作的任务。</returns>
-    internal ValueTask DeliverLeaseToSessionForTestAsync(
-        MqttZeroSessionState session,
-        MqttZeroMessageLease lease,
-        CancellationToken cancellationToken)
-    {
-        return DeliverLeaseFastAsync(
-            session,
-            lease,
-            MqttQualityOfServiceLevel.AtLeastOnce,
-            retain: false,
-            ReadOnlyMemory<uint>.Empty,
-            cancellationToken);
-    }
-
-    /// <summary>
     /// 路由发布租约Fast。
     /// </summary>
     /// <param name="sender">对应的 sender。</param>
@@ -258,7 +237,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="copySubscriptionIdentifiers">copy订阅标识符。</param>
     /// <returns>表示异步操作的任务。</returns>
-    private ValueTask DeliverLeaseFastAsync(
+    internal ValueTask DeliverLeaseFastAsync(
         MqttZeroSessionState session,
         MqttZeroMessageLease lease,
         MqttQualityOfServiceLevel qos,

@@ -296,7 +296,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
                 propagatedFailure = exception;
             }
 
-            connection.BeginClose();
+            connection.Close("the client closed the connection");
             CompleteDisconnected(failure);
             await WaitForOperationsAsync().ConfigureAwait(false);
             await DisposeConnectionAsync(connection).ConfigureAwait(false);
@@ -468,7 +468,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
                     failure = exception;
                 }
 
-                connection.BeginClose();
+                connection.Close("the client closed the connection");
                 CompleteDisconnected(failure);
                 await WaitForOperationsAsync().ConfigureAwait(false);
                 await DisposeConnectionAsync(connection).ConfigureAwait(false);

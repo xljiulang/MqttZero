@@ -41,7 +41,8 @@ internal sealed partial class MqttZeroBroker
         CancellationToken cancellationToken)
     {
         if (request.NoLocal &&
-            MqttZeroSubscription.IsSharedTopicFilter(request.TopicFilter))
+            MqttZeroProtocolValidator.IsSharedTopicFilter(
+                request.TopicFilter))
         {
             return MqttZeroSubscriptionDecision.Closed(
                 MqttReasonCode.ProtocolError);
@@ -185,7 +186,7 @@ internal sealed partial class MqttZeroBroker
         MqttSubscriptionRequest request,
         bool existed)
     {
-        if (MqttZeroSubscription.IsSharedTopicFilter(
+        if (MqttZeroProtocolValidator.IsSharedTopicFilter(
                 request.TopicFilter))
         {
             return false;

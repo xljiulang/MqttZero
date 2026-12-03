@@ -663,7 +663,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         }
 
         _disposed = true;
-        Close();
+        Close("the connection was closed");
         await AwaitQuietlyAsync(_readLoop).ConfigureAwait(false);
         if (_keepAliveLoop != null)
         {
@@ -680,14 +680,6 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         _pingLock.Dispose();
         _publishWindow?.Dispose();
         _lifetime.Dispose();
-    }
-
-    /// <summary>
-    /// 停止当前连接，但不释放仍可能被公开操作使用的同步对象。
-    /// </summary>
-    public void BeginClose()
-    {
-        Close("the client closed the connection");
     }
 
     /// <summary>
@@ -1619,15 +1611,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// <summary>
     /// 关闭连接并释放等待中的操作。
     /// </summary>
-    private void Close()
-    {
-        Close("the connection was closed");
-    }
-
-    /// <summary>
-    /// 关闭连接并释放等待中的操作。
-    /// </summary>
-    private void Close(string reason)
+    internal void Close(string reason)
     {
         if (_lifetime.IsCancellationRequested)
         {

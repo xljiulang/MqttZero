@@ -713,7 +713,8 @@ internal sealed partial class MqttZeroBroker
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     private static bool IsValidPersistedWill(MqttZeroPersistedWill will)
     {
-        return IsValidPublishTopic(will.Topic) &&
+        return MqttZeroProtocolValidator.IsValidTopicName(
+                new ReadOnlySequence<byte>(will.Topic)) &&
             IsValidQualityOfService(will.QualityOfServiceLevel);
     }
 
@@ -739,7 +740,8 @@ internal sealed partial class MqttZeroBroker
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     private static bool IsValidPersistedMessage(MqttZeroPersistedMessage message)
     {
-        if (!IsValidPublishTopic(message.Topic) ||
+        if (!MqttZeroProtocolValidator.IsValidTopicName(
+                new ReadOnlySequence<byte>(message.Topic)) ||
             !IsValidQualityOfService(message.QualityOfServiceLevel) ||
             !Enum.IsDefined(message.Kind) ||
             !Enum.IsDefined(message.State) ||
@@ -800,19 +802,9 @@ internal sealed partial class MqttZeroBroker
     private static bool IsValidRetainedMessage(
         MqttZeroPersistedRetainedMessage message)
     {
-        return IsValidPublishTopic(message.Topic) &&
-            IsValidQualityOfService(message.QualityOfServiceLevel);
-    }
-
-    /// <summary>
-    /// 判断是否Valid发布主题。
-    /// </summary>
-    /// <param name="topic">主题。</param>
-    /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
-    private static bool IsValidPublishTopic(ReadOnlyMemory<byte> topic)
-    {
         return MqttZeroProtocolValidator.IsValidTopicName(
-            new ReadOnlySequence<byte>(topic));
+                new ReadOnlySequence<byte>(message.Topic)) &&
+            IsValidQualityOfService(message.QualityOfServiceLevel);
     }
 
     /// <summary>
