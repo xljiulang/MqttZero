@@ -3,7 +3,7 @@ namespace MqttZero.Client;
 /// <summary>
 /// 处理订阅到的应用消息。
 /// </summary>
-public interface IMqttZeroClientHandler
+public interface IMqttZeroClientMessageHandler
 {
     /// <summary>
     /// 处理一条应用消息。

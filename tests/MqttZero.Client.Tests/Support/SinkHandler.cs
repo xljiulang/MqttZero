@@ -3,7 +3,7 @@ using System.Buffers;
 
 namespace MqttZero.Client.Tests.Support;
 
-internal sealed class SinkHandler : IMqttZeroClientHandler
+internal sealed class SinkHandler : IMqttZeroClientMessageHandler
 {
     private readonly MessageSink _sink;
 
@@ -18,8 +18,7 @@ internal sealed class SinkHandler : IMqttZeroClientHandler
     {
         MqttZeroClientMessageContext snapshot = new()
         {
-            ClientName = context.ClientName,
-            ClientId = context.ClientId,
+            Client = context.Client,
             Topic = context.Topic,
             Payload = new ReadOnlySequence<byte>(context.Payload.ToArray()),
             QualityOfServiceLevel = context.QualityOfServiceLevel,

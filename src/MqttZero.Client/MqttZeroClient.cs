@@ -18,7 +18,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     private readonly AsyncServiceScope _dependencyScope;
     private readonly IMqttZeroClientTransport _transport;
     private readonly IServiceScopeFactory _scopeFactory;
-    private readonly IReadOnlyList<MqttZeroClientHandlerRegistration> _handlers;
+    private readonly IReadOnlyList<MqttZeroClientMessageHandlerRegistration> _handlers;
     private readonly IReadOnlyList<IMqttZeroClientPublishInterceptor> _publishInterceptors;
     private readonly IReadOnlyList<IMqttZeroClientConnectionObserver> _connectionObservers;
     private readonly MqttZeroClientSubscriptionRegistry _subscriptions;
@@ -41,7 +41,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         IMqttZeroClientTransport transport,
         AsyncServiceScope dependencyScope,
         IServiceScopeFactory scopeFactory,
-        IReadOnlyList<MqttZeroClientHandlerRegistration> handlers,
+        IReadOnlyList<MqttZeroClientMessageHandlerRegistration> handlers,
         IReadOnlyList<IMqttZeroClientPublishInterceptor> publishInterceptors,
         IReadOnlyList<IMqttZeroClientConnectionObserver> connectionObservers,
         ILogger<MqttZeroClient> logger,
@@ -194,7 +194,8 @@ internal sealed class MqttZeroClient : IMqttZeroClient
             _lifecycleLock.Release();
         }
 
-        await NotifyConnectedAsync(connectedContext).ConfigureAwait(false);
+        await NotifyConnectedAsync(connectedContext, cancellationToken)
+            .ConfigureAwait(false);
         await _lifecycleLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         try
         {
@@ -250,7 +251,6 @@ internal sealed class MqttZeroClient : IMqttZeroClient
             disconnectedContext = CreateDisconnectedContext(
                 connection,
                 graceful,
-                failure?.Message ?? "The client disconnected.",
                 failure);
             CompleteDisconnected(failure);
         }
@@ -259,7 +259,8 @@ internal sealed class MqttZeroClient : IMqttZeroClient
             _lifecycleLock.Release();
         }
 
-        await NotifyDisconnectedAsync(disconnectedContext).ConfigureAwait(false);
+        await NotifyDisconnectedAsync(disconnectedContext, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -379,7 +380,6 @@ internal sealed class MqttZeroClient : IMqttZeroClient
                 disconnectedContext = CreateDisconnectedContext(
                     connection,
                     graceful,
-                    graceful ? "The client was disposed." : "The client disposal closed the connection.",
                     failure);
                 CompleteDisconnected(failure);
             }
@@ -391,7 +391,9 @@ internal sealed class MqttZeroClient : IMqttZeroClient
             _lifecycleLock.Release();
         }
 
-        await NotifyDisconnectedAsync(disconnectedContext).ConfigureAwait(false);
+        await NotifyDisconnectedAsync(
+            disconnectedContext,
+            CancellationToken.None).ConfigureAwait(false);
         await _dependencyScope.DisposeAsync().ConfigureAwait(false);
     }
 
@@ -449,8 +451,8 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         await NotifyDisconnectedAsync(CreateDisconnectedContext(
             connection,
             graceful: false,
-            connection.CloseReason ?? "The MQTT connection closed.",
-            connection.CloseException)).ConfigureAwait(false);
+            exception),
+            CancellationToken.None).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -469,6 +471,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
             },
             cancellationToken).ConfigureAwait(false);
         return new MqttZeroClientConnection(
+            this,
             _name,
             _clientId,
             _session,
@@ -545,8 +548,6 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         return new MqttZeroClientConnectedContext
         {
             Client = this,
-            ClientName = _name,
-            ClientId = _clientId,
             EndPoint = _endPoint,
             ProtocolVersion = _options.ProtocolVersion,
             SessionPresent = connection.SessionPresent
@@ -559,21 +560,16 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     private MqttZeroClientDisconnectedContext CreateDisconnectedContext(
         MqttZeroClientConnection connection,
         bool graceful,
-        string reason,
         Exception? exception)
     {
         return new MqttZeroClientDisconnectedContext
         {
             Client = this,
-            ClientName = _name,
-            ClientId = _clientId,
             EndPoint = _endPoint,
             ProtocolVersion = _options.ProtocolVersion,
             SessionPresent = connection.SessionPresent,
             WasGraceful = graceful,
-            Reason = reason,
-            Exception = exception,
-            State = MqttZeroClientState.Stopped
+            Exception = exception
         };
     }
 
@@ -581,7 +577,8 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     /// 通知连接已建立。
     /// </summary>
     private async ValueTask NotifyConnectedAsync(
-        MqttZeroClientConnectedContext? context)
+        MqttZeroClientConnectedContext? context,
+        CancellationToken cancellationToken)
     {
         if (context == null)
         {
@@ -594,7 +591,11 @@ internal sealed class MqttZeroClient : IMqttZeroClient
             {
                 await observer.OnConnectedAsync(
                     context,
-                    CancellationToken.None).ConfigureAwait(false);
+                    cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+                when (cancellationToken.IsCancellationRequested)
+            {
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
@@ -610,7 +611,8 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     /// 通知连接已断开。
     /// </summary>
     private async ValueTask NotifyDisconnectedAsync(
-        MqttZeroClientDisconnectedContext? context)
+        MqttZeroClientDisconnectedContext? context,
+        CancellationToken cancellationToken)
     {
         if (context == null)
         {
@@ -623,7 +625,11 @@ internal sealed class MqttZeroClient : IMqttZeroClient
             {
                 await observer.OnDisconnectedAsync(
                     context,
-                    CancellationToken.None).ConfigureAwait(false);
+                    cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+                when (cancellationToken.IsCancellationRequested)
+            {
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {

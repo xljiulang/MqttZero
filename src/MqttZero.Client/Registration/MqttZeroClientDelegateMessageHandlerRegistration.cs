@@ -4,8 +4,8 @@ namespace MqttZero.Client.Registration;
 /// <summary>
 /// 委托 handler 注册。
 /// </summary>
-internal sealed class MqttZeroClientDelegateHandlerRegistration
-    : MqttZeroClientHandlerRegistration
+internal sealed class MqttZeroClientDelegateMessageHandlerRegistration
+    : MqttZeroClientMessageHandlerRegistration
 {
     /// <summary>
     /// 获取委托 handler。

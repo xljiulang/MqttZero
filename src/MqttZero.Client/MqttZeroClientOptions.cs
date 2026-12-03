@@ -98,7 +98,7 @@ public sealed class MqttZeroClientOptions
     /// <summary>
     /// 获取 handler 注册集合。
     /// </summary>
-    internal List<MqttZeroClientHandlerRegistration> HandlerRegistrations { get; } = [];
+    internal List<MqttZeroClientMessageHandlerRegistration> HandlerRegistrations { get; } = [];
 
     /// <summary>
     /// 获取发布拦截器工厂集合。

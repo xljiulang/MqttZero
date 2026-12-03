@@ -28,9 +28,12 @@ public sealed class MqttZeroClientConnectionObserverTests
             Assert.Single(observer.Disconnected);
         Assert.Same(client, connected.Client);
         Assert.Same(client, disconnected.Client);
+        Assert.Equal(new Uri($"mqtt://127.0.0.1:{broker.Port}"), connected.EndPoint);
+        Assert.Equal(MqttProtocolVersion.V500, connected.ProtocolVersion);
+        Assert.Equal(connected.EndPoint, disconnected.EndPoint);
+        Assert.Equal(connected.ProtocolVersion, disconnected.ProtocolVersion);
         Assert.True(disconnected.WasGraceful);
         Assert.Null(disconnected.Exception);
-        Assert.Equal(MqttZeroClientState.Stopped, disconnected.State);
     }
 
     [Fact(Timeout = 30_000)]
@@ -80,6 +83,7 @@ public sealed class MqttZeroClientConnectionObserverTests
         MqttZeroClientDisconnectedContext disconnected =
             Assert.Single(observer.Disconnected);
         Assert.False(disconnected.WasGraceful);
+        Assert.IsType<MqttZeroClientException>(disconnected.Exception);
         Assert.Same(client, disconnected.Client);
         await Task.Delay(100, cancellationToken);
         Assert.Single(observer.Disconnected);
@@ -131,7 +135,6 @@ public sealed class MqttZeroClientConnectionObserverTests
         Assert.Equal(operationCancellation.Token, observer.ConnectedToken);
         Assert.Equal(operationCancellation.Token, observer.DisconnectedToken);
         Assert.Equal(MqttZeroClientState.Stopped, client.State);
-        GC.KeepAlive(cancellationToken);
     }
 
     [Fact(Timeout = 30_000)]

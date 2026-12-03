@@ -9,14 +9,9 @@ namespace MqttZero.Client;
 public sealed class MqttZeroClientMessageContext
 {
     /// <summary>
-    /// 获取客户端注册名。
+    /// 获取当前客户端实例。
     /// </summary>
-    public required string ClientName { get; init; }
-
-    /// <summary>
-    /// 获取客户端标识。
-    /// </summary>
-    public required string ClientId { get; init; }
+    public required IMqttZeroClient Client { get; init; }
 
     /// <summary>
     /// 获取主题名。
@@ -24,7 +19,7 @@ public sealed class MqttZeroClientMessageContext
     public required string Topic { get; init; }
 
     /// <summary>
-    /// 获取负载。该序列直接指向接收缓冲，只在 <see cref="IMqttZeroClientHandler.HandleAsync"/>
+    /// 获取负载。该序列直接指向接收缓冲，只在 <see cref="IMqttZeroClientMessageHandler.HandleAsync"/>
     /// 执行期间有效；需要跨消息持有时必须先复制（例如调用 <c>Payload.ToArray()</c>）。
     /// </summary>
     public required ReadOnlySequence<byte> Payload { get; init; }

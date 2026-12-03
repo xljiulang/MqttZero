@@ -16,9 +16,9 @@ internal sealed class MqttZeroClientSubscriptionRegistry
     /// </summary>
     /// <param name="handlers">初始 handler 注册。</param>
     public MqttZeroClientSubscriptionRegistry(
-        IReadOnlyList<MqttZeroClientHandlerRegistration> handlers)
+        IReadOnlyList<MqttZeroClientMessageHandlerRegistration> handlers)
     {
-        foreach (MqttZeroClientHandlerRegistration registration in handlers)
+        foreach (MqttZeroClientMessageHandlerRegistration registration in handlers)
         {
             _desired.TryAdd(
                 registration.Subscription.TopicFilter,

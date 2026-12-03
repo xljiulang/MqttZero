@@ -10,12 +10,6 @@ public sealed class MqttZeroClientConnectedContext
     /// <summary>获取客户端实例。</summary>
     public required IMqttZeroClient Client { get; init; }
 
-    /// <summary>获取客户端注册名。</summary>
-    public required string ClientName { get; init; }
-
-    /// <summary>获取客户端标识。</summary>
-    public required string ClientId { get; init; }
-
     /// <summary>获取 Broker 端点。</summary>
     public required Uri EndPoint { get; init; }
 

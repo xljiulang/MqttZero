@@ -13,7 +13,7 @@ public sealed class MqttZeroClientSubscriptionRegistryTests
         MqttZeroTopicFilter rejected = "rejected/#";
         MqttZeroClientSubscriptionRegistry registry = new(
             [
-                new MqttZeroClientInstanceHandlerRegistration
+                new MqttZeroClientInstanceMessageHandlerRegistration
                 {
                     Subscription = new MqttZeroClientSubscription
                     {
@@ -62,7 +62,7 @@ public sealed class MqttZeroClientSubscriptionRegistryTests
             item => item.TopicFilter == initial);
     }
 
-    private sealed class NoopHandler : IMqttZeroClientHandler
+    private sealed class NoopHandler : IMqttZeroClientMessageHandler
     {
         public ValueTask HandleAsync(
             MqttZeroClientMessageContext context,

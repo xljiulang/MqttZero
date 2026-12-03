@@ -30,7 +30,7 @@ public static class MqttZeroClientBuilderExtensions
         bool noLocal = false,
         bool retainAsPublished = false,
         MqttRetainHandling retainHandling = MqttRetainHandling.SendAtSubscribe)
-        where THandler : class, IMqttZeroClientHandler
+        where THandler : class, IMqttZeroClientMessageHandler
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(topicFilter);
@@ -55,7 +55,7 @@ public static class MqttZeroClientBuilderExtensions
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler>(
         this IMqttZeroClientBuilder builder,
         MqttZeroClientSubscription subscription)
-        where THandler : class, IMqttZeroClientHandler
+        where THandler : class, IMqttZeroClientMessageHandler
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(subscription);
@@ -63,7 +63,7 @@ public static class MqttZeroClientBuilderExtensions
         builder.Services.Configure<MqttZeroClientOptions>(
             builder.Name,
             options => options.HandlerRegistrations.Add(
-                new MqttZeroClientTypedHandlerRegistration
+                new MqttZeroClientTypedMessageHandlerRegistration
                 {
                     Subscription = subscription,
                     HandlerType = typeof(THandler),
@@ -86,7 +86,7 @@ public static class MqttZeroClientBuilderExtensions
     /// <returns>同一个构建器。</returns>
     public static IMqttZeroClientBuilder AddMessageHandler(
         this IMqttZeroClientBuilder builder,
-        IMqttZeroClientHandler handler,
+        IMqttZeroClientMessageHandler handler,
         MqttZeroTopicFilter topicFilter,
         MqttQualityOfServiceLevel qualityOfService = MqttQualityOfServiceLevel.AtLeastOnce,
         bool noLocal = false,
@@ -99,7 +99,7 @@ public static class MqttZeroClientBuilderExtensions
         builder.Services.Configure<MqttZeroClientOptions>(
             builder.Name,
             options => options.HandlerRegistrations.Add(
-                new MqttZeroClientInstanceHandlerRegistration
+                new MqttZeroClientInstanceMessageHandlerRegistration
                 {
                     Subscription = new MqttZeroClientSubscription
                     {
@@ -134,7 +134,7 @@ public static class MqttZeroClientBuilderExtensions
         builder.Services.Configure<MqttZeroClientOptions>(
             builder.Name,
             options => options.HandlerRegistrations.Add(
-                new MqttZeroClientDelegateHandlerRegistration
+                new MqttZeroClientDelegateMessageHandlerRegistration
                 {
                     Subscription = new MqttZeroClientSubscription
                     {

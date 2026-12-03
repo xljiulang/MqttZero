@@ -4,8 +4,8 @@ namespace MqttZero.Client.Registration;
 /// <summary>
 /// 由 DI 解析的类 handler 注册。
 /// </summary>
-internal sealed class MqttZeroClientTypedHandlerRegistration
-    : MqttZeroClientHandlerRegistration
+internal sealed class MqttZeroClientTypedMessageHandlerRegistration
+    : MqttZeroClientMessageHandlerRegistration
 {
     /// <summary>
     /// 获取 handler 类型。
@@ -15,5 +15,5 @@ internal sealed class MqttZeroClientTypedHandlerRegistration
     /// <summary>
     /// 获取从 scope 解析 handler 的工厂。
     /// </summary>
-    public required Func<IServiceProvider, IMqttZeroClientHandler> Factory { get; init; }
+    public required Func<IServiceProvider, IMqttZeroClientMessageHandler> Factory { get; init; }
 }

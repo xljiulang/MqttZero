@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 
 namespace MqttZero.Client.Sample;
 
-internal sealed class SampleHandler : IMqttZeroClientHandler
+internal sealed class SampleHandler : IMqttZeroClientMessageHandler
 {
     private readonly ILogger<SampleHandler> _logger;
 

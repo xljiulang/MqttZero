@@ -20,13 +20,14 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
 {
     private readonly MqttZeroClientOptions _options;
     private readonly MqttProtocolVersion _protocolVersion;
+    private readonly IMqttZeroClient _client;
     private readonly string _clientName;
     private readonly string _clientId;
     private readonly IDuplexPipe _pipe;
     private readonly IServiceScopeFactory _scopeFactory;
-    private readonly MqttZeroClientTypedHandlerGroup[] _typedGroups;
-    private readonly MqttZeroClientInstanceHandlerRegistration[] _instances;
-    private readonly MqttZeroClientDelegateHandlerRegistration[] _delegates;
+    private readonly MqttZeroClientTypedMessageHandlerGroup[] _typedGroups;
+    private readonly MqttZeroClientInstanceMessageHandlerRegistration[] _instances;
+    private readonly MqttZeroClientDelegateMessageHandlerRegistration[] _delegates;
     private readonly ILogger _logger;
     private readonly MqttZeroClientDiagnostics _diagnostics;
     private readonly TimeProvider _timeProvider;
@@ -57,17 +58,19 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// 初始化连接实例并启动读写循环。
     /// </summary>
     public MqttZeroClientConnection(
+        IMqttZeroClient client,
         string clientName,
         string clientId,
         MqttZeroClientSession session,
         MqttZeroClientOptions options,
         IDuplexPipe pipe,
         IServiceScopeFactory scopeFactory,
-        IReadOnlyList<MqttZeroClientHandlerRegistration> handlers,
+        IReadOnlyList<MqttZeroClientMessageHandlerRegistration> handlers,
         ILogger logger,
         MqttZeroClientDiagnostics diagnostics,
         TimeProvider timeProvider)
     {
+        _client = client;
         _clientName = clientName;
         _clientId = clientId;
         _session = session;
@@ -75,16 +78,16 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         _protocolVersion = options.ProtocolVersion;
         _pipe = pipe;
         _scopeFactory = scopeFactory;
-        List<MqttZeroClientTypedHandlerGroup> typedGroups = [];
-        List<MqttZeroClientInstanceHandlerRegistration> instances = [];
-        List<MqttZeroClientDelegateHandlerRegistration> delegates = [];
-        foreach (MqttZeroClientHandlerRegistration registration in handlers)
+        List<MqttZeroClientTypedMessageHandlerGroup> typedGroups = [];
+        List<MqttZeroClientInstanceMessageHandlerRegistration> instances = [];
+        List<MqttZeroClientDelegateMessageHandlerRegistration> delegates = [];
+        foreach (MqttZeroClientMessageHandlerRegistration registration in handlers)
         {
             switch (registration)
             {
-                case MqttZeroClientTypedHandlerRegistration typed:
-                    MqttZeroClientTypedHandlerGroup? group = null;
-                    foreach (MqttZeroClientTypedHandlerGroup candidate in typedGroups)
+                case MqttZeroClientTypedMessageHandlerRegistration typed:
+                    MqttZeroClientTypedMessageHandlerGroup? group = null;
+                    foreach (MqttZeroClientTypedMessageHandlerGroup candidate in typedGroups)
                     {
                         if (candidate.HandlerType == typed.HandlerType)
                         {
@@ -95,7 +98,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
 
                     if (group == null)
                     {
-                        group = new MqttZeroClientTypedHandlerGroup
+                        group = new MqttZeroClientTypedMessageHandlerGroup
                         {
                             HandlerType = typed.HandlerType,
                             Factory = typed.Factory
@@ -105,10 +108,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
 
                     group.TopicFilters.Add(typed.Subscription.TopicFilter);
                     break;
-                case MqttZeroClientInstanceHandlerRegistration instance:
+                case MqttZeroClientInstanceMessageHandlerRegistration instance:
                     instances.Add(instance);
                     break;
-                case MqttZeroClientDelegateHandlerRegistration @delegate:
+                case MqttZeroClientDelegateMessageHandlerRegistration @delegate:
                     delegates.Add(@delegate);
                     break;
             }
@@ -1253,8 +1256,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     {
         MqttZeroClientMessageContext context = new()
         {
-            ClientName = _clientName,
-            ClientId = _clientId,
+            Client = _client,
             Topic = topic,
             Payload = payload,
             QualityOfServiceLevel = publish.QualityOfServiceLevel,
@@ -1268,7 +1270,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         IServiceScope? scope = null;
         try
         {
-            foreach (MqttZeroClientTypedHandlerGroup group in _typedGroups)
+            foreach (MqttZeroClientTypedMessageHandlerGroup group in _typedGroups)
             {
                 if (!MatchesAny(group.TopicFilters, topic))
                 {
@@ -1276,12 +1278,12 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 }
 
                 scope ??= _scopeFactory.CreateScope();
-                IMqttZeroClientHandler handler = group.Factory(scope.ServiceProvider);
+                IMqttZeroClientMessageHandler handler = group.Factory(scope.ServiceProvider);
                 await InvokeAsync(handler.HandleAsync, context, topic)
                     .ConfigureAwait(false);
             }
 
-            foreach (MqttZeroClientInstanceHandlerRegistration instance in _instances)
+            foreach (MqttZeroClientInstanceMessageHandlerRegistration instance in _instances)
             {
                 if (!instance.Subscription.TopicFilter.Matches(topic))
                 {
@@ -1292,7 +1294,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                     .ConfigureAwait(false);
             }
 
-            foreach (MqttZeroClientDelegateHandlerRegistration @delegate in _delegates)
+            foreach (MqttZeroClientDelegateMessageHandlerRegistration @delegate in _delegates)
             {
                 if (!@delegate.Subscription.TopicFilter.Matches(topic))
                 {

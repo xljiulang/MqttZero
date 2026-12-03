@@ -31,8 +31,7 @@ public sealed class MqttZeroClientFactoryTests
                 {
                     MqttZeroClientMessageContext snapshot = new()
                     {
-                        ClientName = context.ClientName,
-                        ClientId = context.ClientId,
+                        Client = context.Client,
                         Topic = context.Topic,
                         Payload = new ReadOnlySequence<byte>(context.Payload.ToArray()),
                         QualityOfServiceLevel = context.QualityOfServiceLevel,
@@ -51,6 +50,9 @@ public sealed class MqttZeroClientFactoryTests
 
         MqttZeroClientMessageContext received = await channel.Reader
             .ReadAsync(cancellationToken);
+        Assert.Same(client, received.Client);
+        Assert.Equal("edge", received.Client.Name);
+        Assert.Equal(client.ClientId, received.Client.ClientId);
         Assert.Equal("test/direct", received.Topic);
         Assert.Equal("hello", Encoding.UTF8.GetString(received.Payload.ToArray()));
         await client.DisconnectAsync(cancellationToken: cancellationToken);
@@ -83,6 +85,7 @@ public sealed class MqttZeroClientFactoryTests
             cancellationToken: cancellationToken);
 
         MqttZeroClientMessageContext received = await sink.ReadAsync(cancellationToken);
+        Assert.Same(client, received.Client);
         Assert.Equal("test/instance", received.Topic);
         await client.DisconnectAsync(cancellationToken: cancellationToken);
     }
