@@ -4,15 +4,18 @@
     <Project Path="benchmarks/MqttZero.Benchmarks/MqttZero.Benchmarks.csproj" />
   </Folder>
   <Folder Name="/samples/">
+    <Project Path="samples/MqttZero.Client.Sample/MqttZero.Client.Sample.csproj" />
     <Project Path="samples/MqttZero.Sample/MqttZero.Sample.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/MqttZero.Client/MqttZero.Client.csproj" />
     <Project Path="src/MqttZero/MqttZero.csproj" />
     <Project Path="src/MqttZero.AspNetCore.Dashboard/MqttZero.AspNetCore.Dashboard.csproj" />
     <Project Path="src/MqttZero.AspNetCore/MqttZero.AspNetCore.csproj" />
     <Project Path="src/MqttZero.Server/MqttZero.Server.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/MqttZero.Client.Tests/MqttZero.Client.Tests.csproj" />
     <Project Path="tests/MqttZero.BrokerBenchmarks.Tests/MqttZero.BrokerBenchmarks.Tests.csproj" />
     <Project Path="tests/MqttZero.Dashboard.Tests/MqttZero.Dashboard.Tests.csproj" />
     <Project Path="tests/MqttZero.Tests/MqttZero.Tests.csproj" />

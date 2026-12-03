@@ -10,6 +10,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="MqttZero.Server" />
+    <InternalsVisibleTo Include="MqttZero.Client" />
+    <InternalsVisibleTo Include="MqttZero.Client.Tests" />
     <InternalsVisibleTo Include="MqttZero.Tests" />
     <InternalsVisibleTo Include="MqttZero.Benchmarks" />
     <InternalsVisibleTo Include="MqttZero.BrokerBenchmarks" />
