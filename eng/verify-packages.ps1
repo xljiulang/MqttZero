@@ -51,7 +51,21 @@ try {
         'mqttzero-package-consumer-' + [Guid]::NewGuid().ToString('N'))
 
     # Same-version re-runs must not reuse previously extracted packages from the global cache.
-    $globalPackagesRoot = Join-Path $env:USERPROFILE '.nuget/packages'
+    $globalPackagesRoot = $env:NUGET_PACKAGES
+    if ([string]::IsNullOrWhiteSpace($globalPackagesRoot)) {
+        $userProfile = $env:USERPROFILE
+        if ([string]::IsNullOrWhiteSpace($userProfile)) {
+            $userProfile = $env:HOME
+        }
+
+        if ([string]::IsNullOrWhiteSpace($userProfile)) {
+            $userProfile = [Environment]::GetFolderPath(
+                [Environment+SpecialFolder]::UserProfile)
+        }
+
+        $globalPackagesRoot = Join-Path $userProfile '.nuget/packages'
+    }
+
     $cachedPackages = @(
         'mqttzero',
         'mqttzero.client',
