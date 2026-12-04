@@ -486,19 +486,6 @@ internal static class MqttZeroProtocolValidator
     /// <param name="byteCount">UTF-8 字节数。</param>
     /// <returns>字符串不含 NUL 且是合法 Unicode 时为 <see langword="true"/>。</returns>
     public static bool TryGetUtf8ByteCount(
-        string value,
-        out int byteCount)
-    {
-        return TryGetUtf8ByteCount(value.AsSpan(), out byteCount);
-    }
-
-    /// <summary>
-    /// 使用 BCL 严格解码 UTF-16，并返回对应 UTF-8 的字节数。
-    /// </summary>
-    /// <param name="value">字符串。</param>
-    /// <param name="byteCount">UTF-8 字节数。</param>
-    /// <returns>字符串不含 NUL 且是合法 Unicode 时为 <see langword="true"/>。</returns>
-    public static bool TryGetUtf8ByteCount(
         ReadOnlySpan<char> value,
         out int byteCount)
     {
