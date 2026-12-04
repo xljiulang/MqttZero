@@ -70,7 +70,7 @@ internal static class MqttPublishPacketCodec
         uint? subscriptionIdentifier = null;
         ReadOnlyMemory<uint> subscriptionIdentifiers = ReadOnlyMemory<uint>.Empty;
         ushort? topicAlias = null;
-        MqttPublishPropertyLayout propertyLayout = MqttPublishPropertyLayout.Invalid;
+        MqttPublishPropertyLayout propertyLayout = new(true, false, false, false, 0, null);
         if (version.SupportsProperties() &&
             !TryReadProperties(
                 ref bodyReader,
@@ -302,7 +302,7 @@ internal static class MqttPublishPacketCodec
         subscriptionIdentifier = null;
         subscriptionIdentifiers = ReadOnlyMemory<uint>.Empty;
         topicAlias = null;
-        propertyLayout = new MqttPublishPropertyLayout(true, false, false, false, 0);
+        propertyLayout = new MqttPublishPropertyLayout(true, false, false, false, 0, null);
         if (!MqttZeroWireFormat.TryReadVariableByteInteger(ref reader, out int length) ||
             reader.Remaining < length)
         {
@@ -319,6 +319,7 @@ internal static class MqttPublishPacketCodec
         bool hasMessageExpiry = false;
         bool hasSubscriptionIdentifier = false;
         bool hasTopicAlias = false;
+        MqttPayloadFormatIndicator? payloadFormatIndicator = null;
         while (propertyReader.Remaining > 0)
         {
             if (!propertyReader.TryRead(out byte identifier))
@@ -328,6 +329,17 @@ internal static class MqttPublishPacketCodec
 
             switch (identifier)
             {
+                case PayloadFormatIndicator:
+                    if (payloadFormatIndicator.HasValue ||
+                        !propertyReader.TryRead(out byte formatIndicator) ||
+                        formatIndicator > 1)
+                    {
+                        return false;
+                    }
+
+                    payloadFormatIndicator =
+                        (MqttPayloadFormatIndicator)formatIndicator;
+                    break;
                 case MessageExpiryInterval:
                     if (messageExpiryInterval.HasValue ||
                         !TryReadUInt32(ref propertyReader, out uint expiry))
@@ -396,7 +408,8 @@ internal static class MqttPublishPacketCodec
             hasMessageExpiry,
             hasSubscriptionIdentifier,
             hasTopicAlias,
-            hasMessageExpiry ? length - 5 : length);
+            hasMessageExpiry ? length - 5 : length,
+            payloadFormatIndicator);
         reader.Advance(length);
         return true;
     }

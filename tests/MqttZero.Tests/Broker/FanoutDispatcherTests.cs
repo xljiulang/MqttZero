@@ -831,6 +831,84 @@ public sealed class FanoutDispatcherTests
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task InboundPublishWithPropertiesDoesNotAllocateAfterWarmup()
+    {
+        MqttZeroOptions options = new()
+        {
+            EventLoopShardCount = 1,
+            MaxMessageQueueLength = 4,
+            StoreQos0InQueue = true
+        };
+        await using MqttZeroBroker broker = MqttZeroBroker.Create(
+            options,
+            TimeProvider.System);
+        await broker.StartAsync(TestContext.Current.CancellationToken);
+        PipeWriter writer = PipeWriter.Create(Stream.Null);
+        await using MqttZeroClientConnection connection = new(
+            writer,
+            new IPEndPoint(IPAddress.Loopback, 0),
+            false,
+            false,
+            0,
+            32,
+            1024 * 1024,
+            TimeProvider.System, MqttProtocolVersion.V500);
+        ReadOnlySequence<byte> properties = MqttPublishPropertiesCodec.Encode(
+            new MqttPublishProperties
+            {
+                PayloadFormatIndicator = MqttPayloadFormatIndicator.Utf8,
+                MessageExpiryInterval = 60,
+                CorrelationData = new byte[] { 1, 2, 3 },
+                UserProperties =
+                [
+                    new MqttUserProperty("trace", "one"),
+                    new MqttUserProperty("trace", "two")
+                ]
+            });
+        MqttZeroPublishView view = new(
+            new ReadOnlySequence<byte>("allocation/topic"u8.ToArray()),
+            properties,
+            new ReadOnlySequence<byte>("value"u8.ToArray()),
+            MqttQualityOfServiceLevel.AtLeastOnce,
+            7,
+            false,
+            false,
+            60,
+            null,
+            ReadOnlyMemory<uint>.Empty,
+            null);
+
+        for (int index = 0; index < 100; index++)
+        {
+            Assert.True(broker.TryCreateMessageLease(
+                connection,
+                view,
+                out MqttZeroMessageLease? warmup,
+                out MqttReasonCode warmupReason));
+            Assert.Equal(MqttReasonCode.Success, warmupReason);
+            warmup.Release();
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int index = 0; index < 1_000; index++)
+        {
+            if (!broker.TryCreateMessageLease(
+                connection,
+                view,
+                out MqttZeroMessageLease? lease,
+                out MqttReasonCode reasonCode))
+            {
+                throw new InvalidOperationException(
+                    $"The inbound lease creation failed: {reasonCode}.");
+            }
+
+            lease.Release();
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task StartedBrokerFanoutDoesNotAllocateAfterWarmup()
     {
         MqttZeroOptions options = new()

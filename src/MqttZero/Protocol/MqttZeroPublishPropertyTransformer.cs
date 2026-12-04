@@ -21,7 +21,7 @@ internal static class MqttZeroPublishPropertyTransformer
     {
         if (properties.IsEmpty)
         {
-            layout = new MqttPublishPropertyLayout(true, false, false, false, 0);
+            layout = new MqttPublishPropertyLayout(true, false, false, false, 0, null);
             return true;
         }
 
@@ -29,13 +29,31 @@ internal static class MqttZeroPublishPropertyTransformer
         bool hasMessageExpiry = false;
         bool hasSubscriptionIdentifier = false;
         bool hasTopicAlias = false;
+        MqttPayloadFormatIndicator? payloadFormatIndicator = null;
         int lengthWithoutMessageExpiry = 0;
         while (reader.Remaining > 0)
         {
             long start = reader.Consumed;
             if (!reader.TryRead(out byte identifier) ||
-                !Mqtt5PropertySchema.IsAllowed(MqttPacketType.Publish, identifier) ||
-                !Mqtt5PropertyLayout.TrySkip(identifier, ref reader))
+                !Mqtt5PropertySchema.IsAllowed(MqttPacketType.Publish, identifier))
+            {
+                layout = MqttPublishPropertyLayout.Invalid;
+                return false;
+            }
+
+            if (identifier == Mqtt5PropertyId.PayloadFormatIndicator)
+            {
+                if (!reader.TryRead(out byte formatIndicator) ||
+                    formatIndicator > 1)
+                {
+                    layout = MqttPublishPropertyLayout.Invalid;
+                    return false;
+                }
+
+                payloadFormatIndicator =
+                    (MqttPayloadFormatIndicator)formatIndicator;
+            }
+            else if (!Mqtt5PropertyLayout.TrySkip(identifier, ref reader))
             {
                 layout = MqttPublishPropertyLayout.Invalid;
                 return false;
@@ -44,6 +62,9 @@ internal static class MqttZeroPublishPropertyTransformer
             int propertyLength = checked((int)(reader.Consumed - start));
             switch (identifier)
             {
+                case Mqtt5PropertyId.PayloadFormatIndicator:
+                    lengthWithoutMessageExpiry += propertyLength;
+                    break;
                 case Mqtt5PropertyId.MessageExpiryInterval:
                     hasMessageExpiry = true;
                     break;
@@ -66,7 +87,8 @@ internal static class MqttZeroPublishPropertyTransformer
             hasMessageExpiry,
             hasSubscriptionIdentifier,
             hasTopicAlias,
-            lengthWithoutMessageExpiry);
+            lengthWithoutMessageExpiry,
+            payloadFormatIndicator);
         return true;
     }
 

@@ -372,23 +372,15 @@ internal sealed partial class MqttZeroBroker
     {
         lease = null;
         reasonCode = MqttReasonCode.Success;
-        if (!MqttPublishPropertiesCodec.TryDecode(
-                view.Properties,
-                out MqttPublishProperties properties,
-                out IReadOnlyList<uint> subscriptionIdentifiers,
-                out _))
+        MqttPublishPropertyLayout propertyLayout = view.PropertyLayout;
+        if (!propertyLayout.IsValid ||
+            propertyLayout.HasSubscriptionIdentifier)
         {
             reasonCode = MqttReasonCode.ProtocolError;
             return false;
         }
 
-        if (subscriptionIdentifiers.Count > 0)
-        {
-            reasonCode = MqttReasonCode.ProtocolError;
-            return false;
-        }
-
-        if (properties.PayloadFormatIndicator == MqttPayloadFormatIndicator.Utf8 &&
+        if (propertyLayout.PayloadFormatIndicator == MqttPayloadFormatIndicator.Utf8 &&
             !MqttZeroProtocolValidator.IsValidUtf8(view.Payload))
         {
             reasonCode = MqttReasonCode.PayloadFormatInvalid;
@@ -425,18 +417,33 @@ internal sealed partial class MqttZeroBroker
             return false;
         }
 
-        ReadOnlySequence<byte> encodedProperties =
-            MqttPublishPropertiesCodec.Encode(properties);
+        ReadOnlySequence<byte> properties = view.Properties;
+        if (propertyLayout.HasTopicAlias)
+        {
+            // Topic aliases are connection-local and must not be forwarded.
+            if (!MqttPublishPropertiesCodec.TryDecode(
+                    properties,
+                    out MqttPublishProperties decodedProperties,
+                    out _,
+                    out _))
+            {
+                reasonCode = MqttReasonCode.ProtocolError;
+                return false;
+            }
+
+            properties = MqttPublishPropertiesCodec.Encode(decodedProperties);
+        }
+
         lease = MqttZeroMessageLease.BorrowFrom(
             topic,
-            encodedProperties,
+            properties,
             view.Payload,
             view.QualityOfServiceLevel,
             view.Retain,
-            properties.MessageExpiryInterval,
+            view.MessageExpiryInterval,
             null,
             _bufferPool);
-        lease.SetExpiresAt(CalculateMessageExpiresAt(properties.MessageExpiryInterval));
+        lease.SetExpiresAt(CalculateMessageExpiresAt(view.MessageExpiryInterval));
         lease.PacketIdentifier = view.PacketIdentifier;
         return true;
     }
