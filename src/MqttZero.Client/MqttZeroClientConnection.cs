@@ -3,6 +3,7 @@ using MqttZero.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using System.Buffers;
+using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO.Pipelines;
@@ -810,6 +811,57 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     }
 
     /// <summary>
+    /// 直接写出一个确认报文，避免为每条确认构造报文对象。
+    /// </summary>
+    /// <param name="packetType">报文类型。</param>
+    /// <param name="packetIdentifier">报文标识符。</param>
+    /// <param name="reasonCode">原因码。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>表示异步操作的任务。</returns>
+    private async ValueTask SendAcknowledgementAsync(
+        MqttPacketType packetType,
+        ushort packetIdentifier,
+        MqttReasonCode reasonCode,
+        CancellationToken cancellationToken)
+    {
+        bool includeReason =
+            _protocolVersion == MqttProtocolVersion.V500 &&
+            reasonCode != MqttReasonCode.Success;
+        int length = includeReason ? 6 : 4;
+        await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            Span<byte> destination = _pipe.Output.GetSpan(length);
+            destination[0] = MqttPacketHeader.GetFirstByte(packetType);
+            destination[1] = (byte)(includeReason ? 4 : 2);
+            BinaryPrimitives.WriteUInt16BigEndian(
+                destination[2..],
+                packetIdentifier);
+            if (includeReason)
+            {
+                destination[4] = (byte)reasonCode;
+                destination[5] = 0;
+            }
+
+            _pipe.Output.Advance(length);
+            FlushResult result = await _pipe.Output
+                .FlushAsync(cancellationToken)
+                .ConfigureAwait(false);
+            if (result.IsCompleted)
+            {
+                throw new MqttZeroClientException(
+                    "The MQTT connection was closed while writing.");
+            }
+
+            Interlocked.Exchange(ref _lastWriteTimestamp, Stopwatch.GetTimestamp());
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    /// <summary>
     /// 确保编码后的报文不超过 Broker 公布的上限。
     /// </summary>
     private void EnsureOutboundPacketSize(MqttPacket packet)
@@ -989,12 +1041,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             _session.ReturnWaiter(first);
             first = null;
 
-            await WriteAsync(
-                new MqttPubRelPacket
-                {
-                    PacketIdentifier = packetIdentifier,
-                    ReasonCode = MqttReasonCode.Success
-                },
+            await SendAcknowledgementAsync(
+                MqttPacketType.PubRel,
+                packetIdentifier,
+                MqttReasonCode.Success,
                 cancellationToken).ConfigureAwait(false);
             MqttPacket completion = await WaitForAckAsync(second, cancellationToken)
                 .ConfigureAwait(false);
@@ -1325,12 +1375,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         {
             if (!_session.TryRegisterInboundQos2(publish.PacketIdentifier))
             {
-                await WriteAsync(
-                    new MqttPubRecPacket
-                    {
-                        PacketIdentifier = publish.PacketIdentifier,
-                        ReasonCode = MqttReasonCode.Success
-                    },
+                await SendAcknowledgementAsync(
+                    MqttPacketType.PubRec,
+                    publish.PacketIdentifier,
+                    MqttReasonCode.Success,
                     _lifetime.Token).ConfigureAwait(false);
                 return;
             }
@@ -1340,22 +1388,18 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
 
         if (publish.QualityOfServiceLevel == MqttQualityOfServiceLevel.AtLeastOnce)
         {
-            await WriteAsync(
-                new MqttPubAckPacket
-                {
-                    PacketIdentifier = publish.PacketIdentifier,
-                    ReasonCode = MqttReasonCode.Success
-                },
+            await SendAcknowledgementAsync(
+                MqttPacketType.PubAck,
+                publish.PacketIdentifier,
+                MqttReasonCode.Success,
                 _lifetime.Token).ConfigureAwait(false);
         }
         else if (qos2)
         {
-            await WriteAsync(
-                new MqttPubRecPacket
-                {
-                    PacketIdentifier = publish.PacketIdentifier,
-                    ReasonCode = MqttReasonCode.Success
-                },
+            await SendAcknowledgementAsync(
+                MqttPacketType.PubRec,
+                publish.PacketIdentifier,
+                MqttReasonCode.Success,
                 _lifetime.Token).ConfigureAwait(false);
         }
     }
@@ -1402,12 +1446,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     {
         _session.RemoveInboundQos2(pubRel.PacketIdentifier);
 
-        await WriteAsync(
-            new MqttPubCompPacket
-            {
-                PacketIdentifier = pubRel.PacketIdentifier,
-                ReasonCode = MqttReasonCode.Success
-            },
+        await SendAcknowledgementAsync(
+            MqttPacketType.PubComp,
+            pubRel.PacketIdentifier,
+            MqttReasonCode.Success,
             _lifetime.Token).ConfigureAwait(false);
     }
 
