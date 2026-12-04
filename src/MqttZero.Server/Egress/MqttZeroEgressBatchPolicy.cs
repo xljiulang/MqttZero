@@ -6,7 +6,7 @@ namespace MqttZero.Server.Egress;
 internal static class MqttZeroEgressBatchPolicy
 {
     private const int LargeMessageThreshold = 32 * 1024;
-    private const int LargeMessageBytes = 128 * 1024;
+    private const int LargeMessageBytes = 256 * 1024;
     private const int LargeMessageCount = 2;
 
     /// <summary>
