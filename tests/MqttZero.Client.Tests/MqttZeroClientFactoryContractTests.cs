@@ -56,6 +56,17 @@ public sealed class MqttZeroClientFactoryContractTests
     }
 
     [Fact]
+    public void TopicAliasCapacityIsInternal()
+    {
+        Assert.Null(typeof(MqttZeroClientOptions).GetProperty(
+            nameof(MqttZeroClientOptions.TopicAliasMaximum),
+            BindingFlags.Public | BindingFlags.Instance));
+        Assert.NotNull(typeof(MqttZeroClientOptions).GetProperty(
+            nameof(MqttZeroClientOptions.TopicAliasMaximum),
+            BindingFlags.NonPublic | BindingFlags.Instance));
+    }
+
+    [Fact]
     public void RegistrationUsesNamedOptionsWithoutKeyedServices()
     {
         ServiceCollection services = new();

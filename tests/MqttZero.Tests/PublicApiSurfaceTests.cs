@@ -41,6 +41,32 @@ public sealed class PublicApiSurfaceTests
         Assert.True(typeof(IMqttZeroBroker).IsAssignableFrom(typeof(MqttZeroBroker)));
     }
 
+    [Theory]
+    [InlineData(nameof(MqttZeroOptions.EventLoopShardCount))]
+    [InlineData(nameof(MqttZeroOptions.OutboundBatchBytes))]
+    [InlineData(nameof(MqttZeroOptions.OutboundBatchMessages))]
+    [InlineData(nameof(MqttZeroOptions.OutboundBatchDuration))]
+    [InlineData(nameof(MqttZeroOptions.MaxAwaitingPubRel))]
+    [InlineData(nameof(MqttZeroOptions.KeepAliveCheckInterval))]
+    [InlineData(nameof(MqttZeroOptions.TopicAliasMaximum))]
+    public void BrokerRuntimeTuningIsInternal(string propertyName)
+    {
+        Assert.Null(typeof(MqttZeroOptions).GetProperty(
+            propertyName,
+            BindingFlags.Public | BindingFlags.Instance));
+        Assert.NotNull(typeof(MqttZeroOptions).GetProperty(
+            propertyName,
+            BindingFlags.NonPublic | BindingFlags.Instance));
+    }
+
+    [Fact]
+    public void ConnectionAdmissionIsNotAnOption()
+    {
+        Assert.Null(typeof(MqttZeroOptions).GetProperty(
+            "AcceptNewConnections",
+            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance));
+    }
+
     [Fact]
     public void BrokerInterfaceExposesHostLifecycleAndConnectionAcceptance()
     {
