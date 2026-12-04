@@ -13,6 +13,7 @@ internal sealed class BenchmarkDeliveryTracker
     private long _receivedMessages;
     private long _sequenceRegressions;
     private long _unsequencedMessages;
+    private Action? _onDelivered;
 
     public BenchmarkDeliveryTracker(
         MqttZeroLatencyHistogram? latency = null)
@@ -23,6 +24,22 @@ internal sealed class BenchmarkDeliveryTracker
     public void AttachLatency(MqttZeroLatencyHistogram? latency)
     {
         Volatile.Write(ref _latency, latency);
+    }
+
+    /// <summary>
+    /// 获取或设置每条投递到达后触发的回调，用于唤醒被字节预算暂停的发布者。
+    /// </summary>
+    public Action? OnDelivered
+    {
+        get
+        {
+            return Volatile.Read(ref _onDelivered);
+        }
+
+        set
+        {
+            Volatile.Write(ref _onDelivered, value);
+        }
     }
 
     public long ReceivedMessages
@@ -60,6 +77,7 @@ internal sealed class BenchmarkDeliveryTracker
     public void OnMessageReceived(ReadOnlySequence<byte> payload)
     {
         Interlocked.Increment(ref _receivedMessages);
+        Volatile.Read(ref _onDelivered)?.Invoke();
         Span<byte> header = stackalloc byte[BenchmarkDeliveryEnvelope.HeaderLength];
         if (payload.Length < BenchmarkDeliveryEnvelope.HeaderLength)
         {

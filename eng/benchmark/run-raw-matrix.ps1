@@ -16,6 +16,8 @@ param(
     [int]$StartPort = 23000,
     [ValidateRange(1, 1000000)]
     [int]$MaxPending = 1024,
+    [ValidateRange(1048576, 4294967296)]
+    [long]$MaxPendingBytes = 4194304,
     [ValidateSet('5', '3.1.1', 'v5', 'v311')]
     [string]$MqttVersion = '5',
     [string]$Brokers = 'mqttzero,mqttnet',
@@ -96,6 +98,7 @@ if ($DryRun) {
     "publishers=$Publishers"
     "startPort=$StartPort"
     "maxPending=$MaxPending"
+    "maxPendingBytes=$MaxPendingBytes"
     "eventLoopShards=$EventLoopShards"
     "ioQueueCount=$IoQueueCount"
     "enableClientTiming=$($EnableClientTiming.IsPresent)"
@@ -115,28 +118,61 @@ if (-not (Test-Path -LiteralPath $SshConfigPath -PathType Leaf)) {
 
 $config = Get-Content -LiteralPath $SshConfigPath -Raw |
     ConvertFrom-Json
-$hostName = [string]$config.ssh.host
-$port = [int]$config.ssh.port
-$user = [string]$config.ssh.user
-$identityFile = [string]$config.ssh.authentication.identityFile
 $remoteWorkdir = [string]$config.remote.workdir
 $remoteCampaign = "$remoteWorkdir/raw-matrix/$Campaign"
-$target = "$user@$hostName"
-$sshArguments = @(
-    '-o', 'BatchMode=yes',
-    '-o', 'StrictHostKeyChecking=yes',
-    '-o', 'ServerAliveInterval=5',
-    '-o', 'ServerAliveCountMax=3',
-    '-i', $identityFile,
-    '-p', $port.ToString()
-)
-$scpArguments = @(
-    '-q',
-    '-o', 'BatchMode=yes',
-    '-o', 'StrictHostKeyChecking=yes',
-    '-i', $identityFile,
-    '-P', $port.ToString()
-)
+$dotnetRoot = [string]$config.remote.dotnetRoot
+$remotePrefix = if ($dotnetRoot) {
+    "export DOTNET_ROOT='$dotnetRoot'; export PATH='$dotnetRoot':" + '$PATH' + '; '
+}
+else {
+    ''
+}
+$configHost = [string]$config.ssh.configHost
+if ($configHost) {
+    # 通过 ssh_config 别名连接（例如 instabox 的本机代理），不需要 host/port/key。
+    $configPath = [string]$config.ssh.configPath
+    if ($configPath -and
+        -not (Test-Path -LiteralPath $configPath -PathType Leaf)) {
+        throw "ssh_config 不存在：$configPath"
+    }
+
+    $target = $configHost
+    $sshArguments = @()
+    $scpArguments = @('-q')
+    if ($configPath) {
+        $sshArguments += @('-F', $configPath)
+        $scpArguments += @('-F', $configPath)
+    }
+
+    $sshArguments += @(
+        '-o', 'BatchMode=yes',
+        '-o', 'ServerAliveInterval=5',
+        '-o', 'ServerAliveCountMax=3'
+    )
+    $scpArguments += @('-o', 'BatchMode=yes')
+}
+else {
+    $hostName = [string]$config.ssh.host
+    $port = [int]$config.ssh.port
+    $user = [string]$config.ssh.user
+    $identityFile = [string]$config.ssh.authentication.identityFile
+    $target = "$user@$hostName"
+    $sshArguments = @(
+        '-o', 'BatchMode=yes',
+        '-o', 'StrictHostKeyChecking=yes',
+        '-o', 'ServerAliveInterval=5',
+        '-o', 'ServerAliveCountMax=3',
+        '-i', $identityFile,
+        '-p', $port.ToString()
+    )
+    $scpArguments = @(
+        '-q',
+        '-o', 'BatchMode=yes',
+        '-o', 'StrictHostKeyChecking=yes',
+        '-i', $identityFile,
+        '-P', $port.ToString()
+    )
+}
 
 if (-not $SkipPublish) {
     dotnet publish $benchmarkProject `
@@ -196,9 +232,10 @@ foreach ($qosValue in $qosValues) {
                 $FanoutProbeMilliseconds,
                 "'$remoteCampaign/sample-process.py'",
                 "'$MqttVersion'",
-                "'$($brokerValues -join ',')'"
+                "'$($brokerValues -join ',')'",
+                $MaxPendingBytes
             ) -join ' '
-            & ssh @sshArguments $target $remoteCommand
+            & ssh @sshArguments $target ($remotePrefix + $remoteCommand)
             if ($LASTEXITCODE -ne 0) {
                 throw "raw 矩阵执行失败：QoS $qosValue, Subscribers $subscriberValue, Payload $payloadValue"
             }

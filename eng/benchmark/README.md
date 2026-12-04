@@ -27,6 +27,29 @@ benchmark 项目），其发布并发固定为 1，保持单连接发布顺序�
 `-DryRun` 只打印参数；`-SkipPublish` 复用已有的
 `artifacts/publish-linux`。
 
+`-MaxPendingBytes` 控制负载端的「未投递字节预算」（默认 `4194304`，即 4 MiB）。
+它只约束本机发布者跑得多靠前，不改变 broker 配置：预算过小时每发一条都要等到
+本轮扇出收完，`64 KiB × 100 订阅`这类格会被钳成固定值（4 MiB 预算下两个 broker
+都是 125 msg/s）；做饱和吞吐对比时把它调到 `67108864`（64 MiB）以上，并在报告里
+写明口径，不同预算的数字不可直接比较。QoS 1/2 的 raw 客户端逐条等 ack，该预算
+通常不生效；QoS 0 才是它的主要作用面。发布者的暂停由投递回调唤醒，不再用 1 ms
+定时轮询。
+
+SSH 目标既可以直接给 host/port/key，也可以走 ssh_config 别名：
+
+```json
+{
+  "ssh": { "configHost": "instabox", "configPath": "C:/Users/me/.ssh/config" },
+  "remote": {
+    "workdir": "/data/workspace/mqttzero-bench",
+    "dotnetRoot": "/data/home/.dotnet"
+  }
+}
+```
+
+`configHost` 存在时脚本改用 `ssh <别名>`，`configPath` 可省略（使用默认
+`~/.ssh/config`）；`dotnetRoot` 用于远端未把 dotnet 加进非交互式 PATH 的环境。
+
 QoS1 单订阅归因可同时启用：
 
 ```powershell

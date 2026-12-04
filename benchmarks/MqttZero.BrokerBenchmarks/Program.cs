@@ -62,7 +62,11 @@ else if (mode == "load")
         GetInt(arguments, "max-pending", 1024),
         ParseMqttVersion(arguments),
         GetInt(arguments, "message-expiry", 0),
-        GetInt(arguments, "subscriber-delay-us", 0));
+        GetInt(arguments, "subscriber-delay-us", 0),
+        GetLong(
+            arguments,
+            "max-pending-bytes",
+            BenchmarkLoadRunner.DefaultMaxPendingBytes));
     EnsureRawBenchmarkClientSupportsExpiry(options);
     TimeSpan drainTimeout = GetDrainTimeout(arguments);
     BrokerBenchmarkResult result = await BenchmarkLoadRunner.RunAsync(
@@ -442,7 +446,11 @@ static async Task CompareAsync(
                 maxPendingMessages,
                 protocolVersion,
                 messageExpirySeconds,
-                subscriberDelayMicroseconds);
+                subscriberDelayMicroseconds,
+                GetLong(
+                    arguments,
+                    "max-pending-bytes",
+                    BenchmarkLoadRunner.DefaultMaxPendingBytes));
             EnsureRawBenchmarkClientSupportsExpiry(options);
             BrokerBenchmarkResult result;
             try

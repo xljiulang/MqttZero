@@ -9,7 +9,7 @@ internal static class BenchmarkLoadRunner
     /// <summary>
     /// 未投递数据允许占用的最大字节数。
     /// </summary>
-    internal const long MaxPendingBytes = 4 * 1024 * 1024;
+    internal const long DefaultMaxPendingBytes = 4 * 1024 * 1024;
 
     internal static bool ShouldPause(
         long publishedMessages,
@@ -30,12 +30,14 @@ internal static class BenchmarkLoadRunner
     /// <param name="receivedMessages">已接收投递数。</param>
     /// <param name="subscribers">订阅者数量。</param>
     /// <param name="payloadSize">Payload 字节数。</param>
+    /// <param name="maxPendingBytes">未投递字节预算；默认 4 MiB。</param>
     /// <returns>需要暂停时为 <see langword="true"/>。</returns>
     internal static bool ShouldPauseByBytes(
         long publishedMessages,
         long receivedMessages,
         int subscribers,
-        int payloadSize)
+        int payloadSize,
+        long maxPendingBytes = DefaultMaxPendingBytes)
     {
         long advertisedDeliveries = publishedMessages * subscribers;
         long pendingDeliveries = advertisedDeliveries - receivedMessages;
@@ -44,7 +46,7 @@ internal static class BenchmarkLoadRunner
             return false;
         }
 
-        return pendingDeliveries * payloadSize > MaxPendingBytes;
+        return pendingDeliveries * payloadSize > maxPendingBytes;
     }
 
     internal static long CalculateAdvertisedDeliveries(
@@ -89,6 +91,23 @@ internal static class BenchmarkLoadRunner
         long sentMessageBaseline = 0;
         ConcurrentQueue<string> errors = new();
         long setupStarted = Stopwatch.GetTimestamp();
+        // 投递到达即唤醒等待中的发布者，避免用 1 ms 定时轮询把吞吐钳在 ~125 msg/s。
+        using SemaphoreSlim deliverySignal = new(0, int.MaxValue);
+        void SignalDelivery()
+        {
+            if (deliverySignal.CurrentCount < 1024)
+            {
+                deliverySignal.Release();
+            }
+        }
+
+        async ValueTask WaitForDeliveryAsync(CancellationToken token)
+        {
+            await deliverySignal
+                .WaitAsync(TimeSpan.FromMilliseconds(2), token)
+                .ConfigureAwait(false);
+        }
+
         try
         {
             for (int index = 0; index < options.Subscribers; index++)
@@ -96,6 +115,7 @@ internal static class BenchmarkLoadRunner
                 IBenchmarkMqttClient subscriber = clientFactory.Create();
                 subscriberClients.Add(subscriber);
                 subscriberTrackers.Add(subscriber.Delivery);
+                subscriber.Delivery.OnDelivered = SignalDelivery;
                 await subscriber.ConnectAsync(
                     $"subscriber-{index}",
                     cancellationToken).ConfigureAwait(false);
@@ -138,7 +158,8 @@ internal static class BenchmarkLoadRunner
                         publishedMessages,
                         received,
                         options.Subscribers,
-                        options.PayloadSize);
+                        options.PayloadSize,
+                        options.MaxPendingBytes);
             }
 
             long CountReceived()
@@ -207,7 +228,8 @@ internal static class BenchmarkLoadRunner
                 NextSequence,
                 messageExpiryInterval,
                 warmup.Token,
-                warmupTail.Token)
+                warmupTail.Token,
+                waitForDelivery: WaitForDeliveryAsync)
                 .ConfigureAwait(false);
             if (warmupAbandonedPublishes > 0 &&
                 !cancellationToken.IsCancellationRequested)
@@ -362,7 +384,8 @@ internal static class BenchmarkLoadRunner
                     NextSequence,
                     messageExpiryInterval,
                     measurementStop.Token,
-                    measurementTail.Token)
+                    measurementTail.Token,
+                    waitForDelivery: WaitForDeliveryAsync)
                     .ConfigureAwait(false);
                 if (abandonedPublishes > 0 &&
                     !cancellationToken.IsCancellationRequested)
@@ -585,7 +608,8 @@ internal static class BenchmarkLoadRunner
         Func<long> nextSequence,
         uint? messageExpiryInterval,
         CancellationToken stopToken,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<CancellationToken, ValueTask>? waitForDelivery = null)
     {
         int abandonedPublishes = 0;
         Task[] tasks = new Task[publishers.Count];
@@ -604,9 +628,17 @@ internal static class BenchmarkLoadRunner
                             _ = getReceivedMessages();
                             try
                             {
-                                await Task.Delay(
-                                    TimeSpan.FromMilliseconds(1),
-                                    stopToken).ConfigureAwait(false);
+                                if (waitForDelivery != null)
+                                {
+                                    await waitForDelivery(stopToken)
+                                        .ConfigureAwait(false);
+                                }
+                                else
+                                {
+                                    await Task.Delay(
+                                        TimeSpan.FromMilliseconds(1),
+                                        stopToken).ConfigureAwait(false);
+                                }
                             }
                             catch (OperationCanceledException)
                                 when (stopToken.IsCancellationRequested)

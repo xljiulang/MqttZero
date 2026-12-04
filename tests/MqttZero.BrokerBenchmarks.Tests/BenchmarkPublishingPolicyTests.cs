@@ -46,4 +46,37 @@ public sealed class BenchmarkPublishingPolicyTests
                 subscribers: 10,
                 payloadSize: 65536));
     }
+
+    [Fact]
+    public void ByteBudgetHonorsACustomBudget()
+    {
+        Assert.True(
+            BenchmarkLoadRunner.ShouldPauseByBytes(
+                publishedMessages: 10,
+                receivedMessages: 0,
+                subscribers: 100,
+                payloadSize: 65536,
+                maxPendingBytes: 4L * 1024 * 1024));
+        Assert.False(
+            BenchmarkLoadRunner.ShouldPauseByBytes(
+                publishedMessages: 10,
+                receivedMessages: 0,
+                subscribers: 100,
+                payloadSize: 65536,
+                maxPendingBytes: 64L * 1024 * 1024));
+    }
+
+    [Fact]
+    public void DeliveryTrackerSignalsEveryReceivedMessage()
+    {
+        BenchmarkDeliveryTracker tracker = new();
+        int signals = 0;
+        tracker.OnDelivered = () => Interlocked.Increment(ref signals);
+
+        tracker.OnMessageReceived(System.Buffers.ReadOnlySequence<byte>.Empty);
+        tracker.OnMessageReceived(System.Buffers.ReadOnlySequence<byte>.Empty);
+
+        Assert.Equal(2, Volatile.Read(ref signals));
+        Assert.Equal(2, tracker.ReceivedMessages);
+    }
 }
