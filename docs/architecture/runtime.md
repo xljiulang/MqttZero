@@ -47,6 +47,9 @@ Kestrel 监听（TCP / TLS / WebSocket）
 
 - `MqttZeroSessionEgress` 是 Session 出站的唯一所有者：控制帧走优先队列，数据帧按
   `OutboundBatchMessages` / `OutboundBatchBytes` / `OutboundBatchDuration` 组批编码。
+- 组批不是按 Payload 大小猜测，也不保证配置消息数一定能放入字节预算；规范模型、
+  目标算法和低计算成本契约见
+  [`egress-batching-theory.md`](egress-batching-theory.md)。
 - 同一 Session 最多存在一个未完成的 `PipeWriter.FlushAsync`；Flush 完成回调只清理
   Flush 状态并把执行权交回所属 Shard。
 - 会话 `PendingMessages` 队列有上限（`MaxMessageQueueLength`），溢出时按 QoS 淘汰最旧消息并通知 Observer。
