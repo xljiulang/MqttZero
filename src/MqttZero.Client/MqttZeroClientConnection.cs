@@ -37,7 +37,6 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     private readonly SemaphoreSlim _pingLock = new(1, 1);
     private readonly CancellationTokenSource _lifetime = new();
     private readonly ConcurrentDictionary<ushort, TaskCompletionSource<MqttPacket>> _controlPending = new();
-    private readonly MqttZeroBoundedObjectPool<MqttPublishPacket> _publishPacketPool = new(1_024);
     private readonly TaskCompletionSource<MqttConnAckPacket> _connAck = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Task _readLoop;
@@ -1083,20 +1082,119 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         CancellationToken cancellationToken)
     {
         byte[] topicBuffer = RentTopic(message.Topic, out ReadOnlySequence<byte> topic);
-        MqttPublishPacket packet = RentPublishPacket(
-            message,
-            topic,
-            packetIdentifier,
-            duplicate);
+        byte[]? propertiesBuffer = null;
         try
         {
-            await WriteAsync(packet, cancellationToken).ConfigureAwait(false);
+            bool supportsProperties = _protocolVersion == MqttProtocolVersion.V500;
+            ReadOnlySequence<byte> properties = ReadOnlySequence<byte>.Empty;
+            if (supportsProperties &&
+                !ReferenceEquals(message.Properties, MqttPublishProperties.Empty))
+            {
+                int propertiesLength = MqttPublishPropertiesCodec.GetMessagePropertiesLength(
+                    message.Properties,
+                    Array.Empty<uint>(),
+                    null);
+                propertiesBuffer = ArrayPool<byte>.Shared.Rent(
+                    Math.Max(propertiesLength, 1));
+                _ = MqttPublishPropertiesCodec.WriteMessageProperties(
+                    message.Properties,
+                    Array.Empty<uint>(),
+                    null,
+                    propertiesLength,
+                    propertiesBuffer);
+                properties = new ReadOnlySequence<byte>(
+                    propertiesBuffer.AsMemory(0, propertiesLength));
+            }
+
+            int propertyLength = 0;
+            int encodedLength;
+            {
+                MqttZeroPublishView measureView = CreatePublishView(
+                    topic,
+                    properties,
+                    message,
+                    packetIdentifier,
+                    duplicate);
+                if (supportsProperties)
+                {
+                    propertyLength = MqttPublishPacketCodec.GetPropertyLength(measureView);
+                }
+
+                encodedLength = MqttPublishPacketCodec.GetEncodedLength(
+                    measureView,
+                    _protocolVersion,
+                    propertyLength);
+            }
+
+            if ((uint)encodedLength > _maximumOutboundPacketSize)
+            {
+                throw new MqttZeroClientException(
+                    $"The MQTT packet size {encodedLength} exceeds the broker limit {_maximumOutboundPacketSize}.");
+            }
+
+            await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                MqttZeroPublishView view = CreatePublishView(
+                    topic,
+                    properties,
+                    message,
+                    packetIdentifier,
+                    duplicate);
+                MqttPublishPacketCodec.Encode(
+                    view,
+                    _protocolVersion,
+                    _pipe.Output,
+                    propertyLength);
+                FlushResult result = await _pipe.Output
+                    .FlushAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                if (result.IsCompleted)
+                {
+                    throw new MqttZeroClientException(
+                        "The MQTT connection was closed while writing.");
+                }
+
+                Interlocked.Exchange(ref _lastWriteTimestamp, Stopwatch.GetTimestamp());
+            }
+            finally
+            {
+                _writeLock.Release();
+            }
         }
         finally
         {
-            ReturnPublishPacket(packet);
+            if (propertiesBuffer != null)
+            {
+                ArrayPool<byte>.Shared.Return(propertiesBuffer);
+            }
+
             ArrayPool<byte>.Shared.Return(topicBuffer);
         }
+    }
+
+    /// <summary>
+    /// 构造发布视图。
+    /// </summary>
+    private static MqttZeroPublishView CreatePublishView(
+        ReadOnlySequence<byte> topic,
+        ReadOnlySequence<byte> properties,
+        MqttZeroPublishMessage message,
+        ushort packetIdentifier,
+        bool duplicate)
+    {
+        return new MqttZeroPublishView(
+            topic,
+            properties,
+            message.Payload,
+            message.QualityOfServiceLevel,
+            packetIdentifier,
+            duplicate,
+            message.Retain,
+            message.Properties.MessageExpiryInterval,
+            null,
+            ReadOnlyMemory<uint>.Empty,
+            null);
     }
 
     /// <summary>
@@ -1111,49 +1209,6 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         int written = Encoding.UTF8.GetBytes(topic, buffer);
         topicSequence = new ReadOnlySequence<byte>(buffer.AsMemory(0, written));
         return buffer;
-    }
-
-    /// <summary>
-    /// 租用一个 PUBLISH 报文并填充字段。
-    /// </summary>
-    private MqttPublishPacket RentPublishPacket(
-        MqttZeroPublishMessage message,
-        ReadOnlySequence<byte> topic,
-        ushort packetIdentifier,
-        bool duplicate)
-    {
-        MqttPublishPacket packet = _publishPacketPool.TryRent(
-            out MqttPublishPacket? rented)
-            ? rented
-            : new MqttPublishPacket();
-        packet.TopicName = topic;
-        packet.Payload = message.Payload;
-        packet.QualityOfServiceLevel = message.QualityOfServiceLevel;
-        packet.PacketIdentifier = packetIdentifier;
-        packet.Retain = message.Retain;
-        packet.Duplicate = duplicate;
-        packet.TopicAlias = null;
-        packet.SubscriptionIdentifiers = Array.Empty<uint>();
-        packet.Properties = _protocolVersion == MqttProtocolVersion.V500
-            ? message.Properties
-            : MqttPublishProperties.Empty;
-        return packet;
-    }
-
-    /// <summary>
-    /// 归还 PUBLISH 报文并清理字段。
-    /// </summary>
-    private void ReturnPublishPacket(MqttPublishPacket packet)
-    {
-        packet.TopicName = ReadOnlySequence<byte>.Empty;
-        packet.Payload = ReadOnlySequence<byte>.Empty;
-        packet.Properties = MqttPublishProperties.Empty;
-        packet.PacketIdentifier = 0;
-        packet.Retain = false;
-        packet.Duplicate = false;
-        packet.TopicAlias = null;
-        packet.SubscriptionIdentifiers = Array.Empty<uint>();
-        _publishPacketPool.Return(packet);
     }
 
     /// <summary>

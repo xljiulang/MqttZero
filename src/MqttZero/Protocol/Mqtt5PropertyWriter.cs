@@ -635,7 +635,7 @@ internal static class Mqtt5PropertyWriter
     /// <param name="properties">属性。</param>
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
     /// <param name="topicAlias">主题别名。</param>
-    private static void WriteMessageProperties(
+    internal static void WriteMessageProperties(
         IBufferWriter<byte> writer,
         MqttPublishProperties properties,
         IReadOnlyList<uint> subscriptionIdentifiers,

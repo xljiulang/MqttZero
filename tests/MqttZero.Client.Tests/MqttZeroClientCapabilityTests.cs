@@ -269,6 +269,34 @@ public sealed class MqttZeroClientCapabilityTests
     }
 
     [Fact(Timeout = 30_000)]
+    public async Task PublishRejectsInvalidTopic()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        ScriptedClientTransport transport = new();
+        await using ServiceProvider provider = ClientTestHost.Build(
+            1883,
+            MqttProtocolVersion.V500,
+            topicFilter: null,
+            transport: transport);
+        await using IMqttZeroClient client = provider.CreateClient("edge");
+        await ConnectAsync(
+            transport,
+            client,
+            new MqttConnAckPacket { ReasonCode = MqttReasonCode.Success },
+            cancellationToken);
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            client.PublishAsync(
+                new MqttZeroPublishMessage
+                {
+                    Topic = "invalid/+",
+                    Payload = new ReadOnlySequence<byte>("value"u8.ToArray())
+                },
+                cancellationToken).AsTask());
+        await client.DisconnectAsync(cancellationToken: cancellationToken);
+    }
+
+    [Fact(Timeout = 30_000)]
     public async Task AcceptsPacketExactlyAtBrokerLimit()
     {
         CancellationToken cancellationToken =

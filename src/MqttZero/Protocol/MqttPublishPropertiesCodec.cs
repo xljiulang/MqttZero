@@ -97,4 +97,127 @@ internal static class MqttPublishPropertiesCodec
 
         throw new ArgumentException("The MQTT property length is invalid.", nameof(value));
     }
+
+    /// <summary>
+    /// 获取发布属性块的编码长度（不含变长前缀）。
+    /// </summary>
+    /// <param name="properties">属性。</param>
+    /// <param name="subscriptionIdentifiers">订阅标识符。</param>
+    /// <param name="topicAlias">主题别名。</param>
+    /// <returns>编码后的字节数。</returns>
+    internal static int GetMessagePropertiesLength(
+        MqttPublishProperties properties,
+        IReadOnlyList<uint> subscriptionIdentifiers,
+        ushort? topicAlias)
+    {
+        ArgumentNullException.ThrowIfNull(properties);
+        ArgumentNullException.ThrowIfNull(subscriptionIdentifiers);
+        return Mqtt5PropertyWriter.GetMessagePropertiesLength(
+            properties,
+            subscriptionIdentifiers,
+            topicAlias);
+    }
+
+    /// <summary>
+    /// 把发布属性写入指定缓冲区，返回写入的字节数（不含变长前缀）。
+    /// </summary>
+    /// <param name="properties">属性。</param>
+    /// <param name="subscriptionIdentifiers">订阅标识符。</param>
+    /// <param name="topicAlias">主题别名。</param>
+    /// <param name="length">已计算好的属性块长度。</param>
+    /// <param name="destination">目标缓冲区。</param>
+    /// <returns>写入的字节数。</returns>
+    internal static int WriteMessageProperties(
+        MqttPublishProperties properties,
+        IReadOnlyList<uint> subscriptionIdentifiers,
+        ushort? topicAlias,
+        int length,
+        byte[] destination)
+    {
+        ArgumentNullException.ThrowIfNull(properties);
+        ArgumentNullException.ThrowIfNull(subscriptionIdentifiers);
+        ArgumentNullException.ThrowIfNull(destination);
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(length, destination.Length);
+        FixedBufferWriter writer = new(destination, length);
+        Mqtt5PropertyWriter.WriteMessageProperties(
+            writer,
+            properties,
+            subscriptionIdentifiers,
+            topicAlias);
+        if (writer.Written != length)
+        {
+            throw new InvalidOperationException(
+                "The encoded MQTT properties did not match their precomputed length.");
+        }
+
+        return length;
+    }
+
+    /// <summary>
+    /// 写入固定长度缓冲区的写入器。
+    /// </summary>
+    private sealed class FixedBufferWriter : IBufferWriter<byte>
+    {
+        private readonly byte[] _buffer;
+        private readonly int _length;
+        private int _written;
+
+        /// <summary>
+        /// 初始化写入器。
+        /// </summary>
+        /// <param name="buffer">缓冲区。</param>
+        /// <param name="length">可写长度。</param>
+        public FixedBufferWriter(byte[] buffer, int length)
+        {
+            _buffer = buffer;
+            _length = length;
+        }
+
+        /// <summary>
+        /// 获取已写入的字节数。
+        /// </summary>
+        public int Written
+        {
+            get
+            {
+                return _written;
+            }
+        }
+
+        /// <inheritdoc />
+        public void Advance(int count)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(count);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(
+                count,
+                _length - _written,
+                nameof(count));
+            _written += count;
+        }
+
+        /// <inheritdoc />
+        public Memory<byte> GetMemory(int sizeHint = 0)
+        {
+            EnsureCapacity(sizeHint);
+            return _buffer.AsMemory(_written, _length - _written);
+        }
+
+        /// <inheritdoc />
+        public Span<byte> GetSpan(int sizeHint = 0)
+        {
+            EnsureCapacity(sizeHint);
+            return _buffer.AsSpan(_written, _length - _written);
+        }
+
+        private void EnsureCapacity(int sizeHint)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(sizeHint);
+            if (Math.Max(sizeHint, 1) > _length - _written)
+            {
+                throw new InvalidOperationException(
+                    "The encoded MQTT properties exceeded their precomputed length.");
+            }
+        }
+    }
 }
