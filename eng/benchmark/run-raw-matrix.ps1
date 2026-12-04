@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$SshConfigPath = 'D:\ssh\my-tencent\linux-dev.json',
+    [string]$SshConfigPath = $env:MQTTZERO_SSH_CONFIG,
     [string]$Qos = '1,2',
     [string]$Subscribers = '100',
     [string]$Payload = '8192',
@@ -89,6 +89,7 @@ foreach ($value in $payloadValues) {
 
 if ($DryRun) {
     "campaign=$Campaign"
+    "sshConfig=$SshConfigPath"
     "qos=$($qosValues -join ',')"
     "subscribers=$($subscriberValues -join ',')"
     "payload=$($payloadValues -join ',')"
@@ -110,6 +111,10 @@ if ($DryRun) {
     "publish=$publishDirectory"
     "results=$localCampaign"
     exit 0
+}
+
+if (-not $SshConfigPath) {
+    throw '请用 -SshConfigPath 或环境变量 MQTTZERO_SSH_CONFIG 指定 SSH 目标配置（格式见 eng/benchmark/README.md）。'
 }
 
 if (-not (Test-Path -LiteralPath $SshConfigPath -PathType Leaf)) {
