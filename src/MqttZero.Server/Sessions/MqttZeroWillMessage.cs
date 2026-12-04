@@ -18,7 +18,7 @@ internal sealed class MqttZeroWillMessage
     {
         Topic = packet.WillTopic.ToArray();
         Payload = packet.WillPayload.ToArray();
-        Properties = MqttPublishPropertiesCodec.Encode(packet.WillProperties).ToArray();
+        Properties = MqttPublishPropertiesCodec.EncodeToArray(packet.WillProperties);
         QualityOfServiceLevel = packet.WillQualityOfServiceLevel;
         Retain = packet.WillRetain;
         DelayInterval = packet.WillDelayInterval;
@@ -41,8 +41,8 @@ internal sealed class MqttZeroWillMessage
             throw new InvalidOperationException("The persisted MQTT Will properties are invalid.");
         }
 
-        Properties = MqttPublishPropertiesCodec.Encode(
-            persistedProperties.WillProperties).ToArray();
+        Properties = MqttPublishPropertiesCodec.EncodeToArray(
+            persistedProperties.WillProperties);
         QualityOfServiceLevel = will.QualityOfServiceLevel;
         Retain = will.Retain;
         DelayInterval = will.DelayInterval;

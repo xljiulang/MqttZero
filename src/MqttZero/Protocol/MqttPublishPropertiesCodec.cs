@@ -119,6 +119,33 @@ internal static class MqttPublishPropertiesCodec
     }
 
     /// <summary>
+    /// 把发布属性编码为一个精确大小的数组（原始属性块，不含变长前缀）。
+    /// </summary>
+    /// <param name="properties">属性。</param>
+    /// <returns>编码后的属性块；空属性返回空数组。</returns>
+    internal static byte[] EncodeToArray(MqttPublishProperties properties)
+    {
+        ArgumentNullException.ThrowIfNull(properties);
+        int length = GetMessagePropertiesLength(
+            properties,
+            Array.Empty<uint>(),
+            null);
+        if (length == 0)
+        {
+            return [];
+        }
+
+        byte[] buffer = new byte[length];
+        _ = WriteMessageProperties(
+            properties,
+            Array.Empty<uint>(),
+            null,
+            length,
+            buffer);
+        return buffer;
+    }
+
+    /// <summary>
     /// 把发布属性写入指定缓冲区，返回写入的字节数（不含变长前缀）。
     /// </summary>
     /// <param name="properties">属性。</param>
@@ -210,6 +237,10 @@ internal static class MqttPublishPropertiesCodec
             return _buffer.AsSpan(_written, _length - _written);
         }
 
+        /// <summary>
+        /// 确保剩余容量足够。
+        /// </summary>
+        /// <param name="sizeHint">大小提示。</param>
         private void EnsureCapacity(int sizeHint)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(sizeHint);

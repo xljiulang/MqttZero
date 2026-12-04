@@ -8,6 +8,32 @@ namespace MqttZero.Tests.Protocol;
 public sealed class MqttPublishPropertiesCodecTests
 {
     [Fact]
+    public void EncodeToArrayMatchesEncodeBytes()
+    {
+        MqttPublishProperties[] cases =
+        [
+            MqttPublishProperties.Empty,
+            new MqttPublishProperties
+            {
+                PayloadFormatIndicator = MqttPayloadFormatIndicator.Utf8,
+                MessageExpiryInterval = 30,
+                CorrelationData = "correlation"u8.ToArray(),
+                UserProperties = [new MqttUserProperty("trace", "first")]
+            }
+        ];
+
+        foreach (MqttPublishProperties properties in cases)
+        {
+            byte[] expected = MqttPublishPropertiesCodec
+                .Encode(properties)
+                .ToArray();
+            byte[] actual = MqttPublishPropertiesCodec.EncodeToArray(properties);
+
+            Assert.Equal(expected, actual);
+        }
+    }
+
+    [Fact]
     public void RoundTripsCompletePublishProperties()
     {
         MqttPublishPacket packet = new()
