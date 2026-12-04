@@ -168,18 +168,16 @@ bool matches = filter.Matches("devices/a/state");
 | `MaxActiveConnections` | `20_000` | 已接受、尚未清理的传输连接上限 |
 | `MaxSessions` | `20_000` | 存储的会话上限 |
 | `MaxSubscriptionsPerSession` | `1_000` | 单会话订阅上限 |
-| `EventLoopShardCount` | `0` | `0` 表示逻辑处理器数 |
 | `MaxInflight` | `32` | 单会话未确认的 QoS 1/2 出站上限 |
 | `MaxMessageQueueLength` | `1_000` | 单会话待发队列上限（`StoreQos0InQueue` 默认 `true`） |
-| `OutboundBatchMessages` / `OutboundBatchBytes` / `OutboundBatchDuration` | `128` / `512 KiB` / `500 µs` | 单批出站组批预算 |
 | `MaxPacketSize` | `1 MiB` | 接受的单个 MQTT 报文上限 |
 | `MaxBufferedBytes` | `512 MiB` | 池化字节总预算 |
 | `MqttZeroKestrelMemoryPoolOptions.MaxCachedBlockCount` | `4096` | Kestrel Socket 固定 8 KiB buffer 的空闲缓存块数上限 |
 | `MaxRetainedMessages` / `MaxRetainedBytes` | `0`（不限数量）/ `256 MiB` | Retained 预算 |
 | `ConnectTimeout` / `IncompletePacketTimeout` | `15 s` / `30 s` | CONNECT 与半包等待上限 |
-| `KeepAliveCheckInterval` | `500 ms` | 同时驱动 KeepAlive、Will、Session 与 Retained 到期 |
 
-`EventLoopShardCount=0` 表示使用逻辑处理器数（上限 256）；该值只影响 Broker 分片，
+Broker 分片数由实现按逻辑处理器数自动解析；Egress 批次预算、QoS 2 入站状态上限、
+时间轮 Tick、Topic Alias 能力和客户端 Topic Alias 上限不再属于公开配置。
 Kestrel 的 `IOQueueCount` 仍由宿主按 `SocketTransportOptions` 自行配置。
 
 `AddMqttZero` 默认替换整个 Host 的 Kestrel Socket

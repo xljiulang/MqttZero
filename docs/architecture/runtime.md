@@ -19,8 +19,8 @@ Kestrel 监听（TCP / TLS / WebSocket）
                                  └─ PipeWriter → Kestrel 传输
 ```
 
-- 分片数量由 `MqttZeroOptions.EventLoopShardCount` 决定，`0` 表示逻辑处理器数（上限 256）；
-  Kestrel 的 `IOQueueCount` 由宿主自行配置，与分片数无自动联动。
+- 分片数量是内部运行时参数，默认按逻辑处理器数解析（上限 256）；Kestrel 的
+  `IOQueueCount` 由宿主自行配置，与分片数无自动联动。
 - 读循环只在所属分片上解码、路由和入队；跨分片投递通过分片调度器执行，不在读线程上同步等待。
 - CONNECT 完成前和最终关闭阶段的少量写入由连接自身完成；附着 Session 后，控制报文与
   PUBLISH 数据都由该 Session 的 `MqttZeroSessionEgress` 串行写入，避免并发写者。
@@ -46,7 +46,7 @@ Kestrel 监听（TCP / TLS / WebSocket）
 ## 出站与背压
 
 - `MqttZeroSessionEgress` 是 Session 出站的唯一所有者：控制帧走优先队列，数据帧按
-  `OutboundBatchMessages` / `OutboundBatchBytes` / `OutboundBatchDuration` 组批编码。
+  内部运行时批预算组批编码；公开 `MqttZeroOptions` 不暴露这些实现参数。
 - 组批不是按 Payload 大小猜测，也不保证配置消息数一定能放入字节预算；规范模型、
   目标算法和低计算成本契约见
   [`egress-batching-theory.md`](egress-batching-theory.md)。
@@ -109,8 +109,8 @@ Kestrel 监听（TCP / TLS / WebSocket）
 
 - 每个 Shard 持有一个四层、每层 512 槽的侵入式分层时间轮，承载 KeepAlive、Will、
   Session Expiry、Message Expiry 与 Retained Expiry。
-- 时间轮以 `KeepAliveCheckInterval` 为基础 Tick，不遍历全部 Session 或 Retained，也不创建
-  逐消息 `Task`、`Timer` 或闭包。
+- 时间轮以内部 KeepAlive 检查间隔为基础 Tick，不遍历全部 Session 或 Retained，
+  也不创建逐消息 `Task`、`Timer` 或闭包。
 - 到期节点带版本号；过期槽触发时若 Deadline 已变化，则按当前值重新挂入。
 
 ## 已知差距与已否决方案

@@ -19,8 +19,7 @@
 - 调整 Session Pending 的消息淘汰规则；
 - 跳过队首消息，或不连续地收集“更适合组批”的消息；
 - 通过主动延迟制造积压；
-- 修改公开的 `OutboundBatchBytes`、`OutboundBatchMessages` 或
-  `OutboundBatchDuration` 默认值。
+- 修改公开配置契约；批次预算属于内部运行时参数。
 
 正确性、顺序、控制帧优先和单连接单 Flush 的所有权约束高于吞吐收益。
 
@@ -29,13 +28,13 @@
 | 符号 | 含义 |
 |---|---|
 | `s_i` | 第 `i` 条消息实际编码后的 MQTT PUBLISH 字节数，包含固定头、Topic、属性和 Payload |
-| `B_cfg` | 调用方配置的 `OutboundBatchBytes` |
-| `B_cap` | 当前策略附加的内部字节上限；没有内部限制时等于 `B_cfg` |
-| `B_eff` | `min(B_cfg, B_cap)` |
-| `K_cfg` | 调用方配置的 `OutboundBatchMessages` |
-| `K_cap` | 当前策略附加的内部消息数上限；没有内部限制时等于 `K_cfg` |
-| `K_eff` | `min(K_cfg, K_cap)` |
-| `D` | 从批次选择开始计算的 `OutboundBatchDuration` 截止时间 |
+| `B_base` | 内部运行时基线字节预算 |
+| `B_cap` | 当前策略附加的内部字节上限；没有内部限制时等于 `B_base` |
+| `B_eff` | `min(B_base, B_cap)` |
+| `K_base` | 内部运行时基线消息数上限 |
+| `K_cap` | 当前策略附加的内部消息数上限；没有内部限制时等于 `K_base` |
+| `K_eff` | `min(K_base, K_cap)` |
+| `D` | 从批次选择开始计算的内部持续时间预算 |
 | `P` | Session Pending 队列深度 |
 | `k` | 本批实际选入消息数 |
 | `T_data` | 每条消息必须执行的编码、复制、网络和状态更新成本 |
@@ -161,10 +160,10 @@ SelectBatch(session, connection, options, time, diagnostics):
     (B_eff, K_eff) = ResolveCaps(
         s1,
         activeConnectionCount,
-        options.OutboundBatchBytes,
-        options.OutboundBatchMessages)
+        runtimeOptions.OutboundBatchBytes,
+        runtimeOptions.OutboundBatchMessages)
 
-    deadline = time.GetTimestamp() + OutboundBatchDuration
+    deadline = time.GetTimestamp() + runtimeOptions.OutboundBatchDuration
     batch = [head]
     totalBytes = s1
 
@@ -262,7 +261,7 @@ Flush 成本的筛选条件。
 
 ## 当前实现快照
 
-当前默认公开预算：
+当前内部运行时默认预算：
 
 | 配置 | 默认值 |
 |---|---:|
@@ -274,7 +273,7 @@ Flush 成本的筛选条件。
 
 - 编码长度达到 `32 KiB` 时视为大消息；
 - 活动连接数大于 2 时，内部预算收紧为 `128 KiB / 2 条`；
-- 活动连接数不超过 2 时沿用调用方配置；
+- 活动连接数不超过 2 时沿用内部运行时基线；
 - 内部上限只能通过 `min` 缩小配置，不能扩大配置；
 - 当前实现还有“小队首消息之后遇到大消息立即结束当前批”的启发式；
 - 当前 `MqttZeroEgressBatchBudget` 允许第一条消息超过批次字节上限，

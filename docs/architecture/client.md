@@ -64,6 +64,8 @@ builder.Services
   Observer 通知后重抛；并发 Dispose 等待同一完成 Task，释放期间在途发布/订阅先失败并退出。
 - 配置在客户端解析时校验：缺端点、`ProtocolVersion = Unknown`、`CleanStart = false`
   却没有 `ClientId` 都会让 `CreateClient` 失败。
+- 客户端所声明的 Topic Alias 上限是内部实现参数，公开
+  `MqttZeroClientOptions` 不提供配置；默认仍为 `0`，即不请求入站 Topic Alias。
 - Factory 不缓存、不连接、不释放客户端；客户端生命周期必须嵌套在创建它的
   `ServiceProvider` 生命周期内。
 

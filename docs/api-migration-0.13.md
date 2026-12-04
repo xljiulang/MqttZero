@@ -28,6 +28,24 @@ services
 
 细节见 [`architecture/client.md`](architecture/client.md)。
 
+### Options 公开面收敛
+
+Options 只保留业务行为、协议契约和资源预算。内部实现调优参数不再属于公开 API，
+默认值保持不变：
+
+| 原公开成员 | 迁移方式 |
+|---|---|
+| `MqttZeroOptions.EventLoopShardCount` | 删除公开配置；分片自动按逻辑处理器数解析 |
+| `MqttZeroOptions.OutboundBatchBytes` / `OutboundBatchMessages` / `OutboundBatchDuration` | 改为 internal 运行时预算，无公开替代 |
+| `MqttZeroOptions.MaxAwaitingPubRel` | 改为 internal，默认仍为 `100` |
+| `MqttZeroOptions.KeepAliveCheckInterval` | 改为 internal，默认仍为 `500 ms` |
+| `MqttZeroOptions.TopicAliasMaximum` | 改为 internal，服务端默认仍为 `ushort.MaxValue` |
+| `MqttZeroOptions.AcceptNewConnections` | 删除；需要停止接收时调用 `IMqttZeroBroker.StopAsync` |
+| `MqttZeroClientOptions.TopicAliasMaximum` | 改为 internal，客户端默认仍为 `0` |
+
+旧 appsettings key 不再绑定。Server、Client 的测试和 Benchmark 通过
+`InternalsVisibleTo` 继续覆盖这些内部参数。
+
 ### 客户端改为瞬态工厂与 named options
 
 客户端不再使用 keyed 注册或客户端实例缓存，构造器保持 internal。
@@ -318,7 +336,7 @@ builder.Services.AddMqttZero()
 
 | 旧成员 | 新成员 |
 |---|---|
-| `MqttZeroOptions.MaxAwaitingRel` | `MqttZeroOptions.MaxAwaitingPubRel` |
+| `MqttZeroOptions.MaxAwaitingRel` | `MqttZeroOptions.MaxAwaitingPubRel`（随后改为 internal，见上文） |
 | `MqttZeroOptions.DisconnectClientWhenReadingPayload` | `MqttZeroOptions.EnforceKeepAliveWhileReadingPayload` |
 | `MqttZeroAcceptedSocketOptions.AcceptedReuseAddress` | `MqttZeroAcceptedSocketOptions.ReuseAddress` |
 | `MqttZeroBuilderExtensions.AddInterceptor<T>` | `MqttZeroBuilderExtensions.AddPublishInterceptor<T>` |
