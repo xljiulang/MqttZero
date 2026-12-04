@@ -159,6 +159,45 @@ internal sealed class MqttZeroMessageLease : IDisposable
     }
 
     /// <summary>
+    /// 从属性对象创建自有租约，属性块直接编码进 slab。
+    /// </summary>
+    /// <param name="topic">主题。</param>
+    /// <param name="properties">属性。</param>
+    /// <param name="payload">负载。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
+    /// <param name="retain">保留。</param>
+    /// <param name="messageExpiryInterval">消息过期间隔。</param>
+    /// <param name="subscriptionIdentifier">订阅标识符。</param>
+    /// <param name="bufferPool">缓冲区池。</param>
+    /// <param name="propertyLength">已计算好的属性块长度；-1 表示内部计算。</param>
+    /// <returns>自有租约。</returns>
+    public static MqttZeroMessageLease CopyFrom(
+        ReadOnlySequence<byte> topic,
+        MqttPublishProperties properties,
+        ReadOnlySequence<byte> payload,
+        MqttQualityOfServiceLevel qualityOfServiceLevel,
+        bool retain,
+        uint? messageExpiryInterval,
+        uint? subscriptionIdentifier,
+        MqttZeroBufferPool? bufferPool = null,
+        int propertyLength = -1)
+    {
+        ArgumentNullException.ThrowIfNull(properties);
+        MqttZeroMessageLease lease = RentLease();
+        lease.InitializeOwned(
+            topic,
+            properties,
+            payload,
+            qualityOfServiceLevel,
+            retain,
+            messageExpiryInterval,
+            subscriptionIdentifier,
+            bufferPool ?? MqttZeroBufferPool.Shared,
+            propertyLength);
+        return lease;
+    }
+
+    /// <summary>
     /// 执行 BorrowFrom 对应的处理。
     /// </summary>
     /// <param name="topic">主题。</param>
@@ -456,6 +495,85 @@ internal sealed class MqttZeroMessageLease : IDisposable
                 _slabBuffer,
                 topicLength,
                 propertiesLength,
+                payloadLength);
+            _isBorrowed = false;
+            SetMetadata(
+                qualityOfServiceLevel,
+                retain,
+                messageExpiryInterval,
+                subscriptionIdentifier);
+        }
+        catch
+        {
+            byte[] slab = _slabBuffer;
+            Reset();
+            ReturnSlab(slab);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// 拥有主题、属性对象与负载：属性块直接编码进 slab。
+    /// </summary>
+    /// <param name="topic">主题。</param>
+    /// <param name="properties">属性。</param>
+    /// <param name="payload">负载。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
+    /// <param name="retain">保留。</param>
+    /// <param name="messageExpiryInterval">消息过期间隔。</param>
+    /// <param name="subscriptionIdentifier">订阅标识符。</param>
+    /// <param name="bufferPool">缓冲区池。</param>
+    /// <param name="propertyLength">已计算好的属性块长度；-1 表示内部计算。</param>
+    private void InitializeOwned(
+        ReadOnlySequence<byte> topic,
+        MqttPublishProperties properties,
+        ReadOnlySequence<byte> payload,
+        MqttQualityOfServiceLevel qualityOfServiceLevel,
+        bool retain,
+        uint? messageExpiryInterval,
+        uint? subscriptionIdentifier,
+        MqttZeroBufferPool bufferPool,
+        int propertyLength)
+    {
+        _bufferPool = bufferPool;
+        int topicLength = checked((int)topic.Length);
+        if (propertyLength < 0)
+        {
+            propertyLength = MqttPublishPropertiesCodec.GetMessagePropertiesLength(
+                properties,
+                Array.Empty<uint>(),
+                null);
+        }
+
+        int payloadLength = checked((int)payload.Length);
+        int totalLength = checked(
+            topicLength + propertyLength + payloadLength);
+        try
+        {
+            _slabBuffer = RentSlab(totalLength);
+            CopyRegion(
+                topic,
+                _slabBuffer.AsSpan(0, topicLength));
+            if (propertyLength > 0)
+            {
+                _ = MqttPublishPropertiesCodec.WriteMessageProperties(
+                    properties,
+                    Array.Empty<uint>(),
+                    null,
+                    propertyLength,
+                    _slabBuffer,
+                    topicLength);
+            }
+
+            CopyRegion(
+                payload,
+                _slabBuffer.AsSpan(
+                    topicLength + propertyLength,
+                    payloadLength));
+            SetOwnedRegions(
+                _slabBuffer,
+                topicLength,
+                propertyLength,
                 payloadLength);
             _isBorrowed = false;
             SetMetadata(

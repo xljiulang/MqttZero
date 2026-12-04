@@ -6,6 +6,60 @@ namespace MqttZero.Tests.Protocol;
 
 public sealed class PacketEncodedLengthTests
 {
+    [Theory]
+    [InlineData(MqttProtocolVersion.V500, MqttQualityOfServiceLevel.AtMostOnce, false)]
+    [InlineData(MqttProtocolVersion.V500, MqttQualityOfServiceLevel.AtLeastOnce, true)]
+    [InlineData(MqttProtocolVersion.V311, MqttQualityOfServiceLevel.AtMostOnce, false)]
+    [InlineData(MqttProtocolVersion.V311, MqttQualityOfServiceLevel.AtLeastOnce, true)]
+    public void LengthBasedPublishLengthMatchesTheView(
+        MqttProtocolVersion version,
+        MqttQualityOfServiceLevel qualityOfServiceLevel,
+        bool withProperties)
+    {
+        MqttPublishProperties properties = withProperties
+            ? new MqttPublishProperties
+            {
+                ContentType = "text/plain",
+                UserProperties = [new MqttUserProperty("trace", "value")]
+            }
+            : MqttPublishProperties.Empty;
+        ReadOnlySequence<byte> encodedProperties =
+            version.SupportsProperties()
+                ? MqttPublishPropertiesCodec.Encode(properties)
+                : ReadOnlySequence<byte>.Empty;
+        int propertyLength = version.SupportsProperties()
+            ? MqttPublishPropertiesCodec.GetMessagePropertiesLength(
+                properties,
+                Array.Empty<uint>(),
+                null)
+            : 0;
+        MqttZeroPublishView view = new(
+            Utf8("devices/a"),
+            encodedProperties,
+            Utf8("payload"),
+            qualityOfServiceLevel,
+            qualityOfServiceLevel == MqttQualityOfServiceLevel.AtMostOnce ? (ushort)0 : (ushort)7,
+            false,
+            false,
+            null,
+            null,
+            ReadOnlyMemory<uint>.Empty,
+            null);
+
+        int expected = MqttPublishPacketCodec.GetEncodedLength(
+            view,
+            version,
+            propertyLength);
+        int actual = MqttPublishPacketCodec.GetEncodedLength(
+            (int)view.Topic.Length,
+            propertyLength,
+            (int)view.Payload.Length,
+            qualityOfServiceLevel,
+            version);
+
+        Assert.Equal(expected, actual);
+    }
+
     [Fact]
     public void CalculatedLengthMatchesEverySupportedPacket()
     {

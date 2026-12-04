@@ -1,4 +1,5 @@
 using System.Buffers;
+using MqttZero.Memory;
 
 namespace MqttZero.Protocol;
 
@@ -7,6 +8,8 @@ namespace MqttZero.Protocol;
 /// </summary>
 internal static class MqttPublishPropertiesCodec
 {
+    private static readonly MqttZeroBoundedObjectPool<FixedBufferWriter> WriterPool = new(256);
+
     /// <summary>
     /// 尝试解码。
     /// </summary>
@@ -153,29 +156,45 @@ internal static class MqttPublishPropertiesCodec
     /// <param name="topicAlias">主题别名。</param>
     /// <param name="length">已计算好的属性块长度。</param>
     /// <param name="destination">目标缓冲区。</param>
+    /// <param name="offset">写入起始偏移。</param>
     /// <returns>写入的字节数。</returns>
     internal static int WriteMessageProperties(
         MqttPublishProperties properties,
         IReadOnlyList<uint> subscriptionIdentifiers,
         ushort? topicAlias,
         int length,
-        byte[] destination)
+        byte[] destination,
+        int offset = 0)
     {
         ArgumentNullException.ThrowIfNull(properties);
         ArgumentNullException.ThrowIfNull(subscriptionIdentifiers);
         ArgumentNullException.ThrowIfNull(destination);
         ArgumentOutOfRangeException.ThrowIfNegative(length);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(length, destination.Length);
-        FixedBufferWriter writer = new(destination, length);
-        Mqtt5PropertyWriter.WriteMessageProperties(
-            writer,
-            properties,
-            subscriptionIdentifiers,
-            topicAlias);
-        if (writer.Written != length)
+        ArgumentOutOfRangeException.ThrowIfNegative(offset);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(
+            length,
+            destination.Length - offset);
+        FixedBufferWriter writer = WriterPool.TryRent(
+            out FixedBufferWriter? rented)
+            ? rented
+            : new FixedBufferWriter();
+        writer.Reset(destination, offset, length);
+        try
         {
-            throw new InvalidOperationException(
-                "The encoded MQTT properties did not match their precomputed length.");
+            Mqtt5PropertyWriter.WriteMessageProperties(
+                ref writer,
+                properties,
+                subscriptionIdentifiers,
+                topicAlias);
+            if (writer.Written != length)
+            {
+                throw new InvalidOperationException(
+                    "The encoded MQTT properties did not match their precomputed length.");
+            }
+        }
+        finally
+        {
+            WriterPool.Return(writer);
         }
 
         return length;
@@ -186,19 +205,23 @@ internal static class MqttPublishPropertiesCodec
     /// </summary>
     private sealed class FixedBufferWriter : IBufferWriter<byte>
     {
-        private readonly byte[] _buffer;
-        private readonly int _length;
+        private byte[] _buffer = [];
+        private int _length;
+        private int _offset;
         private int _written;
 
         /// <summary>
-        /// 初始化写入器。
+        /// 重置写入器。
         /// </summary>
         /// <param name="buffer">缓冲区。</param>
+        /// <param name="offset">写入起始偏移。</param>
         /// <param name="length">可写长度。</param>
-        public FixedBufferWriter(byte[] buffer, int length)
+        public void Reset(byte[] buffer, int offset, int length)
         {
             _buffer = buffer;
+            _offset = offset;
             _length = length;
+            _written = 0;
         }
 
         /// <summary>
@@ -227,14 +250,14 @@ internal static class MqttPublishPropertiesCodec
         public Memory<byte> GetMemory(int sizeHint = 0)
         {
             EnsureCapacity(sizeHint);
-            return _buffer.AsMemory(_written, _length - _written);
+            return _buffer.AsMemory(_offset + _written, _length - _written);
         }
 
         /// <inheritdoc />
         public Span<byte> GetSpan(int sizeHint = 0)
         {
             EnsureCapacity(sizeHint);
-            return _buffer.AsSpan(_written, _length - _written);
+            return _buffer.AsSpan(_offset + _written, _length - _written);
         }
 
         /// <summary>

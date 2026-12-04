@@ -318,6 +318,39 @@ internal static class MqttPublishPacketCodec
     }
 
     /// <summary>
+    /// 按各段长度获取编码长度。
+    /// </summary>
+    /// <param name="topicLength">主题编码长度。</param>
+    /// <param name="propertyLength">属性段编码长度。</param>
+    /// <param name="payloadLength">负载长度。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
+    /// <param name="version">协议版本。</param>
+    /// <returns>编码后的总字节数。</returns>
+    internal static int GetEncodedLength(
+        int topicLength,
+        int propertyLength,
+        int payloadLength,
+        MqttQualityOfServiceLevel qualityOfServiceLevel,
+        MqttProtocolVersion version)
+    {
+        ThrowIfUnknown(version);
+        bool supportsProperties = version.SupportsProperties();
+        int bodyLength =
+            2 +
+            topicLength +
+            (qualityOfServiceLevel == MqttQualityOfServiceLevel.AtMostOnce ? 0 : 2) +
+            (supportsProperties
+                ? MqttZeroWireFormat.GetVariableByteIntegerSize(
+                      (uint)propertyLength) +
+                  propertyLength
+                : 0) +
+            payloadLength;
+        return 1 +
+            MqttZeroWireFormat.GetVariableByteIntegerSize((uint)bodyLength) +
+            bodyLength;
+    }
+
+    /// <summary>
     /// 尝试读取属性。
     /// </summary>
     /// <param name="reader">读取器。</param>

@@ -157,7 +157,7 @@ internal static class Mqtt5PropertyWriter
         }
 
         WriteMessageProperties(
-            writer,
+            ref writer,
             packet.WillProperties,
             Array.Empty<uint>(),
             topicAlias: null);
@@ -204,7 +204,7 @@ internal static class Mqtt5PropertyWriter
     {
         WritePropertyLength(writer, propertyLength);
         WriteMessageProperties(
-            writer,
+            ref writer,
             packet.Properties,
             packet.SubscriptionIdentifiers,
             packet.TopicAlias);
@@ -227,7 +227,7 @@ internal static class Mqtt5PropertyWriter
     {
         WritePropertyLength(writer, propertyLength);
         WriteMessageProperties(
-            writer,
+            ref writer,
             properties,
             subscriptionIdentifiers,
             topicAlias);
@@ -635,11 +635,12 @@ internal static class Mqtt5PropertyWriter
     /// <param name="properties">属性。</param>
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
     /// <param name="topicAlias">主题别名。</param>
-    internal static void WriteMessageProperties(
-        IBufferWriter<byte> writer,
+    internal static void WriteMessageProperties<TWriter>(
+        ref TWriter writer,
         MqttPublishProperties properties,
         IReadOnlyList<uint> subscriptionIdentifiers,
         ushort? topicAlias)
+        where TWriter : IBufferWriter<byte>
     {
         if (properties.PayloadFormatIndicator.HasValue)
         {
