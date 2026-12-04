@@ -23,6 +23,10 @@ pwsh -NoProfile -File ./eng/benchmark/run-raw-matrix.ps1 `
 会作为 `load --mqtt-version` 传给每一轮；v3 格用于确认旧协议路径的
 吞吐与延迟，不与 v5 数字混在同一张对比表里。
 
+Raw 客户端直接管理 TCP `Socket`，并固定启用 `NoDelay=true`。QoS1/QoS2
+的 8 KiB 对比依赖该设置；如果出现两个 Broker 同时固定在约 `40-44 ms`
+往返，应首先检查 `TCP_NODELAY`，该数据不能作为 Broker 性能结论。
+
 `-Brokers` 指定参与对照的 Broker（逗号分隔，默认 `mqttzero,mqttnet`，
 可选 `touchsocket`）。TouchSocket 只是开发期对照实现（Apache-2.0，仅进入
 benchmark 项目），其发布并发固定为 1，保持单连接发布顺序。

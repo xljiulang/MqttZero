@@ -217,6 +217,8 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                     "A client identifier is required.",
                     nameof(clientId))
             : clientId;
+        // Loopback ACK timing is invalid without TCP_NODELAY because small
+        // PUBACK packets can otherwise trigger the delayed-ACK timer.
         _socket = new Socket(SocketType.Stream, ProtocolType.Tcp)
         {
             NoDelay = true
