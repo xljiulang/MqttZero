@@ -1491,11 +1491,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             ReceivedAt = _timeProvider.GetUtcNow()
         };
 
-        if (!MqttZeroProtocolValidator.IsValidTopicName(topic.AsSpan()))
-        {
-            return;
-        }
-
+        // 主题来自 TryDecodePublish 已校验的 UTF-8（无 NUL、无通配符、无代理项），
+        // 因此这里不再重复校验，直接走免校验的过滤器匹配。
         IServiceScope? scope = null;
         try
         {
