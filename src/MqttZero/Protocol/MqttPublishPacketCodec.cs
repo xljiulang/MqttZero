@@ -115,14 +115,36 @@ internal static class MqttPublishPacketCodec
     /// <param name="view">PUBLISH 视图。</param>
     /// <param name="version">协议版本。</param>
     /// <param name="writer">写入器。</param>
-    public static void Encode(
+    public static int Encode(
         in MqttZeroPublishView view,
         MqttProtocolVersion version,
         IBufferWriter<byte> writer)
     {
         ThrowIfUnknown(version);
         bool supportsProperties = version.SupportsProperties();
-        int propertyLength = supportsProperties ? GetPropertyLength(view) : 0;
+        return Encode(
+            view,
+            version,
+            writer,
+            supportsProperties ? GetPropertyLength(view) : 0);
+    }
+
+    /// <summary>
+    /// 按已计算好的属性长度编码发布。
+    /// </summary>
+    /// <param name="view">PUBLISH 视图。</param>
+    /// <param name="version">协议版本。</param>
+    /// <param name="writer">写入器。</param>
+    /// <param name="propertyLength">已计算好的属性段编码长度；协议不支持属性时应为 0。</param>
+    /// <returns>编码后的总字节数。</returns>
+    public static int Encode(
+        in MqttZeroPublishView view,
+        MqttProtocolVersion version,
+        IBufferWriter<byte> writer,
+        int propertyLength)
+    {
+        ThrowIfUnknown(version);
+        bool supportsProperties = version.SupportsProperties();
         int bodyLength = GetBodyLength(view, propertyLength, supportsProperties);
         Span<byte> fixedHeader = writer.GetSpan(5);
         fixedHeader[0] = MqttPacketHeader.GetPublishFirstByte(
@@ -161,6 +183,7 @@ internal static class MqttPublishPacketCodec
         }
 
         WriteSequence(writer, view.Payload);
+        return fixedHeaderLength + bodyLength;
     }
 
     /// <summary>
@@ -249,9 +272,7 @@ internal static class MqttPublishPacketCodec
             view.Payload.Length >= 64 * 1024 ||
             !view.Properties.IsEmpty)
         {
-            int encodedLength = GetEncodedLength(view, version);
-            Encode(view, version, writer);
-            return encodedLength;
+            return Encode(view, version, writer);
         }
 
         MqttZeroPublishPacketBuffer buffer = EncodeHeader(view, headerWriter);
@@ -272,7 +293,26 @@ internal static class MqttPublishPacketCodec
     {
         ThrowIfUnknown(version);
         bool supportsProperties = version.SupportsProperties();
-        int propertyLength = supportsProperties ? GetPropertyLength(view) : 0;
+        return GetEncodedLength(
+            view,
+            version,
+            supportsProperties ? GetPropertyLength(view) : 0);
+    }
+
+    /// <summary>
+    /// 按已计算好的属性长度获取编码长度。
+    /// </summary>
+    /// <param name="view">PUBLISH 视图。</param>
+    /// <param name="version">协议版本。</param>
+    /// <param name="propertyLength">已计算好的属性段编码长度；协议不支持属性时应为 0。</param>
+    /// <returns>编码后的总字节数。</returns>
+    public static int GetEncodedLength(
+        in MqttZeroPublishView view,
+        MqttProtocolVersion version,
+        int propertyLength)
+    {
+        ThrowIfUnknown(version);
+        bool supportsProperties = version.SupportsProperties();
         int bodyLength = GetBodyLength(view, propertyLength, supportsProperties);
         return 1 + MqttZeroWireFormat.GetVariableByteIntegerSize((uint)bodyLength) + bodyLength;
     }
@@ -658,7 +698,7 @@ internal static class MqttPublishPacketCodec
     /// </summary>
     /// <param name="view">PUBLISH 视图。</param>
     /// <returns>计算得到的数值。</returns>
-    private static int GetPropertyLength(in MqttZeroPublishView view)
+    internal static int GetPropertyLength(in MqttZeroPublishView view)
     {
         if (view.Properties.IsEmpty)
         {

@@ -534,6 +534,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         bool duplicate = false)
     {
         int encodedBytes = 0;
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        bool supportsProperties = ProtocolVersion.SupportsProperties();
         for (int index = 0; index < messages.Count; index++)
         {
             MqttZeroQueuedMessage message = messages[index];
@@ -545,17 +547,28 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 message.PacketIdentifier,
                 duplicate,
                 message.Retain,
-                GetRemainingMessageExpiry(message.ExpiresAt),
+                GetRemainingMessageExpiry(message.ExpiresAt, now),
                 null,
                 message.SubscriptionIdentifiers,
                 null);
-            int encodedLength =
-                ProtocolVersion.SupportsProperties() &&
-                message.IsEncodedLengthValidFor(MaximumPacketSize)
-                    ? message.EncodedLength
-                    : MqttPublishPacketCodec.GetEncodedLength(
-                        view,
-                        ProtocolVersion);
+            int encodedLength;
+            int propertyLength = -1;
+            if (supportsProperties &&
+                message.IsEncodedLengthValidFor(MaximumPacketSize))
+            {
+                encodedLength = message.EncodedLength;
+            }
+            else
+            {
+                propertyLength = supportsProperties
+                    ? MqttPublishPacketCodec.GetPropertyLength(view)
+                    : 0;
+                encodedLength = MqttPublishPacketCodec.GetEncodedLength(
+                    view,
+                    ProtocolVersion,
+                    propertyLength);
+            }
+
             if (encodedLength > MaximumPacketSize)
             {
                 throw new InvalidOperationException(
@@ -572,9 +585,19 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             }
             else
             {
-                MqttPublishPacketCodec.Encode(
-                    view, ProtocolVersion,
-                    _writer);
+                if (propertyLength >= 0)
+                {
+                    MqttPublishPacketCodec.Encode(
+                        view, ProtocolVersion,
+                        _writer,
+                        propertyLength);
+                }
+                else
+                {
+                    MqttPublishPacketCodec.Encode(
+                        view, ProtocolVersion,
+                        _writer);
+                }
             }
 
             encodedBytes += encodedLength;
@@ -1479,13 +1502,26 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// <returns>对应的结果。</returns>
     private uint? GetRemainingMessageExpiry(DateTimeOffset? expiresAt)
     {
+        return GetRemainingMessageExpiry(expiresAt, _timeProvider.GetUtcNow());
+    }
+
+    /// <summary>
+    /// 获取剩余消息过期间隔。
+    /// </summary>
+    /// <param name="expiresAt">过期时间。</param>
+    /// <param name="now">当前时间。</param>
+    /// <returns>剩余秒数；没有过期时间时为 null。</returns>
+    private static uint? GetRemainingMessageExpiry(
+        DateTimeOffset? expiresAt,
+        DateTimeOffset now)
+    {
         if (!expiresAt.HasValue)
         {
             return null;
         }
 
         double remainingSeconds =
-            Math.Ceiling((expiresAt.Value - _timeProvider.GetUtcNow()).TotalSeconds);
+            Math.Ceiling((expiresAt.Value - now).TotalSeconds);
         if (remainingSeconds <= 0)
         {
             return 0;
