@@ -88,8 +88,7 @@ internal sealed partial class MqttZeroBroker
     {
         lock (_sessionGate)
         {
-            if (!_options.AcceptNewConnections ||
-                State != MqttZeroBrokerState.Running ||
+            if (State != MqttZeroBrokerState.Running ||
                 Volatile.Read(ref _activeConnectionCount) >=
                     _options.MaxActiveConnections)
             {

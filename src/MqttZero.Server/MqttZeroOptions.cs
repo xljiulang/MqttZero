@@ -16,11 +16,6 @@ public sealed class MqttZeroOptions
     public int MaxSessions { get; set; } = 20_000;
 
     /// <summary>
-    /// 获取或设置事件循环分片数量。取 0 时按逻辑处理器数量解析。
-    /// </summary>
-    internal int EventLoopShardCount { get; set; }
-
-    /// <summary>
     /// 获取或设置单个会话允许的最大订阅数。
     /// </summary>
     public int MaxSubscriptionsPerSession { get; set; } = 1_000;
@@ -29,26 +24,6 @@ public sealed class MqttZeroOptions
     /// 获取或设置单个会话未确认的出站 QoS 1/2 消息上限。
     /// </summary>
     public int MaxInflight { get; set; } = 32;
-
-    /// <summary>
-    /// 获取或设置单次出站数据批次的编码字节上限。
-    /// </summary>
-    internal int OutboundBatchBytes { get; set; } = 512 * 1024;
-
-    /// <summary>
-    /// 获取或设置单次出站数据批次的消息条数上限。
-    /// </summary>
-    internal int OutboundBatchMessages { get; set; } = 128;
-
-    /// <summary>
-    /// 获取或设置单次批次的选批与编码时间上限；不含网络 flush 时间。
-    /// </summary>
-    internal TimeSpan OutboundBatchDuration { get; set; } = TimeSpan.FromMicroseconds(500);
-
-    /// <summary>
-    /// 获取或设置入站 QoS 2 中等待 PUBREL 的消息上限。
-    /// </summary>
-    internal int MaxAwaitingPubRel { get; set; } = 100;
 
     /// <summary>
     /// 获取或设置单个会话的排队消息上限。
@@ -96,19 +71,9 @@ public sealed class MqttZeroOptions
     public TimeSpan? MaxSessionExpiryInterval { get; set; }
 
     /// <summary>
-    /// 获取或设置保活与会话维护的检查间隔。
-    /// </summary>
-    internal TimeSpan KeepAliveCheckInterval { get; set; } = TimeSpan.FromMilliseconds(500);
-
-    /// <summary>
     /// 获取或设置读取半包期间是否仍执行保活判定；为 <see langword="false"/> 时暂缓判定。
     /// </summary>
     public bool EnforceKeepAliveWhileReadingPayload { get; set; }
-
-    /// <summary>
-    /// 获取或设置向客户端宣告的主题别名上限。
-    /// </summary>
-    internal ushort TopicAliasMaximum { get; set; } = ushort.MaxValue;
 
     /// <summary>
     /// 获取或设置客户端请求时返回的可选响应信息。
@@ -116,7 +81,38 @@ public sealed class MqttZeroOptions
     public string? ResponseInformation { get; set; }
 
     /// <summary>
-    /// 获取或设置是否受理新连接。
+    /// 获取或设置事件循环分片数量。取 0 时按逻辑处理器数量解析。
     /// </summary>
-    public bool AcceptNewConnections { get; set; } = true;
+    internal int EventLoopShardCount { get; set; }
+
+    /// <summary>
+    /// 获取或设置单次出站数据批次的编码字节上限。
+    /// </summary>
+    internal int OutboundBatchBytes { get; set; } = 512 * 1024;
+
+    /// <summary>
+    /// 获取或设置单次出站数据批次的消息条数上限。
+    /// </summary>
+    internal int OutboundBatchMessages { get; set; } = 128;
+
+    /// <summary>
+    /// 获取或设置单次批次的选批与编码时间上限；不含网络 flush 时间。
+    /// </summary>
+    internal TimeSpan OutboundBatchDuration { get; set; } = TimeSpan.FromMicroseconds(500);
+
+    /// <summary>
+    /// 获取或设置入站 QoS 2 中等待 PUBREL 的消息上限。
+    /// </summary>
+    internal int MaxAwaitingPubRel { get; set; } = 100;
+
+    /// <summary>
+    /// 获取或设置保活与会话维护的检查间隔。
+    /// </summary>
+    internal TimeSpan KeepAliveCheckInterval { get; set; } = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>
+    /// 获取或设置向客户端宣告的主题别名上限。
+    /// </summary>
+    internal ushort TopicAliasMaximum { get; set; } = ushort.MaxValue;
+
 }

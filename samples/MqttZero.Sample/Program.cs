@@ -19,10 +19,7 @@ builder.WebHost.ConfigureKestrel(kestrel =>
     }));
 });
 
-builder.Services.AddMqttZero(options =>
-{
-    options.AcceptNewConnections = true;
-});
+builder.Services.AddMqttZero();
 
 builder.Services.AddMqttZeroDashboard(options =>
 {
