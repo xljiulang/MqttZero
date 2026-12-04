@@ -8,9 +8,9 @@ namespace MqttZero.Protocol;
 internal static class MqttPublishPropertiesCodec
 {
     /// <summary>
-    /// 尝试Decode。
+    /// 尝试解码。
     /// </summary>
-    /// <param name="encodedProperties">encoded属性。</param>
+    /// <param name="encodedProperties">已编码的属性段。</param>
     /// <param name="properties">属性。</param>
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
     /// <param name="topicAlias">主题别名。</param>

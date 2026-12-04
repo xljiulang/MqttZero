@@ -9,7 +9,7 @@ namespace MqttZero.Protocol;
 internal static partial class MqttPacketCodec
 {
     /// <summary>
-    /// 尝试Decode连接。
+    /// 尝试解码 CONNECT 报文。
     /// </summary>
     /// <param name="firstByte">第一个字节。</param>
     /// <param name="reader">读取器。</param>
@@ -226,7 +226,7 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
-    /// 编码Conn确认。
+    /// 编码 CONNACK 报文。
     /// </summary>
     /// <param name="packet">报文。</param>
     /// <param name="version">协议版本。</param>
@@ -297,7 +297,7 @@ internal static partial class MqttPacketCodec
     /// 构建连接标志。
     /// </summary>
     /// <param name="packet">报文。</param>
-    /// <returns>对应的结果。</returns>
+    /// <returns>CONNECT 标志字节。</returns>
     private static byte BuildConnectFlags(MqttConnectPacket packet)
     {
         byte flags = 0;

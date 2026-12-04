@@ -60,7 +60,7 @@ internal static class Mqtt5PropertySchema
     private static readonly ulong DisconnectProperties = PropertyMask(Mqtt5PropertyId.SessionExpiryInterval, Mqtt5PropertyId.ServerReference, Mqtt5PropertyId.ReasonString, Mqtt5PropertyId.UserProperty);
 
     /// <summary>
-    /// 判断是否Allowed。
+    /// 判断属性是否允许出现在该报文中。
     /// </summary>
     /// <param name="packetType">报文类型。</param>
     /// <param name="identifier">标识符。</param>
@@ -87,7 +87,7 @@ internal static class Mqtt5PropertySchema
     }
 
     /// <summary>
-    /// 判断是否Allowed遗嘱属性。
+    /// 判断属性是否允许出现在遗嘱中。
     /// </summary>
     /// <param name="identifier">标识符。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
@@ -97,10 +97,10 @@ internal static class Mqtt5PropertySchema
     }
 
     /// <summary>
-    /// 属性Mask。
+    /// 属性掩码。
     /// </summary>
     /// <param name="identifiers">标识符。</param>
-    /// <returns>对应的结果。</returns>
+    /// <returns>属性掩码。</returns>
     private static ulong PropertyMask(params ReadOnlySpan<byte> identifiers)
     {
         ulong mask = 0;

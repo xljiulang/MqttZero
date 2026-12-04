@@ -124,7 +124,7 @@ internal static class Mqtt5PropertyLayout
     }
 
     /// <summary>
-    /// 尝试Get变长字节整数长度。
+    /// 尝试获取变长字节整数的编码长度。
     /// </summary>
     /// <param name="properties">属性。</param>
     /// <param name="length">长度。</param>
@@ -148,11 +148,11 @@ internal static class Mqtt5PropertyLayout
     }
 
     /// <summary>
-    /// 尝试Get长度PrefixedEnd。
+    /// 尝试获取长度前缀值的结束偏移。
     /// </summary>
     /// <param name="properties">属性。</param>
     /// <param name="offset">偏移。</param>
-    /// <param name="end">对应的 end。</param>
+    /// <param name="end">属性值结束后的偏移。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     private static bool TryGetLengthPrefixedEnd(
         ReadOnlySpan<byte> properties,

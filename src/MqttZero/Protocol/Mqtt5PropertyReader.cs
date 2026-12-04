@@ -211,7 +211,7 @@ internal static class Mqtt5PropertyReader
     }
 
     /// <summary>
-    /// 尝试读取Conn确认。
+    /// 尝试读取 CONNACK 报文。
     /// </summary>
     /// <param name="properties">属性。</param>
     /// <param name="packet">报文。</param>
@@ -596,7 +596,7 @@ internal static class Mqtt5PropertyReader
     }
 
     /// <summary>
-    /// 尝试Validate原因属性。
+    /// 尝试校验原因码相关属性。
     /// </summary>
     /// <param name="properties">属性。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
@@ -719,11 +719,11 @@ internal static class Mqtt5PropertyReader
     /// 尝试读取消息属性。
     /// </summary>
     /// <param name="properties">属性。</param>
-    /// <param name="isWill">is遗嘱。</param>
+    /// <param name="isWill">是否为遗嘱属性。</param>
     /// <param name="publishProperties">发布属性。</param>
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
     /// <param name="topicAlias">主题别名。</param>
-    /// <param name="willDelay">遗嘱Delay。</param>
+    /// <param name="willDelay">遗嘱延迟秒数。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     private static bool TryReadMessageProperties(
         ReadOnlySequence<byte> properties,
@@ -960,7 +960,7 @@ internal static class Mqtt5PropertyReader
     }
 
     /// <summary>
-    /// 尝试SkipValidatedUTF-8。
+    /// 尝试跳过已校验的 UTF-8 字符串。
     /// </summary>
     /// <param name="reader">读取器。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
@@ -985,7 +985,7 @@ internal static class Mqtt5PropertyReader
     }
 
     /// <summary>
-    /// 尝试读取UTF-8字符串。
+    /// 尝试读取 UTF-8 字符串。
     /// </summary>
     /// <param name="reader">读取器。</param>
     /// <param name="value">值。</param>
@@ -1021,7 +1021,7 @@ internal static class Mqtt5PropertyReader
     }
 
     /// <summary>
-    /// 尝试读取UInt32。
+    /// 尝试读取 32 位无符号整数。
     /// </summary>
     /// <param name="reader">读取器。</param>
     /// <param name="value">值。</param>

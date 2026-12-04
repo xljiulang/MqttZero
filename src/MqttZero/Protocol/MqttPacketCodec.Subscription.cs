@@ -9,7 +9,7 @@ namespace MqttZero.Protocol;
 internal static partial class MqttPacketCodec
 {
     /// <summary>
-    /// 尝试Decode订阅。
+    /// 尝试解码 SUBSCRIBE 报文。
     /// </summary>
     /// <param name="firstByte">第一个字节。</param>
     /// <param name="version">协议版本。</param>
@@ -89,7 +89,7 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
-    /// 尝试Decode退订。
+    /// 尝试解码 UNSUBSCRIBE 报文。
     /// </summary>
     /// <param name="firstByte">第一个字节。</param>
     /// <param name="version">协议版本。</param>
@@ -142,7 +142,7 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
-    /// 尝试DecodeSub确认。
+    /// 尝试解码 SUBACK 报文。
     /// </summary>
     /// <param name="firstByte">第一个字节。</param>
     /// <param name="version">协议版本。</param>
@@ -204,7 +204,7 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
-    /// 尝试DecodeUnsub确认。
+    /// 尝试解码 UNSUBACK 报文。
     /// </summary>
     /// <param name="firstByte">第一个字节。</param>
     /// <param name="version">协议版本。</param>
@@ -342,7 +342,7 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
-    /// 编码Sub确认。
+    /// 编码 SUBACK 报文。
     /// </summary>
     /// <param name="packet">报文。</param>
     /// <param name="version">协议版本。</param>
@@ -468,7 +468,7 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
-    /// 编码Unsub确认。
+    /// 编码 UNSUBACK 报文。
     /// </summary>
     /// <param name="packet">报文。</param>
     /// <param name="version">协议版本。</param>
@@ -529,7 +529,7 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
-    /// AssignSub确认属性。
+    /// 为 SUBACK 分配属性。
     /// </summary>
     /// <param name="packet">报文。</param>
     /// <param name="reasonString">原因字符串。</param>
@@ -546,7 +546,7 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
-    /// AssignUnsub确认属性。
+    /// 为 UNSUBACK 分配属性。
     /// </summary>
     /// <param name="packet">报文。</param>
     /// <param name="reasonString">原因字符串。</param>

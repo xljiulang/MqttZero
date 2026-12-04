@@ -91,12 +91,12 @@ public static class MqttZeroPayloadOwnerFactory
     private sealed class EmptyPayloadOwner : MqttZeroPayloadOwner
     {
         /// <summary>
-        /// Instance 的值。
+        /// 获取共享的空负载实例。
         /// </summary>
         public static EmptyPayloadOwner Instance { get; } = new();
 
         /// <summary>
-        /// Payload 的值。
+        /// 获取空负载序列。
         /// </summary>
         public override ReadOnlySequence<byte> Payload
         {
@@ -151,7 +151,7 @@ public static class MqttZeroPayloadOwnerFactory
         /// <summary>
         /// 初始化 MultipleSegmentPayloadOwner 的新实例。
         /// </summary>
-        /// <param name="pipe">对应的 pipe。</param>
+        /// <param name="pipe">承载负载的管道。</param>
         /// <param name="payload">负载。</param>
         public MultipleSegmentPayloadOwner(Pipe pipe, ReadOnlySequence<byte> payload)
         {

@@ -36,7 +36,7 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
-    /// 尝试读取UTF-8。
+    /// 尝试读取 UTF-8 字符串。
     /// </summary>
     /// <param name="reader">读取器。</param>
     /// <param name="value">值。</param>
@@ -83,7 +83,7 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
-    /// 写入UTF-8。
+    /// 写入 UTF-8 字符串。
     /// </summary>
     /// <param name="writer">写入器。</param>
     /// <param name="value">值。</param>
@@ -101,7 +101,7 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
-    /// 写入UTF-8。
+    /// 写入 UTF-8 字符串。
     /// </summary>
     /// <param name="writer">写入器。</param>
     /// <param name="value">值。</param>
@@ -160,7 +160,7 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
-    /// 写入UInt16。
+    /// 写入 16 位无符号整数。
     /// </summary>
     /// <param name="writer">写入器。</param>
     /// <param name="value">值。</param>

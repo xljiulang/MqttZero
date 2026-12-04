@@ -31,7 +31,7 @@ internal readonly struct MqttZeroPublishPacketBuffer
     public ReadOnlySequence<byte> Payload { get; }
 
     /// <summary>
-    /// Length 的值。
+    /// 获取报文总长度。
     /// </summary>
     public int Length
     {

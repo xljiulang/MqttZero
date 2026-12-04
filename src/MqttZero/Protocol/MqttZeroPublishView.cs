@@ -13,11 +13,11 @@ internal readonly ref struct MqttZeroPublishView
     /// <param name="topic">主题。</param>
     /// <param name="properties">属性。</param>
     /// <param name="payload">负载。</param>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="packetIdentifier">报文标识符。</param>
-    /// <param name="duplicate">对应的 duplicate。</param>
+    /// <param name="duplicate">是否为重复投递。</param>
     /// <param name="retain">保留。</param>
-    /// <param name="messageExpiryInterval">消息Expiry间隔。</param>
+    /// <param name="messageExpiryInterval">消息过期间隔。</param>
     /// <param name="subscriptionIdentifier">订阅标识符。</param>
     /// <param name="topicAlias">主题别名。</param>
     public MqttZeroPublishView(
@@ -52,11 +52,11 @@ internal readonly ref struct MqttZeroPublishView
     /// <param name="topic">主题。</param>
     /// <param name="properties">属性。</param>
     /// <param name="payload">负载。</param>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="packetIdentifier">报文标识符。</param>
-    /// <param name="duplicate">对应的 duplicate。</param>
+    /// <param name="duplicate">是否为重复投递。</param>
     /// <param name="retain">保留。</param>
-    /// <param name="messageExpiryInterval">消息Expiry间隔。</param>
+    /// <param name="messageExpiryInterval">消息过期间隔。</param>
     /// <param name="subscriptionIdentifier">订阅标识符。</param>
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
     /// <param name="topicAlias">主题别名。</param>
@@ -147,7 +147,7 @@ internal readonly ref struct MqttZeroPublishView
     public ReadOnlySequence<byte> Payload { get; }
 
     /// <summary>
-    /// 服务质量ServiceLevel。
+    /// 获取服务质量等级。
     /// </summary>
     public MqttQualityOfServiceLevel QualityOfServiceLevel { get; }
 
@@ -157,7 +157,7 @@ internal readonly ref struct MqttZeroPublishView
     public ushort PacketIdentifier { get; }
 
     /// <summary>
-    /// Duplicate 的值。
+    /// 获取是否为重复投递。
     /// </summary>
     public bool Duplicate { get; }
 
@@ -167,7 +167,7 @@ internal readonly ref struct MqttZeroPublishView
     public bool Retain { get; }
 
     /// <summary>
-    /// 消息Expiry间隔。
+    /// 获取消息过期间隔。
     /// </summary>
     public uint? MessageExpiryInterval { get; }
 

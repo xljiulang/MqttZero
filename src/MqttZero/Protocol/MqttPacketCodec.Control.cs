@@ -13,8 +13,8 @@ internal static partial class MqttPacketCodec
     /// </summary>
     /// <param name="sequence">序列。</param>
     /// <param name="version">协议版本。</param>
-    /// <param name="view">对应的 view。</param>
-    /// <param name="consumed">对应的 consumed。</param>
+    /// <param name="view">PUBLISH 视图。</param>
+    /// <param name="consumed">已消费的字节数。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     internal static bool TryDecodeAcknowledgement(
         in ReadOnlySequence<byte> sequence,
@@ -106,7 +106,7 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
-    /// 判断是否Valid确认原因代码。
+    /// 判断是否为合法的确认原因码。
     /// </summary>
     /// <param name="packetType">报文类型。</param>
     /// <param name="reasonCode">原因代码。</param>
@@ -126,7 +126,7 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
-    /// 尝试DecodeConn确认。
+    /// 尝试解码 CONNACK 报文。
     /// </summary>
     /// <param name="firstByte">第一个字节。</param>
     /// <param name="version">协议版本。</param>
@@ -218,7 +218,7 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
-    /// 尝试DecodePub确认。
+    /// 尝试解码 PUBACK 报文。
     /// </summary>
     /// <param name="firstByte">第一个字节。</param>
     /// <param name="version">协议版本。</param>
@@ -256,7 +256,7 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
-    /// 尝试DecodePubRec。
+    /// 尝试解码 PUBREC 报文。
     /// </summary>
     /// <param name="firstByte">第一个字节。</param>
     /// <param name="version">协议版本。</param>
@@ -293,7 +293,7 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
-    /// 尝试DecodePubRel。
+    /// 尝试解码 PUBREL 报文。
     /// </summary>
     /// <param name="firstByte">第一个字节。</param>
     /// <param name="version">协议版本。</param>
@@ -330,7 +330,7 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
-    /// 尝试DecodePubComp。
+    /// 尝试解码 PUBCOMP 报文。
     /// </summary>
     /// <param name="firstByte">第一个字节。</param>
     /// <param name="version">协议版本。</param>
@@ -496,7 +496,7 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
-    /// 尝试DecodePingReq。
+    /// 尝试解码 PINGREQ 报文。
     /// </summary>
     /// <param name="firstByte">第一个字节。</param>
     /// <param name="reader">读取器。</param>
@@ -536,7 +536,7 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
-    /// 尝试Decode断开。
+    /// 尝试解码 DISCONNECT 报文。
     /// </summary>
     /// <param name="firstByte">第一个字节。</param>
     /// <param name="version">协议版本。</param>
@@ -621,7 +621,7 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
-    /// 编码Pub确认。
+    /// 编码 PUBACK 报文。
     /// </summary>
     /// <param name="packet">报文。</param>
     /// <param name="version">协议版本。</param>

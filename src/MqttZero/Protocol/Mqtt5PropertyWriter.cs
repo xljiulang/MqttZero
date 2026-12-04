@@ -195,7 +195,7 @@ internal static class Mqtt5PropertyWriter
     }
 
     /// <summary>
-    /// 获取Conn确认属性长度。
+    /// 获取 CONNACK 属性长度。
     /// </summary>
     /// <param name="packet">报文。</param>
     /// <returns>CONNACK 属性段的编码字节数。</returns>
@@ -282,7 +282,7 @@ internal static class Mqtt5PropertyWriter
     }
 
     /// <summary>
-    /// 写入Conn确认属性。
+    /// 写入 CONNACK 属性。
     /// </summary>
     /// <param name="packet">报文。</param>
     /// <param name="writer">写入器。</param>
@@ -822,7 +822,7 @@ internal static class Mqtt5PropertyWriter
     }
 
     /// <summary>
-    /// 获取UTF-8属性长度。
+    /// 获取 UTF-8 属性长度。
     /// </summary>
     /// <param name="value">值。</param>
     /// <returns>带长度前缀的 UTF-8 属性编码字节数。</returns>
@@ -832,7 +832,7 @@ internal static class Mqtt5PropertyWriter
     }
 
     /// <summary>
-    /// 写入UInt16。
+    /// 写入 16 位无符号整数。
     /// </summary>
     /// <param name="writer">写入器。</param>
     /// <param name="identifier">标识符。</param>
@@ -849,7 +849,7 @@ internal static class Mqtt5PropertyWriter
     }
 
     /// <summary>
-    /// 写入UInt32。
+    /// 写入 32 位无符号整数。
     /// </summary>
     /// <param name="writer">写入器。</param>
     /// <param name="identifier">标识符。</param>
@@ -912,7 +912,7 @@ internal static class Mqtt5PropertyWriter
     }
 
     /// <summary>
-    /// 获取Availability属性长度。
+    /// 获取可用性属性长度。
     /// </summary>
     /// <param name="value">值。</param>
     /// <returns>能力位属性存在时的编码字节数。</returns>
@@ -922,7 +922,7 @@ internal static class Mqtt5PropertyWriter
     }
 
     /// <summary>
-    /// 写入Availability属性。
+    /// 写入可用性属性。
     /// </summary>
     /// <param name="writer">写入器。</param>
     /// <param name="identifier">标识符。</param>

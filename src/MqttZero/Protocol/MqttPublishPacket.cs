@@ -62,7 +62,7 @@ internal sealed class MqttPublishPacket : MqttPacket
     public bool Retain { get; set; }
 
     /// <summary>
-    /// MessageExpiryInterval 的值。
+    /// 获取或设置消息过期间隔。
     /// </summary>
     internal uint? MessageExpiryInterval
     {
@@ -86,7 +86,7 @@ internal sealed class MqttPublishPacket : MqttPacket
     }
 
     /// <summary>
-    /// SubscriptionIdentifier 的值。
+    /// 获取或设置首个订阅标识符。
     /// </summary>
     internal uint? SubscriptionIdentifier
     {

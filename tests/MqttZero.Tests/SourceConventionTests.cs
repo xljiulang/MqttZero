@@ -7,6 +7,7 @@ using MqttZero.Server.Sessions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using System.Text.RegularExpressions;
 
 using MqttZero.Server.Memory;
 
@@ -343,6 +344,61 @@ namespace MqttZero.Tests
                 unexpected.Length == 0,
                 "Move these test sources into domain folders: " +
                 string.Join(", ", unexpected));
+        }
+
+        [Fact]
+        public void CommonProjectDocumentationHasNoPlaceholders()
+        {
+            string repositoryRoot = FindRepositoryRoot();
+            string[] sourceFiles = Directory
+                .EnumerateFiles(
+                    Path.Combine(repositoryRoot, "src", "MqttZero"),
+                    "*.cs",
+                    SearchOption.AllDirectories)
+                .Where(static path => !IsGeneratedPath(path))
+                .ToArray();
+            Regex placeholderParameter = new(
+                "^\\s*/// <param name=\"[A-Za-z][A-Za-z0-9]*\">对应的 ");
+            Regex placeholderReturn = new(
+                "^\\s*/// <returns>对应的结果。</returns>\\s*$");
+            Regex placeholderValue = new(
+                "^\\s*/// [A-Za-z][A-Za-z0-9_.]* 的值。\\s*$");
+            List<string> violations = [];
+            foreach (string path in sourceFiles)
+            {
+                string[] lines = File.ReadAllLines(path);
+                for (int index = 0; index < lines.Length; index++)
+                {
+                    string line = lines[index];
+                    if (placeholderParameter.IsMatch(line) ||
+                        placeholderReturn.IsMatch(line) ||
+                        placeholderValue.IsMatch(line))
+                    {
+                        violations.Add($"{path}:{index + 1}: {line.Trim()}");
+                    }
+                }
+            }
+
+            Assert.True(
+                violations.Count == 0,
+                "Replace placeholder member documentation with real descriptions: " +
+                Environment.NewLine +
+                string.Join(Environment.NewLine, violations));
+        }
+
+        [Fact]
+        public void PublishPropertyTransformerDoesNotRentPooledBuffers()
+        {
+            string repositoryRoot = FindRepositoryRoot();
+            string path = Path.Combine(
+                repositoryRoot,
+                "src",
+                "MqttZero",
+                "Protocol",
+                "MqttZeroPublishPropertyTransformer.cs");
+            string text = File.ReadAllText(path);
+
+            Assert.DoesNotContain("ArrayPool", text, StringComparison.Ordinal);
         }
 
         [Fact]

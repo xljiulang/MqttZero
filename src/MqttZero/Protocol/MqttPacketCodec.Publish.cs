@@ -9,7 +9,7 @@ namespace MqttZero.Protocol;
 internal static partial class MqttPacketCodec
 {
     /// <summary>
-    /// 尝试Decode发布。
+    /// 尝试解码 PUBLISH 报文。
     /// </summary>
     /// <param name="firstByte">第一个字节。</param>
     /// <param name="version">协议版本。</param>

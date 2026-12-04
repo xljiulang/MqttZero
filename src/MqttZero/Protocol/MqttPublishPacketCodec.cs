@@ -14,8 +14,8 @@ internal static class MqttPublishPacketCodec
     /// </summary>
     /// <param name="sequence">序列。</param>
     /// <param name="version">协议版本。</param>
-    /// <param name="view">对应的 view。</param>
-    /// <param name="consumed">对应的 consumed。</param>
+    /// <param name="view">PUBLISH 视图。</param>
+    /// <param name="consumed">已消费的字节数。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     public static bool TryDecode(
         in ReadOnlySequence<byte> sequence,
@@ -110,7 +110,7 @@ internal static class MqttPublishPacketCodec
     /// <summary>
     /// 按指定协议版本编码发布。
     /// </summary>
-    /// <param name="view">对应的 view。</param>
+    /// <param name="view">PUBLISH 视图。</param>
     /// <param name="version">协议版本。</param>
     /// <param name="writer">写入器。</param>
     public static void Encode(
@@ -164,9 +164,9 @@ internal static class MqttPublishPacketCodec
     /// <summary>
     /// 编码头部。
     /// </summary>
-    /// <param name="view">对应的 view。</param>
+    /// <param name="view">PUBLISH 视图。</param>
     /// <param name="writer">写入器。</param>
-    /// <returns>对应的结果。</returns>
+    /// <returns>编码后的头部缓冲区。</returns>
     public static MqttZeroPublishPacketBuffer EncodeHeader(
         in MqttZeroPublishView view,
         MqttZeroPacketWriter writer)
@@ -231,7 +231,7 @@ internal static class MqttPublishPacketCodec
     /// <summary>
     /// 按指定协议版本编码发布到写入器。
     /// </summary>
-    /// <param name="view">对应的 view。</param>
+    /// <param name="view">PUBLISH 视图。</param>
     /// <param name="version">协议版本。</param>
     /// <param name="headerWriter">头部写入器。</param>
     /// <param name="writer">写入器。</param>
@@ -261,7 +261,7 @@ internal static class MqttPublishPacketCodec
     /// <summary>
     /// 按指定协议版本获取编码长度。
     /// </summary>
-    /// <param name="view">对应的 view。</param>
+    /// <param name="view">PUBLISH 视图。</param>
     /// <param name="version">协议版本。</param>
     /// <returns>计算得到的数值。</returns>
     public static int GetEncodedLength(
@@ -280,7 +280,7 @@ internal static class MqttPublishPacketCodec
     /// </summary>
     /// <param name="reader">读取器。</param>
     /// <param name="properties">属性。</param>
-    /// <param name="messageExpiryInterval">消息Expiry间隔。</param>
+    /// <param name="messageExpiryInterval">消息过期间隔。</param>
     /// <param name="subscriptionIdentifier">订阅标识符。</param>
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
     /// <param name="topicAlias">主题别名。</param>
@@ -421,7 +421,7 @@ internal static class MqttPublishPacketCodec
     }
 
     /// <summary>
-    /// 尝试读取UInt32。
+    /// 尝试读取 32 位无符号整数。
     /// </summary>
     /// <param name="reader">读取器。</param>
     /// <param name="value">值。</param>
@@ -443,9 +443,9 @@ internal static class MqttPublishPacketCodec
     }
 
     /// <summary>
-    /// 获取Scalar属性长度。
+    /// 获取标量属性长度。
     /// </summary>
-    /// <param name="view">对应的 view。</param>
+    /// <param name="view">PUBLISH 视图。</param>
     /// <returns>计算得到的数值。</returns>
     private static int GetScalarPropertyLength(in MqttZeroPublishView view)
     {
@@ -476,7 +476,7 @@ internal static class MqttPublishPacketCodec
     /// <summary>
     /// 按指定协议版本获取正文长度。
     /// </summary>
-    /// <param name="view">对应的 view。</param>
+    /// <param name="view">PUBLISH 视图。</param>
     /// <param name="propertyLength">属性段编码长度。</param>
     /// <param name="supportsProperties">协议版本是否支持属性。</param>
     /// <returns>计算得到的数值。</returns>
@@ -533,10 +533,10 @@ internal static class MqttPublishPacketCodec
     }
 
     /// <summary>
-    /// 写入Scalar属性。
+    /// 写入标量属性。
     /// </summary>
     /// <param name="writer">写入器。</param>
-    /// <param name="view">对应的 view。</param>
+    /// <param name="view">PUBLISH 视图。</param>
     private static void WriteScalarProperties(
         MqttZeroPacketWriter writer,
         in MqttZeroPublishView view)
@@ -567,10 +567,10 @@ internal static class MqttPublishPacketCodec
     }
 
     /// <summary>
-    /// 写入Scalar属性。
+    /// 写入标量属性。
     /// </summary>
-    /// <param name="destination">对应的 destination。</param>
-    /// <param name="view">对应的 view。</param>
+    /// <param name="destination">目标缓冲区。</param>
+    /// <param name="view">PUBLISH 视图。</param>
     /// <param name="offset">偏移。</param>
     private static void WriteScalarProperties(
         Span<byte> destination,
@@ -615,7 +615,7 @@ internal static class MqttPublishPacketCodec
     /// <summary>
     /// 写入序列。
     /// </summary>
-    /// <param name="destination">对应的 destination。</param>
+    /// <param name="destination">目标缓冲区。</param>
     /// <param name="value">值。</param>
     /// <param name="offset">偏移。</param>
     private static void WriteSequence(
@@ -630,7 +630,7 @@ internal static class MqttPublishPacketCodec
     /// <summary>
     /// 获取属性长度。
     /// </summary>
-    /// <param name="view">对应的 view。</param>
+    /// <param name="view">PUBLISH 视图。</param>
     /// <returns>计算得到的数值。</returns>
     private static int GetPropertyLength(in MqttZeroPublishView view)
     {
@@ -675,10 +675,10 @@ internal static class MqttPublishPacketCodec
     }
 
     /// <summary>
-    /// 写入AdditionalScalar属性。
+    /// 写入补充的标量属性。
     /// </summary>
     /// <param name="writer">写入器。</param>
-    /// <param name="view">对应的 view。</param>
+    /// <param name="view">PUBLISH 视图。</param>
     private static void WriteAdditionalScalarProperties(
         IBufferWriter<byte> writer,
         in MqttZeroPublishView view)
@@ -708,10 +708,10 @@ internal static class MqttPublishPacketCodec
     }
 
     /// <summary>
-    /// 写入AdditionalScalar属性。
+    /// 写入补充的标量属性。
     /// </summary>
-    /// <param name="destination">对应的 destination。</param>
-    /// <param name="view">对应的 view。</param>
+    /// <param name="destination">目标缓冲区。</param>
+    /// <param name="view">PUBLISH 视图。</param>
     /// <param name="offset">偏移。</param>
     private static void WriteAdditionalScalarProperties(
         Span<byte> destination,
@@ -750,10 +750,10 @@ internal static class MqttPublishPacketCodec
     }
 
     /// <summary>
-    /// 写入Scalar属性。
+    /// 写入标量属性。
     /// </summary>
     /// <param name="writer">写入器。</param>
-    /// <param name="view">对应的 view。</param>
+    /// <param name="view">PUBLISH 视图。</param>
     private static void WriteScalarProperties(IBufferWriter<byte> writer, in MqttZeroPublishView view)
     {
         if (view.MessageExpiryInterval.HasValue)
@@ -833,7 +833,7 @@ internal static class MqttPublishPacketCodec
     }
 
     /// <summary>
-    /// 写入UInt16。
+    /// 写入 16 位无符号整数。
     /// </summary>
     /// <param name="writer">写入器。</param>
     /// <param name="value">值。</param>
@@ -845,7 +845,7 @@ internal static class MqttPublishPacketCodec
     }
 
     /// <summary>
-    /// 写入UInt32。
+    /// 写入 32 位无符号整数。
     /// </summary>
     /// <param name="writer">写入器。</param>
     /// <param name="value">值。</param>

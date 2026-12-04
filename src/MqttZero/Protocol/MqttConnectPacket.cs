@@ -137,7 +137,7 @@ internal sealed class MqttConnectPacket : MqttPacket
     public ReadOnlySequence<byte> WillPayload { get; set; }
 
     /// <summary>
-    /// WillMessageExpiryInterval 的值。
+    /// 获取遗嘱的消息过期间隔。
     /// </summary>
     internal uint WillMessageExpiryInterval
     {

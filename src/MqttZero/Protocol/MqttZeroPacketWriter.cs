@@ -13,7 +13,7 @@ internal sealed class MqttZeroPacketWriter : IBufferWriter<byte>
     private int _position;
 
     /// <summary>
-    /// WrittenCount 的值。
+    /// 获取已写入的字节数。
     /// </summary>
     public int WrittenCount
     {
@@ -24,7 +24,7 @@ internal sealed class MqttZeroPacketWriter : IBufferWriter<byte>
     }
 
     /// <summary>
-    /// WrittenMemory 的值。
+    /// 获取已写入的内存。
     /// </summary>
     public ReadOnlyMemory<byte> WrittenMemory
     {
@@ -109,7 +109,7 @@ internal sealed class MqttZeroPacketWriter : IBufferWriter<byte>
     }
 
     /// <summary>
-    /// 写入UInt16。
+    /// 写入 16 位无符号整数。
     /// </summary>
     /// <param name="value">值。</param>
     public void WriteUInt16(ushort value)
@@ -120,7 +120,7 @@ internal sealed class MqttZeroPacketWriter : IBufferWriter<byte>
     }
 
     /// <summary>
-    /// 写入UInt32。
+    /// 写入 32 位无符号整数。
     /// </summary>
     /// <param name="value">值。</param>
     public void WriteUInt32(uint value)

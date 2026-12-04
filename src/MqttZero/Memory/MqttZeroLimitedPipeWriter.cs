@@ -14,7 +14,7 @@ internal sealed class MqttZeroLimitedPipeWriter : PipeWriter
     /// <summary>
     /// 初始化 MqttZeroLimitedPipeWriter 的新实例。
     /// </summary>
-    /// <param name="inner">对应的 inner。</param>
+    /// <param name="inner">内部管道写入器。</param>
     /// <param name="maximumBytes">最大字节数。</param>
     public MqttZeroLimitedPipeWriter(PipeWriter inner, int maximumBytes)
     {
@@ -91,7 +91,7 @@ internal sealed class MqttZeroLimitedPipeWriter : PipeWriter
     }
 
     /// <summary>
-    /// Cancel待处理Flush。
+    /// 取消待处理的刷出操作。
     /// </summary>
     public override void CancelPendingFlush()
     {
@@ -118,7 +118,7 @@ internal sealed class MqttZeroLimitedPipeWriter : PipeWriter
     /// <summary>
     /// 确保容量。
     /// </summary>
-    /// <param name="additionalBytes">additional字节数。</param>
+    /// <param name="additionalBytes">新增字节数。</param>
     private void EnsureCapacity(int additionalBytes)
     {
         if (additionalBytes > _maximumBytes - _writtenBytes)
