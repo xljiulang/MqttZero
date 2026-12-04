@@ -71,11 +71,6 @@ public sealed class MqttZeroClientOptions
     public uint MaximumPacketSize { get; set; } = 1024 * 1024;
 
     /// <summary>
-    /// 获取或设置客户端接受的主题别名上限；默认 0 表示不接受主题别名。
-    /// </summary>
-    public ushort TopicAliasMaximum { get; set; }
-
-    /// <summary>
     /// 获取或设置出站 QoS 1/2 发布的并发窗口上限。
     /// </summary>
     public int MaxInflightPublishes { get; set; } = 32;
@@ -94,6 +89,11 @@ public sealed class MqttZeroClientOptions
     /// 获取或设置 WebSocket 连接参数的附加配置回调。
     /// </summary>
     public Action<ClientWebSocketOptions>? ConfigureWebSocket { get; set; }
+
+    /// <summary>
+    /// 获取或设置客户端接受的主题别名上限；默认 0 表示不接受主题别名。
+    /// </summary>
+    internal ushort TopicAliasMaximum { get; set; }
 
     /// <summary>
     /// 获取 handler 注册集合。
