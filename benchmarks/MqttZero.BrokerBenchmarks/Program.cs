@@ -66,7 +66,8 @@ else if (mode == "load")
         GetLong(
             arguments,
             "max-pending-bytes",
-            BenchmarkLoadRunner.DefaultMaxPendingBytes));
+            BenchmarkLoadRunner.DefaultMaxPendingBytes),
+        GetInt(arguments, "publish-interval-ms", 0));
     EnsureRawBenchmarkClientSupportsExpiry(options);
     TimeSpan drainTimeout = GetDrainTimeout(arguments);
     BrokerBenchmarkResult result = await BenchmarkLoadRunner.RunAsync(
@@ -808,7 +809,9 @@ static async Task RunAbAsync(
                     maxPendingMessages,
                     protocolVersion,
                     GetInt(arguments, "message-expiry", 0),
-                    GetInt(arguments, "subscriber-delay-us", 0));
+                    GetInt(arguments, "subscriber-delay-us", 0),
+                    PublishIntervalMilliseconds:
+                        GetInt(arguments, "publish-interval-ms", 0));
                 EnsureRawBenchmarkClientSupportsExpiry(options);
                 BrokerBenchmarkResult result =
                     await BenchmarkLoadRunner.RunAsync(

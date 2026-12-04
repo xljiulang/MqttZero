@@ -13,4 +13,5 @@ internal sealed record BenchmarkRunOptions(
     MqttProtocolVersion ProtocolVersion,
     int MessageExpirySeconds = 0,
     int SubscriberDelayMicroseconds = 0,
-    long MaxPendingBytes = BenchmarkLoadRunner.DefaultMaxPendingBytes);
+    long MaxPendingBytes = BenchmarkLoadRunner.DefaultMaxPendingBytes,
+    int PublishIntervalMilliseconds = 0);

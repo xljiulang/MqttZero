@@ -41,6 +41,12 @@ messages per flush improved the `QoS0 / 100` target by 2.7%, below the 3%
 retention gate, and regressed the single-subscriber delivery p99; the
 experiment and adaptive controller were removed.
 
+The follow-up fixed-rate large-publish CPU experiment is recorded in
+`instabox-large-publish-efficiency.md`. Two independent A/A runs still had
+paired CPU differences of `4.84%–10.03%` on the same assembly, so the `3%`
+candidate gate was not measurable. Diagnostic-timing and large-header
+candidates were reverted without an A/B claim.
+
 `0.3.0-alpha.1`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1` 均使用 BenchmarkDotNet 采集，不作为跨硬件容量承诺。0.4 仅进行目录和 namespace 重构，保留 0.3 结果用于对照。
 
 ## 环境

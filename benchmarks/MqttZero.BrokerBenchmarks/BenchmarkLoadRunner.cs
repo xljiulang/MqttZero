@@ -229,7 +229,8 @@ internal static class BenchmarkLoadRunner
                 messageExpiryInterval,
                 warmup.Token,
                 warmupTail.Token,
-                waitForDelivery: WaitForDeliveryAsync)
+                waitForDelivery: WaitForDeliveryAsync,
+                publishInterval: GetPublishInterval(options))
                 .ConfigureAwait(false);
             if (warmupAbandonedPublishes > 0 &&
                 !cancellationToken.IsCancellationRequested)
@@ -385,7 +386,8 @@ internal static class BenchmarkLoadRunner
                     messageExpiryInterval,
                     measurementStop.Token,
                     measurementTail.Token,
-                    waitForDelivery: WaitForDeliveryAsync)
+                    waitForDelivery: WaitForDeliveryAsync,
+                    publishInterval: GetPublishInterval(options))
                     .ConfigureAwait(false);
                 if (abandonedPublishes > 0 &&
                     !cancellationToken.IsCancellationRequested)
@@ -609,7 +611,8 @@ internal static class BenchmarkLoadRunner
         uint? messageExpiryInterval,
         CancellationToken stopToken,
         CancellationToken cancellationToken,
-        Func<CancellationToken, ValueTask>? waitForDelivery = null)
+        Func<CancellationToken, ValueTask>? waitForDelivery = null,
+        TimeSpan? publishInterval = null)
     {
         int abandonedPublishes = 0;
         Task[] tasks = new Task[publishers.Count];
@@ -668,6 +671,19 @@ internal static class BenchmarkLoadRunner
                             recordLatency?.Invoke(
                                 Stopwatch.GetTimestamp() - started);
                             recordPublish();
+                            if (publishInterval is { } interval &&
+                                interval > TimeSpan.Zero)
+                            {
+                                await Task.Delay(
+                                    interval,
+                                    stopToken).ConfigureAwait(false);
+                            }
+                        }
+                        catch (OperationCanceledException)
+                            when (stopToken.IsCancellationRequested &&
+                                !cancellationToken.IsCancellationRequested)
+                        {
+                            return;
                         }
                         catch (OperationCanceledException)
                             when (cancellationToken.IsCancellationRequested)
@@ -694,6 +710,15 @@ internal static class BenchmarkLoadRunner
         }
 
         return abandonedPublishes;
+    }
+
+    private static TimeSpan? GetPublishInterval(
+        BenchmarkRunOptions options)
+    {
+        return options.PublishIntervalMilliseconds > 0
+            ? TimeSpan.FromMilliseconds(
+                options.PublishIntervalMilliseconds)
+            : null;
     }
 
     private static async Task MonitorMeasurementProgressAsync(

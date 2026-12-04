@@ -103,6 +103,11 @@ Broker 与负载进程各自的 CPU / 工作集 / 分配量、端到端吞吐、
 `ab` 均支持，缺省 `5`）。选 `3.1.1` 时连接使用 CleanSession=true，不支持
 消息过期属性；v3 与 v5 的吞吐/延迟结果不能混在同一张对比表里。
 
+`--publish-interval-ms <毫秒>` 在每次发布完成后延迟指定时间再发布下一条，
+用于固定发布速率的 CPU 归因。`load`、`compare` 和 `ab` 共用该参数；缺省
+`0` 表示不限制发布速率。固定速率结论必须只使用测量窗口的 CPU，不能把
+预热、JIT 和连接建立计入。
+
 ```powershell
 dotnet <benchmarks.dll> ab `
     --baseline-broker <dll> --candidate-broker <dll> `

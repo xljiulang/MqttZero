@@ -71,6 +71,33 @@ public sealed class BenchmarkLoadRunnerCancellationTests
     }
 
     [Fact(Timeout = 10_000)]
+    public async Task RunPublishersAsyncHonorsPublishInterval()
+    {
+        int published = 0;
+        using CancellationTokenSource cancellation =
+            CancellationTokenSource.CreateLinkedTokenSource(
+                TestContext.Current.CancellationToken);
+        cancellation.CancelAfter(TimeSpan.FromMilliseconds(140));
+
+        await BenchmarkLoadRunner.RunPublishersAsync(
+            [new FastPublishingClient()],
+            [new byte[32]],
+            MqttQualityOfServiceLevel.AtLeastOnce,
+            () => false,
+            () => 0,
+            null,
+            _ => { },
+            () => Interlocked.Increment(ref published),
+            () => 1,
+            null,
+            cancellation.Token,
+            cancellation.Token,
+            publishInterval: TimeSpan.FromMilliseconds(50));
+
+        Assert.InRange(published, 1, 4);
+    }
+
+    [Fact(Timeout = 10_000)]
     public async Task RunPublishersAsyncFinishesInFlightPublishAfterWindowEnds()
     {
         HoldingPublishClient publisher = new();
