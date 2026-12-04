@@ -213,10 +213,10 @@ namespace MqttZero.Tests.Protocol
             ReadOnlySequence<byte> propertySequence =
                 CreateSegmentedSequence(properties, 10);
 
-            Assert.True(
-                MqttZeroPublishPropertyTransformer.ContainsProperty(
-                    propertySequence,
-                    0x02));
+            Assert.True(MqttZeroPublishPropertyTransformer.TryAnalyze(
+                propertySequence,
+                out MqttPublishPropertyLayout layout));
+            Assert.True(layout.HasMessageExpiry);
         }
 
         private static ReadOnlySequence<byte> CreateSegmentedSequence(

@@ -9,228 +9,231 @@ namespace MqttZero.Protocol;
 internal static class MqttZeroPublishPropertyTransformer
 {
     /// <summary>
-    /// 计算排除 Message Expiry Interval 后的属性编码长度。
+    /// 扫描一次属性段，得到长度与关键属性是否存在。
     /// </summary>
-    /// <param name="properties">属性。</param>
-    /// <returns>排除 Message Expiry Interval 后的属性字节数。</returns>
-    public static int GetLengthWithoutMessageExpiry(ReadOnlySequence<byte> properties)
-    {
-        if (properties.IsEmpty)
-        {
-            return 0;
-        }
-
-        int length = checked((int)properties.Length);
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(length);
-        try
-        {
-            properties.CopyTo(buffer);
-            int filteredLength = 0;
-            int offset = 0;
-            while (offset < length)
-            {
-                if (!Mqtt5PropertyLayout.TryGetPropertyLength(
-                        buffer.AsSpan(offset, length - offset),
-                        out int propertyLength))
-                {
-                    return (int)properties.Length;
-                }
-
-                if (buffer[offset] != Mqtt5PropertyId.MessageExpiryInterval)
-                {
-                    filteredLength += propertyLength;
-                }
-
-                offset += propertyLength;
-            }
-
-            return filteredLength;
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
-        }
-    }
-
-    /// <summary>
-    /// Contains属性。
-    /// </summary>
-    /// <param name="properties">属性。</param>
-    /// <param name="identifier">标识符。</param>
-    /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
-    public static bool ContainsProperty(
+    /// <param name="properties">属性段。</param>
+    /// <param name="layout">解析出的布局。</param>
+    /// <returns>属性段可解析时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
+    public static bool TryAnalyze(
         ReadOnlySequence<byte> properties,
-        byte identifier)
+        out MqttPublishPropertyLayout layout)
     {
         if (properties.IsEmpty)
         {
-            return false;
+            layout = new MqttPublishPropertyLayout(true, false, false, false, 0);
+            return true;
         }
 
-        int length = checked((int)properties.Length);
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(length);
-        try
+        SequenceReader<byte> reader = new(properties);
+        bool hasMessageExpiry = false;
+        bool hasSubscriptionIdentifier = false;
+        bool hasTopicAlias = false;
+        int lengthWithoutMessageExpiry = 0;
+        while (reader.Remaining > 0)
         {
-            properties.CopyTo(buffer);
-            int offset = 0;
-            while (offset < length)
+            long start = reader.Consumed;
+            if (!reader.TryRead(out byte identifier) ||
+                !Mqtt5PropertySchema.IsAllowed(MqttPacketType.Publish, identifier) ||
+                !Mqtt5PropertyLayout.TrySkip(identifier, ref reader))
             {
-                if (!Mqtt5PropertyLayout.TryGetPropertyLength(
-                        buffer.AsSpan(offset, length - offset),
-                        out int propertyLength))
-                {
-                    return false;
-                }
-
-                if (buffer[offset] == identifier)
-                {
-                    return true;
-                }
-
-                offset += propertyLength;
+                layout = MqttPublishPropertyLayout.Invalid;
+                return false;
             }
 
-            return false;
+            int propertyLength = checked((int)(reader.Consumed - start));
+            switch (identifier)
+            {
+                case Mqtt5PropertyId.MessageExpiryInterval:
+                    hasMessageExpiry = true;
+                    break;
+                case Mqtt5PropertyId.SubscriptionIdentifier:
+                    hasSubscriptionIdentifier = true;
+                    lengthWithoutMessageExpiry += propertyLength;
+                    break;
+                case Mqtt5PropertyId.TopicAlias:
+                    hasTopicAlias = true;
+                    lengthWithoutMessageExpiry += propertyLength;
+                    break;
+                default:
+                    lengthWithoutMessageExpiry += propertyLength;
+                    break;
+            }
         }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
-        }
+
+        layout = new MqttPublishPropertyLayout(
+            true,
+            hasMessageExpiry,
+            hasSubscriptionIdentifier,
+            hasTopicAlias,
+            lengthWithoutMessageExpiry);
+        return true;
     }
 
     /// <summary>
-    /// 写出属性并替换或移除 Message Expiry Interval。
+    /// 写出属性并替换或移除消息过期间隔。
     /// </summary>
     /// <param name="writer">写入器。</param>
-    /// <param name="properties">属性。</param>
-    /// <param name="messageExpiryInterval">消息Expiry间隔。</param>
+    /// <param name="properties">属性段。</param>
+    /// <param name="layout">属性布局。</param>
+    /// <param name="messageExpiryInterval">消息过期间隔。</param>
     public static void WriteWithoutMessageExpiry(
         IBufferWriter<byte> writer,
         ReadOnlySequence<byte> properties,
+        in MqttPublishPropertyLayout layout,
         uint? messageExpiryInterval)
     {
-        int length = checked((int)properties.Length);
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(length);
-        try
+        if (!layout.IsValid)
         {
-            properties.CopyTo(buffer);
-            int offset = 0;
-            bool wroteMessageExpiry = false;
-            while (offset < length)
-            {
-                if (!Mqtt5PropertyLayout.TryGetPropertyLength(
-                        buffer.AsSpan(offset, length - offset),
-                        out int propertyLength))
-                {
-                    throw new ArgumentException("The MQTT PUBLISH properties are invalid.");
-                }
-
-                if (buffer[offset] == Mqtt5PropertyId.MessageExpiryInterval)
-                {
-                    wroteMessageExpiry = true;
-                    if (messageExpiryInterval.HasValue)
-                    {
-                        Span<byte> destination = writer.GetSpan(5);
-                        destination[0] = Mqtt5PropertyId.MessageExpiryInterval;
-                        BinaryPrimitives.WriteUInt32BigEndian(
-                            destination[1..],
-                            messageExpiryInterval.Value);
-                        writer.Advance(5);
-                    }
-                }
-                else
-                {
-                    Span<byte> destination = writer.GetSpan(propertyLength);
-                    buffer.AsSpan(offset, propertyLength).CopyTo(destination);
-                    writer.Advance(propertyLength);
-                }
-
-                offset += propertyLength;
-            }
-
-            if (messageExpiryInterval.HasValue && !wroteMessageExpiry)
-            {
-                Span<byte> destination = writer.GetSpan(5);
-                destination[0] = Mqtt5PropertyId.MessageExpiryInterval;
-                BinaryPrimitives.WriteUInt32BigEndian(
-                    destination[1..],
-                    messageExpiryInterval.Value);
-                writer.Advance(5);
-            }
+            throw new ArgumentException("The MQTT PUBLISH properties are invalid.");
         }
-        finally
+
+        SequenceReader<byte> reader = new(properties);
+        while (reader.Remaining > 0)
         {
-            ArrayPool<byte>.Shared.Return(buffer);
+            long start = reader.Consumed;
+            if (!reader.TryRead(out byte identifier) ||
+                !Mqtt5PropertyLayout.TrySkip(identifier, ref reader))
+            {
+                throw new ArgumentException("The MQTT PUBLISH properties are invalid.");
+            }
+
+            if (identifier == Mqtt5PropertyId.MessageExpiryInterval)
+            {
+                if (messageExpiryInterval.HasValue)
+                {
+                    WriteMessageExpiry(writer, messageExpiryInterval.Value);
+                }
+
+                continue;
+            }
+
+            WriteSequence(
+                writer,
+                properties.Slice(start, reader.Consumed - start));
+        }
+
+        if (messageExpiryInterval.HasValue && !layout.HasMessageExpiry)
+        {
+            WriteMessageExpiry(writer, messageExpiryInterval.Value);
         }
     }
 
     /// <summary>
-    /// 写入Without消息Expiry。
+    /// 写出属性并替换或移除消息过期间隔。
     /// </summary>
     /// <param name="destination">目标缓冲区。</param>
-    /// <param name="properties">属性。</param>
-    /// <param name="messageExpiryInterval">消息Expiry间隔。</param>
+    /// <param name="properties">属性段。</param>
+    /// <param name="layout">属性布局。</param>
+    /// <param name="messageExpiryInterval">消息过期间隔。</param>
     /// <returns>写入目标缓冲区的字节数。</returns>
     public static int WriteWithoutMessageExpiry(
         Span<byte> destination,
         ReadOnlySequence<byte> properties,
+        in MqttPublishPropertyLayout layout,
         uint? messageExpiryInterval)
     {
-        int length = checked((int)properties.Length);
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(length);
-        try
+        if (!layout.IsValid)
         {
-            properties.CopyTo(buffer);
-            int sourceOffset = 0;
-            int destinationOffset = 0;
-            bool wroteMessageExpiry = false;
-            while (sourceOffset < length)
+            throw new ArgumentException("The MQTT PUBLISH properties are invalid.");
+        }
+
+        SequenceReader<byte> reader = new(properties);
+        int offset = 0;
+        while (reader.Remaining > 0)
+        {
+            long start = reader.Consumed;
+            if (!reader.TryRead(out byte identifier) ||
+                !Mqtt5PropertyLayout.TrySkip(identifier, ref reader))
             {
-                if (!Mqtt5PropertyLayout.TryGetPropertyLength(
-                        buffer.AsSpan(sourceOffset, length - sourceOffset),
-                        out int propertyLength))
-                {
-                    throw new ArgumentException("The MQTT PUBLISH properties are invalid.");
-                }
-
-                if (buffer[sourceOffset] == Mqtt5PropertyId.MessageExpiryInterval)
-                {
-                    wroteMessageExpiry = true;
-                    if (messageExpiryInterval.HasValue)
-                    {
-                        destination[destinationOffset++] =
-                            Mqtt5PropertyId.MessageExpiryInterval;
-                        BinaryPrimitives.WriteUInt32BigEndian(
-                            destination[destinationOffset..],
-                            messageExpiryInterval.Value);
-                        destinationOffset += sizeof(uint);
-                    }
-                }
-                else
-                {
-                    buffer.AsSpan(sourceOffset, propertyLength)
-                        .CopyTo(destination[destinationOffset..]);
-                    destinationOffset += propertyLength;
-                }
-
-                sourceOffset += propertyLength;
+                throw new ArgumentException("The MQTT PUBLISH properties are invalid.");
             }
 
-            if (messageExpiryInterval.HasValue && !wroteMessageExpiry)
+            if (identifier == Mqtt5PropertyId.MessageExpiryInterval)
             {
-                destination[destinationOffset++] =
-                    Mqtt5PropertyId.MessageExpiryInterval;
-                BinaryPrimitives.WriteUInt32BigEndian(
-                    destination[destinationOffset..],
-                    messageExpiryInterval.Value);
-                destinationOffset += sizeof(uint);
+                if (messageExpiryInterval.HasValue)
+                {
+                    offset += WriteMessageExpiry(
+                        destination[offset..],
+                        messageExpiryInterval.Value);
+                }
+
+                continue;
             }
 
-            return destinationOffset;
+            ReadOnlySequence<byte> property = properties.Slice(
+                start,
+                reader.Consumed - start);
+            property.CopyTo(destination[offset..]);
+            offset += checked((int)property.Length);
         }
-        finally
+
+        if (messageExpiryInterval.HasValue && !layout.HasMessageExpiry)
         {
-            ArrayPool<byte>.Shared.Return(buffer);
+            offset += WriteMessageExpiry(
+                destination[offset..],
+                messageExpiryInterval.Value);
         }
+
+        return offset;
+    }
+
+    /// <summary>
+    /// 写入一段序列。
+    /// </summary>
+    /// <param name="writer">写入器。</param>
+    /// <param name="value">值。</param>
+    private static void WriteSequence(
+        IBufferWriter<byte> writer,
+        ReadOnlySequence<byte> value)
+    {
+        foreach (ReadOnlyMemory<byte> segment in value)
+        {
+            ReadOnlySpan<byte> remaining = segment.Span;
+            while (!remaining.IsEmpty)
+            {
+                Span<byte> destination = writer.GetSpan();
+                if (destination.IsEmpty)
+                {
+                    throw new InvalidOperationException(
+                        "The buffer writer returned an empty span.");
+                }
+
+                int length = Math.Min(remaining.Length, destination.Length);
+                remaining[..length].CopyTo(destination);
+                writer.Advance(length);
+                remaining = remaining[length..];
+            }
+        }
+    }
+
+    /// <summary>
+    /// 写入消息过期间隔属性。
+    /// </summary>
+    /// <param name="writer">写入器。</param>
+    /// <param name="messageExpiryInterval">消息过期间隔。</param>
+    private static void WriteMessageExpiry(
+        IBufferWriter<byte> writer,
+        uint messageExpiryInterval)
+    {
+        Span<byte> destination = writer.GetSpan(5);
+        WriteMessageExpiry(destination, messageExpiryInterval);
+        writer.Advance(5);
+    }
+
+    /// <summary>
+    /// 写入消息过期间隔属性。
+    /// </summary>
+    /// <param name="destination">目标缓冲区。</param>
+    /// <param name="messageExpiryInterval">消息过期间隔。</param>
+    /// <returns>写入的字节数。</returns>
+    private static int WriteMessageExpiry(
+        Span<byte> destination,
+        uint messageExpiryInterval)
+    {
+        destination[0] = Mqtt5PropertyId.MessageExpiryInterval;
+        BinaryPrimitives.WriteUInt32BigEndian(
+            destination[1..],
+            messageExpiryInterval);
+        return 5;
     }
 }

@@ -68,6 +68,7 @@ internal static class MqttPublishPacketCodec
         uint? subscriptionIdentifier = null;
         ReadOnlyMemory<uint> subscriptionIdentifiers = ReadOnlyMemory<uint>.Empty;
         ushort? topicAlias = null;
+        MqttPublishPropertyLayout propertyLayout = MqttPublishPropertyLayout.Invalid;
         if (version.SupportsProperties() &&
             !TryReadProperties(
                 ref bodyReader,
@@ -75,7 +76,8 @@ internal static class MqttPublishPacketCodec
                 out messageExpiryInterval,
                 out subscriptionIdentifier,
                 out subscriptionIdentifiers,
-                out topicAlias))
+                out topicAlias,
+                out propertyLayout))
         {
             return false;
         }
@@ -92,7 +94,8 @@ internal static class MqttPublishPacketCodec
             messageExpiryInterval,
             subscriptionIdentifier,
             subscriptionIdentifiers,
-            topicAlias);
+            topicAlias,
+            propertyLayout);
         if ((!topic.IsEmpty && !MqttZeroProtocolValidator.IsValidTopicName(topic)) ||
             (topic.IsEmpty && !topicAlias.HasValue))
         {
@@ -116,9 +119,9 @@ internal static class MqttPublishPacketCodec
         IBufferWriter<byte> writer)
     {
         ThrowIfUnknown(version);
-        int bodyLength = GetBodyLength(view, version);
         bool supportsProperties = version.SupportsProperties();
         int propertyLength = supportsProperties ? GetPropertyLength(view) : 0;
+        int bodyLength = GetBodyLength(view, propertyLength, supportsProperties);
         Span<byte> fixedHeader = writer.GetSpan(5);
         fixedHeader[0] = MqttPacketHeader.GetPublishFirstByte(
             view.Duplicate,
@@ -149,6 +152,7 @@ internal static class MqttPublishPacketCodec
                 MqttZeroPublishPropertyTransformer.WriteWithoutMessageExpiry(
                     writer,
                     view.Properties,
+                    view.PropertyLayout,
                     view.MessageExpiryInterval);
                 WriteAdditionalScalarProperties(writer, view);
             }
@@ -213,6 +217,7 @@ internal static class MqttPublishPacketCodec
             offset += MqttZeroPublishPropertyTransformer.WriteWithoutMessageExpiry(
                 destination[offset..],
                 view.Properties,
+                view.PropertyLayout,
                 view.MessageExpiryInterval);
             WriteAdditionalScalarProperties(destination, view, ref offset);
         }
@@ -264,7 +269,9 @@ internal static class MqttPublishPacketCodec
         MqttProtocolVersion version)
     {
         ThrowIfUnknown(version);
-        int bodyLength = GetBodyLength(view, version);
+        bool supportsProperties = version.SupportsProperties();
+        int propertyLength = supportsProperties ? GetPropertyLength(view) : 0;
+        int bodyLength = GetBodyLength(view, propertyLength, supportsProperties);
         return 1 + MqttZeroWireFormat.GetVariableByteIntegerSize((uint)bodyLength) + bodyLength;
     }
 
@@ -277,6 +284,7 @@ internal static class MqttPublishPacketCodec
     /// <param name="subscriptionIdentifier">订阅标识符。</param>
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
     /// <param name="topicAlias">主题别名。</param>
+    /// <param name="propertyLayout">属性布局。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     private static bool TryReadProperties(
         ref SequenceReader<byte> reader,
@@ -284,13 +292,15 @@ internal static class MqttPublishPacketCodec
         out uint? messageExpiryInterval,
         out uint? subscriptionIdentifier,
         out ReadOnlyMemory<uint> subscriptionIdentifiers,
-        out ushort? topicAlias)
+        out ushort? topicAlias,
+        out MqttPublishPropertyLayout propertyLayout)
     {
         properties = ReadOnlySequence<byte>.Empty;
         messageExpiryInterval = null;
         subscriptionIdentifier = null;
         subscriptionIdentifiers = ReadOnlyMemory<uint>.Empty;
         topicAlias = null;
+        propertyLayout = new MqttPublishPropertyLayout(true, false, false, false, 0);
         if (!MqttZeroWireFormat.TryReadVariableByteInteger(ref reader, out int length) ||
             reader.Remaining < length)
         {
@@ -304,6 +314,9 @@ internal static class MqttPublishPacketCodec
 
         properties = reader.Sequence.Slice(reader.Position, length);
         SequenceReader<byte> propertyReader = new(properties);
+        bool hasMessageExpiry = false;
+        bool hasSubscriptionIdentifier = false;
+        bool hasTopicAlias = false;
         while (propertyReader.Remaining > 0)
         {
             if (!propertyReader.TryRead(out byte identifier))
@@ -321,6 +334,7 @@ internal static class MqttPublishPacketCodec
                     }
 
                     messageExpiryInterval = expiry;
+                    hasMessageExpiry = true;
                     break;
                 case SubscriptionIdentifier:
                     if (!MqttZeroWireFormat.TryReadVariableByteInteger(ref propertyReader, out int subscriptionId) ||
@@ -351,6 +365,7 @@ internal static class MqttPublishPacketCodec
                         subscriptionIdentifiers = identifiers;
                     }
 
+                    hasSubscriptionIdentifier = true;
                     break;
                 case TopicAlias:
                     if (topicAlias.HasValue ||
@@ -361,6 +376,7 @@ internal static class MqttPublishPacketCodec
                     }
 
                     topicAlias = alias;
+                    hasTopicAlias = true;
                     break;
                 default:
                     if (!Mqtt5PropertySchema.IsAllowed(MqttPacketType.Publish, identifier) ||
@@ -373,6 +389,12 @@ internal static class MqttPublishPacketCodec
             }
         }
 
+        propertyLayout = new MqttPublishPropertyLayout(
+            true,
+            hasMessageExpiry,
+            hasSubscriptionIdentifier,
+            hasTopicAlias,
+            hasMessageExpiry ? length - 5 : length);
         reader.Advance(length);
         return true;
     }
@@ -455,20 +477,19 @@ internal static class MqttPublishPacketCodec
     /// 按指定协议版本获取正文长度。
     /// </summary>
     /// <param name="view">对应的 view。</param>
-    /// <param name="version">协议版本。</param>
+    /// <param name="propertyLength">属性段编码长度。</param>
+    /// <param name="supportsProperties">协议版本是否支持属性。</param>
     /// <returns>计算得到的数值。</returns>
     private static int GetBodyLength(
         in MqttZeroPublishView view,
-        MqttProtocolVersion version)
+        int propertyLength,
+        bool supportsProperties)
     {
-        int propertyLength = version.SupportsProperties()
-            ? GetPropertyLength(view)
-            : 0;
         return
             2 +
             (int)view.Topic.Length +
             (view.QualityOfServiceLevel == MqttQualityOfServiceLevel.AtMostOnce ? 0 : 2) +
-            (version.SupportsProperties()
+            (supportsProperties
                 ? MqttZeroWireFormat.GetVariableByteIntegerSize(
                       (uint)propertyLength) +
                   propertyLength
@@ -618,24 +639,25 @@ internal static class MqttPublishPacketCodec
             return GetScalarPropertyLength(view);
         }
 
-        int length = MqttZeroPublishPropertyTransformer.GetLengthWithoutMessageExpiry(
-            view.Properties);
+        bool hasSubscriptionIdentifier =
+            view.PropertyLayout.IsValid && view.PropertyLayout.HasSubscriptionIdentifier;
+        bool hasTopicAlias =
+            view.PropertyLayout.IsValid && view.PropertyLayout.HasTopicAlias;
+        int length = view.PropertyLayout.IsValid
+            ? view.PropertyLayout.LengthWithoutMessageExpiry
+            : (int)view.Properties.Length;
         if (view.MessageExpiryInterval.HasValue)
         {
             length += 5;
         }
 
-        bool hasEncodedSubscriptionIdentifiers =
-            MqttZeroPublishPropertyTransformer.ContainsProperty(
-                view.Properties,
-                SubscriptionIdentifier);
         if (view.SubscriptionIdentifier.HasValue &&
-            !hasEncodedSubscriptionIdentifiers)
+            !hasSubscriptionIdentifier)
         {
             length += 1 + MqttZeroWireFormat.GetVariableByteIntegerSize(view.SubscriptionIdentifier.Value);
         }
 
-        if (!hasEncodedSubscriptionIdentifiers)
+        if (!hasSubscriptionIdentifier)
         {
             foreach (uint subscriptionIdentifier in view.SubscriptionIdentifiers.Span)
             {
@@ -644,9 +666,7 @@ internal static class MqttPublishPacketCodec
         }
 
         if (view.TopicAlias.HasValue &&
-            !MqttZeroPublishPropertyTransformer.ContainsProperty(
-                view.Properties,
-                TopicAlias))
+            !hasTopicAlias)
         {
             length += 3;
         }
@@ -664,19 +684,13 @@ internal static class MqttPublishPacketCodec
         in MqttZeroPublishView view)
     {
         if (view.SubscriptionIdentifier.HasValue &&
-            !MqttZeroPublishPropertyTransformer.ContainsProperty(
-                view.Properties,
-                SubscriptionIdentifier))
+            !view.PropertyLayout.HasSubscriptionIdentifier)
         {
             WriteByte(writer, SubscriptionIdentifier);
             WriteVariableByteInteger(writer, view.SubscriptionIdentifier.Value);
         }
 
-        bool hasEncodedSubscriptionIdentifiers =
-            MqttZeroPublishPropertyTransformer.ContainsProperty(
-                view.Properties,
-                SubscriptionIdentifier);
-        if (!hasEncodedSubscriptionIdentifiers)
+        if (!view.PropertyLayout.HasSubscriptionIdentifier)
         {
             foreach (uint subscriptionIdentifier in view.SubscriptionIdentifiers.Span)
             {
@@ -686,9 +700,7 @@ internal static class MqttPublishPacketCodec
         }
 
         if (view.TopicAlias.HasValue &&
-            !MqttZeroPublishPropertyTransformer.ContainsProperty(
-                view.Properties,
-                TopicAlias))
+            !view.PropertyLayout.HasTopicAlias)
         {
             WriteByte(writer, TopicAlias);
             WriteUInt16(writer, view.TopicAlias.Value);
@@ -707,9 +719,7 @@ internal static class MqttPublishPacketCodec
         ref int offset)
     {
         if (view.SubscriptionIdentifier.HasValue &&
-            !MqttZeroPublishPropertyTransformer.ContainsProperty(
-                view.Properties,
-                SubscriptionIdentifier))
+            !view.PropertyLayout.HasSubscriptionIdentifier)
         {
             destination[offset++] = SubscriptionIdentifier;
             offset += MqttZeroWireFormat.WriteVariableByteInteger(
@@ -717,11 +727,7 @@ internal static class MqttPublishPacketCodec
                 (int)view.SubscriptionIdentifier.Value);
         }
 
-        bool hasEncodedSubscriptionIdentifiers =
-            MqttZeroPublishPropertyTransformer.ContainsProperty(
-                view.Properties,
-                SubscriptionIdentifier);
-        if (!hasEncodedSubscriptionIdentifiers)
+        if (!view.PropertyLayout.HasSubscriptionIdentifier)
         {
             foreach (uint subscriptionIdentifier in view.SubscriptionIdentifiers.Span)
             {
@@ -733,9 +739,7 @@ internal static class MqttPublishPacketCodec
         }
 
         if (view.TopicAlias.HasValue &&
-            !MqttZeroPublishPropertyTransformer.ContainsProperty(
-                view.Properties,
-                TopicAlias))
+            !view.PropertyLayout.HasTopicAlias)
         {
             destination[offset++] = TopicAlias;
             BinaryPrimitives.WriteUInt16BigEndian(
