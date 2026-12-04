@@ -22,6 +22,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     private readonly Func<CancellationToken, ValueTask<bool>> _drainData;
     private readonly Action<Exception> _faulted;
     private readonly MqttZeroEgressFlushOperation _flushOperation;
+    private readonly MqttZeroEgressBatchPolicy _batchPolicy = new();
     private readonly MqttZeroEgressScheduler _scheduler;
     private readonly MqttZeroSessionState? _session;
     private readonly MqttZeroSessionEgressServices? _services;
@@ -33,12 +34,15 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     private int _executing;
     private Exception? _flushFailure;
     private int _flushPending;
+    private long _pendingAdaptiveFlushStartedTimestampTicks;
     private long _pendingFlushStartedTimestampTicks;
     private long _pendingFlushEncodedBytes;
     private long _pendingOutputStartedTimestampTicks;
     private TaskCompletionSource? _flushStopWaiter;
     private int _ready;
     private long _readyTimestampTicks;
+    private int _reportedAdaptiveDowngradeCount;
+    private int _reportedAdaptiveUpgradeCount;
     private int _resumePending;
     private int _state = (int)MqttZeroSessionEgressState.Idle;
     private int _stopping;
@@ -147,6 +151,17 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     }
 
     /// <summary>
+    /// 获取当前连接使用的批次策略。
+    /// </summary>
+    internal MqttZeroEgressBatchPolicy LargeMessageBatchPolicy
+    {
+        get
+        {
+            return _batchPolicy;
+        }
+    }
+
+    /// <summary>
     /// 通知。
     /// </summary>
     internal void Signal()
@@ -173,18 +188,22 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     /// <param name="encodedBytes">本次 Flush 的编码字节数。</param>
     /// <param name="flushStartedTimestampTicks">Flush 开始时间戳。</param>
     /// <param name="outputStartedTimestampTicks">输出路径开始时间戳。</param>
+    /// <param name="observeLargeMessageBatch">是否记录大消息 Flush 样本。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     internal bool BeginFlush(
         ValueTask<FlushResult> flush,
         long encodedBytes = 0,
         long flushStartedTimestampTicks = 0,
-        long outputStartedTimestampTicks = 0)
+        long outputStartedTimestampTicks = 0,
+        bool observeLargeMessageBatch = false)
     {
         MqttZeroFanoutDiagnostics? diagnostics =
             _scheduler.Diagnostics;
+        long now = observeLargeMessageBatch || diagnostics != null
+            ? Stopwatch.GetTimestamp()
+            : 0;
         if (diagnostics != null)
         {
-            long now = Stopwatch.GetTimestamp();
             if (flushStartedTimestampTicks == 0)
             {
                 flushStartedTimestampTicks = now;
@@ -194,6 +213,12 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
             {
                 outputStartedTimestampTicks = flushStartedTimestampTicks;
             }
+        }
+
+        if (observeLargeMessageBatch &&
+            flushStartedTimestampTicks == 0)
+        {
+            flushStartedTimestampTicks = now;
         }
 
         if (flush.IsCompletedSuccessfully)
@@ -211,6 +236,11 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
             diagnostics?.RecordEgressOutput(
                 Stopwatch.GetTimestamp() -
                 outputStartedTimestampTicks);
+            if (observeLargeMessageBatch)
+            {
+                ObserveLargeMessageFlush(flushStartedTimestampTicks);
+            }
+
             return true;
         }
 
@@ -228,6 +258,11 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
             ref _pendingFlushStartedTimestampTicks,
             flushStartedTimestampTicks);
         Volatile.Write(
+            ref _pendingAdaptiveFlushStartedTimestampTicks,
+            observeLargeMessageBatch
+                ? flushStartedTimestampTicks
+                : 0);
+        Volatile.Write(
             ref _pendingOutputStartedTimestampTicks,
             outputStartedTimestampTicks);
         diagnostics?.RecordEgressFlushStarted(encodedBytes);
@@ -243,11 +278,19 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
             diagnostics?.RecordEgressFlushCompleted(pendingBytes);
 
             Volatile.Write(ref _pendingFlushStartedTimestampTicks, 0);
+            Volatile.Write(
+                ref _pendingAdaptiveFlushStartedTimestampTicks,
+                0);
             Volatile.Write(ref _pendingOutputStartedTimestampTicks, 0);
             Volatile.Write(ref _flushPending, 0);
             Volatile.Write(
                 ref _state,
                 (int)MqttZeroSessionEgressState.Idle);
+            if (observeLargeMessageBatch)
+            {
+                _batchPolicy.ObserveFailure();
+            }
+
             throw;
         }
 
@@ -672,6 +715,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
                     services.TimeProvider.TimestampFrequency));
             int maximumBytes = services.Options.OutboundBatchBytes;
             int maximumMessages = services.Options.OutboundBatchMessages;
+            int activeConnectionCount = services.ActiveConnectionCount;
             if (session.PendingMessages.Count > 0)
             {
                 MqttZeroQueuedMessage head = session.PendingMessages[0];
@@ -687,11 +731,19 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
                 }
 
                 (maximumBytes, maximumMessages) =
-                    MqttZeroEgressBatchPolicy.Resolve(
+                    _batchPolicy.Resolve(
                         encodedLength,
-                        services.ActiveConnectionCount,
+                        activeConnectionCount,
+                        session.PendingMessages.Count,
                         maximumBytes,
                         maximumMessages);
+                if (MqttZeroEgressBatchPolicy.IsLarge(encodedLength) &&
+                    activeConnectionCount is not (> 0 and <= 2))
+                {
+                    RecordAdaptiveLargeMessageDecision(
+                        services.Diagnostics,
+                        maximumMessages);
+                }
             }
 
             MqttZeroEgressBatchBudget budget = new(
@@ -870,9 +922,14 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
                     services.Diagnostics.RecordEncodedPublishes(
                         batch.Count);
                     bool flushPending = false;
+                    bool observeLargeMessageBatch =
+                        activeConnectionCount > 2 &&
+                        MqttZeroEgressBatchPolicy.IsLarge(
+                            batch[0].EncodedLength);
                     if (connection.AllowPacketFragmentation)
                     {
-                        long flushStarted = diagnosticsEnabled
+                        long flushStarted = diagnosticsEnabled ||
+                            observeLargeMessageBatch
                             ? Stopwatch.GetTimestamp()
                             : 0;
                         flushPending = !BeginFlush(
@@ -880,7 +937,8 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
                                 cancellationToken),
                             encodedBytes,
                             flushStarted,
-                            outputStarted);
+                            outputStarted,
+                            observeLargeMessageBatch);
                     }
 
                     MqttZeroSessionEgressBufferState.ReleaseQosZeroMessages(
@@ -919,6 +977,21 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     /// <param name="exception">异常。</param>
     private void OnFlushCompleted(Exception? exception)
     {
+        long adaptiveFlushStarted = Interlocked.Exchange(
+            ref _pendingAdaptiveFlushStartedTimestampTicks,
+            0);
+        if (adaptiveFlushStarted != 0)
+        {
+            if (exception == null)
+            {
+                ObserveLargeMessageFlush(adaptiveFlushStarted);
+            }
+            else
+            {
+                _batchPolicy.ObserveFailure();
+            }
+        }
+
         MqttZeroFanoutDiagnostics? diagnostics =
             _scheduler.Diagnostics;
         if (diagnostics != null)
@@ -974,6 +1047,34 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
         Volatile.Write(
             ref _state,
             (int)MqttZeroSessionEgressState.Idle);
+    }
+
+    private void ObserveLargeMessageFlush(long startedTimestampTicks)
+    {
+        long elapsedMicroseconds = (long)Stopwatch.GetElapsedTime(
+            startedTimestampTicks).TotalMicroseconds;
+        _batchPolicy.ObserveFlush(elapsedMicroseconds);
+    }
+
+    private void RecordAdaptiveLargeMessageDecision(
+        MqttZeroFanoutDiagnostics diagnostics,
+        int targetMessages)
+    {
+        bool upgraded =
+            _batchPolicy.UpgradeCount >
+            _reportedAdaptiveUpgradeCount;
+        bool downgraded =
+            _batchPolicy.DowngradeCount >
+            _reportedAdaptiveDowngradeCount;
+        _reportedAdaptiveUpgradeCount =
+            _batchPolicy.UpgradeCount;
+        _reportedAdaptiveDowngradeCount =
+            _batchPolicy.DowngradeCount;
+        diagnostics.RecordEgressLargeMessageBatchDecision(
+            targetMessages,
+            _batchPolicy.FlushEwmaMicroseconds,
+            upgraded,
+            downgraded);
     }
 
     /// <summary>

@@ -167,4 +167,12 @@ internal sealed record MqttZeroFanoutDiagnosticsSnapshot(
     long TransportAcceptedToFirstPublishDecodeCount,
     double TransportAcceptedToFirstPublishDecodeP50Microseconds,
     double TransportAcceptedToFirstPublishDecodeP95Microseconds,
-    double TransportAcceptedToFirstPublishDecodeP99Microseconds);
+    double TransportAcceptedToFirstPublishDecodeP99Microseconds,
+    long EgressLargeMessageBatchDecisionCount,
+    long EgressLargeMessageTarget2Count,
+    long EgressLargeMessageTarget4Count,
+    long EgressLargeMessageUpgradeCount,
+    long EgressLargeMessageDowngradeCount,
+    double EgressLargeMessageFlushEwmaP50Microseconds,
+    double EgressLargeMessageFlushEwmaP95Microseconds,
+    double EgressLargeMessageFlushEwmaP99Microseconds);
