@@ -10,7 +10,6 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     private readonly bool _enabled;
     private readonly MqttZeroMicrosecondHistogram? _egressAsynchronousFlushHistogram;
     private readonly MqttZeroMicrosecondHistogram? _egressBatchMessagesHistogram;
-    private readonly MqttZeroMicrosecondHistogram? _egressLargeMessageFlushEwmaHistogram;
     private readonly MqttZeroMicrosecondHistogram? _egressOutputHistogram;
     private readonly MqttZeroMicrosecondHistogram? _egressReadyHistogram;
     private readonly MqttZeroMicrosecondHistogram? _egressSynchronousFlushHistogram;
@@ -58,11 +57,6 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     private long _egressBatchMessageCount;
     private long _egressBatchByteCount;
     private long _egressFlushStartCount;
-    private long _egressLargeMessageBatchDecisionCount;
-    private long _egressLargeMessageDowngradeCount;
-    private long _egressLargeMessageTarget2Count;
-    private long _egressLargeMessageTarget4Count;
-    private long _egressLargeMessageUpgradeCount;
     private long _maxInflightUpdateTicks;
     private long _maxPendingSelectionTicks;
     private long _maxPublishEncodeTicks;
@@ -151,8 +145,6 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
         {
             _egressReadyHistogram = new MqttZeroMicrosecondHistogram();
             _egressBatchMessagesHistogram = new MqttZeroMicrosecondHistogram();
-            _egressLargeMessageFlushEwmaHistogram =
-                new MqttZeroMicrosecondHistogram();
             _egressSynchronousFlushHistogram =
                 new MqttZeroMicrosecondHistogram();
             _egressAsynchronousFlushHistogram =
@@ -425,15 +417,6 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
         double transportAcceptedToFirstPublishDecodeP99Microseconds =
             _transportAcceptedToFirstPublishDecodeHistogram?
                 .GetPercentileMicroseconds(0.99) ?? 0;
-        double egressLargeMessageFlushEwmaP50Microseconds =
-            _egressLargeMessageFlushEwmaHistogram?
-                .GetPercentileMicroseconds(0.50) ?? 0;
-        double egressLargeMessageFlushEwmaP95Microseconds =
-            _egressLargeMessageFlushEwmaHistogram?
-                .GetPercentileMicroseconds(0.95) ?? 0;
-        double egressLargeMessageFlushEwmaP99Microseconds =
-            _egressLargeMessageFlushEwmaHistogram?
-                .GetPercentileMicroseconds(0.99) ?? 0;
         return new MqttZeroFanoutDiagnosticsSnapshot(
             Interlocked.Read(ref _publishCount),
             Interlocked.Read(ref _localBatchCount),
@@ -601,15 +584,7 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
                 ref _transportAcceptedToFirstPublishDecodeCount),
             transportAcceptedToFirstPublishDecodeP50Microseconds,
             transportAcceptedToFirstPublishDecodeP95Microseconds,
-            transportAcceptedToFirstPublishDecodeP99Microseconds,
-            Interlocked.Read(ref _egressLargeMessageBatchDecisionCount),
-            Interlocked.Read(ref _egressLargeMessageTarget2Count),
-            Interlocked.Read(ref _egressLargeMessageTarget4Count),
-            Interlocked.Read(ref _egressLargeMessageUpgradeCount),
-            Interlocked.Read(ref _egressLargeMessageDowngradeCount),
-            egressLargeMessageFlushEwmaP50Microseconds,
-            egressLargeMessageFlushEwmaP95Microseconds,
-            egressLargeMessageFlushEwmaP99Microseconds);
+            transportAcceptedToFirstPublishDecodeP99Microseconds);
     }
 
     /// <summary>
@@ -999,57 +974,6 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
         Interlocked.Add(ref _egressBatchMessageCount, messageCount);
         Interlocked.Add(ref _egressBatchByteCount, encodedBytes);
         _egressBatchMessagesHistogram?.RecordValue(messageCount);
-    }
-
-    /// <summary>
-    /// 记录一次大消息动态批次决策。
-    /// </summary>
-    /// <param name="targetMessages">目标批次消息数。</param>
-    /// <param name="flushEwmaMicroseconds">当前 Flush EWMA，单位为微秒。</param>
-    /// <param name="upgraded">本次是否升级。</param>
-    /// <param name="downgraded">本次是否降级。</param>
-    public void RecordEgressLargeMessageBatchDecision(
-        int targetMessages,
-        double flushEwmaMicroseconds,
-        bool upgraded,
-        bool downgraded)
-    {
-        if (!_enabled)
-        {
-            return;
-        }
-
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
-            targetMessages);
-        ArgumentOutOfRangeException.ThrowIfNegative(
-            flushEwmaMicroseconds);
-        Interlocked.Increment(
-            ref _egressLargeMessageBatchDecisionCount);
-        if (targetMessages >= 4)
-        {
-            Interlocked.Increment(
-                ref _egressLargeMessageTarget4Count);
-        }
-        else
-        {
-            Interlocked.Increment(
-                ref _egressLargeMessageTarget2Count);
-        }
-
-        if (upgraded)
-        {
-            Interlocked.Increment(
-                ref _egressLargeMessageUpgradeCount);
-        }
-
-        if (downgraded)
-        {
-            Interlocked.Increment(
-                ref _egressLargeMessageDowngradeCount);
-        }
-
-        _egressLargeMessageFlushEwmaHistogram!.RecordValue(
-            (long)Math.Ceiling(flushEwmaMicroseconds));
     }
 
     /// <summary>
@@ -1628,24 +1552,8 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
         Interlocked.Exchange(
             ref _transportAcceptedToFirstPublishDecodeCount,
             0);
-        Interlocked.Exchange(
-            ref _egressLargeMessageBatchDecisionCount,
-            0);
-        Interlocked.Exchange(
-            ref _egressLargeMessageTarget2Count,
-            0);
-        Interlocked.Exchange(
-            ref _egressLargeMessageTarget4Count,
-            0);
-        Interlocked.Exchange(
-            ref _egressLargeMessageUpgradeCount,
-            0);
-        Interlocked.Exchange(
-            ref _egressLargeMessageDowngradeCount,
-            0);
         _egressReadyHistogram?.Clear();
         _egressBatchMessagesHistogram?.Clear();
-        _egressLargeMessageFlushEwmaHistogram?.Clear();
         _egressSynchronousFlushHistogram?.Clear();
         _egressAsynchronousFlushHistogram?.Clear();
         _egressOutputHistogram?.Clear();
@@ -1669,7 +1577,6 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     {
         _egressReadyHistogram?.Dispose();
         _egressBatchMessagesHistogram?.Dispose();
-        _egressLargeMessageFlushEwmaHistogram?.Dispose();
         _egressSynchronousFlushHistogram?.Dispose();
         _egressAsynchronousFlushHistogram?.Dispose();
         _egressOutputHistogram?.Dispose();

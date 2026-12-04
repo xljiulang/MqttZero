@@ -1160,7 +1160,7 @@ namespace MqttZero.Tests.Broker
                 options,
                 messageCount: 5,
                 payloadSize: 64 * 1024,
-                expectedFlushCount: 3,
+                expectedFlushCount: 5,
                 TestContext.Current.CancellationToken);
         }
 
@@ -1248,7 +1248,7 @@ namespace MqttZero.Tests.Broker
                 await subscriberWriter.Completion.WaitAsync(
                     TimeSpan.FromSeconds(2),
                     TestContext.Current.CancellationToken);
-                Assert.Equal(4, subscriberWriter.FlushCount);
+                Assert.Equal(8, subscriberWriter.FlushCount);
             }
             finally
             {
@@ -1272,10 +1272,10 @@ namespace MqttZero.Tests.Broker
                     [1024, 64 * 1024, 64 * 1024],
                     TestContext.Current.CancellationToken);
 
-            Assert.Equal(2, flushSizes.Count);
+            Assert.Equal(3, flushSizes.Count);
             Assert.InRange(flushSizes[0], 1024, 2048);
             Assert.True(flushSizes[1] >= 64 * 1024);
-            Assert.True(flushSizes[1] >= 128 * 1024);
+            Assert.True(flushSizes[2] >= 64 * 1024);
         }
 
         [Fact(Timeout = 5_000)]

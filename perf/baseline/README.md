@@ -35,6 +35,12 @@ recorded in `linux-dev-raw-client-mqtt311-2026-12-03.md`. In the
 `QoS1 / 100 / 8 KiB` cell the v3.1.1 and v5 numbers were within noise on both
 brokers, so no v3-specific throughput or tail-latency penalty was observed.
 
+The Instabox large-message batching experiment is recorded in
+`instabox-egress-large-message-batching-2026-12-04.md`. Allowing two 64-KiB
+messages per flush improved the `QoS0 / 100` target by 2.7%, below the 3%
+retention gate, and regressed the single-subscriber delivery p99; the
+experiment and adaptive controller were removed.
+
 `0.3.0-alpha.1`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1` 均使用 BenchmarkDotNet 采集，不作为跨硬件容量承诺。0.4 仅进行目录和 namespace 重构，保留 0.3 结果用于对照。
 
 ## 环境
@@ -78,6 +84,7 @@ brokers, so no v3-specific throughput or tail-latency penalty was observed.
 - `broker-phase4.5-2026-11-25.json`
 - `broker-phase4.5-2026-11-25.md`
 - `broker-transport-ab-2026-11-25.json`
+- `instabox-egress-large-message-batching-2026-12-04.md`
 - `broker-transport-ab-2026-11-25.md`
 - `broker-phase4.6-diagnostic-2026-11-25.json`
 - `broker-phase4.6-in-progress-2026-11-25.md`
