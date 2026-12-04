@@ -251,85 +251,129 @@ internal sealed partial class MqttZeroBroker
             return;
         }
 
-        MqttZeroConnectedClient? senderClient = null;
-        if (sender != null)
-        {
-            senderClient = sender.Connection?.ConnectedClient;
-        }
+        MqttZeroPublishContext context = MqttZeroPublishContext.Rent();
+        context.Topic = packet.TopicName;
+        context.Payload = packet.Payload;
+        context.Properties = packet.Properties;
+        context.QualityOfServiceLevel = packet.QualityOfServiceLevel;
+        context.Retain = packet.Retain;
+        context.Sender = sender?.Connection?.ConnectedClient;
+        await RoutePublishContextAsync(
+            context,
+            sender,
+            packet.PacketIdentifier,
+            publisherShardId,
+            cancellationToken).ConfigureAwait(false);
+    }
 
-        MqttZeroPublishContext context = new()
-        {
-            Topic = packet.TopicName,
-            Payload = packet.Payload,
-            Properties = packet.Properties,
-            QualityOfServiceLevel = packet.QualityOfServiceLevel,
-            Retain = packet.Retain,
-            Sender = senderClient
-        };
-
-        MqttZeroInterceptionResult interception =
-            await RunPublishInterceptorsAsync(context, cancellationToken)
-                .ConfigureAwait(false);
-        if (interception != MqttZeroInterceptionResult.Continue)
-        {
-            return;
-        }
-
-        AssignPublishContext(packet, context);
-
-        ReadOnlySequence<byte> encodedProperties =
-            MqttPublishPropertiesCodec.Encode(packet.Properties);
-        MqttZeroMessageLease lease = MqttZeroMessageLease.BorrowFrom(
-            packet.TopicName,
-            encodedProperties,
-            packet.Payload,
-            packet.QualityOfServiceLevel,
-            packet.Retain,
-            packet.Properties.MessageExpiryInterval,
-            null,
-            _bufferPool);
-        lease.SetExpiresAt(CalculateMessageExpiresAt(packet.Properties.MessageExpiryInterval));
-        lease.PacketIdentifier = packet.PacketIdentifier;
+    /// <summary>
+    /// 路由一份发布上下文，方法结束时归还上下文。
+    /// </summary>
+    /// <param name="context">发布上下文。</param>
+    /// <param name="sender">发送者会话；服务端发起时为 null。</param>
+    /// <param name="packetIdentifier">发布者报文标识符；服务端发起时为 0。</param>
+    /// <param name="publisherShardId">发布者分片。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>表示异步操作的任务。</returns>
+    private async ValueTask RoutePublishContextAsync(
+        MqttZeroPublishContext context,
+        MqttZeroSessionState? sender,
+        ushort packetIdentifier,
+        int publisherShardId,
+        CancellationToken cancellationToken)
+    {
         try
         {
-            if (lease.RetainFlag)
+            MqttZeroInterceptionResult interception =
+                await RunPublishInterceptorsAsync(context, cancellationToken)
+                    .ConfigureAwait(false);
+            if (interception != MqttZeroInterceptionResult.Continue)
             {
-                await StoreRetainedMessageAsync(lease, cancellationToken).ConfigureAwait(false);
+                return;
             }
 
-            int deliveryCount = await RouteToSubscribersAsync(
-                sender,
-                null,
-                lease,
-                sender != null &&
-                    lease.QualityOfServiceLevel ==
-                        MqttQualityOfServiceLevel.AtLeastOnce &&
-                    !_messageStore.IsEnabled,
-                cancellationToken,
-                publisherShardId).ConfigureAwait(false);
-            if (deliveryCount == 0 && _deliveryObservers.Length > 0)
+            ReadOnlySequence<byte> encodedProperties =
+                MqttPublishPropertiesCodec.Encode(context.Properties);
+            if (sender == null)
             {
-                await NotifyNotConsumedAsync(null, lease, cancellationToken).ConfigureAwait(false);
-            }
-
-            if (sender != null &&
-                lease.QualityOfServiceLevel == MqttQualityOfServiceLevel.AtLeastOnce)
-            {
-                MqttZeroClientConnection? senderConnection =
-                    sender.Connection;
-
-                if (senderConnection != null)
+                MqttZeroPublishView view = new(
+                    context.Topic,
+                    encodedProperties,
+                    context.Payload,
+                    context.QualityOfServiceLevel,
+                    0,
+                    false,
+                    context.Retain,
+                    context.Properties.MessageExpiryInterval,
+                    null,
+                    null);
+                int propertyLength = MqttPublishPacketCodec.GetPropertyLength(view);
+                if (MqttPublishPacketCodec.GetEncodedLength(
+                        view,
+                        MqttProtocolVersion.V500,
+                        propertyLength) > _options.MaxPacketSize)
                 {
-                    await senderConnection.SendPubAckAsync(
-                        lease.PacketIdentifier,
-                        MqttReasonCode.Success,
-                        cancellationToken).ConfigureAwait(false);
+                    throw new InvalidOperationException(
+                        "The outbound MQTT packet exceeds the broker maximum packet size.");
                 }
+            }
+
+            MqttZeroMessageLease lease = MqttZeroMessageLease.BorrowFrom(
+                context.Topic,
+                encodedProperties,
+                context.Payload,
+                context.QualityOfServiceLevel,
+                context.Retain,
+                context.Properties.MessageExpiryInterval,
+                null,
+                _bufferPool);
+            lease.SetExpiresAt(CalculateMessageExpiresAt(context.Properties.MessageExpiryInterval));
+            lease.PacketIdentifier = packetIdentifier;
+            try
+            {
+                if (lease.RetainFlag)
+                {
+                    await StoreRetainedMessageAsync(lease, cancellationToken).ConfigureAwait(false);
+                }
+
+                int deliveryCount = await RouteToSubscribersAsync(
+                    sender,
+                    null,
+                    lease,
+                    sender != null &&
+                        lease.QualityOfServiceLevel ==
+                            MqttQualityOfServiceLevel.AtLeastOnce &&
+                        !_messageStore.IsEnabled,
+                    cancellationToken,
+                    publisherShardId).ConfigureAwait(false);
+                if (deliveryCount == 0 && _deliveryObservers.Length > 0)
+                {
+                    await NotifyNotConsumedAsync(null, lease, cancellationToken).ConfigureAwait(false);
+                }
+
+                if (sender != null &&
+                    lease.QualityOfServiceLevel == MqttQualityOfServiceLevel.AtLeastOnce)
+                {
+                    MqttZeroClientConnection? senderConnection =
+                        sender.Connection;
+
+                    if (senderConnection != null)
+                    {
+                        await senderConnection.SendPubAckAsync(
+                            lease.PacketIdentifier,
+                            MqttReasonCode.Success,
+                            cancellationToken).ConfigureAwait(false);
+                    }
+                }
+            }
+            finally
+            {
+                lease.Release();
             }
         }
         finally
         {
-            lease.Release();
+            context.Release();
         }
     }
 

@@ -128,36 +128,19 @@ internal sealed partial class MqttZeroBroker
             throw new ArgumentException("The MQTT payload is not valid UTF-8.", nameof(message));
         }
 
-        MqttPublishPacket packet = new()
-        {
-            TopicName = topic,
-            Payload = message.Payload,
-            Properties = message.Properties,
-            QualityOfServiceLevel = message.QualityOfServiceLevel,
-            Retain = message.Retain
-        };
-        ReadOnlySequence<byte> properties = MqttPublishPropertiesCodec.Encode(
-            packet.Properties);
-        MqttZeroPublishView view = new(
-            topic,
-            properties,
-            message.Payload,
-            message.QualityOfServiceLevel,
-            0,
-            false,
-            message.Retain,
-            packet.Properties.MessageExpiryInterval,
-            null,
-            null);
-        if (MqttPublishPacketCodec.GetEncodedLength(
-                view,
-                MqttProtocolVersion.V500) > _options.MaxPacketSize)
-        {
-            throw new InvalidOperationException(
-                "The outbound MQTT packet exceeds the broker maximum packet size.");
-        }
-
-        await RoutePublishAsync(null, packet, cancellationToken).ConfigureAwait(false);
+        MqttZeroPublishContext context = MqttZeroPublishContext.Rent();
+        context.Topic = topic;
+        context.Payload = message.Payload;
+        context.Properties = message.Properties;
+        context.QualityOfServiceLevel = message.QualityOfServiceLevel;
+        context.Retain = message.Retain;
+        context.Sender = null;
+        await RoutePublishContextAsync(
+            context,
+            sender: null,
+            packetIdentifier: 0,
+            publisherShardId: 0,
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

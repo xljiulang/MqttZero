@@ -61,22 +61,6 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// Assign发布上下文。
-    /// </summary>
-    /// <param name="packet">报文。</param>
-    /// <param name="context">上下文。</param>
-    private static void AssignPublishContext(
-        MqttPublishPacket packet,
-        MqttZeroPublishContext context)
-    {
-        packet.TopicName = context.Topic;
-        packet.Payload = context.Payload;
-        packet.Properties = context.Properties;
-        packet.QualityOfServiceLevel = context.QualityOfServiceLevel;
-        packet.Retain = context.Retain;
-    }
-
-    /// <summary>
     /// 拒绝发布。
     /// </summary>
     /// <param name="senderConnection">sender连接。</param>
