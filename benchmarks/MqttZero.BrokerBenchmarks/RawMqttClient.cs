@@ -3,6 +3,7 @@ using System.Buffers;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO.Pipelines;
+using System.Net;
 using System.Net.Sockets;
 using System.Text;
 
@@ -39,8 +40,8 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
     private PipeReader? _reader;
     private Task? _receiveTask;
     private TaskCompletionSource? _resumeSignal;
+    private Socket? _socket;
     private NetworkStream? _stream;
-    private TcpClient? _tcpClient;
     private PipeWriter? _writer;
     private int _connected;
     private int _disposed;
@@ -216,17 +217,23 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                     "A client identifier is required.",
                     nameof(clientId))
             : clientId;
-        _tcpClient = new TcpClient();
+        _socket = new Socket(SocketType.Stream, ProtocolType.Tcp)
+        {
+            NoDelay = true
+        };
         try
         {
-            await _tcpClient.ConnectAsync(
-                _options.Host,
-                _options.Port,
+            await _socket.ConnectAsync(
+                new DnsEndPoint(_options.Host, _options.Port),
                 cancellationToken).ConfigureAwait(false);
-            NetworkStream stream = _tcpClient.GetStream();
+            NetworkStream stream = new(_socket, ownsSocket: false);
             _stream = stream;
-            _reader = PipeReader.Create(stream);
-            _writer = PipeWriter.Create(stream);
+            _reader = PipeReader.Create(
+                stream,
+                new StreamPipeReaderOptions(leaveOpen: true));
+            _writer = PipeWriter.Create(
+                stream,
+                new StreamPipeWriterOptions(leaveOpen: true));
             _lifetime = CancellationTokenSource.CreateLinkedTokenSource(
                 cancellationToken);
             _connectCompletion = CreateCompletion<MqttConnAckPacket>();
@@ -938,7 +945,18 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
             }
         }
 
-        _tcpClient?.Dispose();
+        _socket?.Dispose();
+        if (_stream != null)
+        {
+            try
+            {
+                await _stream.DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
         if (_receiveTask != null)
         {
             try
@@ -954,7 +972,8 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
         _lifetime = null;
         _reader = null;
         _writer = null;
-        _tcpClient = null;
+        _socket = null;
+        _stream = null;
         _receiveTask = null;
         _connectCompletion = null;
     }
