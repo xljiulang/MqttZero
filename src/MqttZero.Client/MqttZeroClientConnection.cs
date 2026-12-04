@@ -1100,8 +1100,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                     message.Properties,
                     Array.Empty<uint>(),
                     null,
-                    propertiesLength,
-                    propertiesBuffer);
+                    propertiesBuffer.AsMemory(0, propertiesLength));
                 properties = new ReadOnlySequence<byte>(
                     propertiesBuffer.AsMemory(0, propertiesLength));
             }

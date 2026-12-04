@@ -143,8 +143,7 @@ internal static class MqttPublishPropertiesCodec
             properties,
             Array.Empty<uint>(),
             null,
-            length,
-            buffer);
+            buffer.AsMemory());
         return buffer;
     }
 
@@ -154,31 +153,22 @@ internal static class MqttPublishPropertiesCodec
     /// <param name="properties">属性。</param>
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
     /// <param name="topicAlias">主题别名。</param>
-    /// <param name="length">已计算好的属性块长度。</param>
-    /// <param name="destination">目标缓冲区。</param>
-    /// <param name="offset">写入起始偏移。</param>
+    /// <param name="destination">目标缓冲区；长度即属性块长度。</param>
     /// <returns>写入的字节数。</returns>
     internal static int WriteMessageProperties(
         MqttPublishProperties properties,
         IReadOnlyList<uint> subscriptionIdentifiers,
         ushort? topicAlias,
-        int length,
-        byte[] destination,
-        int offset = 0)
+        Memory<byte> destination)
     {
         ArgumentNullException.ThrowIfNull(properties);
         ArgumentNullException.ThrowIfNull(subscriptionIdentifiers);
-        ArgumentNullException.ThrowIfNull(destination);
-        ArgumentOutOfRangeException.ThrowIfNegative(length);
-        ArgumentOutOfRangeException.ThrowIfNegative(offset);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(
-            length,
-            destination.Length - offset);
+        int length = destination.Length;
         FixedBufferWriter writer = WriterPool.TryRent(
             out FixedBufferWriter? rented)
             ? rented
             : new FixedBufferWriter();
-        writer.Reset(destination, offset, length);
+        writer.Reset(destination);
         try
         {
             Mqtt5PropertyWriter.WriteMessageProperties(
@@ -205,22 +195,16 @@ internal static class MqttPublishPropertiesCodec
     /// </summary>
     private sealed class FixedBufferWriter : IBufferWriter<byte>
     {
-        private byte[] _buffer = [];
-        private int _length;
-        private int _offset;
+        private Memory<byte> _destination;
         private int _written;
 
         /// <summary>
         /// 重置写入器。
         /// </summary>
-        /// <param name="buffer">缓冲区。</param>
-        /// <param name="offset">写入起始偏移。</param>
-        /// <param name="length">可写长度。</param>
-        public void Reset(byte[] buffer, int offset, int length)
+        /// <param name="destination">目标缓冲区。</param>
+        public void Reset(Memory<byte> destination)
         {
-            _buffer = buffer;
-            _offset = offset;
-            _length = length;
+            _destination = destination;
             _written = 0;
         }
 
@@ -241,7 +225,7 @@ internal static class MqttPublishPropertiesCodec
             ArgumentOutOfRangeException.ThrowIfNegative(count);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(
                 count,
-                _length - _written,
+                _destination.Length - _written,
                 nameof(count));
             _written += count;
         }
@@ -250,14 +234,14 @@ internal static class MqttPublishPropertiesCodec
         public Memory<byte> GetMemory(int sizeHint = 0)
         {
             EnsureCapacity(sizeHint);
-            return _buffer.AsMemory(_offset + _written, _length - _written);
+            return _destination[_written..];
         }
 
         /// <inheritdoc />
         public Span<byte> GetSpan(int sizeHint = 0)
         {
             EnsureCapacity(sizeHint);
-            return _buffer.AsSpan(_offset + _written, _length - _written);
+            return _destination.Span[_written..];
         }
 
         /// <summary>
@@ -267,7 +251,7 @@ internal static class MqttPublishPropertiesCodec
         private void EnsureCapacity(int sizeHint)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(sizeHint);
-            if (Math.Max(sizeHint, 1) > _length - _written)
+            if (Math.Max(sizeHint, 1) > _destination.Length - _written)
             {
                 throw new InvalidOperationException(
                     "The encoded MQTT properties exceeded their precomputed length.");

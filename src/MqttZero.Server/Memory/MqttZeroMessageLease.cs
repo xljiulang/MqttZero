@@ -560,9 +560,7 @@ internal sealed class MqttZeroMessageLease : IDisposable
                     properties,
                     Array.Empty<uint>(),
                     null,
-                    propertyLength,
-                    _slabBuffer,
-                    topicLength);
+                    _slabBuffer.AsMemory(topicLength, propertyLength));
             }
 
             CopyRegion(
