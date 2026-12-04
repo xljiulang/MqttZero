@@ -16,7 +16,10 @@ namespace MqttZero.Tests.Broker
         public void RejectsNonPositiveIntegerLimits(string propertyName)
         {
             MqttZeroOptions options = new();
-            PropertyInfo property = typeof(MqttZeroOptions).GetProperty(propertyName)!;
+            PropertyInfo property = typeof(MqttZeroOptions).GetProperty(
+                propertyName,
+                BindingFlags.Public | BindingFlags.NonPublic |
+                    BindingFlags.Instance)!;
             property.SetValue(options, 0);
 
             ArgumentOutOfRangeException exception =
@@ -31,7 +34,10 @@ namespace MqttZero.Tests.Broker
         public void RejectsNonPositiveLongLimits(string propertyName)
         {
             MqttZeroOptions options = new();
-            PropertyInfo property = typeof(MqttZeroOptions).GetProperty(propertyName)!;
+            PropertyInfo property = typeof(MqttZeroOptions).GetProperty(
+                propertyName,
+                BindingFlags.Public | BindingFlags.NonPublic |
+                    BindingFlags.Instance)!;
             property.SetValue(options, 0L);
 
             ArgumentOutOfRangeException exception =
@@ -47,7 +53,10 @@ namespace MqttZero.Tests.Broker
         public void RejectsNonPositiveTimeouts(string propertyName)
         {
             MqttZeroOptions options = new();
-            PropertyInfo property = typeof(MqttZeroOptions).GetProperty(propertyName)!;
+            PropertyInfo property = typeof(MqttZeroOptions).GetProperty(
+                propertyName,
+                BindingFlags.Public | BindingFlags.NonPublic |
+                    BindingFlags.Instance)!;
             property.SetValue(options, TimeSpan.Zero);
 
             ArgumentOutOfRangeException exception =
