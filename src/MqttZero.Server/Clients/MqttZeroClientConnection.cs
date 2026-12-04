@@ -1313,16 +1313,32 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         CancellationToken cancellationToken)
     {
         uint? remainingExpiry = GetRemainingMessageExpiry(expiresAt);
-        int encodedLength = GetPublishEncodedLength(
-            topic,
-            properties,
-            payload,
-            qualityOfServiceLevel,
-            packetIdentifier,
-            duplicate,
-            retain,
-            remainingExpiry,
-            subscriptionIdentifiers);
+        int propertyLength = 0;
+        int encodedLength;
+        {
+            MqttZeroPublishView measureView = new(
+                topic,
+                properties,
+                payload,
+                qualityOfServiceLevel,
+                packetIdentifier,
+                duplicate,
+                retain,
+                remainingExpiry,
+                null,
+                subscriptionIdentifiers,
+                null);
+            if (ProtocolVersion.SupportsProperties())
+            {
+                propertyLength = MqttPublishPacketCodec.GetPropertyLength(measureView);
+            }
+
+            encodedLength = MqttPublishPacketCodec.GetEncodedLength(
+                measureView,
+                ProtocolVersion,
+                propertyLength);
+        }
+
         if (encodedLength > MaximumPacketSize)
         {
             throw new InvalidOperationException(
@@ -1347,7 +1363,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             {
                 MqttPublishPacketCodec.Encode(
                     view, ProtocolVersion,
-                    _writer);
+                    _writer,
+                    propertyLength);
             }
             else
             {
@@ -1356,7 +1373,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                     encodedLength);
                 MqttPublishPacketCodec.Encode(
                     view, ProtocolVersion,
-                    packetWriter);
+                    packetWriter,
+                    propertyLength);
                 _ = await _writer.WriteAsync(
                     packetWriter.WrittenMemory,
                     cancellationToken).ConfigureAwait(false);
