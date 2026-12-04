@@ -121,7 +121,13 @@ internal sealed partial class MqttZeroBroker
         CancellationToken cancellationToken,
         int publisherShardId = 0)
     {
-        lease.EnsureOwned();
+        if (scheduleWithoutWaiting)
+        {
+            // 调度式派发会在返回后继续读取租约，必须在读缓冲推进前提升为自有内存；
+            // 等待式派发会等到每个分片批次完成，租约在首次入队时已被拥有，零订阅者时无需复制。
+            lease.EnsureOwned();
+        }
+
         MqttZeroShardSet shards = Volatile.Read(ref _shardSet) ??
             throw new InvalidOperationException(
                 "The MQTTZero event loop shards are not running.");
