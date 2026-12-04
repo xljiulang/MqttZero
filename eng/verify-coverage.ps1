@@ -8,9 +8,11 @@ $repositoryRoot = Split-Path -Parent $PSScriptRoot
 $coverageDirectory = Join-Path $repositoryRoot 'artifacts/coverage'
 $settingsPath = Join-Path $repositoryRoot 'eng/coverage.config'
 $brokerReportPath = Join-Path $coverageDirectory 'broker.cobertura.xml'
+$clientReportPath = Join-Path $coverageDirectory 'client.cobertura.xml'
 $dashboardReportPath = Join-Path $coverageDirectory 'dashboard.cobertura.xml'
 $summaryPath = Join-Path $coverageDirectory 'summary.md'
 $brokerProject = Join-Path $repositoryRoot 'tests/MqttZero.Tests/MqttZero.Tests.csproj'
+$clientProject = Join-Path $repositoryRoot 'tests/MqttZero.Client.Tests/MqttZero.Client.Tests.csproj'
 $dashboardProject = Join-Path `
     $repositoryRoot `
     'tests/MqttZero.Dashboard.Tests/MqttZero.Dashboard.Tests.csproj'
@@ -21,6 +23,12 @@ $thresholds = @(
         Report = $brokerReportPath
         Line = 0.86
         Branch = 0.70
+    },
+    [pscustomobject] @{
+        Package = 'MqttZero.Client'
+        Report = $clientReportPath
+        Line = 0.85
+        Branch = 0.75
     },
     [pscustomobject] @{
         Package = 'MqttZero.Server'
@@ -44,6 +52,7 @@ $thresholds = @(
 
 New-Item -ItemType Directory -Force -Path $coverageDirectory | Out-Null
 Remove-Item -LiteralPath $brokerReportPath -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $clientReportPath -Force -ErrorAction SilentlyContinue
 Remove-Item -LiteralPath $dashboardReportPath -Force -ErrorAction SilentlyContinue
 
 dotnet test --project $brokerProject `
@@ -58,6 +67,20 @@ dotnet test --project $brokerProject `
 if ($LASTEXITCODE -ne 0)
 {
     throw 'Broker coverage run failed.'
+}
+
+dotnet test --project $clientProject `
+    -c $Configuration `
+    --no-build `
+    -- `
+    --coverage `
+    --coverage-settings $settingsPath `
+    --coverage-output $clientReportPath `
+    --coverage-output-format cobertura
+
+if ($LASTEXITCODE -ne 0)
+{
+    throw 'Client coverage run failed.'
 }
 
 dotnet test --project $dashboardProject `
