@@ -28,17 +28,15 @@ internal static class MqttZeroProtocolValidator
             return IsValidTopicNameBuffer(topic.FirstSpan);
         }
 
-        int length = checked((int)topic.Length);
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(length);
-        try
+        foreach (ReadOnlyMemory<byte> segment in topic)
         {
-            topic.CopyTo(buffer);
-            return IsValidTopicNameBuffer(buffer.AsSpan(0, length));
+            if (segment.Span.IndexOfAny((byte)'+', (byte)'#') >= 0)
+            {
+                return false;
+            }
         }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
-        }
+
+        return IsValidUtf8(topic);
     }
 
     /// <summary>
@@ -233,17 +231,43 @@ internal static class MqttZeroProtocolValidator
             return IsValidTopicFilterBuffer(topicFilter.FirstSpan);
         }
 
-        int length = checked((int)topicFilter.Length);
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(Math.Max(length, 1));
-        try
+        if (!IsValidUtf8(topicFilter))
         {
-            topicFilter.CopyTo(buffer);
-            return IsValidTopicFilterBuffer(buffer.AsSpan(0, length));
+            return false;
         }
-        finally
+
+        SequenceReader<byte> reader = new(topicFilter);
+        if (HasSharedPrefix(topicFilter))
         {
-            ArrayPool<byte>.Shared.Return(buffer);
+            reader.Advance("$share/".Length);
+            int groupBytes = 0;
+            while (true)
+            {
+                if (!reader.TryRead(out byte current))
+                {
+                    return false;
+                }
+
+                if (current == (byte)'/')
+                {
+                    break;
+                }
+
+                if (current == (byte)'+' || current == (byte)'#')
+                {
+                    return false;
+                }
+
+                groupBytes++;
+            }
+
+            if (groupBytes == 0 || reader.End)
+            {
+                return false;
+            }
         }
+
+        return IsValidTopicFilterLevels(ref reader);
     }
 
     /// <summary>
@@ -438,6 +462,110 @@ internal static class MqttZeroProtocolValidator
     }
 
     /// <summary>
+    /// 判断主题过滤器是否以共享订阅前缀开头。
+    /// </summary>
+    /// <param name="topicFilter">主题过滤器。</param>
+    /// <returns>以 <c>$share/</c> 开头时为 <see langword="true"/>。</returns>
+    private static bool HasSharedPrefix(ReadOnlySequence<byte> topicFilter)
+    {
+        SequenceReader<byte> reader = new(topicFilter);
+        foreach (byte expected in "$share/"u8)
+        {
+            if (!reader.TryRead(out byte actual) || actual != expected)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// 校验主题过滤器的层级与通配符位置。
+    /// </summary>
+    /// <param name="reader">主题过滤器读取器。</param>
+    /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
+    private static bool IsValidTopicFilterLevels(ref SequenceReader<byte> reader)
+    {
+        while (true)
+        {
+            int levelLength = 0;
+            int wildcardIndex = -1;
+            byte wildcard = 0;
+            bool hasSeparator = false;
+            while (reader.TryRead(out byte current))
+            {
+                if (current == (byte)'/')
+                {
+                    hasSeparator = true;
+                    break;
+                }
+
+                if (current == (byte)'+' || current == (byte)'#')
+                {
+                    if (wildcardIndex >= 0)
+                    {
+                        return false;
+                    }
+
+                    wildcardIndex = levelLength;
+                    wildcard = current;
+                }
+
+                levelLength++;
+            }
+
+            if (wildcardIndex >= 0)
+            {
+                if (levelLength != 1)
+                {
+                    return false;
+                }
+
+                if (wildcard == (byte)'#' && hasSeparator)
+                {
+                    return false;
+                }
+            }
+
+            if (!hasSeparator)
+            {
+                return true;
+            }
+        }
+    }
+
+    /// <summary>
+    /// 计算缓冲区末尾不完整 UTF-8 序列的字节数。
+    /// </summary>
+    /// <param name="value">UTF-8 字节。</param>
+    /// <returns>截断序列的字节数；没有截断时为 0。</returns>
+    private static int CountIncompleteTail(ReadOnlySpan<byte> value)
+    {
+        int limit = Math.Min(4, value.Length);
+        for (int index = 1; index <= limit; index++)
+        {
+            byte current = value[^index];
+            if ((current & 0xC0) == 0x80)
+            {
+                continue;
+            }
+
+            int expected = current switch
+            {
+                < 0x80 => 1,
+                >= 0xF0 => 4,
+                >= 0xE0 => 3,
+                >= 0xC0 => 2,
+                _ => 0
+            };
+            return expected > index ? index : 0;
+        }
+
+        return 0;
+    }
+
+    /// <summary>
     /// 判断字节序列是否为不含 NUL 的合法 MQTT UTF-8。
     /// </summary>
     /// <param name="value">值。</param>
@@ -454,18 +582,74 @@ internal static class MqttZeroProtocolValidator
             return IsValidUtf8(value.FirstSpan);
         }
 
-        int length = checked((int)value.Length);
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(Math.Max(length, 1));
-        try
+        Span<byte> carry = stackalloc byte[4];
+        int carryLength = 0;
+        foreach (ReadOnlyMemory<byte> memory in value)
         {
-            Span<byte> bytes = buffer.AsSpan(0, length);
-            value.CopyTo(bytes);
-            return IsValidUtf8(bytes);
+            ReadOnlySpan<byte> span = memory.Span;
+            if (span.IsEmpty)
+            {
+                continue;
+            }
+
+            if (span.IndexOf((byte)0) >= 0)
+            {
+                return false;
+            }
+
+            int offset = 0;
+            while (carryLength > 0 && offset < span.Length)
+            {
+                carry[carryLength++] = span[offset++];
+                OperationStatus status = Rune.DecodeFromUtf8(
+                    carry[..carryLength],
+                    out _,
+                    out int consumed);
+                if (status == OperationStatus.NeedMoreData)
+                {
+                    if (carryLength == 4)
+                    {
+                        return false;
+                    }
+
+                    continue;
+                }
+
+                if (status != OperationStatus.Done || consumed != carryLength)
+                {
+                    return false;
+                }
+
+                carryLength = 0;
+            }
+
+            if (carryLength > 0 || offset == span.Length)
+            {
+                continue;
+            }
+
+            ReadOnlySpan<byte> rest = span[offset..];
+            if (Utf8.IsValid(rest))
+            {
+                continue;
+            }
+
+            if (Rune.DecodeLastFromUtf8(rest, out _, out _) != OperationStatus.NeedMoreData)
+            {
+                return false;
+            }
+
+            int tail = CountIncompleteTail(rest);
+            if (tail <= 0 || !Utf8.IsValid(rest[..^tail]))
+            {
+                return false;
+            }
+
+            rest[^tail..].CopyTo(carry);
+            carryLength = tail;
         }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
-        }
+
+        return carryLength == 0;
     }
 
     /// <summary>
