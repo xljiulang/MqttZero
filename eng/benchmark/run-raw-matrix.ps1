@@ -143,7 +143,7 @@ if ($configHost) {
 
     $target = $configHost
     $sshArguments = @()
-    $scpArguments = @('-q')
+    $scpArguments = @('-q', '-O')
     if ($configPath) {
         $sshArguments += @('-F', $configPath)
         $scpArguments += @('-F', $configPath)
@@ -193,13 +193,23 @@ if (-not $SkipPublish) {
 
 New-Item -ItemType Directory -Path $localCampaign -Force | Out-Null
 
+$publishArchive = Join-Path $localCampaign 'publish.tgz'
+& tar -czf $publishArchive -C $publishDirectory .
+if ($LASTEXITCODE -ne 0) {
+    throw "压缩 publish 失败。"
+}
+
 & ssh @sshArguments $target "mkdir -p '$remoteCampaign' '$remoteCampaign/publish'"
 if ($LASTEXITCODE -ne 0) {
     throw "创建远程目录失败。"
 }
-& scp @scpArguments -r "$publishDirectory/." "${target}:$remoteCampaign/publish/"
+& scp @scpArguments $publishArchive "${target}:$remoteCampaign/publish.tgz"
 if ($LASTEXITCODE -ne 0) {
     throw "上传 publish 失败。"
+}
+& ssh @sshArguments $target "tar -xzf '$remoteCampaign/publish.tgz' -C '$remoteCampaign/publish'"
+if ($LASTEXITCODE -ne 0) {
+    throw "解压远程 publish 失败。"
 }
 & scp @scpArguments $remoteScript "${target}:$remoteCampaign/run-raw-matrix.sh"
 if ($LASTEXITCODE -ne 0) {
@@ -250,9 +260,17 @@ foreach ($qosValue in $qosValues) {
     }
 }
 
-& scp @scpArguments -r "${target}:$remoteCampaign/results/." $localCampaign
+& ssh @sshArguments $target "tar -C '$remoteCampaign' -czf '$remoteCampaign/results.tgz' results"
+if ($LASTEXITCODE -ne 0) {
+    throw "压缩远程结果失败。"
+}
+& scp @scpArguments "${target}:$remoteCampaign/results.tgz" "$localCampaign/results.tgz"
 if ($LASTEXITCODE -ne 0) {
     throw "拉回结果失败。"
+}
+& tar -xzf "$localCampaign/results.tgz" -C $localCampaign
+if ($LASTEXITCODE -ne 0) {
+    throw "解压结果失败。"
 }
 
 function Write-RawMatrixSummary {
