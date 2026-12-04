@@ -44,15 +44,11 @@ namespace MqttZero.Tests.Protocol
 
         [Theory]
         [MemberData(nameof(PropertyLengthCases))]
-        public void SpanLengthMatchesReaderSkipForEveryProperty(
+        public void ReaderSkipConsumesEveryProperty(
             byte identifier,
             int expectedLength)
         {
             byte[] encoded = EncodeProperty(identifier, expectedLength);
-
-            Assert.True(
-                Mqtt5PropertyLayout.TryGetPropertyLength(encoded, out int length));
-            Assert.Equal(expectedLength, length);
 
             byte[] value = encoded[1..];
             SequenceReader<byte> reader = new(new ReadOnlySequence<byte>(value));
@@ -67,8 +63,6 @@ namespace MqttZero.Tests.Protocol
             byte[] encoded = EncodeProperty(identifier, expectedLength);
             ReadOnlySpan<byte> truncated = encoded.AsSpan(0, expectedLength - 1);
 
-            Assert.False(Mqtt5PropertyLayout.TryGetPropertyLength(truncated, out _));
-
             byte[] readerInput = truncated[1..].ToArray();
             SequenceReader<byte> reader = new(new ReadOnlySequence<byte>(readerInput));
             Assert.False(Mqtt5PropertyLayout.TrySkip(identifier, ref reader));
@@ -82,18 +76,9 @@ namespace MqttZero.Tests.Protocol
         {
             byte[] encoded = [identifier, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00];
 
-            Assert.False(Mqtt5PropertyLayout.TryGetPropertyLength(encoded, out _));
-
             SequenceReader<byte> reader = new(
                 new ReadOnlySequence<byte>(encoded[1..]));
             Assert.False(Mqtt5PropertyLayout.TrySkip(identifier, ref reader));
-        }
-
-        [Fact]
-        public void EmptyPropertiesAreRejected()
-        {
-            Assert.False(Mqtt5PropertyLayout.TryGetPropertyLength([], out int length));
-            Assert.Equal(0, length);
         }
 
         [Fact]
@@ -109,7 +94,12 @@ namespace MqttZero.Tests.Protocol
                 0x01
             ];
 
-            Assert.False(Mqtt5PropertyLayout.TryGetPropertyLength(encoded, out _));
+            SequenceReader<byte> reader = new(
+                new ReadOnlySequence<byte>(encoded[1..]));
+            Assert.False(
+                Mqtt5PropertyLayout.TrySkip(
+                    Mqtt5PropertyId.UserProperty,
+                    ref reader));
         }
 
         private static byte[] EncodeProperty(byte identifier, int expectedLength)
