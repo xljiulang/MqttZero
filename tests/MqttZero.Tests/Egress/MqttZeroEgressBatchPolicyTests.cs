@@ -6,8 +6,8 @@ public sealed class MqttZeroEgressBatchPolicyTests
 {
     [Theory]
     [InlineData(8 * 1024, 512 * 1024, 128)]
-    [InlineData(32 * 1024, 128 * 1024, 2)]
-    [InlineData(64 * 1024, 128 * 1024, 2)]
+    [InlineData(32 * 1024, 256 * 1024, 2)]
+    [InlineData(64 * 1024, 256 * 1024, 2)]
     public void ResolveUsesAdaptiveLargeMessageLimits(
         int encodedLength,
         int expectedBytes,
@@ -22,6 +22,22 @@ public sealed class MqttZeroEgressBatchPolicyTests
 
         Assert.Equal(expectedBytes, bytes);
         Assert.Equal(expectedMessages, messages);
+    }
+
+    [Fact]
+    public void TwoLargeMessagesFitInResolvedByteBudget()
+    {
+        const int encodedLength = 64 * 1024 + 64;
+
+        (int bytes, int messages) =
+            MqttZeroEgressBatchPolicy.Resolve(
+                encodedLength,
+                activeConnectionCount: 100,
+                configuredBytes: 512 * 1024,
+                configuredMessages: 128);
+
+        Assert.Equal(2, messages);
+        Assert.True(bytes >= encodedLength * 2);
     }
 
     [Fact]
