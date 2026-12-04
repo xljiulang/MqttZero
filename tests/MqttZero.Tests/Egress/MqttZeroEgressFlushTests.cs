@@ -531,6 +531,66 @@ public sealed class MqttZeroEgressFlushTests
             TestContext.Current.CancellationToken));
     }
 
+    [Fact(Timeout = 5_000)]
+    public async Task SynchronousLargeMessageFlushUpdatesBatchPolicy()
+    {
+        await using MqttZeroEventLoop shard = new(0, 32);
+        await using MqttZeroEgressScheduler scheduler = new(
+            shard,
+            diagnostics: null);
+        MqttZeroSessionEgress? actorReference = null;
+        actorReference = new MqttZeroSessionEgress(
+            scheduler,
+            (_, _) => ValueTask.CompletedTask,
+            _ =>
+            {
+                Assert.True(actorReference!.BeginFlush(
+                    ValueTask.FromResult(
+                        new FlushResult(false, false)),
+                    observeLargeMessageBatch: true));
+                return ValueTask.FromResult(false);
+            },
+            _ => { });
+        await using MqttZeroSessionEgress actor = actorReference;
+
+        actor.Signal();
+        await WaitUntilAsync(
+            () => actor.LargeMessageBatchPolicy.ObservedFlushes == 1,
+            TestContext.Current.CancellationToken);
+
+        await actor.StopAsync();
+        await shard.StopAsync();
+    }
+
+    [Fact(Timeout = 5_000)]
+    public async Task FailedLargeMessageFlushDowngradesBatchPolicy()
+    {
+        await using MqttZeroEventLoop shard = new(0, 32);
+        await using MqttZeroEgressScheduler scheduler = new(
+            shard,
+            diagnostics: null);
+        MqttZeroSessionEgress actor = new(
+            scheduler,
+            (_, _) => ValueTask.CompletedTask,
+            _ => ValueTask.FromResult(false),
+            _ => { });
+        MqttZeroEgressBatchPolicy policy =
+            actor.LargeMessageBatchPolicy;
+        Promote(policy);
+
+        Assert.False(actor.BeginFlush(
+            ValueTask.FromException<FlushResult>(
+                new IOException("flush failed")),
+            observeLargeMessageBatch: true));
+        await WaitUntilAsync(
+            () => policy.TargetMessages == 2 &&
+                policy.DowngradeCount == 1,
+            TestContext.Current.CancellationToken);
+
+        await actor.DisposeAsync();
+        await shard.StopAsync();
+    }
+
     private static MqttZeroEgressControlFrame CreateFrame(
         MqttZeroEgressControlFramePool framePool)
     {
@@ -555,6 +615,27 @@ public sealed class MqttZeroEgressFlushTests
                 TimeSpan.FromMilliseconds(10),
                 timeout.Token);
         }
+    }
+
+    private static void Promote(
+        MqttZeroEgressBatchPolicy policy)
+    {
+        for (int index = 0; index < 16; index++)
+        {
+            policy.ObserveFlush(500);
+        }
+
+        for (int index = 0; index < 4; index++)
+        {
+            _ = policy.Resolve(
+                64 * 1024 + 64,
+                activeConnectionCount: 100,
+                pendingDepth: 4,
+                configuredBytes: 512 * 1024,
+                configuredMessages: 128);
+        }
+
+        Assert.Equal(4, policy.TargetMessages);
     }
 
     private sealed class BlockingShardWork : MqttZeroShardWork

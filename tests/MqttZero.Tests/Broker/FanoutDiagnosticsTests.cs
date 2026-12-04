@@ -70,6 +70,42 @@ public sealed class FanoutDiagnosticsTests
     }
 
     [Fact]
+    public void AdaptiveLargeMessageBatchMetricsAreSummarized()
+    {
+        using MqttZeroFanoutDiagnostics diagnostics = new(enabled: true);
+
+        diagnostics.RecordEgressLargeMessageBatchDecision(
+            targetMessages: 2,
+            flushEwmaMicroseconds: 800,
+            upgraded: false,
+            downgraded: false);
+        diagnostics.RecordEgressLargeMessageBatchDecision(
+            targetMessages: 4,
+            flushEwmaMicroseconds: 1_200,
+            upgraded: true,
+            downgraded: false);
+        diagnostics.RecordEgressLargeMessageBatchDecision(
+            targetMessages: 2,
+            flushEwmaMicroseconds: 3_500,
+            upgraded: false,
+            downgraded: true);
+
+        MqttZeroFanoutDiagnosticsSnapshot snapshot =
+            diagnostics.GetSnapshot();
+        Assert.Equal(3, snapshot.EgressLargeMessageBatchDecisionCount);
+        Assert.Equal(2, snapshot.EgressLargeMessageTarget2Count);
+        Assert.Equal(1, snapshot.EgressLargeMessageTarget4Count);
+        Assert.Equal(1, snapshot.EgressLargeMessageUpgradeCount);
+        Assert.Equal(1, snapshot.EgressLargeMessageDowngradeCount);
+        Assert.Equal(
+            1_200,
+            snapshot.EgressLargeMessageFlushEwmaP50Microseconds);
+        Assert.Equal(
+            3_500,
+            snapshot.EgressLargeMessageFlushEwmaP99Microseconds);
+    }
+
+    [Fact]
     public void DiagnosticsTrackFlushAndOutputTimings()
     {
         MqttZeroFanoutDiagnostics diagnostics = new(enabled: true);
