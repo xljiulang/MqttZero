@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace MqttZero.Protocol;
 
 /// <summary>
@@ -10,6 +12,7 @@ internal static class MqttPacketHeader
     /// </summary>
     /// <param name="packetType">The control packet type.</param>
     /// <returns>The first fixed-header byte.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static byte GetFirstByte(MqttPacketType packetType)
     {
         byte firstByte = (byte)((byte)packetType << 4);
@@ -28,6 +31,7 @@ internal static class MqttPacketHeader
     /// <param name="qualityOfServiceLevel">The quality of service level.</param>
     /// <param name="retain">Whether the retain flag is set.</param>
     /// <returns>The first fixed-header byte.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static byte GetPublishFirstByte(
         bool duplicate,
         MqttQualityOfServiceLevel qualityOfServiceLevel,

@@ -1,5 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using static MqttZero.Protocol.Mqtt5PropertyId;
 
 namespace MqttZero.Protocol;
@@ -501,14 +503,25 @@ internal static class MqttPublishPacketCodec
     /// 拒绝未知协议版本。
     /// </summary>
     /// <param name="version">协议版本。</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void ThrowIfUnknown(MqttProtocolVersion version)
     {
         if (version == MqttProtocolVersion.Unknown)
         {
-            throw new ArgumentException(
-                "The MQTT protocol version must be known when encoding.",
-                nameof(version));
+            ThrowUnknownVersion(version);
         }
+    }
+
+    /// <summary>
+    /// 抛出未知协议版本异常。
+    /// </summary>
+    /// <param name="version">协议版本。</param>
+    [DoesNotReturn]
+    private static void ThrowUnknownVersion(MqttProtocolVersion version)
+    {
+        throw new ArgumentException(
+            "The MQTT protocol version must be known when encoding.",
+            nameof(version));
     }
 
     /// <summary>
@@ -825,6 +838,7 @@ internal static class MqttPublishPacketCodec
     /// </summary>
     /// <param name="writer">写入器。</param>
     /// <param name="value">值。</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void WriteByte(IBufferWriter<byte> writer, byte value)
     {
         Span<byte> destination = writer.GetSpan(1);
@@ -837,6 +851,7 @@ internal static class MqttPublishPacketCodec
     /// </summary>
     /// <param name="writer">写入器。</param>
     /// <param name="value">值。</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void WriteUInt16(IBufferWriter<byte> writer, ushort value)
     {
         Span<byte> destination = writer.GetSpan(2);

@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Unicode;
 
@@ -657,6 +658,7 @@ internal static class MqttZeroProtocolValidator
     /// </summary>
     /// <param name="value">UTF-8 字节。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool IsValidUtf8(ReadOnlySpan<byte> value)
     {
         return value.IndexOf((byte)0) < 0 &&

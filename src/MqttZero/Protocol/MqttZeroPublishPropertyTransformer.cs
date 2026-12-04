@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 
 namespace MqttZero.Protocol;
 
@@ -211,6 +212,7 @@ internal static class MqttZeroPublishPropertyTransformer
     /// </summary>
     /// <param name="writer">写入器。</param>
     /// <param name="messageExpiryInterval">消息过期间隔。</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void WriteMessageExpiry(
         IBufferWriter<byte> writer,
         uint messageExpiryInterval)
@@ -226,6 +228,7 @@ internal static class MqttZeroPublishPropertyTransformer
     /// <param name="destination">目标缓冲区。</param>
     /// <param name="messageExpiryInterval">消息过期间隔。</param>
     /// <returns>写入的字节数。</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int WriteMessageExpiry(
         Span<byte> destination,
         uint messageExpiryInterval)

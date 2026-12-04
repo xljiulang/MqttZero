@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 
 namespace MqttZero.Protocol;
 
@@ -152,6 +153,7 @@ internal static partial class MqttPacketCodec
     /// </summary>
     /// <param name="writer">写入器。</param>
     /// <param name="value">值。</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void WriteByte(IBufferWriter<byte> writer, byte value)
     {
         Span<byte> destination = writer.GetSpan(1);
@@ -164,6 +166,7 @@ internal static partial class MqttPacketCodec
     /// </summary>
     /// <param name="writer">写入器。</param>
     /// <param name="value">值。</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void WriteUInt16(IBufferWriter<byte> writer, ushort value)
     {
         Span<byte> destination = writer.GetSpan(2);
