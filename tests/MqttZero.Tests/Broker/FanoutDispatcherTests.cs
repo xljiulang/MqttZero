@@ -885,6 +885,21 @@ public sealed class FanoutDispatcherTests
                             token);
                     }
 
+                    // The first pass absorbs one-time cold-path work (first
+                    // hits of rarely taken branches, coverage instrumentation);
+                    // only the second pass asserts that steady-state routing
+                    // does not allocate.
+                    for (int index = 0; index < 1_000; index++)
+                    {
+                        await RouteAndReleaseReceiverMessageAsync(
+                            broker,
+                            sender,
+                            senderConnection,
+                            receiver,
+                            lease,
+                            token);
+                    }
+
                     long before =
                         GC.GetAllocatedBytesForCurrentThread();
                     for (int index = 0; index < 1_000; index++)

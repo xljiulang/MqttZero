@@ -143,39 +143,30 @@ internal sealed class MqttZeroRoutePlanBufferPool : IDisposable
         long bufferBytes = buffer.GetRetainedByteEstimate();
         bool retained = false;
         if (Interlocked.Increment(ref _availableCount) <=
-            _maximumBufferCount)
+                _maximumBufferCount &&
+            ShouldRetainBuffer(
+                AvailableCount - 1,
+                Volatile.Read(ref _retainedBytes),
+                0,
+                _maximumBufferCount,
+                _maximumRetainedBytes))
         {
-            long retainedBytes = Interlocked.Add(
-                ref _retainedBytes,
-                bufferBytes);
-            if (ShouldRetainBuffer(
-                    AvailableCount - 1,
-                    retainedBytes - bufferBytes,
-                    bufferBytes,
-                    _maximumBufferCount,
-                    _maximumRetainedBytes))
+            lock (_lifecycleGate)
             {
-                lock (_lifecycleGate)
+                if (Volatile.Read(ref _disposed) == 0)
                 {
-                    if (Volatile.Read(ref _disposed) == 0)
-                    {
-                        _buffers.Enqueue(buffer);
-                        retained = true;
-                    }
+                    _buffers.Enqueue(buffer);
+                    retained = true;
                 }
-            }
-
-            if (!retained)
-            {
-                Interlocked.Add(
-                    ref _retainedBytes,
-                    -bufferBytes);
             }
         }
 
         if (!retained)
         {
             Interlocked.Decrement(ref _availableCount);
+            Interlocked.Add(
+                ref _retainedBytes,
+                -bufferBytes);
             buffer.Dispose();
         }
     }

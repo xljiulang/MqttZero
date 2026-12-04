@@ -127,6 +127,30 @@ public sealed class QosZeroFanoutPipelineTests
     }
 
     [Fact]
+    public void RepeatedRentAndReturnKeepsRetainedBytesStable()
+    {
+        using MqttZeroRoutePlanBufferPool pool = new(1);
+        MqttZeroRoutePlanBuffer buffer = pool.Rent();
+        long estimate = buffer.GetRetainedByteEstimate();
+        pool.Return(buffer);
+
+        MqttZeroRoutePlanBufferPoolSnapshot baseline = pool.GetSnapshot();
+        Assert.Equal(estimate, baseline.RetainedBytes);
+        Assert.Equal(1, baseline.AvailableCount);
+
+        for (int index = 0; index < 1_000; index++)
+        {
+            buffer = pool.Rent();
+            pool.Return(buffer);
+        }
+
+        MqttZeroRoutePlanBufferPoolSnapshot snapshot = pool.GetSnapshot();
+        Assert.Equal(1, snapshot.AvailableCount);
+        Assert.Equal(0, snapshot.InUseCount);
+        Assert.Equal(baseline.RetainedBytes, snapshot.RetainedBytes);
+    }
+
+    [Fact]
     public void RouteBufferSnapshotSeparatesAvailableAndInUseBuffers()
     {
         using MqttZeroRoutePlanBufferPool pool = new(4);
