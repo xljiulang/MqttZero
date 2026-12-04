@@ -111,6 +111,28 @@ namespace MqttZero.Tests.Memory
             Assert.Throws<InvalidOperationException>(() => writer.GetSpan(1));
         }
 
+        [Fact]
+        public void OversizedBufferRequestsRejectBeforeTheInnerWriterIsCalled()
+        {
+            ForwardingPipeWriter inner = new();
+            MqttZeroLimitedPipeWriter writer = new(inner, 1);
+
+            Assert.Throws<InvalidOperationException>(() => writer.GetMemory(2));
+            Assert.Throws<InvalidOperationException>(() => writer.GetSpan(2));
+
+            Assert.Equal(0, inner.BufferRequestCount);
+        }
+
+        [Fact]
+        public void NegativeBufferArgumentsAreRejected()
+        {
+            MqttZeroLimitedPipeWriter writer = new(new ForwardingPipeWriter(), 4);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => writer.Advance(-1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => writer.GetMemory(-1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => writer.GetSpan(-1));
+        }
+
         private sealed class CapturingPipeWriter : PipeWriter
         {
             private readonly List<byte> _writtenBytes = [];

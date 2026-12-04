@@ -30,6 +30,7 @@ internal sealed class MqttZeroLimitedPipeWriter : PipeWriter
     /// <param name="bytes">字节数。</param>
     public override void Advance(int bytes)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(bytes);
         EnsureCapacity(bytes);
         _inner.Advance(bytes);
         _writtenBytes += bytes;
@@ -42,7 +43,8 @@ internal sealed class MqttZeroLimitedPipeWriter : PipeWriter
     /// <returns>可直接写入的字节内存块。</returns>
     public override Memory<byte> GetMemory(int sizeHint = 0)
     {
-        EnsureRemainingCapacity();
+        ArgumentOutOfRangeException.ThrowIfNegative(sizeHint);
+        EnsureCapacity(Math.Max(sizeHint, 1));
         return _inner.GetMemory(sizeHint);
     }
 
@@ -53,7 +55,8 @@ internal sealed class MqttZeroLimitedPipeWriter : PipeWriter
     /// <returns>可直接写入的字节内存块。</returns>
     public override Span<byte> GetSpan(int sizeHint = 0)
     {
-        EnsureRemainingCapacity();
+        ArgumentOutOfRangeException.ThrowIfNegative(sizeHint);
+        EnsureCapacity(Math.Max(sizeHint, 1));
         return _inner.GetSpan(sizeHint);
     }
 
@@ -113,18 +116,6 @@ internal sealed class MqttZeroLimitedPipeWriter : PipeWriter
     }
 
     /// <summary>
-    /// 确保Remaining容量。
-    /// </summary>
-    private void EnsureRemainingCapacity()
-    {
-        if (_writtenBytes >= _maximumBytes)
-        {
-            throw new InvalidOperationException(
-                "The publish payload exceeds the broker maximum packet size.");
-        }
-    }
-
-    /// <summary>
     /// 确保容量。
     /// </summary>
     /// <param name="additionalBytes">additional字节数。</param>
@@ -133,7 +124,7 @@ internal sealed class MqttZeroLimitedPipeWriter : PipeWriter
         if (additionalBytes > _maximumBytes - _writtenBytes)
         {
             throw new InvalidOperationException(
-                "The publish payload exceeds the broker maximum packet size.");
+                "The publish payload exceeds the configured maximum packet size.");
         }
     }
 }
