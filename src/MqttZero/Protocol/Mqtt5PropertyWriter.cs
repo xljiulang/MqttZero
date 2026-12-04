@@ -731,38 +731,6 @@ internal static class Mqtt5PropertyWriter
         writer.Advance(count);
     }
 
-    /// <summary>
-    /// 写入序列。
-    /// </summary>
-    /// <param name="writer">写入器。</param>
-    /// <param name="value">值。</param>
-    private static void WriteSequence(
-        IBufferWriter<byte> writer,
-        ReadOnlySequence<byte> value)
-    {
-        if (value.IsSingleSegment)
-        {
-            WriteBytes(writer, value.FirstSpan);
-            return;
-        }
-
-        foreach (ReadOnlyMemory<byte> segment in value)
-        {
-            WriteBytes(writer, segment.Span);
-        }
-    }
-
-    /// <summary>
-    /// 写入字节数。
-    /// </summary>
-    /// <param name="writer">写入器。</param>
-    /// <param name="value">值。</param>
-    private static void WriteBytes(IBufferWriter<byte> writer, ReadOnlySpan<byte> value)
-    {
-        Span<byte> destination = writer.GetSpan(value.Length);
-        value.CopyTo(destination);
-        writer.Advance(value.Length);
-    }
 
     /// <summary>
     /// 写入字符串。

@@ -131,4 +131,7 @@ dotnet_diagnostic.IDE0160.severity = none
 dotnet_diagnostic.IDE0290.severity = none
 dotnet_diagnostic.IDE0301.severity = none
 indent_style = space
+
+[src/MqttZero/**/*.cs]
+dotnet_diagnostic.IDE0051.severity = warning
 indent_size = 4

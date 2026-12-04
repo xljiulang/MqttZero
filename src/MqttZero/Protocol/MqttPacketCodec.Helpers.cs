@@ -70,20 +70,6 @@ internal static partial class MqttPacketCodec
     }
 
     /// <summary>
-    /// 写入属性。
-    /// </summary>
-    /// <param name="writer">写入器。</param>
-    /// <param name="properties">属性。</param>
-    private static void WriteProperties(IBufferWriter<byte> writer, ReadOnlySequence<byte> properties)
-    {
-        int length = (int)properties.Length;
-        Span<byte> lengthSpan = writer.GetSpan(4);
-        int lengthBytes = MqttZeroWireFormat.WriteVariableByteInteger(lengthSpan, length);
-        writer.Advance(lengthBytes);
-        WriteSequence(writer, properties);
-    }
-
-    /// <summary>
     /// 写入 UTF-8 字符串。
     /// </summary>
     /// <param name="writer">写入器。</param>
