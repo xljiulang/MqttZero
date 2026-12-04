@@ -18,7 +18,7 @@ public sealed class MqttZeroOptions
     /// <summary>
     /// 获取或设置事件循环分片数量。取 0 时按逻辑处理器数量解析。
     /// </summary>
-    public int EventLoopShardCount { get; set; }
+    internal int EventLoopShardCount { get; set; }
 
     /// <summary>
     /// 获取或设置单个会话允许的最大订阅数。
@@ -33,22 +33,22 @@ public sealed class MqttZeroOptions
     /// <summary>
     /// 获取或设置单次出站数据批次的编码字节上限。
     /// </summary>
-    public int OutboundBatchBytes { get; set; } = 512 * 1024;
+    internal int OutboundBatchBytes { get; set; } = 512 * 1024;
 
     /// <summary>
     /// 获取或设置单次出站数据批次的消息条数上限。
     /// </summary>
-    public int OutboundBatchMessages { get; set; } = 128;
+    internal int OutboundBatchMessages { get; set; } = 128;
 
     /// <summary>
     /// 获取或设置单次批次的选批与编码时间上限；不含网络 flush 时间。
     /// </summary>
-    public TimeSpan OutboundBatchDuration { get; set; } = TimeSpan.FromMicroseconds(500);
+    internal TimeSpan OutboundBatchDuration { get; set; } = TimeSpan.FromMicroseconds(500);
 
     /// <summary>
     /// 获取或设置入站 QoS 2 中等待 PUBREL 的消息上限。
     /// </summary>
-    public int MaxAwaitingPubRel { get; set; } = 100;
+    internal int MaxAwaitingPubRel { get; set; } = 100;
 
     /// <summary>
     /// 获取或设置单个会话的排队消息上限。
@@ -98,7 +98,7 @@ public sealed class MqttZeroOptions
     /// <summary>
     /// 获取或设置保活与会话维护的检查间隔。
     /// </summary>
-    public TimeSpan KeepAliveCheckInterval { get; set; } = TimeSpan.FromMilliseconds(500);
+    internal TimeSpan KeepAliveCheckInterval { get; set; } = TimeSpan.FromMilliseconds(500);
 
     /// <summary>
     /// 获取或设置读取半包期间是否仍执行保活判定；为 <see langword="false"/> 时暂缓判定。
@@ -108,7 +108,7 @@ public sealed class MqttZeroOptions
     /// <summary>
     /// 获取或设置向客户端宣告的主题别名上限。
     /// </summary>
-    public ushort TopicAliasMaximum { get; set; } = ushort.MaxValue;
+    internal ushort TopicAliasMaximum { get; set; } = ushort.MaxValue;
 
     /// <summary>
     /// 获取或设置客户端请求时返回的可选响应信息。
