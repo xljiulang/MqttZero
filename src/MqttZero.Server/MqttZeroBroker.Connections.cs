@@ -1221,7 +1221,7 @@ internal sealed partial class MqttZeroBroker
         context.AssignedClientIdentifier = connectPacket.ClientId.IsEmpty;
         context.ConnectClientId = context.AssignedClientIdentifier
             ? $"mqttzero-{Guid.NewGuid():N}"
-            : Encoding.UTF8.GetString(connectPacket.ClientId.ToArray());
+            : Encoding.UTF8.GetString(connectPacket.ClientId);
         context.SessionShardId = SessionShardMap.GetShardId(
             context.ConnectClientId);
         ConnectionAttachment? attachment = await ShardSet[context.SessionShardId]
@@ -1576,7 +1576,7 @@ internal sealed partial class MqttZeroBroker
             RequestProblemInformation = packet.RequestProblemInformation,
             RequestResponseInformation = packet.RequestResponseInformation,
             UserName = packet.HasUserName
-                ? Encoding.UTF8.GetString(packet.UserName.ToArray())
+                ? Encoding.UTF8.GetString(packet.UserName)
                 : null,
             Password = packet.HasPassword
                 ? packet.Password

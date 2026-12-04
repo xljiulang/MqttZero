@@ -75,7 +75,7 @@ internal sealed class ConnectTransaction
         {
             ClientId = clientId,
             UserName = connectPacket.HasUserName
-                ? Encoding.UTF8.GetString(connectPacket.UserName.ToArray())
+                ? Encoding.UTF8.GetString(connectPacket.UserName)
                 : null,
             RemoteEndPoint = remoteEndPoint,
             IsSecure = isSecure,

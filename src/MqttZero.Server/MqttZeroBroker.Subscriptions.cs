@@ -168,12 +168,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>对应的字符串。</returns>
     private static string GetTopicFilterText(ReadOnlySequence<byte> topicFilter)
     {
-        if (topicFilter.IsSingleSegment)
-        {
-            return Encoding.UTF8.GetString(topicFilter.FirstSpan);
-        }
-
-        return Encoding.UTF8.GetString(topicFilter.ToArray());
+        return Encoding.UTF8.GetString(topicFilter);
     }
 
     /// <summary>
