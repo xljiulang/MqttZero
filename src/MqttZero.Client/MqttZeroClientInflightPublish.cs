@@ -5,23 +5,36 @@ namespace MqttZero.Client;
 /// </summary>
 internal sealed class MqttZeroClientInflightPublish
 {
+    private static readonly MqttZeroClientAckWaiter EmptyWaiter = new();
+
     /// <summary>
     /// 获取报文标识符。
     /// </summary>
-    public required ushort PacketIdentifier { get; init; }
+    public ushort PacketIdentifier { get; set; }
 
     /// <summary>
     /// 获取或设置当前握手阶段。
     /// </summary>
-    public required MqttZeroClientInflightStage Stage { get; set; }
+    public MqttZeroClientInflightStage Stage { get; set; }
 
     /// <summary>
     /// 获取或设置当前等待的确认等待器。
     /// </summary>
-    public required MqttZeroClientAckWaiter Waiter { get; set; }
+    public MqttZeroClientAckWaiter Waiter { get; set; } = EmptyWaiter;
 
     /// <summary>
     /// 获取或设置 QoS 2 PUBREL 阶段使用的等待器。
     /// </summary>
     public MqttZeroClientAckWaiter? NextWaiter { get; set; }
+
+    /// <summary>
+    /// 清空字段以便对象池复用。
+    /// </summary>
+    public void Reset()
+    {
+        PacketIdentifier = 0;
+        Stage = MqttZeroClientInflightStage.AwaitPubAck;
+        Waiter = EmptyWaiter;
+        NextWaiter = null;
+    }
 }

@@ -980,12 +980,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttZeroClientAckWaiter? waiter = _session.RentWaiter();
         try
         {
-            _session.Register(new MqttZeroClientInflightPublish
-            {
-                PacketIdentifier = packetIdentifier,
-                Stage = MqttZeroClientInflightStage.AwaitPubAck,
-                Waiter = waiter
-            });
+            _session.Register(_session.RentPublish(
+                packetIdentifier,
+                MqttZeroClientInflightStage.AwaitPubAck,
+                waiter));
             await WritePublishAsync(message, packetIdentifier, duplicate: false, cancellationToken)
                 .ConfigureAwait(false);
             _diagnostics.OnPublishSent();
@@ -997,7 +995,12 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         }
         finally
         {
-            _session.TryRemove(packetIdentifier, out _);
+            if (_session.TryRemove(
+                packetIdentifier,
+                out MqttZeroClientInflightPublish? entry))
+            {
+                _session.ReturnPublish(entry);
+            }
             if (waiter != null)
             {
                 _session.ReturnWaiter(waiter);
@@ -1018,13 +1021,11 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttZeroClientAckWaiter? second = _session.RentWaiter();
         try
         {
-            _session.Register(new MqttZeroClientInflightPublish
-            {
-                PacketIdentifier = packetIdentifier,
-                Stage = MqttZeroClientInflightStage.AwaitPubRec,
-                Waiter = first,
-                NextWaiter = second
-            });
+            _session.Register(_session.RentPublish(
+                packetIdentifier,
+                MqttZeroClientInflightStage.AwaitPubRec,
+                first,
+                second));
             await WritePublishAsync(message, packetIdentifier, duplicate: false, cancellationToken)
                 .ConfigureAwait(false);
             _diagnostics.OnPublishSent();
@@ -1054,7 +1055,12 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         }
         finally
         {
-            _session.TryRemove(packetIdentifier, out _);
+            if (_session.TryRemove(
+                packetIdentifier,
+                out MqttZeroClientInflightPublish? entry))
+            {
+                _session.ReturnPublish(entry);
+            }
             if (first != null)
             {
                 _session.ReturnWaiter(first);
@@ -1318,8 +1324,13 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         if (_session.TryGet(pubAck.PacketIdentifier, out MqttZeroClientInflightPublish? entry) &&
             entry.Stage == MqttZeroClientInflightStage.AwaitPubAck)
         {
-            _session.TryRemove(pubAck.PacketIdentifier, out _);
-            entry.Waiter.TrySetResult(entry.Waiter.Version, pubAck);
+            if (_session.TryRemove(
+                pubAck.PacketIdentifier,
+                out MqttZeroClientInflightPublish? removed))
+            {
+                removed.Waiter.TrySetResult(removed.Waiter.Version, pubAck);
+                _session.ReturnPublish(removed);
+            }
         }
     }
 
@@ -1352,8 +1363,13 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         if (_session.TryGet(pubComp.PacketIdentifier, out MqttZeroClientInflightPublish? entry) &&
             entry.Stage == MqttZeroClientInflightStage.AwaitPubComp)
         {
-            _session.TryRemove(pubComp.PacketIdentifier, out _);
-            entry.Waiter.TrySetResult(entry.Waiter.Version, pubComp);
+            if (_session.TryRemove(
+                pubComp.PacketIdentifier,
+                out MqttZeroClientInflightPublish? removed))
+            {
+                removed.Waiter.TrySetResult(removed.Waiter.Version, pubComp);
+                _session.ReturnPublish(removed);
+            }
         }
     }
 

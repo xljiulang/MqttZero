@@ -13,6 +13,7 @@ internal sealed class MqttZeroClientSession
     private readonly HashSet<ushort> _inboundQos2 = [];
     private readonly MqttZeroClientPacketIdentifierSource _packetIdentifiers = new();
     private readonly MqttZeroBoundedObjectPool<MqttZeroClientAckWaiter> _waiterPool = new(2_048);
+    private readonly MqttZeroBoundedObjectPool<MqttZeroClientInflightPublish> _publishPool = new(2_048);
 
     /// <summary>
     /// 获取或设置最近一次 CONNACK 报告的会话恢复状态。
@@ -54,6 +55,41 @@ internal sealed class MqttZeroClientSession
     public void ReturnWaiter(MqttZeroClientAckWaiter waiter)
     {
         _waiterPool.Return(waiter);
+    }
+
+    /// <summary>
+    /// 租用一条已重置的未完成发布条目。
+    /// </summary>
+    /// <param name="packetIdentifier">报文标识符。</param>
+    /// <param name="stage">握手阶段。</param>
+    /// <param name="waiter">确认等待器。</param>
+    /// <param name="nextWaiter">PUBREL 阶段等待器。</param>
+    /// <returns>未完成发布条目。</returns>
+    public MqttZeroClientInflightPublish RentPublish(
+        ushort packetIdentifier,
+        MqttZeroClientInflightStage stage,
+        MqttZeroClientAckWaiter waiter,
+        MqttZeroClientAckWaiter? nextWaiter = null)
+    {
+        MqttZeroClientInflightPublish entry =
+            _publishPool.TryRent(out MqttZeroClientInflightPublish? rented)
+                ? rented
+                : new MqttZeroClientInflightPublish();
+        entry.PacketIdentifier = packetIdentifier;
+        entry.Stage = stage;
+        entry.Waiter = waiter;
+        entry.NextWaiter = nextWaiter;
+        return entry;
+    }
+
+    /// <summary>
+    /// 归还一条已不再被引用的未完成发布条目。
+    /// </summary>
+    /// <param name="entry">发布条目。</param>
+    public void ReturnPublish(MqttZeroClientInflightPublish entry)
+    {
+        entry.Reset();
+        _publishPool.Return(entry);
     }
 
     /// <summary>
@@ -165,7 +201,7 @@ internal sealed class MqttZeroClientSession
         int version,
         Exception exception)
     {
-        bool removed;
+        MqttZeroClientInflightPublish? removedEntry;
         lock (_gate)
         {
             if (!_inflight.TryGetValue(
@@ -177,15 +213,17 @@ internal sealed class MqttZeroClientSession
                 return false;
             }
 
-            removed = _inflight.Remove(packetIdentifier);
+            if (!_inflight.Remove(packetIdentifier, out removedEntry))
+            {
+                return false;
+            }
         }
 
-        if (removed)
-        {
-            _packetIdentifiers.Return(packetIdentifier);
-        }
+        _packetIdentifiers.Return(packetIdentifier);
+        bool failed = expectedWaiter.TrySetException(version, exception);
+        ReturnPublish(removedEntry);
 
-        return removed && expectedWaiter.TrySetException(version, exception);
+        return failed;
     }
 
     /// <summary>
@@ -220,6 +258,7 @@ internal sealed class MqttZeroClientSession
         {
             entry.Waiter.TrySetException(entry.Waiter.Version, exception);
             _packetIdentifiers.Return(entry.PacketIdentifier);
+            ReturnPublish(entry);
         }
     }
 
