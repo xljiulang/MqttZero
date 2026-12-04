@@ -185,13 +185,52 @@ internal static class Mqtt5PropertyWriter
         MqttPublishPacket packet,
         IBufferWriter<byte> writer)
     {
-        int propertyLength = GetPublishPropertiesLength(packet);
+        WritePublishProperties(
+            packet,
+            writer,
+            GetPublishPropertiesLength(packet));
+    }
+
+    /// <summary>
+    /// 写入发布属性。
+    /// </summary>
+    /// <param name="packet">报文。</param>
+    /// <param name="writer">写入器。</param>
+    /// <param name="propertyLength">已计算好的属性长度。</param>
+    public static void WritePublishProperties(
+        MqttPublishPacket packet,
+        IBufferWriter<byte> writer,
+        int propertyLength)
+    {
         WritePropertyLength(writer, propertyLength);
         WriteMessageProperties(
             writer,
             packet.Properties,
             packet.SubscriptionIdentifiers,
             packet.TopicAlias);
+    }
+
+    /// <summary>
+    /// 写入发布属性，长度由调用方提供。
+    /// </summary>
+    /// <param name="writer">写入器。</param>
+    /// <param name="properties">属性。</param>
+    /// <param name="subscriptionIdentifiers">订阅标识符。</param>
+    /// <param name="topicAlias">主题别名。</param>
+    /// <param name="propertyLength">已计算好的属性长度。</param>
+    public static void WritePublishProperties(
+        IBufferWriter<byte> writer,
+        MqttPublishProperties properties,
+        IReadOnlyList<uint> subscriptionIdentifiers,
+        ushort? topicAlias,
+        int propertyLength)
+    {
+        WritePropertyLength(writer, propertyLength);
+        WriteMessageProperties(
+            writer,
+            properties,
+            subscriptionIdentifiers,
+            topicAlias);
     }
 
     /// <summary>
@@ -534,7 +573,7 @@ internal static class Mqtt5PropertyWriter
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
     /// <param name="topicAlias">主题别名。</param>
     /// <returns>消息属性段的编码字节数。</returns>
-    private static int GetMessagePropertiesLength(
+    internal static int GetMessagePropertiesLength(
         MqttPublishProperties properties,
         IReadOnlyList<uint> subscriptionIdentifiers,
         ushort? topicAlias)

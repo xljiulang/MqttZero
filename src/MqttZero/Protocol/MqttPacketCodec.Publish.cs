@@ -149,7 +149,10 @@ internal static partial class MqttPacketCodec
 
         if (version.SupportsProperties())
         {
-            Mqtt5PropertyWriter.WritePublishProperties(packet, writer);
+            Mqtt5PropertyWriter.WritePublishProperties(
+                packet,
+                writer,
+                propertiesLength);
         }
 
         WriteSequence(writer, packet.Payload);

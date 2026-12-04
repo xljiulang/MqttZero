@@ -63,14 +63,19 @@ internal static class MqttPublishPropertiesCodec
             return ReadOnlySequence<byte>.Empty;
         }
 
-        MqttPublishPacket packet = new()
-        {
-            Properties = properties,
-            SubscriptionIdentifiers = subscriptionIdentifiers ?? Array.Empty<uint>(),
-            TopicAlias = topicAlias
-        };
-        ArrayBufferWriter<byte> writer = new(Mqtt5PropertyWriter.GetPublishPropertiesLength(packet) + 4);
-        Mqtt5PropertyWriter.WritePublishProperties(packet, writer);
+        IReadOnlyList<uint> identifiers =
+            subscriptionIdentifiers ?? Array.Empty<uint>();
+        int propertyLength = Mqtt5PropertyWriter.GetMessagePropertiesLength(
+            properties,
+            identifiers,
+            topicAlias);
+        ArrayBufferWriter<byte> writer = new(propertyLength + 4);
+        Mqtt5PropertyWriter.WritePublishProperties(
+            writer,
+            properties,
+            identifiers,
+            topicAlias,
+            propertyLength);
         int prefixLength = GetVariableByteIntegerLength(writer.WrittenSpan);
         return new ReadOnlySequence<byte>(writer.WrittenMemory[prefixLength..]);
     }
