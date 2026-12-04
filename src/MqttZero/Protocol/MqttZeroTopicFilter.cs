@@ -85,6 +85,22 @@ public sealed class MqttZeroTopicFilter :
             return false;
         }
 
+        return MatchesValidated(topic);
+    }
+
+    /// <summary>
+    /// 在主题已通过 <see cref="MqttZeroProtocolValidator.IsValidTopicName(ReadOnlySpan{char})"/>
+    /// 校验的前提下判断是否匹配。
+    /// </summary>
+    /// <param name="topic">已校验的主题名。</param>
+    /// <returns>匹配时为 <see langword="true"/>。</returns>
+    internal bool MatchesValidated(ReadOnlySpan<char> topic)
+    {
+        if (topic.IsEmpty)
+        {
+            return false;
+        }
+
         ReadOnlySpan<char> filter = MatchFilter.AsSpan();
         if (topic[0] == '$' &&
             (filter[0] == '#' || filter[0] == '+'))

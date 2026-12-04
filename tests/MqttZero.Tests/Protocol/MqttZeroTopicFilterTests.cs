@@ -39,6 +39,30 @@ public sealed class MqttZeroTopicFilterTests
     }
 
     [Theory]
+    [InlineData("devices/+/state", "devices/a/state", true)]
+    [InlineData("devices/#", "devices/a/state", true)]
+    [InlineData("devices/+", "devices", false)]
+    [InlineData("#", "$SYS/uptime", false)]
+    [InlineData("$share/group/devices/+", "devices/a", true)]
+    public void MatchesValidatedMatchesMatchesForValidTopics(
+        string value,
+        string topic,
+        bool expected)
+    {
+        MqttZeroTopicFilter filter = new(value);
+
+        Assert.Equal(expected, filter.MatchesValidated(topic.AsSpan()));
+    }
+
+    [Fact]
+    public void MatchesValidatedRejectsEmptyTopic()
+    {
+        MqttZeroTopicFilter filter = new("#");
+
+        Assert.False(filter.MatchesValidated(ReadOnlySpan<char>.Empty));
+    }
+
+    [Theory]
     [InlineData("$share//devices/+")]
     [InlineData("$share/group/devices/#/state")]
     [InlineData("$share/gr+oup/devices/#")]

@@ -1433,6 +1433,11 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             ReceivedAt = _timeProvider.GetUtcNow()
         };
 
+        if (!MqttZeroProtocolValidator.IsValidTopicName(topic.AsSpan()))
+        {
+            return;
+        }
+
         IServiceScope? scope = null;
         try
         {
@@ -1451,7 +1456,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
 
             foreach (MqttZeroClientInstanceMessageHandlerRegistration instance in _instances)
             {
-                if (!instance.Subscription.TopicFilter.Matches(topic))
+                if (!instance.Subscription.TopicFilter.MatchesValidated(topic.AsSpan()))
                 {
                     continue;
                 }
@@ -1462,7 +1467,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
 
             foreach (MqttZeroClientDelegateMessageHandlerRegistration @delegate in _delegates)
             {
-                if (!@delegate.Subscription.TopicFilter.Matches(topic))
+                if (!@delegate.Subscription.TopicFilter.MatchesValidated(topic.AsSpan()))
                 {
                     continue;
                 }
@@ -1486,7 +1491,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     {
         foreach (MqttZeroTopicFilter topicFilter in topicFilters)
         {
-            if (topicFilter.Matches(topic))
+            if (topicFilter.MatchesValidated(topic.AsSpan()))
             {
                 return true;
             }
