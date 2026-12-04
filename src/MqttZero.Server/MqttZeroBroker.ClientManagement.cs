@@ -368,10 +368,9 @@ internal sealed partial class MqttZeroBroker
             throw new ArgumentException("The MQTT payload is not valid UTF-8.", nameof(message));
         }
 
-        ReadOnlySequence<byte> encodedProperties = MqttPublishPropertiesCodec.Encode(properties);
         MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
             topic,
-            encodedProperties,
+            properties,
             message.Payload,
             message.QualityOfServiceLevel,
             message.Retain,

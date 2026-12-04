@@ -292,41 +292,35 @@ internal sealed partial class MqttZeroBroker
                 return;
             }
 
-            ReadOnlySequence<byte> encodedProperties =
-                MqttPublishPropertiesCodec.Encode(context.Properties);
+            int propertyLength = -1;
             if (sender == null)
             {
-                MqttZeroPublishView view = new(
-                    context.Topic,
-                    encodedProperties,
-                    context.Payload,
-                    context.QualityOfServiceLevel,
-                    0,
-                    false,
-                    context.Retain,
-                    context.Properties.MessageExpiryInterval,
-                    null,
+                propertyLength = MqttPublishPropertiesCodec.GetMessagePropertiesLength(
+                    context.Properties,
+                    Array.Empty<uint>(),
                     null);
-                int propertyLength = MqttPublishPacketCodec.GetPropertyLength(view);
                 if (MqttPublishPacketCodec.GetEncodedLength(
-                        view,
-                        MqttProtocolVersion.V500,
-                        propertyLength) > _options.MaxPacketSize)
+                        (int)context.Topic.Length,
+                        propertyLength,
+                        (int)context.Payload.Length,
+                        context.QualityOfServiceLevel,
+                        MqttProtocolVersion.V500) > _options.MaxPacketSize)
                 {
                     throw new InvalidOperationException(
                         "The outbound MQTT packet exceeds the broker maximum packet size.");
                 }
             }
 
-            MqttZeroMessageLease lease = MqttZeroMessageLease.BorrowFrom(
+            MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
                 context.Topic,
-                encodedProperties,
+                context.Properties,
                 context.Payload,
                 context.QualityOfServiceLevel,
                 context.Retain,
                 context.Properties.MessageExpiryInterval,
                 null,
-                _bufferPool);
+                _bufferPool,
+                propertyLength);
             lease.SetExpiresAt(CalculateMessageExpiresAt(context.Properties.MessageExpiryInterval));
             lease.PacketIdentifier = packetIdentifier;
             try
@@ -461,12 +455,11 @@ internal sealed partial class MqttZeroBroker
             return false;
         }
 
-        ReadOnlySequence<byte> properties = view.Properties;
         if (propertyLayout.HasTopicAlias)
         {
             // Topic aliases are connection-local and must not be forwarded.
             if (!MqttPublishPropertiesCodec.TryDecode(
-                    properties,
+                    view.Properties,
                     out MqttPublishProperties decodedProperties,
                     out _,
                     out _))
@@ -475,18 +468,29 @@ internal sealed partial class MqttZeroBroker
                 return false;
             }
 
-            properties = MqttPublishPropertiesCodec.Encode(decodedProperties);
+            lease = MqttZeroMessageLease.CopyFrom(
+                topic,
+                decodedProperties,
+                view.Payload,
+                view.QualityOfServiceLevel,
+                view.Retain,
+                view.MessageExpiryInterval,
+                null,
+                _bufferPool);
+        }
+        else
+        {
+            lease = MqttZeroMessageLease.BorrowFrom(
+                topic,
+                view.Properties,
+                view.Payload,
+                view.QualityOfServiceLevel,
+                view.Retain,
+                view.MessageExpiryInterval,
+                null,
+                _bufferPool);
         }
 
-        lease = MqttZeroMessageLease.BorrowFrom(
-            topic,
-            properties,
-            view.Payload,
-            view.QualityOfServiceLevel,
-            view.Retain,
-            view.MessageExpiryInterval,
-            null,
-            _bufferPool);
         lease.SetExpiresAt(CalculateMessageExpiresAt(view.MessageExpiryInterval));
         lease.PacketIdentifier = view.PacketIdentifier;
         return true;
@@ -672,7 +676,7 @@ internal sealed partial class MqttZeroBroker
 
             MqttZeroMessageLease effectiveLease = MqttZeroMessageLease.CopyFrom(
                 context.Topic,
-                MqttPublishPropertiesCodec.Encode(context.Properties),
+                context.Properties,
                 context.Payload,
                 context.QualityOfServiceLevel,
                 context.Retain,
@@ -820,7 +824,7 @@ internal sealed partial class MqttZeroBroker
 
                 effectiveLease = MqttZeroMessageLease.CopyFrom(
                     context.Topic,
-                    MqttPublishPropertiesCodec.Encode(context.Properties),
+                    context.Properties,
                     context.Payload,
                     context.QualityOfServiceLevel,
                     context.Retain,

@@ -1509,7 +1509,8 @@ internal sealed partial class MqttZeroBroker
             return false;
         }
 
-        normalized = MqttPublishPropertiesCodec.Encode(publishProperties);
+        normalized = new ReadOnlySequence<byte>(
+            MqttPublishPropertiesCodec.EncodeToArray(publishProperties));
         return true;
     }
 

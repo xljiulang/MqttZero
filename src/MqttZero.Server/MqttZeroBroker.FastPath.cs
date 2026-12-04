@@ -96,7 +96,7 @@ internal sealed partial class MqttZeroBroker
 
                 effectiveLease = MqttZeroMessageLease.CopyFrom(
                     context.Topic,
-                    MqttPublishPropertiesCodec.Encode(context.Properties),
+                    context.Properties,
                     context.Payload,
                     context.QualityOfServiceLevel,
                     context.Retain,

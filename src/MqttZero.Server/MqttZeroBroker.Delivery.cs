@@ -361,11 +361,9 @@ internal sealed partial class MqttZeroBroker
         CancellationToken cancellationToken,
         bool copySubscriptionIdentifiers = false)
     {
-        ReadOnlySequence<byte> properties = MqttPublishPropertiesCodec.Encode(
-            source.Properties);
         MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
             source.TopicName,
-            properties,
+            source.Properties,
             source.Payload,
             qos,
             retain,
