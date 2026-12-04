@@ -93,6 +93,17 @@ namespace MqttZero.Tests.Broker
                     TimeSpan.FromSeconds(2),
                     TestContext.Current.CancellationToken);
 
+                // The publisher ack is posted on the publisher's shard while the
+                // subscriber's egress is already blocked in FlushAsync on another
+                // shard. Wait for the ack with a bound instead of sampling the
+                // ValueTask at the exact instant the flush starts; the flush stays
+                // blocked until the finally block, so an ack that waited for it
+                // would still time out here.
+                await route
+                    .AsTask()
+                    .WaitAsync(
+                        TimeSpan.FromSeconds(2),
+                        TestContext.Current.CancellationToken);
                 Assert.True(route.IsCompletedSuccessfully);
                 Assert.True(MqttPacketCodec.TryDecode(
                     publisherWriter.WrittenSequence, MqttProtocolVersion.V500,
