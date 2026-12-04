@@ -7,6 +7,7 @@ using MqttZero.Server.Scheduling;
 using MqttZero.Server.Sessions;
 using MqttZero.Server.Clients;
 using MqttZero.Server.Egress;
+using MqttZero.Server.Memory;
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.IO.Pipelines;
@@ -114,7 +115,7 @@ internal sealed partial class MqttZeroBroker
             throw new InvalidOperationException("The MQTTZero broker is not running.");
         }
 
-        ReadOnlySequence<byte> topic = MqttZeroServerTopicEncoder.EncodeTopic(
+        MqttZeroProtocolValidator.ValidateTopicName(
             message.Topic,
             nameof(message));
         MqttZeroProtocolValidator.ValidatePublishProperties(
@@ -128,6 +129,17 @@ internal sealed partial class MqttZeroBroker
             throw new ArgumentException("The MQTT payload is not valid UTF-8.", nameof(message));
         }
 
+        if (_publishInterceptors.Length == 0)
+        {
+            await PublishWithoutInterceptorsAsync(
+                message,
+                cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        // 主题已在上面校验过，拦截器路径直接编码，避免重复扫描 UTF-8。
+        ReadOnlySequence<byte> topic = new(
+            Encoding.UTF8.GetBytes(message.Topic));
         MqttZeroPublishContext context = MqttZeroPublishContext.Rent();
         context.Topic = topic;
         context.Payload = message.Payload;
@@ -141,6 +153,100 @@ internal sealed partial class MqttZeroBroker
             packetIdentifier: 0,
             publisherShardId: 0,
             cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 在没有发布拦截器时，用一次租用的 scratch 缓冲区承载主题与属性并借用租约发布。
+    /// </summary>
+    /// <param name="message">The message to publish.</param>
+    /// <param name="cancellationToken">A token that cancels the operation.</param>
+    /// <returns>A task representing the publish operation.</returns>
+    private async ValueTask PublishWithoutInterceptorsAsync(
+        MqttZeroPublishMessage message,
+        CancellationToken cancellationToken)
+    {
+        int topicLength = Encoding.UTF8.GetByteCount(message.Topic);
+        int propertyLength = MqttPublishPropertiesCodec.GetMessagePropertiesLength(
+            message.Properties,
+            Array.Empty<uint>(),
+            null);
+        int payloadLength = (int)message.Payload.Length;
+        if (MqttPublishPacketCodec.GetEncodedLength(
+                topicLength,
+                propertyLength,
+                payloadLength,
+                message.QualityOfServiceLevel,
+                MqttProtocolVersion.V500) > _options.MaxPacketSize)
+        {
+            throw new InvalidOperationException(
+                "The outbound MQTT packet exceeds the broker maximum packet size.");
+        }
+
+        int scratchLength = topicLength + propertyLength;
+        byte[] scratch = scratchLength == 0
+            ? Array.Empty<byte>()
+            : ArrayPool<byte>.Shared.Rent(scratchLength);
+        try
+        {
+            _ = Encoding.UTF8.GetBytes(
+                message.Topic,
+                scratch.AsSpan(0, topicLength));
+            if (propertyLength > 0)
+            {
+                _ = MqttPublishPropertiesCodec.WriteMessageProperties(
+                    message.Properties,
+                    Array.Empty<uint>(),
+                    null,
+                    scratch.AsMemory(topicLength, propertyLength));
+            }
+
+            MqttZeroMessageLease lease = MqttZeroMessageLease.BorrowFrom(
+                new ReadOnlySequence<byte>(scratch, 0, topicLength),
+                propertyLength == 0
+                    ? ReadOnlySequence<byte>.Empty
+                    : new ReadOnlySequence<byte>(scratch, topicLength, propertyLength),
+                message.Payload,
+                message.QualityOfServiceLevel,
+                message.Retain,
+                message.Properties.MessageExpiryInterval,
+                null,
+                _bufferPool);
+            lease.SetExpiresAt(
+                CalculateMessageExpiresAt(message.Properties.MessageExpiryInterval));
+            try
+            {
+                // 保留存储会在复制前把借用租约提升为自有内存。
+                if (lease.RetainFlag)
+                {
+                    await StoreRetainedMessageAsync(lease, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+
+                // 等待式派发在返回前完成所有分片批次，首次入队时租约已被拥有。
+                int deliveryCount = await RouteToSubscribersAsync(
+                    null,
+                    null,
+                    lease,
+                    scheduleWithoutWaiting: false,
+                    cancellationToken).ConfigureAwait(false);
+                if (deliveryCount == 0 && _deliveryObservers.Length > 0)
+                {
+                    await NotifyNotConsumedAsync(null, lease, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                lease.Release();
+            }
+        }
+        finally
+        {
+            if (scratch.Length > 0)
+            {
+                ArrayPool<byte>.Shared.Return(scratch);
+            }
+        }
     }
 
     /// <summary>
