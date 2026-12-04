@@ -224,6 +224,14 @@ internal sealed partial class MqttZeroBroker
         int deliveryCount = plan.TotalDeliveryCount;
         if (deliveryCount > 0)
         {
+            if (plan.NonEmptyBatchCount > 1)
+            {
+                // Multiple shards read the same lease concurrently. Promote a
+                // borrowed lease before dispatch so no shard observes another
+                // shard mutating its ReadOnlySequence fields in EnsureOwned.
+                lease.EnsureOwned();
+            }
+
             await dispatcher.DispatchAsync(
                 plan,
                 buffer,
