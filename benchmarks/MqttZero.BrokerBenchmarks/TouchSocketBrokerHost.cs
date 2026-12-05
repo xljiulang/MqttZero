@@ -26,14 +26,7 @@ internal static class TouchSocketBrokerHost
         try
         {
             await service.SetupAsync(
-                new TouchSocketConfig()
-                    .SetListenIPHosts(
-                        new IPHost(IPAddress.Loopback, port))
-                    .SetMqttBrokerOption(option =>
-                    {
-                        option.MessageCapacity = 100_000;
-                        option.PublishConcurrency = publishConcurrency;
-                    }))
+                CreateConfig(port, publishConcurrency))
                 .ConfigureAwait(false);
             await service.StartAsync(cancellationToken)
                 .ConfigureAwait(false);
@@ -54,6 +47,27 @@ internal static class TouchSocketBrokerHost
             await service.StopAsync(CancellationToken.None)
                 .ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// 创建与其它 Broker 对齐的 TouchSocket 基准配置。
+    /// </summary>
+    /// <param name="port">监听端口。</param>
+    /// <param name="publishConcurrency">每个连接的发布并发度。</param>
+    /// <returns>TouchSocket 服务配置。</returns>
+    internal static TouchSocketConfig CreateConfig(
+        int port,
+        int publishConcurrency)
+    {
+        return new TouchSocketConfig()
+            .SetListenIPHosts(
+                new IPHost(IPAddress.Loopback, port))
+            .SetNoDelay(true)
+            .SetMqttBrokerOption(option =>
+            {
+                option.MessageCapacity = 100_000;
+                option.PublishConcurrency = publishConcurrency;
+            });
     }
 
     /// <summary>

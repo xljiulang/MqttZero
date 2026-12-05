@@ -1,6 +1,7 @@
 using MqttZero.Protocol;
 using System.Net;
 using System.Net.Sockets;
+using TouchSocket.Core;
 
 namespace MqttZero.BrokerBenchmarks.Tests;
 
@@ -16,6 +17,17 @@ public sealed class TouchSocketBrokerHostTests
         Assert.Equal(
             1,
             TouchSocketBrokerHost.ResolvePublishConcurrency(processorCount));
+    }
+
+    [Fact]
+    public void ConfigDisablesNagle()
+    {
+        TouchSocket.Core.TouchSocketConfig config =
+            TouchSocketBrokerHost.CreateConfig(
+                port: 1883,
+                publishConcurrency: 1);
+
+        Assert.True(config.GetNoDelay());
     }
 
     [Fact(Timeout = 30_000)]

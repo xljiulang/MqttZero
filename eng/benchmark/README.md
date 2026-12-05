@@ -27,6 +27,10 @@ Raw 客户端直接管理 TCP `Socket`，并固定启用 `NoDelay=true`。QoS1/Q
 的 8 KiB 对比依赖该设置；如果出现两个 Broker 同时固定在约 `40-44 ms`
 往返，应首先检查 `TCP_NODELAY`，该数据不能作为 Broker 性能结论。
 
+TouchSocket 对照 Broker 也固定设置 `NoDelay=true`，避免服务端
+Nagle/delayed-ACK 污染小中包尾延迟。其发布并发仍固定为 `1`，因此
+TouchSocket 的延迟结果应结合该限制解读。
+
 `-Brokers` 指定参与对照的 Broker（逗号分隔，默认 `mqttzero,mqttnet`，
 可选 `touchsocket`）。TouchSocket 只是开发期对照实现（Apache-2.0，仅进入
 benchmark 项目），其发布并发固定为 1，保持单连接发布顺序。
