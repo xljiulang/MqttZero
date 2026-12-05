@@ -60,6 +60,42 @@ improvement claim: p50 improved from `52` to `50 us` and p95 from `6,182` to
 The NoDelay correction is therefore retained, while the 78 ms tail remains
 unexplained and must not be attributed to MQTTZero.
 
+## QoS2 Small-Packet Retest
+
+The original `2 Publisher / QoS2 / 100 subscribers / 32 B` cell reported a
+`0.586x` MQTTZero/MQTTnet throughput ratio. The raw rounds showed a host-wide
+tail event: MQTTZero had p99 spikes in two rounds and MQTTnet had one, while
+another TouchSocket round also jumped. The ratio was not a stable Broker
+property.
+
+The cell was rerun with three brokers, three rounds and the corrected
+TouchSocket configuration:
+
+| Metric | MQTTnet | MQTTZero | MQTTZero / MQTTnet |
+|---|---:|---:|---:|
+| Throughput | 229.44 msg/s | 258.15 msg/s | 1.125x |
+| Publish p99 | 76.18 ms | 76.21 ms | 1.000x |
+| Delivery p50 | 1.006 ms | 0.811 ms | 0.806x |
+| Delivery p95 | 3.379 ms | 2.625 ms | 0.777x |
+| Delivery p99 | 73.24 ms | 72.75 ms | 0.993x |
+
+All nine Broker runs completed with zero failed, missing, duplicate or
+unsequenced deliveries. The previous `0.586x` is therefore rejected as a
+nonreproducible cell result, not retained as evidence of a MQTTZero
+regression.
+
+TouchSocket still showed high delivery latency in this profile:
+
+| Metric | TouchSocket | TouchSocket / MQTTnet |
+|---|---:|---:|
+| Throughput | 208.65 msg/s | 0.909x |
+| Delivery p50 | 20.849 ms | 20.725x |
+| Delivery p95 | 95.748 ms | 28.336x |
+| Delivery p99 | 104.694 ms | 1.429x |
+
+This confirms that TouchSocket's QoS2 tail is separate from the MQTTZero
+anomaly and requires its own follow-up.
+
 ## Raw Data
 
 Remote root:
@@ -73,4 +109,5 @@ Remote root:
 - `results-followup/q0`: candidate A/B
 - `results-followup/q1`: candidate A/B
 - `results-followup/touch-no-delay`: NoDelay validation
+- `retest-p2-q2-32`: three-Broker QoS2 small-packet retest
 - `summary.md`, `summary.json`: original 18-cell three-Broker matrix
