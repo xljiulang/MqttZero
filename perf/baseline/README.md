@@ -47,6 +47,13 @@ paired CPU differences of `4.84%–10.03%` on the same assembly, so the `3%`
 candidate gate was not measurable. Diagnostic-timing and large-header
 candidates were reverted without an A/B claim.
 
+The three-Broker follow-up is recorded in
+`instabox-large-publish-followup-2026-12-05.md`. A contiguous Pipe span for
+large single-message PUBLISH batches improved `QoS0 / 2 publishers / 100
+subscribers / 64 KiB` throughput to `1.420x` and reduced CPU per delivery to
+`0.602x`; QoS1 improved to `1.146x` throughput and `0.763x` CPU. TouchSocket
+benchmark configuration now explicitly disables Nagle, but its high p99 tail
+was not reproduced as fixed and remains under review.
 `0.3.0-alpha.1`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1` 均使用 BenchmarkDotNet 采集，不作为跨硬件容量承诺。0.4 仅进行目录和 namespace 重构，保留 0.3 结果用于对照。
 
 ## 环境
