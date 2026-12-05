@@ -575,7 +575,33 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                     "The outbound MQTT packet exceeds the client maximum packet size.");
             }
 
-            if (message.Lease.Payload.Length < 64 * 1024 &&
+            if (supportsProperties &&
+                messages.Count == 1 &&
+                message.Lease.Payload.Length >= 64 * 1024)
+            {
+                MqttZeroPublishPacketBuffer buffer =
+                    MqttPublishPacketCodec.EncodeHeader(
+                        view,
+                        _bufferWriter);
+                Span<byte> destination =
+                    _writer.GetSpan(encodedLength);
+                buffer.Header.Span.CopyTo(destination);
+                int offset = buffer.Header.Length;
+                foreach (ReadOnlyMemory<byte> segment in buffer.Payload)
+                {
+                    segment.Span.CopyTo(destination[offset..]);
+                    offset += segment.Length;
+                }
+
+                if (offset != encodedLength)
+                {
+                    throw new InvalidOperationException(
+                        "The contiguous PUBLISH encoding length is inconsistent.");
+                }
+
+                _writer.Advance(encodedLength);
+            }
+            else if (message.Lease.Payload.Length < 64 * 1024 &&
                 message.Lease.Properties.IsEmpty)
             {
                 _ = MqttPublishPacketCodec.EncodeToWriter(

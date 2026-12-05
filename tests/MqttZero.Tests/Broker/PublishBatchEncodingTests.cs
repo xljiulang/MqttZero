@@ -93,6 +93,54 @@ public sealed class PublishBatchEncodingTests
         }
     }
 
+    [Fact(Timeout = 5_000)]
+    public async Task LargeSinglePublishUsesContiguousPipeSpan()
+    {
+        MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
+            new ReadOnlySequence<byte>("large/topic"u8.ToArray()),
+            ReadOnlySequence<byte>.Empty,
+            new ReadOnlySequence<byte>(new byte[64 * 1024]),
+            MqttQualityOfServiceLevel.AtMostOnce,
+            retain: false,
+            messageExpiryInterval: null,
+            subscriptionIdentifier: null);
+        MqttZeroQueuedMessage message =
+            MqttZeroQueuedMessage.RentWithIdentifiers(
+                lease,
+                MqttQualityOfServiceLevel.AtMostOnce,
+                retain: false,
+                ReadOnlyMemory<uint>.Empty,
+                expiresAt: null);
+        lease.Release();
+        try
+        {
+            CapturingPipeWriter writer = new();
+            await using MqttZeroClientConnection connection =
+                CreateConnection(writer);
+
+            await connection.SendPublishBatchAsync(
+                [message],
+                TestContext.Current.CancellationToken);
+
+            Assert.True(
+                writer.MaximumRequestedSize >=
+                writer.WrittenBytes.Length);
+            Assert.Equal(1, writer.FlushCount);
+            Assert.True(MqttPacketCodec.TryDecode(
+                new ReadOnlySequence<byte>(writer.WrittenBytes),
+                MqttProtocolVersion.V500,
+                out MqttPacket? packet,
+                out _));
+            MqttPublishPacket publish =
+                Assert.IsType<MqttPublishPacket>(packet);
+            Assert.Equal(64 * 1024, publish.Payload.Length);
+        }
+        finally
+        {
+            message.Release();
+        }
+    }
+
     [Fact]
     public void ExpiringMessageKeepsCachedEncodedLength()
     {
@@ -252,6 +300,8 @@ public sealed class PublishBatchEncodingTests
             }
         }
 
+        public int MaximumRequestedSize { get; private set; }
+
         public override void Advance(int bytes)
         {
             _buffer.Advance(bytes);
@@ -285,6 +335,9 @@ public sealed class PublishBatchEncodingTests
 
         public override Span<byte> GetSpan(int sizeHint = 0)
         {
+            MaximumRequestedSize = Math.Max(
+                MaximumRequestedSize,
+                sizeHint);
             return _buffer.GetSpan(sizeHint);
         }
 
