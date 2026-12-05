@@ -48,6 +48,21 @@ Every candidate round improved throughput and CPU over the paired baseline.
 All runs completed with zero failures, missing, duplicate and unsequenced
 deliveries.
 
+## Protection A/B
+
+Two additional three-round cells were run before closing the branch:
+
+| Cell | Throughput ratio | Publish p99 ratio | Delivery p99 ratio | CPU/1000 ratio | RSS ratio |
+|---|---:|---:|---:|---:|---:|
+| `P2 / QoS2 / 100 / 64 KiB` | 1.087x | 0.980x | 0.982x | 0.852x | 0.988x |
+| `P1 / QoS0 / 100 / 64 KiB` | 1.298x | 0.833x | 0.832x | 0.671x | 0.955x |
+
+The QoS2 protection cell also completed with zero failures, missing,
+duplicates, sequence regressions and unsequenced deliveries. This confirms
+that the contiguous-span path does not interfere with QoS2 Inflight or Flush
+ownership. The single-publisher cell confirms the gain is not specific to the
+two-publisher topology.
+
 ## TouchSocket NoDelay Validation
 
 `TouchSocketBrokerHost` now builds its service configuration through a tested
@@ -108,6 +123,8 @@ Remote root:
 - `results/p2-q1-s100-p65536`: original full matrix evidence
 - `results-followup/q0`: candidate A/B
 - `results-followup/q1`: candidate A/B
+- `results-followup/q2-p2`: QoS2 target protection A/B
+- `results-followup/q0-p1`: single-publisher protection A/B
 - `results-followup/touch-no-delay`: NoDelay validation
 - `retest-p2-q2-32`: three-Broker QoS2 small-packet retest
 - `summary.md`, `summary.json`: original 18-cell three-Broker matrix
