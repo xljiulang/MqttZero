@@ -1,103 +1,181 @@
-using System.Diagnostics;
 using System.Threading;
 
 namespace MqttZero.AspNetCore.Transport;
 
 /// <summary>
-/// 缓存固定大小 pinned buffer。
+/// 拥有一个 2 的幂尺寸桶及其 CPU Partition。
 /// </summary>
 internal sealed class MqttZeroKestrelBlockBufferBucket
 {
-    private readonly int _blockSize;
-    private readonly byte[]?[] _buffers;
-    private SpinLock _lock = new(Debugger.IsAttached);
-    private int _index;
+    private readonly MqttZeroKestrelBlockPartition[] _partitions;
+    private readonly int _capacity;
+    private int _owned;
 
     /// <summary>
-    /// 初始化固定容量 buffer 桶。
+    /// 初始化一个尺寸桶。
     /// </summary>
-    /// <param name="capacity">最大缓存 buffer 数。</param>
-    /// <param name="blockSize">固定块大小。</param>
-    public MqttZeroKestrelBlockBufferBucket(
-        int capacity,
-        int blockSize)
+    /// <param name="blockSize">精确的缓冲区大小。</param>
+    /// <param name="partitionCount">CPU Partition 数量。</param>
+    internal MqttZeroKestrelBlockBufferBucket(
+        int blockSize,
+        int partitionCount)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(blockSize);
-        _blockSize = blockSize;
-        _buffers = new byte[capacity][];
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(partitionCount);
+        BlockSize = blockSize;
+        _partitions = new MqttZeroKestrelBlockPartition[partitionCount];
+        for (int index = 0; index < _partitions.Length; index++)
+        {
+            _partitions[index] = new MqttZeroKestrelBlockPartition(
+                MqttZeroKestrelPoolLayout.BlocksPerPartition);
+        }
+
+        _capacity = checked(
+            partitionCount *
+            MqttZeroKestrelPoolLayout.BlocksPerPartition);
     }
 
     /// <summary>
-    /// 获取固定块大小。
+    /// 获取精确的缓冲区大小。
     /// </summary>
-    public int BlockSize => _blockSize;
+    internal int BlockSize { get; }
 
     /// <summary>
-    /// 获取当前缓存 buffer 数。
+    /// 获取自建池最多拥有的缓冲区数量。
     /// </summary>
-    public int Count => Volatile.Read(ref _index);
+    internal int Capacity => _capacity;
 
     /// <summary>
-    /// 获取固定大小 buffer。
+    /// 获取当前拥有的自建缓冲区数量。
     /// </summary>
-    /// <returns>字节数组。</returns>
-    public byte[] Rent()
+    internal int OwnedCount => Volatile.Read(ref _owned);
+
+    /// <summary>
+    /// 获取 CPU Partition 数量。
+    /// </summary>
+    internal int PartitionCount => _partitions.Length;
+
+    /// <summary>
+    /// 获取当前缓存的缓冲区总数。
+    /// </summary>
+    internal int CachedCount
     {
-        bool lockTaken = false;
-        try
+        get
         {
-            _lock.Enter(ref lockTaken);
-            if (_index > 0)
+            int count = 0;
+            foreach (MqttZeroKestrelBlockPartition partition in _partitions)
             {
-                int position = --_index;
-                byte[]? buffer = _buffers[position];
-                _buffers[position] = null;
-                if (buffer != null)
-                {
-                    return buffer;
-                }
+                count += partition.Count;
             }
-        }
-        finally
-        {
-            if (lockTaken)
-            {
-                _lock.Exit(false);
-            }
-        }
 
-        return GC.AllocateUninitializedArray<byte>(
-            _blockSize,
-            pinned: true);
+            return count;
+        }
     }
 
     /// <summary>
-    /// 归还固定大小 buffer。
+    /// 获取一个用于测试的 Partition。
     /// </summary>
-    /// <param name="buffer">字节数组。</param>
-    public void Return(byte[] buffer)
+    /// <param name="index">Partition 索引。</param>
+    /// <returns>对应的 Partition。</returns>
+    internal MqttZeroKestrelBlockPartition GetPartitionForTest(int index)
     {
-        if (buffer.Length != _blockSize)
+        return _partitions[index];
+    }
+
+    /// <summary>
+    /// 尝试从当前 CPU Partition 租用一个缓存缓冲区。
+    /// </summary>
+    /// <param name="processorId">当前处理器标识。</param>
+    /// <param name="buffer">租用的缓冲区。</param>
+    /// <returns>成功命中缓存时为 <see langword="true"/>。</returns>
+    internal bool TryRent(int processorId, out byte[]? buffer)
+    {
+        int partitionCount = _partitions.Length;
+        int start = (int)((uint)processorId % (uint)partitionCount);
+        if (_partitions[start].TryRent(out buffer))
         {
-            return;
+            return true;
         }
 
-        bool lockTaken = false;
-        try
+        for (int offset = 1; offset < partitionCount; offset++)
         {
-            _lock.Enter(ref lockTaken);
-            if (_index < _buffers.Length)
+            int index = start + offset;
+            if (index >= partitionCount)
             {
-                _buffers[_index++] = buffer;
+                index -= partitionCount;
+            }
+
+            if (_partitions[index].TryRent(out buffer))
+            {
+                return true;
             }
         }
-        finally
+
+        buffer = null;
+        return false;
+    }
+
+    /// <summary>
+    /// 尝试将归还的缓冲区缓存到 CPU Partition。
+    /// </summary>
+    /// <param name="processorId">当前处理器标识。</param>
+    /// <param name="buffer">归还的缓冲区。</param>
+    /// <returns>成功进入缓存时为 <see langword="true"/>。</returns>
+    internal bool TryReturn(int processorId, byte[] buffer)
+    {
+        int partitionCount = _partitions.Length;
+        int start = (int)((uint)processorId % (uint)partitionCount);
+        if (_partitions[start].TryReturn(buffer))
         {
-            if (lockTaken)
+            return true;
+        }
+
+        for (int offset = 1; offset < partitionCount; offset++)
+        {
+            int index = start + offset;
+            if (index >= partitionCount)
             {
-                _lock.Exit(false);
+                index -= partitionCount;
+            }
+
+            if (_partitions[index].TryReturn(buffer))
+            {
+                return true;
             }
         }
+
+        return false;
+    }
+
+    /// <summary>
+    /// 预留一个自建缓冲区所有权槽位。
+    /// </summary>
+    /// <returns>仍有容量时为 <see langword="true"/>。</returns>
+    internal bool TryReserveOwned()
+    {
+        int current = Volatile.Read(ref _owned);
+        while (current < _capacity)
+        {
+            int observed = Interlocked.CompareExchange(
+                ref _owned,
+                current + 1,
+                current);
+            if (observed == current)
+            {
+                return true;
+            }
+
+            current = observed;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// 释放一个自建缓冲区所有权槽位。
+    /// </summary>
+    internal void ReleaseOwned()
+    {
+        Interlocked.Decrement(ref _owned);
     }
 }

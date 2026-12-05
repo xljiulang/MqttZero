@@ -12,7 +12,7 @@ namespace MqttZero.AspNetCore;
 public static class MqttZeroBuilderExtensions
 {
     /// <summary>
-    /// 配置 Kestrel Block 池的空闲缓存预算。
+    /// 配置 Kestrel MemoryPool 的最大缓冲块大小。
     /// </summary>
     /// <param name="builder">The MQTTZero builder.</param>
     /// <param name="configure">可选的配置回调。</param>

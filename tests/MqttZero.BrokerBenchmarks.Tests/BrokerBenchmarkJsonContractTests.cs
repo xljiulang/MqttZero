@@ -158,9 +158,11 @@ public sealed class BrokerBenchmarkJsonContractTests
                 PeakWorkingSetBytes: 0,
                 KestrelMemoryPool: new BenchmarkKestrelMemoryPoolInfo(
                     Enabled: true,
-                    BlockSizeBytes: 8192,
-                    MaxCachedBlockCount: 8192,
-                    MaxCachedCapacityBytes: 64L * 1024 * 1024)));
+                    MaxBufferSizeBytes: 64 * 1024,
+                    PartitionCount: 8,
+                    BlocksPerPartition: 32,
+                    BucketCount: 7,
+                    MaxOwnedCapacityBytes: 64L * 1024 * 1024)));
 
         string json = JsonSerializer.Serialize(
             result,
@@ -180,17 +182,29 @@ public sealed class BrokerBenchmarkJsonContractTests
         Assert.True(snapshot.TryGetProperty("ObjectPools", out _));
         Assert.True(kestrelMemoryPool.GetProperty("Enabled").GetBoolean());
         Assert.Equal(
-            8192,
-            kestrelMemoryPool.GetProperty("BlockSizeBytes").GetInt32());
-        Assert.Equal(
-            8192,
+            64 * 1024,
             kestrelMemoryPool
-                .GetProperty("MaxCachedBlockCount")
+                .GetProperty("MaxBufferSizeBytes")
+                .GetInt32());
+        Assert.Equal(
+            8,
+            kestrelMemoryPool
+                .GetProperty("PartitionCount")
+                .GetInt32());
+        Assert.Equal(
+            32,
+            kestrelMemoryPool
+                .GetProperty("BlocksPerPartition")
+                .GetInt32());
+        Assert.Equal(
+            7,
+            kestrelMemoryPool
+                .GetProperty("BucketCount")
                 .GetInt32());
         Assert.Equal(
             64L * 1024 * 1024,
             kestrelMemoryPool
-                .GetProperty("MaxCachedCapacityBytes")
+                .GetProperty("MaxOwnedCapacityBytes")
                 .GetInt64());
     }
 

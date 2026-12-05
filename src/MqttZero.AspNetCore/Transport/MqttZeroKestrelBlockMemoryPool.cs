@@ -3,7 +3,7 @@ using System.Buffers;
 namespace MqttZero.AspNetCore.Transport;
 
 /// <summary>
-/// 将 MQTTZero Block Buffer 池适配为 Kestrel MemoryPool。
+/// 将 MQTTZero 缓冲池适配为 Kestrel MemoryPool。
 /// </summary>
 internal sealed class MqttZeroKestrelBlockMemoryPool : MemoryPool<byte>
 {
@@ -12,28 +12,30 @@ internal sealed class MqttZeroKestrelBlockMemoryPool : MemoryPool<byte>
     private int _disposed;
 
     /// <summary>
-    /// 初始化 Kestrel Block MemoryPool wrapper。
+    /// 初始化 Kestrel MemoryPool 包装器。
     /// </summary>
-    /// <param name="buffers">Factory 共享的 Buffer 池。</param>
-    /// <param name="arrayCount">固定缓存容量。</param>
+    /// <param name="buffers">进程级共享缓冲池。</param>
+    /// <param name="ownerCacheCapacity">Owner 缓存容量。</param>
     public MqttZeroKestrelBlockMemoryPool(
         MqttZeroKestrelBlockBufferPool buffers,
-        int arrayCount)
+        int ownerCacheCapacity)
     {
         _buffers = buffers;
-        _owners = new MqttZeroKestrelBlockOwnerPool(buffers, arrayCount);
+        _owners = new MqttZeroKestrelBlockOwnerPool(
+            buffers,
+            ownerCacheCapacity);
     }
 
     /// <summary>
     /// 获取首选最大缓冲区大小。
     /// </summary>
-    public override int MaxBufferSize => _buffers.BlockSize;
+    public override int MaxBufferSize => _buffers.MaxBufferSize;
 
     /// <summary>
-    /// 租用 Kestrel Block Owner。
+    /// 租用 Kestrel 缓冲区 Owner。
     /// </summary>
     /// <param name="size">请求大小。</param>
-    /// <returns>Block Owner。</returns>
+    /// <returns>缓冲区 Owner。</returns>
     public override IMemoryOwner<byte> Rent(int size = -1)
     {
         ObjectDisposedException.ThrowIf(
@@ -43,7 +45,7 @@ internal sealed class MqttZeroKestrelBlockMemoryPool : MemoryPool<byte>
     }
 
     /// <summary>
-    /// 释放 wrapper。
+    /// 释放包装器。
     /// </summary>
     /// <param name="disposing">是否释放托管资源。</param>
     protected override void Dispose(bool disposing)

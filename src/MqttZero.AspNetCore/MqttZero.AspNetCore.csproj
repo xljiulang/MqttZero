@@ -11,6 +11,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\MqttZero.Server\MqttZero.Server.csproj" />
+    <InternalsVisibleTo Include="MqttZero.Benchmarks" />
     <InternalsVisibleTo Include="MqttZero.Tests" />
     <InternalsVisibleTo Include="MqttZero.BrokerBenchmarks" />
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />

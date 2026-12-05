@@ -172,7 +172,7 @@ bool matches = filter.Matches("devices/a/state");
 | `MaxMessageQueueLength` | `1_000` | 单会话待发队列上限（`StoreQos0InQueue` 默认 `true`） |
 | `MaxPacketSize` | `1 MiB` | 接受的单个 MQTT 报文上限 |
 | `MaxBufferedBytes` | `512 MiB` | 池化字节总预算 |
-| `MqttZeroKestrelMemoryPoolOptions.MaxCachedBlockCount` | `4096` | Kestrel Socket 固定 8 KiB buffer 的空闲缓存块数上限 |
+| `MqttZeroKestrelMemoryPoolOptions.MaxBufferSizeBytes` | `64 KiB` | Kestrel MemoryPool 自建桶维护的最大块大小，可配置到 2 MiB |
 | `MaxRetainedMessages` / `MaxRetainedBytes` | `0`（不限数量）/ `256 MiB` | Retained 预算 |
 | `ConnectTimeout` / `IncompletePacketTimeout` | `15 s` / `30 s` | CONNECT 与半包等待上限 |
 
@@ -182,14 +182,14 @@ Kestrel 的 `IOQueueCount` 仍由宿主按 `SocketTransportOptions` 自行配置
 
 `AddMqttZero` 默认替换整个 Host 的 Kestrel Socket
 `IMemoryPoolFactory<byte>`。该设置同时影响 MQTT、WebSocket、Dashboard 和普通 HTTP
-端点；固定 8 KiB 池之外的请求回退 `ArrayPool<byte>.Shared`。如需调整空闲缓存：
+端点。自建池使用 CPU Partition 和 TLS 快槽，超过自建容量或最大块大小的请求回退
+`ArrayPool<byte>.Shared`。如需调整最大块大小：
 
 ```csharp
 builder.Services.AddMqttZero()
     .ConfigureKestrelMemoryPool(options =>
     {
-        options.BlockSizeBytes = 8 * 1024;
-        options.MaxCachedBlockCount = 4096;
+        options.MaxBufferSizeBytes = 64 * 1024;
     });
 ```
 
@@ -274,6 +274,7 @@ Inflight 共享同一份 Payload：
 ```powershell
 ./perf/verify-allocation.ps1
 dotnet run -c Release --project benchmarks/MqttZero.Benchmarks -- --filter '*' --job short
+dotnet run -c Release --project benchmarks/MqttZero.Benchmarks -- --filter '*KestrelMemoryPoolBenchmarks*'
 ```
 
 零分配口径只覆盖预热后的单线程同步 Broker 核心热路径；Kestrel/TLS/WebSocket、连接建立、
@@ -282,6 +283,9 @@ Client 在 Broker 公布 `MaximumPacketSize` 时使用 core 的纯整数报文�
 不会再为每个出站报文创建临时 `ArrayBufferWriter` 或复制 Payload。
 MQTT UTF-8、Topic、发布属性和 Shared Subscription 规则只在 `MqttZero` 保留一份实现；
 Client/Server 不再维护转发验证器或包装类。
+`KestrelMemoryPoolBenchmarks` 使用 BenchmarkDotNet 精确比较
+`MqttZeroKestrelBlockMemoryPool` 与 `MemoryPool<byte>.Shared` 的 Rent/Dispose；
+快速容量与溢出门禁使用 Broker Benchmark 的 `pool` 模式。
 端到端对比与门禁口径见 [`docs/performance/positioning.md`](docs/performance/positioning.md)
 与 [`perf/baseline/README.md`](perf/baseline/README.md)。
 

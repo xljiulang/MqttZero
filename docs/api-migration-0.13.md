@@ -315,16 +315,16 @@ internal `MqttZeroBroker` 和公开 `IMqttZeroBroker`，并调用 `AddLogging()`
 
 `AddMqttZero` 现在默认替换整个 Host 的 Kestrel Socket
 `IMemoryPoolFactory<byte>`。MQTT、WebSocket、Dashboard 和普通 HTTP 端点共享
-固定的 8 KiB buffer 池，超过 8 KiB 的请求回退 `ArrayPool<byte>.Shared`。
+进程级唯一的多级缓冲池。自建池默认维护到 64 KiB，使用 CPU Partition、每片固定
+32 块和 TLS 快槽；超过自建容量或最大块大小的请求回退 `ArrayPool<byte>.Shared`。
 
-空闲缓存默认保留 `4096` 个 `8 KiB` 块（32 MiB），不会限制活跃租用。需要调整时：
+最大块大小默认 `64 KiB`，允许配置到 `2 MiB`，非 2 的幂输入会向上归一化：
 
 ```csharp
 builder.Services.AddMqttZero()
     .ConfigureKestrelMemoryPool(options =>
     {
-        options.BlockSizeBytes = 8 * 1024;
-        options.MaxCachedBlockCount = 4096;
+        options.MaxBufferSizeBytes = 64 * 1024;
     });
 ```
 
@@ -346,8 +346,10 @@ builder.Services.AddMqttZero()
 | `MqttZeroConnectedClient.DisconnectAsync(...)` | `MqttZeroConnectedClient.TryDisconnectAsync(...)` |
 | `MqttZeroPayloadOwnerFactory.CreateMultipleSegmentAsync(...)` | `MqttZeroPayloadOwnerFactory.CreateMultiSegmentAsync(...)` |
 
-`MqttZeroKestrelMemoryPoolOptions` 不再提供派生属性：可写的只有
-`BlockSizeBytes` 与 `MaxCachedBlockCount`，保留缓存的字节数是两者的乘积。
+`MqttZeroKestrelMemoryPoolOptions` 只保留 `MaxBufferSizeBytes`。旧的
+`BlockSizeBytes`、`MaxCachedBlockCount`、`MaxBlockSizeBytes` 和
+`MaxCachedBytes` 都不再公开。同一进程只能有一套有效配置；多个 Factory
+只能取得同一个静态缓冲池，配置不一致时启动失败。
 
 ## TLS 交给 Kestrel
 

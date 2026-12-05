@@ -18,17 +18,22 @@ ByteArrayPool reduced 500-subscriber 64-KiB managed allocation from about
 100-subscriber target retained `0.988x` throughput with a `0.950x` p99 ratio.
 
 The follow-up fixed-pool selection is recorded in
-`linux-dev-kestrel-fixed-buffer-pool-2026-12-03.md`. The production default
-now uses one 8-KiB block size with a 32-MiB idle cache. Against default
+`linux-dev-kestrel-fixed-buffer-pool-2026-12-03.md`. That historical
+configuration used one 8-KiB block size with a 32-MiB idle cache. Against default
 Kestrel it reached `+3.9%` target-cell throughput, a `0.960x` delivery-p99
 ratio and `0.94x` broker CPU per 1,000 deliveries on the two-vCPU development
 host.
 
+The current Shared-style multi-bucket implementation has a local microbenchmark
+smoke in `kestrel-shared-style-pool-local-2026-12-05.md`. It records warm
+Rent/Return throughput and allocation for 1 KiB, 8 KiB, 64 KiB, and CPU-count
+threads.
+
 The block-size sweep is recorded in `linux-dev-kestrel-block-size-2026-12-03.md`.
 16 KiB gained about `+2.2%` target-cell throughput but cost `+5.5%` peak
 working set at 500 subscribers and did not clear the `+3%` default-change
-gate, so the default stays at 8 KiB and `BlockSizeBytes` remains a documented
-hosting option.
+gate. The current Shared-style pool replaces these historical knobs with a
+single `MaxBufferSizeBytes` option, defaulting to 64 KiB.
 
 The raw client now speaks MQTT 3.1.1 (`--mqtt-version 3.1.1`); the validation is
 recorded in `linux-dev-raw-client-mqtt311-2026-12-03.md`. In the

@@ -1,23 +1,19 @@
 namespace MqttZero.AspNetCore;
 
 /// <summary>
-/// 配置 MQTTZero Kestrel Block Buffer 池。
+/// 配置 MQTTZero Kestrel MemoryPool 的最大缓冲块大小。
 /// </summary>
 public sealed class MqttZeroKestrelMemoryPoolOptions
 {
     /// <summary>
-    /// 默认块大小（8 KiB）。
+    /// 默认最大缓冲块大小（64 KiB）。
     /// </summary>
-    internal const int DefaultBlockSizeBytes = 8 * 1024;
+    internal const int DefaultMaxBufferSizeBytes = 64 * 1024;
 
     /// <summary>
-    /// 获取或设置 Kestrel Block 的固定大小，单位为字节；必须为 2 的幂且位于 1 KiB 到 1 MiB 之间。
-    /// 该大小适用于所有块，包括在途租用和已归还的缓存块。
+    /// 获取或设置自建池维护的最大块大小，单位为字节。
+    /// 正数会向上归一化为 2 的幂，有效范围为 1 KiB 到 2 MiB。
+    /// 更大的 MemoryPool 请求仍允许，并通过共享 ArrayPool 获取。
     /// </summary>
-    public int BlockSizeBytes { get; set; } = DefaultBlockSizeBytes;
-
-    /// <summary>
-    /// 获取或设置已归还后保留复用的块数上限；只限制缓存保留量，在途租用不受此限制。
-    /// </summary>
-    public int MaxCachedBlockCount { get; set; } = 4096;
+    public int MaxBufferSizeBytes { get; set; } = DefaultMaxBufferSizeBytes;
 }

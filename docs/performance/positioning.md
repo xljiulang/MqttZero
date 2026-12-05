@@ -386,20 +386,47 @@ results on two vCPUs, not a capacity claim.
 Evidence:
 `perf/baseline/linux-dev-kestrel-fixed-buffer-pool-2026-12-03.md`.
 
-## 2026-12-03 Kestrel Block Size Sweep
+## Kestrel Shared-style Pool
 
-`MqttZeroKestrelMemoryPoolOptions.BlockSizeBytes` is now configurable
-(default `8192`, power of two between 1 KiB and 1 MiB); the benchmark exposes
-`--kestrel-block-bytes` and per-variant `ab` overrides. The 8 / 16 / 32 KiB
-sweep on `QoS1 / 100 / 64 KiB` measured 16 KiB at `+2.2%` throughput with a
-delivery-p99 ratio of `0.910`–`1.000`, and 32 KiB at `+0.3%` throughput with
-no p99 change. The same 16 KiB arms measured `+6.7%` peak managed heap and
-`+5.5%` peak working set in the 500-subscriber 64-KiB probe.
+`MqttZeroKestrelMemoryPoolOptions` now exposes only `MaxBufferSizeBytes`.
+The default is 64 KiB and positive values are rounded up to the next power of
+two up to 2 MiB. The pool uses CPU partitions, 32 slots per partition, and one
+TLS slot per bucket. Requests beyond the custom capacity or maximum block size
+fall back to `ArrayPool<byte>.Shared`.
 
-Because the throughput gain did not clear the `+3%` default-change gate and the
-memory overhead exceeded `+5%`, the default stays at 8 KiB. Treat larger
-blocks as an opt-in tuning knob for deployments whose packet profile differs,
-not as a general improvement.
+The process-wide pool is static and unique. Multiple factories with the same
+effective configuration share it; a different configuration fails startup.
+The benchmark exposes `--kestrel-max-buffer-size-bytes`.
 
-Evidence:
-`perf/baseline/linux-dev-kestrel-block-size-2026-12-03.md`.
+This is a capacity-aligned replacement for Shared below the configured maximum,
+not a claim of equal performance without A/B evidence. The required gates are
+throughput `>= 0.97x`, p99 `<= 1.05x`, and RSS `<= 1.05x` against the compared
+baseline.
+
+Run the isolated Rent/Return comparison on each target host:
+
+```bash
+dotnet MqttZero.BrokerBenchmarks.dll pool \
+  --payload 8192 \
+  --iterations 2000000 \
+  --warmup 200000 \
+  --threads 1 \
+  --rounds 5
+```
+
+Repeat with payloads `1024`, `65536`, and with `--threads` set to the host CPU
+count. The command fails when the custom/shared throughput ratio is below
+`0.97` or when either path allocates after warmup.
+
+For statistically stable measurements, use the BenchmarkDotNet comparison:
+
+```powershell
+dotnet run -c Release `
+  --project benchmarks/MqttZero.Benchmarks `
+  -- --filter '*KestrelMemoryPoolBenchmarks*'
+```
+
+That benchmark compares the public `MqttZeroKestrelBlockMemoryPool` wrapper
+with `MemoryPool<byte>.Shared` for 1 KiB, 8 KiB, and 64 KiB. The in-process
+short job is intentional so historical `artifacts/` checkouts cannot create
+ambiguous project names.

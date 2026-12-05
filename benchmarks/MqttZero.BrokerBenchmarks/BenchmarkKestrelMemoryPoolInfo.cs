@@ -1,10 +1,12 @@
 namespace MqttZero.BrokerBenchmarks;
 
 /// <summary>
-/// Describes the effective Kestrel transport memory pool.
+/// 描述 Kestrel 传输缓冲池的有效配置。
 /// </summary>
 internal sealed record BenchmarkKestrelMemoryPoolInfo(
     bool Enabled,
-    int BlockSizeBytes,
-    int MaxCachedBlockCount,
-    long MaxCachedCapacityBytes);
+    int MaxBufferSizeBytes,
+    int PartitionCount,
+    int BlocksPerPartition,
+    int BucketCount,
+    long MaxOwnedCapacityBytes);

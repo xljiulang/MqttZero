@@ -5,11 +5,13 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="BenchmarkDotNet" />
     <PackageReference Include="MQTTnet" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\MqttZero.AspNetCore\MqttZero.AspNetCore.csproj" />
     <ProjectReference Include="..\..\src\MqttZero.Server\MqttZero.Server.csproj" />
   </ItemGroup>
 </Project>
