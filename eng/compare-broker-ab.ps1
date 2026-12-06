@@ -6,6 +6,7 @@ param(
     [int[]] $Qos = @(1),
     [int[]] $Subscribers = @(100),
     [int[]] $PayloadSizes = @(65536),
+    [int[]] $PacketSizes = @(),
     [int] $Rounds = 3,
     [int] $WarmupSeconds = 5,
     [int] $MeasurementSeconds = 20,
@@ -119,6 +120,11 @@ else {
 }
 
 $driverAssembly = $candidateAssembly
+if ($PacketSizes.Count -gt 0 -and
+    $PSBoundParameters.ContainsKey('PayloadSizes')) {
+    throw 'PayloadSizes and PacketSizes are mutually exclusive.'
+}
+
 $diagnosticArguments = @()
 if ($Diagnostics) {
     $diagnosticArguments = @('--diagnostics', 'true')
@@ -128,9 +134,17 @@ $cellIndex = 0
 $cells = @()
 foreach ($cellQos in $Qos) {
     foreach ($cellSubscribers in $Subscribers) {
-        foreach ($cellPayload in $PayloadSizes) {
+        $cellSizes = if ($PacketSizes.Count -gt 0) {
+            $PacketSizes
+        }
+        else {
+            $PayloadSizes
+        }
+        foreach ($cellSize in $cellSizes) {
             $cellIndex++
-            $cellName = "qos$cellQos-subs$cellSubscribers-payload$cellPayload"
+            $usesPacketSize = $PacketSizes.Count -gt 0
+            $sizeName = $usesPacketSize ? 'packet' : 'payload'
+            $cellName = "qos$cellQos-subs$cellSubscribers-$sizeName$cellSize"
             $cellPath = Join-Path $outputRoot "$cellName.json"
             if ($SkipExisting -and (Test-Path -LiteralPath $cellPath)) {
                 Write-Output "Skipping existing cell $cellName"
@@ -142,7 +156,13 @@ foreach ($cellQos in $Qos) {
             Write-Output (
                 "Running cell $cellName " +
                 "(qos=$cellQos subscribers=$cellSubscribers " +
-                "payload=$cellPayload rounds=$Rounds port=$cellPort)")
+                "$sizeName=$cellSize rounds=$Rounds port=$cellPort)")
+            $sizeArguments = if ($usesPacketSize) {
+                @('--packet-size', $cellSize)
+            }
+            else {
+                @('--payload', $cellSize)
+            }
             & dotnet $driverAssembly `
                 ab `
                 --baseline-broker $baselineAssembly `
@@ -151,7 +171,7 @@ foreach ($cellQos in $Qos) {
                 --candidate-commit $candidateCommit `
                 --qos $cellQos `
                 --subscribers $cellSubscribers `
-                --payload $cellPayload `
+                @sizeArguments `
                 --publishers 1 `
                 --warmup $WarmupSeconds `
                 --seconds $MeasurementSeconds `
@@ -188,7 +208,12 @@ foreach ($cell in $cells) {
     $baselineRounds = @($cell.Rounds | Where-Object { $_.Variant -eq 'baseline' })
     $candidateRounds = @($cell.Rounds | Where-Object { $_.Variant -eq 'candidate' })
     $results += [pscustomobject]@{
-        Cell = "qos$($cell.Qos)-subs$($cell.Subscribers)-payload$($cell.PayloadSize)"
+        Cell = if ($cell.TargetPacketSize -gt 0) {
+            "qos$($cell.Qos)-subs$($cell.Subscribers)-packet$($cell.TargetPacketSize)"
+        }
+        else {
+            "qos$($cell.Qos)-subs$($cell.Subscribers)-payload$($cell.PayloadSize)"
+        }
         Target = $isTarget
         BaselineThroughput = [math]::Round($summary.BaselineEndToEndThroughput, 2)
         CandidateThroughput = [math]::Round($summary.CandidateEndToEndThroughput, 2)

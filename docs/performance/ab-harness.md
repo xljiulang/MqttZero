@@ -78,6 +78,13 @@ pwsh -NoProfile -File ./eng/compare-broker-ab.ps1 `
 `-BaselinePath` 指向已有的基线检出；省略时脚本在 `.worktrees/` 下创建
 `-BaselineRef` 的工作树。`-SkipExisting` 跳过已有 JSON 的单元格。
 
+A/B 脚本也可以使用 `-PacketSizes 8192,16384` 按完整 MQTT PUBLISH 编码
+长度运行；`-PacketSizes` 与 `-PayloadSizes` 不能同时显式指定。
+
+默认使用 `-MaxPendingBytes 67108864`、`-KestrelMemoryPool $true` 和
+`-KestrelMaxBufferSizeBytes 65536`。这些值会同时传给 Baseline/Candidate
+Broker 与负载驱动；脚本启动日志和结果解释必须使用该实际配置。
+
 每次运行记录：提交、OS、.NET、GC 模式、实际 Shard 数与 Kestrel I/O 队列数、
 Broker 与负载进程各自的 CPU / 工作集 / 分配量、端到端吞吐、发布调用 p99、
 订阅端交付 p99、排空时间与失败数。
@@ -102,6 +109,11 @@ Broker 与负载进程各自的 CPU / 工作集 / 分配量、端到端吞吐、
 `--mqtt-version 5|3.1.1` 选择 raw 客户端使用的 MQTT 版本（`load`、`compare`、
 `ab` 均支持，缺省 `5`）。选 `3.1.1` 时连接使用 CleanSession=true，不支持
 消息过期属性；v3 与 v5 的吞吐/延迟结果不能混在同一张对比表里。
+
+`--packet-size <字节>` 表示完整的 MQTT PUBLISH 编码长度，而不是 Payload
+长度。负载驱动会根据当前协议版本和 QoS 反推出 Payload 大小，使 Topic、
+PacketIdentifier、Properties 和 Payload 的总编码长度精确等于目标值。
+该选项与 `--payload` 互斥；结果 JSON 同时记录目标整包大小和实际编码长度。
 
 `--publish-interval-ms <毫秒>` 在每次发布完成后延迟指定时间再发布下一条，
 用于固定发布速率的 CPU 归因。`load`、`compare` 和 `ab` 共用该参数；缺省
