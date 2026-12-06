@@ -47,6 +47,9 @@ Kestrel 监听（TCP / TLS / WebSocket）
 
 - `MqttZeroSessionEgress` 是 Session 出站的唯一所有者：控制帧走优先队列，数据帧按
   内部运行时批预算组批编码；公开 `MqttZeroOptions` 不暴露这些实现参数。
+- 可分片 Server PUBLISH 在活动连接数不超过 `2` 时使用整包单 Span；高扇出保持
+  零提示分块或 master 的完整报文路径。不可分片连接始终使用池化完整 Packet。
+  Writer 不接受公开策略或配置。
 - 组批不是按 Payload 大小猜测，也不保证配置消息数一定能放入字节预算；规范模型、
   目标算法和低计算成本契约见
   [`egress-batching-theory.md`](egress-batching-theory.md)。
