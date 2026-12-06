@@ -77,6 +77,60 @@ However, high-fanout protection cannot be declared green on the tested hosts.
 The branch remains unmerged until the high-fanout p99/RSS behavior or its
 measurement method is independently resolved.
 
+## Handoff
+
+The implementation is complete and the branch is intentionally not merged:
+
+- local and remote branch: `perf/publish-writer-low-fanout-span`;
+- base branch: `master@c214cb9`;
+- failed global-S experiment:
+  `perf/publish-writer-single-span-final@fdf59f9`;
+- no pull request was created and `master` was not changed.
+
+Before resuming performance work:
+
+1. Fetch the branch and confirm the checkout is clean:
+
+   ```powershell
+   git fetch origin
+   git switch perf/publish-writer-low-fanout-span
+   git pull --ff-only
+   git status --short --branch
+   ```
+
+2. Confirm that no benchmark process or listener from the previous run remains.
+   On Tencent, run each Broker and load process on separate CPU sets and use a
+   fresh port for every attempt.
+3. Prove the high-fanout selection on the running topology. The unit contract
+   already fixes `ShouldUseWholePacketSpan(true, 3) == false`, and the Writer
+   contract fixes the high-fanout zero-hint path, but the next investigation
+   should record the actual Broker `ActiveConnectionCount` while the publisher
+   and 100 subscribers are connected.
+4. Compare Candidate and `master` Writer diagnostics for high fanout. The
+   expected result is identical Span, Advance, WriteAsync and Flush patterns.
+   Any difference identifies a production regression; identical patterns point
+   to host noise or the measurement method.
+5. Re-run only the failed protection cells on fresh ports:
+
+   ```powershell
+   pwsh -NoProfile -File ./eng/compare-broker-ab.ps1 `
+       -BaselineRef master `
+       -Qos 0 -Subscribers 100 -PacketSizes 16384 `
+       -Rounds 5 -WarmupSeconds 10 -MeasurementSeconds 30 `
+       -StartPort 31000 `
+       -OutputDirectory artifacts/broker-ab/low-fanout-protection-retry
+   ```
+
+   Repeat with `Qos 0`, `PacketSizes 8192` on Instabox using its established
+   CPU sets. Do not continue to the remaining protection cells until both
+   retries satisfy the `0.98x / 1.02x` gates and all integrity counters are
+   zero.
+
+The completed Release build, test suites, allocation sentinels, formatting,
+documentation links, Benchmark smoke, NuGet packages and external consumer
+checks remain valid for the pushed implementation. A documentation-only
+handoff commit does not change those results.
+
 ## Raw Results
 
 All raw JSON files are in the adjacent directory.
