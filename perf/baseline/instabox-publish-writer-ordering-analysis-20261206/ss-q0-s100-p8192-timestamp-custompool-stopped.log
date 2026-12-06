@@ -1,0 +1,59 @@
+ab round=1/20 variant=baseline qos=0 subscribers=100 payload=8192 fragmentation=True port=33201
+ab options qos=0 subscribers=100 payload=8192 max-pending=1024 max-pending-bytes=67108864
+ab round=1/20 variant=baseline end-to-end=1019.36 msg/s publish-p99=67.0 us delivery-p99=7389540.0 us drain=3.0 ms failed=0 missing=0 duplicates=0
+ab round=1/20 variant=candidate qos=0 subscribers=100 payload=8192 fragmentation=True port=33202
+ab options qos=0 subscribers=100 payload=8192 max-pending=1024 max-pending-bytes=67108864
+ab round=1/20 variant=candidate end-to-end=1169.39 msg/s publish-p99=68.0 us delivery-p99=6692934.0 us drain=4.5 ms failed=0 missing=0 duplicates=0
+ab round=2/20 variant=candidate qos=0 subscribers=100 payload=8192 fragmentation=True port=33203
+ab options qos=0 subscribers=100 payload=8192 max-pending=1024 max-pending-bytes=67108864
+ab round=2/20 variant=candidate end-to-end=1003.89 msg/s publish-p99=71.0 us delivery-p99=6826792.0 us drain=5.4 ms failed=0 missing=0 duplicates=0
+ab round=2/20 variant=baseline qos=0 subscribers=100 payload=8192 fragmentation=True port=33204
+ab options qos=0 subscribers=100 payload=8192 max-pending=1024 max-pending-bytes=67108864
+ab round=2/20 variant=baseline end-to-end=1096.39 msg/s publish-p99=54.0 us delivery-p99=7841838.0 us drain=4.3 ms failed=0 missing=0 duplicates=0
+ab round=3/20 variant=baseline qos=0 subscribers=100 payload=8192 fragmentation=True port=33205
+ab options qos=0 subscribers=100 payload=8192 max-pending=1024 max-pending-bytes=67108864
+ab round=3/20 variant=baseline end-to-end=1041.18 msg/s publish-p99=56.0 us delivery-p99=7537330.0 us drain=2.1 ms failed=0 missing=0 duplicates=0
+ab round=3/20 variant=candidate qos=0 subscribers=100 payload=8192 fragmentation=True port=33206
+ab options qos=0 subscribers=100 payload=8192 max-pending=1024 max-pending-bytes=67108864
+ab round=3/20 variant=candidate end-to-end=502.25 msg/s publish-p99=11.0 us delivery-p99=18374912.0 us drain=13.3 ms failed=0 missing=0 duplicates=0
+ab round=4/20 variant=candidate qos=0 subscribers=100 payload=8192 fragmentation=True port=33207
+ab options qos=0 subscribers=100 payload=8192 max-pending=1024 max-pending-bytes=67108864
+ab round=4/20 variant=candidate end-to-end=1029.29 msg/s publish-p99=49.0 us delivery-p99=7841838.0 us drain=3.0 ms failed=0 missing=0 duplicates=0
+ab round=4/20 variant=baseline qos=0 subscribers=100 payload=8192 fragmentation=True port=33208
+ab options qos=0 subscribers=100 payload=8192 max-pending=1024 max-pending-bytes=67108864
+ab round=4/20 variant=baseline end-to-end=1076.74 msg/s publish-p99=51.0 us delivery-p99=7841838.0 us drain=3.2 ms failed=0 missing=0 duplicates=0
+ab round=5/20 variant=baseline qos=0 subscribers=100 payload=8192 fragmentation=True port=33209
+ab options qos=0 subscribers=100 payload=8192 max-pending=1024 max-pending-bytes=67108864
+ab round=5/20 variant=baseline end-to-end=1074.51 msg/s publish-p99=76.0 us delivery-p99=6433039.0 us drain=3.2 ms failed=0 missing=0 duplicates=0
+ab round=5/20 variant=candidate qos=0 subscribers=100 payload=8192 fragmentation=True port=33210
+ab options qos=0 subscribers=100 payload=8192 max-pending=1024 max-pending-bytes=67108864
+ab round=5/20 variant=candidate end-to-end=1083.39 msg/s publish-p99=48.0 us delivery-p99=8488258.0 us drain=3.9 ms failed=0 missing=0 duplicates=0
+ab round=6/20 variant=candidate qos=0 subscribers=100 payload=8192 fragmentation=True port=33211
+ab options qos=0 subscribers=100 payload=8192 max-pending=1024 max-pending-bytes=67108864
+ab round=6/20 variant=candidate end-to-end=1125.84 msg/s publish-p99=48.0 us delivery-p99=7102595.0 us drain=4.4 ms failed=0 missing=0 duplicates=0
+ab round=6/20 variant=baseline qos=0 subscribers=100 payload=8192 fragmentation=True port=33212
+ab options qos=0 subscribers=100 payload=8192 max-pending=1024 max-pending-bytes=67108864
+ab round=6/20 variant=baseline end-to-end=1067.26 msg/s publish-p99=58.0 us delivery-p99=6963328.0 us drain=3.2 ms failed=0 missing=0 duplicates=0
+ab round=7/20 variant=baseline qos=0 subscribers=100 payload=8192 fragmentation=True port=33213
+ab options qos=0 subscribers=100 payload=8192 max-pending=1024 max-pending-bytes=67108864
+ab round=7/20 variant=baseline end-to-end=503.46 msg/s publish-p99=10.0 us delivery-p99=17661392.0 us drain=3204.7 ms failed=0 missing=0 duplicates=0
+ab round=7/20 variant=candidate qos=0 subscribers=100 payload=8192 fragmentation=True port=33214
+ab options qos=0 subscribers=100 payload=8192 max-pending=1024 max-pending-bytes=67108864
+ab round=7/20 variant=candidate end-to-end=1057.38 msg/s publish-p99=52.0 us delivery-p99=8658023.0 us drain=2.2 ms failed=0 missing=0 duplicates=0
+ab round=8/20 variant=candidate qos=0 subscribers=100 payload=8192 fragmentation=True port=33215
+ab options qos=0 subscribers=100 payload=8192 max-pending=1024 max-pending-bytes=67108864
+ab round=8/20 variant=candidate end-to-end=1115.64 msg/s publish-p99=63.0 us delivery-p99=7389540.0 us drain=2.2 ms failed=0 missing=0 duplicates=0
+ab round=8/20 variant=baseline qos=0 subscribers=100 payload=8192 fragmentation=True port=33216
+ab options qos=0 subscribers=100 payload=8192 max-pending=1024 max-pending-bytes=67108864
+ab round=8/20 variant=baseline end-to-end=1148.11 msg/s publish-p99=59.0 us delivery-p99=6692934.0 us drain=3.7 ms failed=0 missing=0 duplicates=0
+ab round=9/20 variant=baseline qos=0 subscribers=100 payload=8192 fragmentation=True port=33217
+ab options qos=0 subscribers=100 payload=8192 max-pending=1024 max-pending-bytes=67108864
+ab round=9/20 variant=baseline end-to-end=1116.89 msg/s publish-p99=52.0 us delivery-p99=7244647.0 us drain=7.5 ms failed=0 missing=0 duplicates=0
+ab round=9/20 variant=candidate qos=0 subscribers=100 payload=8192 fragmentation=True port=33218
+ab options qos=0 subscribers=100 payload=8192 max-pending=1024 max-pending-bytes=67108864
+ab round=9/20 variant=candidate end-to-end=1088.73 msg/s publish-p99=51.0 us delivery-p99=8158649.0 us drain=4.2 ms failed=0 missing=0 duplicates=0
+ab round=10/20 variant=candidate qos=0 subscribers=100 payload=8192 fragmentation=True port=33219
+ab options qos=0 subscribers=100 payload=8192 max-pending=1024 max-pending-bytes=67108864
+ab round=10/20 variant=candidate end-to-end=1031.20 msg/s publish-p99=49.0 us delivery-p99=9007807.0 us drain=4.3 ms failed=0 missing=0 duplicates=0
+ab round=10/20 variant=baseline qos=0 subscribers=100 payload=8192 fragmentation=True port=33220
+ab options qos=0 subscribers=100 payload=8192 max-pending=1024 max-pending-bytes=67108864

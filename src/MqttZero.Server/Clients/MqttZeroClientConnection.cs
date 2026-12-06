@@ -1,6 +1,7 @@
 using MqttZero.Memory;
 using MqttZero.Server.Observers;
 using MqttZero.Server.Egress;
+using MqttZero.Server.Scheduling;
 using MqttZero.Protocol;
 using MqttZero.Server.Sessions;
 using System.Buffers;
@@ -26,6 +27,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     private readonly MqttZeroEgressControlFramePool _controlFrames;
     private readonly PipeWriter _writer;
     private readonly MqttZeroPipeWriterDiagnostics? _writerDiagnostics;
+    private readonly MqttZeroOrderingDiagnostics? _orderingDiagnostics;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
     private readonly DateTimeOffset _connectedAt;
     private MqttZeroSessionEgress? _egress;
@@ -97,6 +99,9 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             _writerDiagnostics =
                 new MqttZeroPipeWriterDiagnostics(writer);
             _writer = _writerDiagnostics;
+            _orderingDiagnostics =
+                new MqttZeroOrderingDiagnostics(
+                    $"connection:{ConnectionId}");
         }
         else
         {
@@ -553,6 +558,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         for (int index = 0; index < messages.Count; index++)
         {
             MqttZeroQueuedMessage message = messages[index];
+            long diagnosticOrdinal = message.Lease.DiagnosticOrdinal;
+            _orderingDiagnostics?.Observe(
+                MqttZeroOrderingBoundary.WriteGate,
+                diagnosticOrdinal);
             MqttZeroPublishView view = new(
                 message.Lease.TopicSequence,
                 message.Lease.PropertiesSequence,
@@ -640,6 +649,9 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 }
             }
 
+            _orderingDiagnostics?.Observe(
+                MqttZeroOrderingBoundary.PipeAdvance,
+                diagnosticOrdinal);
             encodedBytes += encodedLength;
         }
 

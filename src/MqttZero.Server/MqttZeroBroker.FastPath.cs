@@ -121,6 +121,13 @@ internal sealed partial class MqttZeroBroker
         try
         {
             effectiveLease.EnsureOwned();
+            if (_fanoutDiagnostics.Enabled &&
+                effectiveLease.DiagnosticOrdinal == 0)
+            {
+                effectiveLease.SetDiagnosticOrdinal(
+                    GetNextOrderingOrdinal());
+            }
+
             if (effectiveLease.RetainFlag)
             {
                 await StoreRetainedMessageInMemoryAsync(
@@ -249,6 +256,10 @@ internal sealed partial class MqttZeroBroker
         EnsureSessionShard(
             session,
             nameof(DeliverLeaseFastAsync));
+        long diagnosticOrdinal = lease.DiagnosticOrdinal;
+        session.OrderingDiagnostics?.Observe(
+            MqttZeroOrderingBoundary.FanoutEnqueue,
+            diagnosticOrdinal);
         DateTimeOffset? expiresAt = lease.ExpiresAt;
         if (expiresAt.HasValue &&
             expiresAt.Value <= _timeProvider.GetUtcNow())
@@ -328,6 +339,9 @@ internal sealed partial class MqttZeroBroker
         evicted?.Release();
         if (enqueued)
         {
+            session.OrderingDiagnostics?.Observe(
+                MqttZeroOrderingBoundary.SessionEnqueue,
+                diagnosticOrdinal);
             SignalEgress(session);
         }
 

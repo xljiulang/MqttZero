@@ -72,6 +72,7 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     private int _stopping;
     private int _state;
     private long _nextMessageId;
+    private long _nextOrderingOrdinal;
     private Task? _disposeTask;
 
     /// <summary>
@@ -81,6 +82,15 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     internal long GetNextMessageId()
     {
         return Interlocked.Increment(ref _nextMessageId);
+    }
+
+    /// <summary>
+    /// 获取诊断使用的下一个入站发布顺序编号。
+    /// </summary>
+    /// <returns>递增后的顺序编号。</returns>
+    internal long GetNextOrderingOrdinal()
+    {
+        return Interlocked.Increment(ref _nextOrderingOrdinal);
     }
 
     /// <summary>
@@ -132,10 +142,18 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     /// <returns>对应的结果。</returns>
     internal MqttZeroSessionState CreateSessionState(string clientId)
     {
-        return new MqttZeroSessionState(
+        MqttZeroSessionState session = new(
             clientId,
             _options.MaxMessageQueueLength,
             SessionShardMap.GetShardId(clientId));
+        if (_fanoutDiagnostics.Enabled)
+        {
+            session.OrderingDiagnostics =
+                new MqttZeroOrderingDiagnostics(
+                    $"session:{clientId}");
+        }
+
+        return session;
     }
 
     /// <summary>

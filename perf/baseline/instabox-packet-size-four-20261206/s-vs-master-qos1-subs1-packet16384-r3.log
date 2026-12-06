@@ -1,0 +1,19 @@
+ab round=1/3 variant=baseline qos=1 subscribers=1 packet-size=16384 payload=16365 fragmentation=True port=34101
+ab options qos=1 subscribers=1 packet-size=16384 payload=16365 max-pending=1024 max-pending-bytes=67108864
+ab round=1/3 variant=baseline end-to-end=7118.78 msg/s publish-p99=83.0 us delivery-p99=204.0 us drain=0.0 ms failed=0 missing=0 duplicates=0
+ab round=1/3 variant=candidate qos=1 subscribers=1 packet-size=16384 payload=16365 fragmentation=True port=34102
+ab options qos=1 subscribers=1 packet-size=16384 payload=16365 max-pending=1024 max-pending-bytes=67108864
+ab round=1/3 variant=candidate end-to-end=6367.20 msg/s publish-p99=86.0 us delivery-p99=582.0 us drain=0.0 ms failed=0 missing=0 duplicates=0
+ab round=2/3 variant=candidate qos=1 subscribers=1 packet-size=16384 payload=16365 fragmentation=True port=34103
+ab options qos=1 subscribers=1 packet-size=16384 payload=16365 max-pending=1024 max-pending-bytes=67108864
+ab round=2/3 variant=candidate end-to-end=6080.60 msg/s publish-p99=366.0 us delivery-p99=22568.0 us drain=0.0 ms failed=0 missing=0 duplicates=0
+ab round=2/3 variant=baseline qos=1 subscribers=1 packet-size=16384 payload=16365 fragmentation=True port=34104
+ab options qos=1 subscribers=1 packet-size=16384 payload=16365 max-pending=1024 max-pending-bytes=67108864
+ab round=2/3 variant=baseline end-to-end=6322.90 msg/s publish-p99=87.0 us delivery-p99=2609.0 us drain=0.0 ms failed=0 missing=0 duplicates=0
+ab round=3/3 variant=baseline qos=1 subscribers=1 packet-size=16384 payload=16365 fragmentation=True port=34105
+ab options qos=1 subscribers=1 packet-size=16384 payload=16365 max-pending=1024 max-pending-bytes=67108864
+ab round=3/3 variant=baseline end-to-end=6704.11 msg/s publish-p99=83.0 us delivery-p99=195.0 us drain=0.0 ms failed=0 missing=0 duplicates=0
+ab round=3/3 variant=candidate qos=1 subscribers=1 packet-size=16384 payload=16365 fragmentation=True port=34106
+ab options qos=1 subscribers=1 packet-size=16384 payload=16365 max-pending=1024 max-pending-bytes=67108864
+ab round=3/3 variant=candidate end-to-end=6133.49 msg/s publish-p99=140.0 us delivery-p99=25846.0 us drain=0.0 ms failed=0 missing=0 duplicates=0
+ab gate passed=False throughput-change=-8.5 % delivery-p99-ratio=110.627 reason=Candidate delivery p99 must not regress by more than 1,000%: actual=10,962.7%.

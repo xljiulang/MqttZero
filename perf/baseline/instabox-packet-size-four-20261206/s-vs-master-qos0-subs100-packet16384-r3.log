@@ -1,0 +1,19 @@
+ab round=1/3 variant=baseline qos=0 subscribers=100 packet-size=16384 payload=16367 fragmentation=True port=34301
+ab options qos=0 subscribers=100 packet-size=16384 payload=16367 max-pending=1024 max-pending-bytes=67108864
+ab round=1/3 variant=baseline end-to-end=693.40 msg/s publish-p99=436.0 us delivery-p99=1811362.0 us drain=3.8 ms failed=0 missing=0 duplicates=0
+ab round=1/3 variant=candidate qos=0 subscribers=100 packet-size=16384 payload=16367 fragmentation=True port=34302
+ab options qos=0 subscribers=100 packet-size=16384 payload=16367 max-pending=1024 max-pending-bytes=67108864
+ab round=1/3 variant=candidate end-to-end=853.84 msg/s publish-p99=116.0 us delivery-p99=2208040.0 us drain=4.3 ms failed=0 missing=0 duplicates=0
+ab round=2/3 variant=candidate qos=0 subscribers=100 packet-size=16384 payload=16367 fragmentation=True port=34303
+ab options qos=0 subscribers=100 packet-size=16384 payload=16367 max-pending=1024 max-pending-bytes=67108864
+ab round=2/3 variant=candidate end-to-end=844.58 msg/s publish-p99=682.0 us delivery-p99=2536344.0 us drain=4.6 ms failed=0 missing=0 duplicates=0
+ab round=2/3 variant=baseline qos=0 subscribers=100 packet-size=16384 payload=16367 fragmentation=True port=34304
+ab options qos=0 subscribers=100 packet-size=16384 payload=16367 max-pending=1024 max-pending-bytes=67108864
+ab round=2/3 variant=baseline end-to-end=641.64 msg/s publish-p99=412.0 us delivery-p99=3091789.0 us drain=3.2 ms failed=0 missing=0 duplicates=0
+ab round=3/3 variant=baseline qos=0 subscribers=100 packet-size=16384 payload=16367 fragmentation=True port=34305
+ab options qos=0 subscribers=100 packet-size=16384 payload=16367 max-pending=1024 max-pending-bytes=67108864
+ab round=3/3 variant=baseline end-to-end=688.80 msg/s publish-p99=402.0 us delivery-p99=2252201.0 us drain=2.2 ms failed=0 missing=0 duplicates=0
+ab round=3/3 variant=candidate qos=0 subscribers=100 packet-size=16384 payload=16367 fragmentation=True port=34306
+ab options qos=0 subscribers=100 packet-size=16384 payload=16367 max-pending=1024 max-pending-bytes=67108864
+ab round=3/3 variant=candidate end-to-end=830.92 msg/s publish-p99=310.0 us delivery-p99=2691589.0 us drain=3.3 ms failed=0 missing=0 duplicates=0
+ab gate passed=True throughput-change=22.6 % delivery-p99-ratio=1.126 reason=none

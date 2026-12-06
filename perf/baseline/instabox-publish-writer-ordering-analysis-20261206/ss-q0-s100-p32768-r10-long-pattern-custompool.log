@@ -1,0 +1,61 @@
+ab round=1/10 variant=baseline qos=0 subscribers=100 payload=32768 fragmentation=True port=33101
+ab options qos=0 subscribers=100 payload=32768 max-pending=1024 max-pending-bytes=67108864
+ab round=1/10 variant=baseline end-to-end=328.75 msg/s publish-p99=963.0 us delivery-p99=28975384.0 us drain=82.3 ms failed=0 missing=0 duplicates=0
+ab round=1/10 variant=candidate qos=0 subscribers=100 payload=32768 fragmentation=True port=33102
+ab options qos=0 subscribers=100 payload=32768 max-pending=1024 max-pending-bytes=67108864
+ab round=1/10 variant=candidate end-to-end=211.68 msg/s publish-p99=916.0 us delivery-p99=44795355.0 us drain=4.3 ms failed=0 missing=0 duplicates=0
+ab round=2/10 variant=candidate qos=0 subscribers=100 payload=32768 fragmentation=True port=33103
+ab options qos=0 subscribers=100 payload=32768 max-pending=1024 max-pending-bytes=67108864
+ab round=2/10 variant=candidate end-to-end=240.57 msg/s publish-p99=639.0 us delivery-p99=39776993.0 us drain=3.2 ms failed=0 missing=0 duplicates=0
+ab round=2/10 variant=baseline qos=0 subscribers=100 payload=32768 fragmentation=True port=33104
+ab options qos=0 subscribers=100 payload=32768 max-pending=1024 max-pending-bytes=67108864
+ab round=2/10 variant=baseline end-to-end=236.99 msg/s publish-p99=1022.0 us delivery-p99=39776993.0 us drain=6.8 ms failed=0 missing=0 duplicates=0
+ab round=3/10 variant=baseline qos=0 subscribers=100 payload=32768 fragmentation=True port=33105
+ab options qos=0 subscribers=100 payload=32768 max-pending=1024 max-pending-bytes=67108864
+ab round=3/10 variant=baseline end-to-end=294.07 msg/s publish-p99=1069.0 us delivery-p99=32630989.0 us drain=6.5 ms failed=0 missing=0 duplicates=0
+ab round=3/10 variant=candidate qos=0 subscribers=100 payload=32768 fragmentation=True port=33106
+ab options qos=0 subscribers=100 payload=32768 max-pending=1024 max-pending-bytes=67108864
+ab round=3/10 variant=candidate end-to-end=201.66 msg/s publish-p99=1232.0 us delivery-p99=44795355.0 us drain=4.3 ms failed=0 missing=0 duplicates=0
+ab round=4/10 variant=candidate qos=0 subscribers=100 payload=32768 fragmentation=True port=33107
+ab options qos=0 subscribers=100 payload=32768 max-pending=1024 max-pending-bytes=67108864
+ab round=4/10 variant=candidate end-to-end=235.24 msg/s publish-p99=960.0 us delivery-p99=40572533.0 us drain=4.8 ms failed=0 missing=0 duplicates=0
+ab round=4/10 variant=baseline qos=0 subscribers=100 payload=32768 fragmentation=True port=33108
+ab options qos=0 subscribers=100 payload=32768 max-pending=1024 max-pending-bytes=67108864
+ab round=4/10 variant=baseline end-to-end=287.35 msg/s publish-p99=1044.0 us delivery-p99=33283609.0 us drain=3.2 ms failed=0 missing=0 duplicates=0
+ab round=5/10 variant=baseline qos=0 subscribers=100 payload=32768 fragmentation=True port=33109
+ab options qos=0 subscribers=100 payload=32768 max-pending=1024 max-pending-bytes=67108864
+ab round=5/10 variant=baseline end-to-end=290.49 msg/s publish-p99=1410.0 us delivery-p99=32630989.0 us drain=6.7 ms failed=0 missing=0 duplicates=0
+ab round=5/10 variant=candidate qos=0 subscribers=100 payload=32768 fragmentation=True port=33110
+ab options qos=0 subscribers=100 payload=32768 max-pending=1024 max-pending-bytes=67108864
+ab round=5/10 variant=candidate end-to-end=347.85 msg/s publish-p99=801.0 us delivery-p99=28407240.0 us drain=2.2 ms failed=0 missing=0 duplicates=0
+ab round=6/10 variant=candidate qos=0 subscribers=100 payload=32768 fragmentation=True port=33111
+ab options qos=0 subscribers=100 payload=32768 max-pending=1024 max-pending-bytes=67108864
+ab round=6/10 variant=candidate end-to-end=221.48 msg/s publish-p99=1199.0 us delivery-p99=41383984.0 us drain=9.3 ms failed=0 missing=0 duplicates=0
+ab round=6/10 variant=baseline qos=0 subscribers=100 payload=32768 fragmentation=True port=33112
+ab options qos=0 subscribers=100 payload=32768 max-pending=1024 max-pending-bytes=67108864
+ab round=6/10 variant=baseline end-to-end=333.77 msg/s publish-p99=1212.0 us delivery-p99=28407240.0 us drain=3.7 ms failed=0 missing=0 duplicates=0
+ab round=7/10 variant=baseline qos=0 subscribers=100 payload=32768 fragmentation=True port=33113
+ab options qos=0 subscribers=100 payload=32768 max-pending=1024 max-pending-bytes=67108864
+ab round=7/10 variant=baseline end-to-end=274.95 msg/s publish-p99=682.0 us delivery-p99=35320832.0 us drain=7.1 ms failed=0 missing=0 duplicates=0
+ab round=7/10 variant=candidate qos=0 subscribers=100 payload=32768 fragmentation=True port=33114
+ab options qos=0 subscribers=100 payload=32768 max-pending=1024 max-pending-bytes=67108864
+ab round=7/10 variant=candidate end-to-end=245.57 msg/s publish-p99=775.0 us delivery-p99=39776993.0 us drain=7.7 ms failed=0 missing=0 duplicates=0
+ab round=8/10 variant=candidate qos=0 subscribers=100 payload=32768 fragmentation=True port=33115
+ab options qos=0 subscribers=100 payload=32768 max-pending=1024 max-pending-bytes=67108864
+ab round=8/10 variant=candidate end-to-end=81.67 msg/s publish-p99=3577.0 us delivery-p99=59106520.0 us drain=6800.1 ms failed=0 missing=0 duplicates=0
+ab round=8/10 variant=baseline qos=0 subscribers=100 payload=32768 fragmentation=True port=33116
+ab options qos=0 subscribers=100 payload=32768 max-pending=1024 max-pending-bytes=67108864
+ab round=8/10 variant=baseline end-to-end=70.92 msg/s publish-p99=1732.0 us delivery-p99=59106520.0 us drain=9815.0 ms failed=0 missing=0 duplicates=0
+ab round=9/10 variant=baseline qos=0 subscribers=100 payload=32768 fragmentation=True port=33117
+ab options qos=0 subscribers=100 payload=32768 max-pending=1024 max-pending-bytes=67108864
+ab round=9/10 variant=baseline end-to-end=285.38 msg/s publish-p99=951.0 us delivery-p99=33283609.0 us drain=4.4 ms failed=0 missing=0 duplicates=0
+ab round=9/10 variant=candidate qos=0 subscribers=100 payload=32768 fragmentation=True port=33118
+ab options qos=0 subscribers=100 payload=32768 max-pending=1024 max-pending-bytes=67108864
+ab round=9/10 variant=candidate end-to-end=201.80 msg/s publish-p99=1254.0 us delivery-p99=43917015.0 us drain=6.6 ms failed=0 missing=0 duplicates=0
+ab round=10/10 variant=candidate qos=0 subscribers=100 payload=32768 fragmentation=True port=33119
+ab options qos=0 subscribers=100 payload=32768 max-pending=1024 max-pending-bytes=67108864
+ab round=10/10 variant=candidate end-to-end=247.34 msg/s publish-p99=1500.0 us delivery-p99=38997052.0 us drain=4.3 ms failed=0 missing=0 duplicates=0
+ab round=10/10 variant=baseline qos=0 subscribers=100 payload=32768 fragmentation=True port=33120
+ab options qos=0 subscribers=100 payload=32768 max-pending=1024 max-pending-bytes=67108864
+ab round=10/10 variant=baseline end-to-end=161.86 msg/s publish-p99=2001.0 us delivery-p99=49457692.0 us drain=7.8 ms failed=0 missing=0 duplicates=0
+ab gate passed=True throughput-change=-20.3 % delivery-p99-ratio=1.231 reason=none

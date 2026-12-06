@@ -1,0 +1,31 @@
+ab round=1/5 variant=baseline qos=1 subscribers=1 packet-size=16384 payload=16365 fragmentation=True port=34501
+ab options qos=1 subscribers=1 packet-size=16384 payload=16365 max-pending=1024 max-pending-bytes=67108864
+ab round=1/5 variant=baseline end-to-end=6632.07 msg/s publish-p99=90.0 us delivery-p99=72712.0 us drain=0.0 ms failed=0 missing=0 duplicates=0
+ab round=1/5 variant=candidate qos=1 subscribers=1 packet-size=16384 payload=16365 fragmentation=True port=34502
+ab options qos=1 subscribers=1 packet-size=16384 payload=16365 max-pending=1024 max-pending-bytes=67108864
+ab round=1/5 variant=candidate end-to-end=5338.44 msg/s publish-p99=115.0 us delivery-p99=258.0 us drain=0.0 ms failed=0 missing=0 duplicates=0
+ab round=2/5 variant=candidate qos=1 subscribers=1 packet-size=16384 payload=16365 fragmentation=True port=34503
+ab options qos=1 subscribers=1 packet-size=16384 payload=16365 max-pending=1024 max-pending-bytes=67108864
+ab round=2/5 variant=candidate end-to-end=6579.02 msg/s publish-p99=137.0 us delivery-p99=67243.0 us drain=0.0 ms failed=0 missing=0 duplicates=0
+ab round=2/5 variant=baseline qos=1 subscribers=1 packet-size=16384 payload=16365 fragmentation=True port=34504
+ab options qos=1 subscribers=1 packet-size=16384 payload=16365 max-pending=1024 max-pending-bytes=67108864
+ab round=2/5 variant=baseline end-to-end=6101.87 msg/s publish-p99=96.0 us delivery-p99=51960.0 us drain=0.0 ms failed=0 missing=0 duplicates=0
+ab round=3/5 variant=baseline qos=1 subscribers=1 packet-size=16384 payload=16365 fragmentation=True port=34505
+ab options qos=1 subscribers=1 packet-size=16384 payload=16365 max-pending=1024 max-pending-bytes=67108864
+ab round=3/5 variant=baseline end-to-end=6430.82 msg/s publish-p99=99.0 us delivery-p99=385.0 us drain=0.0 ms failed=0 missing=0 duplicates=0
+ab round=3/5 variant=candidate qos=1 subscribers=1 packet-size=16384 payload=16365 fragmentation=True port=34506
+ab options qos=1 subscribers=1 packet-size=16384 payload=16365 max-pending=1024 max-pending-bytes=67108864
+ab round=3/5 variant=candidate end-to-end=6163.46 msg/s publish-p99=99.0 us delivery-p99=510.0 us drain=0.0 ms failed=0 missing=0 duplicates=0
+ab round=4/5 variant=candidate qos=1 subscribers=1 packet-size=16384 payload=16365 fragmentation=True port=34507
+ab options qos=1 subscribers=1 packet-size=16384 payload=16365 max-pending=1024 max-pending-bytes=67108864
+ab round=4/5 variant=candidate end-to-end=6740.18 msg/s publish-p99=88.0 us delivery-p99=70321.0 us drain=0.0 ms failed=0 missing=0 duplicates=0
+ab round=4/5 variant=baseline qos=1 subscribers=1 packet-size=16384 payload=16365 fragmentation=True port=34508
+ab options qos=1 subscribers=1 packet-size=16384 payload=16365 max-pending=1024 max-pending-bytes=67108864
+ab round=4/5 variant=baseline end-to-end=6486.53 msg/s publish-p99=89.0 us delivery-p99=68794.0 us drain=0.0 ms failed=0 missing=0 duplicates=0
+ab round=5/5 variant=baseline qos=1 subscribers=1 packet-size=16384 payload=16365 fragmentation=True port=34509
+ab options qos=1 subscribers=1 packet-size=16384 payload=16365 max-pending=1024 max-pending-bytes=67108864
+ab round=5/5 variant=baseline end-to-end=6156.76 msg/s publish-p99=107.0 us delivery-p99=299.0 us drain=0.0 ms failed=0 missing=0 duplicates=0
+ab round=5/5 variant=candidate qos=1 subscribers=1 packet-size=16384 payload=16365 fragmentation=True port=34510
+ab options qos=1 subscribers=1 packet-size=16384 payload=16365 max-pending=1024 max-pending-bytes=67108864
+ab round=5/5 variant=candidate end-to-end=5785.92 msg/s publish-p99=111.0 us delivery-p99=517.0 us drain=0.0 ms failed=0 missing=0 duplicates=0
+ab gate passed=True throughput-change=-4.2 % delivery-p99-ratio=0.010 reason=none

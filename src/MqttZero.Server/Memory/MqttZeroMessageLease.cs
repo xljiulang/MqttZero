@@ -24,6 +24,7 @@ internal sealed class MqttZeroMessageLease : IDisposable
     private byte[] _slabBuffer = [];
     private int _topicLength;
     private int _topicOffset;
+    private long _diagnosticOrdinal;
 
     /// <summary>
     /// 初始化 MqttZeroMessageLease 的新实例。
@@ -111,6 +112,26 @@ internal sealed class MqttZeroMessageLease : IDisposable
     /// 报文标识符。
     /// </summary>
     public ushort PacketIdentifier { get; set; }
+
+    /// <summary>
+    /// 获取诊断使用的入站发布顺序编号；零表示未启用诊断。
+    /// </summary>
+    internal long DiagnosticOrdinal
+    {
+        get
+        {
+            return Volatile.Read(ref _diagnosticOrdinal);
+        }
+    }
+
+    /// <summary>
+    /// 设置入站发布顺序编号。
+    /// </summary>
+    /// <param name="ordinal">顺序编号。</param>
+    internal void SetDiagnosticOrdinal(long ordinal)
+    {
+        Volatile.Write(ref _diagnosticOrdinal, ordinal);
+    }
 
     /// <summary>
     /// PoolCountForTest 的值。
@@ -623,6 +644,7 @@ internal sealed class MqttZeroMessageLease : IDisposable
         SubscriptionIdentifier = null;
         ExpiresAt = null;
         PacketIdentifier = 0;
+        _diagnosticOrdinal = 0;
     }
 
     /// <summary>

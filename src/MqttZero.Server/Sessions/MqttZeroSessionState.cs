@@ -80,6 +80,15 @@ internal sealed class MqttZeroSessionState
     }
 
     /// <summary>
+    /// 获取或设置诊断消息顺序观察器；空表示未启用诊断。
+    /// </summary>
+    internal MqttZeroOrderingDiagnostics? OrderingDiagnostics
+    {
+        get;
+        set;
+    }
+
+    /// <summary>
     /// 分片Id。
     /// </summary>
     public int ShardId { get; }

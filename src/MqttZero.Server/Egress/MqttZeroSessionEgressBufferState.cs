@@ -1,5 +1,6 @@
 using MqttZero.Server.Clients;
 using MqttZero.Protocol;
+using MqttZero.Server.Scheduling;
 using MqttZero.Server.Sessions;
 using System.Diagnostics;
 
@@ -71,6 +72,9 @@ internal sealed class MqttZeroSessionEgressBufferState
         }
 
         next = session.PendingMessages.Dequeue();
+        session.OrderingDiagnostics?.Observe(
+            MqttZeroOrderingBoundary.EgressDequeue,
+            next.Lease.DiagnosticOrdinal);
         ValidateEncodedLength(
             connection,
             next,
@@ -128,6 +132,9 @@ internal sealed class MqttZeroSessionEgressBufferState
 
             MqttZeroQueuedMessage candidate =
                 session.PendingMessages.Dequeue();
+            session.OrderingDiagnostics?.Observe(
+                MqttZeroOrderingBoundary.EgressDequeue,
+                candidate.Lease.DiagnosticOrdinal);
             OutboundBatch.Add(candidate);
             AddInflightIfNeeded(
                 session,
