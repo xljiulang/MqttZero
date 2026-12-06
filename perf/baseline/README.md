@@ -69,6 +69,11 @@ subscribers / 64 KiB` throughput to `1.420x` and reduced CPU per delivery to
 `0.602x`; QoS1 improved to `1.146x` throughput and `0.763x` CPU. TouchSocket
 benchmark configuration now explicitly disables Nagle, but its high p99 tail
 was not reproduced as fixed and remains under review.
+- The low-fanout-only S Writer improved formal 8/16/32/64-KiB
+  single-subscriber cells by `1.020x/1.000x/1.065x/1.016x`, but high-fanout
+  protection still failed: Tencent `QoS0/100/16-KiB` RSS was `1.078x`, and
+  Instabox `QoS0/100/8-KiB` delivery p99 was `1.172x`. The branch remains
+  unmerged. See `tencent-publish-writer-low-fanout-20261207.md`.
 `0.3.0-alpha.1`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1` 均使用 BenchmarkDotNet 采集，不作为跨硬件容量承诺。0.4 仅进行目录和 namespace 重构，保留 0.3 结果用于对照。
 
 ## 环境
