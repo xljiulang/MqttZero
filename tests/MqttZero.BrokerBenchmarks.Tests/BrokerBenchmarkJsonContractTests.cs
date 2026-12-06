@@ -90,6 +90,81 @@ public sealed class BrokerBenchmarkJsonContractTests
     }
 
     [Fact]
+    public void BrokerAbJsonIncludesCpuAffinity()
+    {
+        BrokerAbReport report = new(
+            new BenchmarkEnvironmentInfo(
+                OsDescription: "Linux",
+                OsVersion: "test",
+                RuntimeVersion: ".NET test",
+                ProcessArchitecture: "X64",
+                RuntimeIdentifier: "linux-x64",
+                ProcessorCount: 4,
+                Runtime: new BenchmarkRuntimeSnapshot(
+                    false,
+                    false,
+                    false,
+                    1,
+                    1,
+                    1,
+                    1),
+                Topology: new BenchmarkTopologyInfo(1, 1, 1, 1),
+                Egress: new BenchmarkEgressOptions(1, 1, 1),
+                CpuAffinity: BenchmarkCpuAffinity.Create("0-1", "2-3")),
+            Baseline: new BrokerAbVariantInfo(
+                "baseline",
+                "baseline.dll",
+                "1111111",
+                new BenchmarkTopologyOptions(1, 1),
+                new BenchmarkEgressOptions(1, 1, 1),
+                null),
+            Candidate: new BrokerAbVariantInfo(
+                "candidate",
+                "candidate.dll",
+                "2222222",
+                new BenchmarkTopologyOptions(1, 1),
+                new BenchmarkEgressOptions(1, 1, 1),
+                null),
+            Qos: 1,
+            Subscribers: 100,
+            PayloadSize: 16 * 1024,
+            TargetPacketSize: 16 * 1024,
+            Rounds: [],
+            Summary: new BrokerAbSummary(
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                "end-to-end",
+                0,
+                false,
+                "test"));
+
+        string json = JsonSerializer.Serialize(
+            report,
+            BrokerBenchmarkJsonContext.Default.BrokerAbReport);
+        using JsonDocument document = JsonDocument.Parse(json);
+        JsonElement affinity = document.RootElement
+            .GetProperty("Environment")
+            .GetProperty("CpuAffinity");
+
+        Assert.Equal(
+            "0-1",
+            affinity.GetProperty("BrokerCpuSet").GetString());
+        Assert.Equal(
+            "2-3",
+            affinity.GetProperty("ClientCpuSet").GetString());
+    }
+
+    [Fact]
     public void OutboundJsonIncludesFinalDrainContract()
     {
         OutboundBenchmarkResult result = new(

@@ -20,7 +20,8 @@ public sealed class BenchmarkObservationCaptureTests
             BenchmarkObservationCapture.CaptureEnvironment(
                 runtime,
                 topology,
-                egress);
+                egress,
+                BenchmarkCpuAffinity.Create("0-1", "2-3"));
 
         Assert.False(string.IsNullOrWhiteSpace(environment.OsDescription));
         Assert.False(string.IsNullOrWhiteSpace(environment.OsVersion));
@@ -31,6 +32,8 @@ public sealed class BenchmarkObservationCaptureTests
         Assert.Equal(runtime, environment.Runtime);
         Assert.Equal(topology, environment.Topology);
         Assert.Equal(egress, environment.Egress);
+        Assert.Equal("0-1", environment.CpuAffinity.BrokerCpuSet);
+        Assert.Equal("2-3", environment.CpuAffinity.ClientCpuSet);
     }
 
     [Fact]
