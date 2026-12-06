@@ -94,6 +94,19 @@ Baseline/Candidate Broker 与负载驱动，脚本启动日志和结果解释必
 Broker 与负载进程各自的 CPU / 工作集 / 分配量、端到端吞吐、发布调用 p99、
 订阅端交付 p99、排空时间与失败数。
 
+Linux A/B 可以把 Broker 与负载固定到不同 CPU 集合，减少同机争抢造成的
+不可判定噪声：
+
+```bash
+export BROKER_CPU_SET=0-1
+export CLIENT_CPU_SET=2-3
+taskset -c "$CLIENT_CPU_SET" dotnet MqttZero.BrokerBenchmarks.dll ab ...
+```
+
+`BROKER_CPU_SET` 会让 A/B 驱动通过 `taskset -c` 启动 Broker 子进程；
+`CLIENT_CPU_SET` 由调用方应用于负载驱动，并写入结果环境。两者都只服务
+Benchmark，不进入 MQTTZero 公开 API 或生产配置。未设置时保持原有调度行为。
+
 ### 门禁
 
 - 主目标格 `QoS 1 / 100 订阅者 / 64 KiB`：候选端到端吞吐中位数提升 ≥ 10%，
