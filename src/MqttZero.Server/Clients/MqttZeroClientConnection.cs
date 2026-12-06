@@ -481,11 +481,13 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// 发送发布批次。
     /// </summary>
     /// <param name="messages">消息。</param>
+    /// <param name="useWholePacketSpan">是否使用整包单 Span。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="duplicate">对应的 duplicate。</param>
     /// <returns>表示异步操作的任务。</returns>
     internal async ValueTask SendPublishBatchAsync(
         IReadOnlyList<MqttZeroQueuedMessage> messages,
+        bool useWholePacketSpan,
         CancellationToken cancellationToken,
         bool duplicate = false)
     {
@@ -510,7 +512,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         int encodedBytes;
         using (await EnterWriteAsync(cancellationToken).ConfigureAwait(false))
         {
-            encodedBytes = WritePublishBatch(messages, duplicate);
+            encodedBytes = WritePublishBatch(
+                messages,
+                useWholePacketSpan,
+                duplicate);
             _ = await _writer.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
 
@@ -521,10 +526,12 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// 编码发布批次。
     /// </summary>
     /// <param name="messages">消息。</param>
+    /// <param name="useWholePacketSpan">是否使用整包单 Span。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
     internal async ValueTask<int> EncodePublishBatchAsync(
         IReadOnlyList<MqttZeroQueuedMessage> messages,
+        bool useWholePacketSpan,
         CancellationToken cancellationToken)
     {
         if (!AllowPacketFragmentation || messages.Count == 0)
@@ -535,7 +542,9 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         int encodedBytes;
         using (await EnterWriteAsync(cancellationToken).ConfigureAwait(false))
         {
-            encodedBytes = WritePublishBatch(messages);
+            encodedBytes = WritePublishBatch(
+                messages,
+                useWholePacketSpan);
         }
 
         MarkPublishBatchSent(messages.Count, encodedBytes);
@@ -546,10 +555,12 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// 写入发布批次。
     /// </summary>
     /// <param name="messages">消息。</param>
+    /// <param name="useWholePacketSpan">是否使用整包单 Span。</param>
     /// <param name="duplicate">对应的 duplicate。</param>
     /// <returns>计算得到的数值。</returns>
     private int WritePublishBatch(
         IReadOnlyList<MqttZeroQueuedMessage> messages,
+        bool useWholePacketSpan,
         bool duplicate = false)
     {
         int encodedBytes = 0;
@@ -574,6 +585,31 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 null,
                 message.SubscriptionIdentifiers,
                 null);
+            if (useWholePacketSpan)
+            {
+                MqttZeroPublishWritePlan plan =
+                    MqttPublishPacketCodec.CreateWritePlan(
+                        view,
+                        ProtocolVersion);
+                if (plan.EncodedLength > MaximumPacketSize)
+                {
+                    throw new InvalidOperationException(
+                        "The outbound MQTT packet exceeds the client maximum packet size.");
+                }
+
+                _ = MqttPublishPacketCodec.EncodeContiguousToWriter(
+                    view,
+                    ProtocolVersion,
+                    plan,
+                    _bufferWriter,
+                    _writer);
+                _orderingDiagnostics?.Observe(
+                    MqttZeroOrderingBoundary.PipeAdvance,
+                    diagnosticOrdinal);
+                encodedBytes += plan.EncodedLength;
+                continue;
+            }
+
             int encodedLength;
             int propertyLength = -1;
             if (supportsProperties &&

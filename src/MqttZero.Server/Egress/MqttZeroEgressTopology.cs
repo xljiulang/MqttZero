@@ -14,4 +14,18 @@ internal static class MqttZeroEgressTopology
     {
         return activeConnectionCount is > 0 and <= 2;
     }
+
+    /// <summary>
+    /// 判断当前连接是否应使用整包单 Span。
+    /// </summary>
+    /// <param name="allowPacketFragmentation">是否允许报文分片。</param>
+    /// <param name="activeConnectionCount">当前活动连接数。</param>
+    /// <returns>应使用整包单 Span 时为 <see langword="true"/>。</returns>
+    internal static bool ShouldUseWholePacketSpan(
+        bool allowPacketFragmentation,
+        int activeConnectionCount)
+    {
+        return allowPacketFragmentation &&
+            IsLowFanout(activeConnectionCount);
+    }
 }

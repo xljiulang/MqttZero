@@ -561,6 +561,10 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
         MqttZeroClientConnection connection = _connection ??
             throw new InvalidOperationException(
                 "The session egress owner has no connection.");
+        bool useWholePacketSpan =
+            MqttZeroEgressTopology.ShouldUseWholePacketSpan(
+                connection.AllowPacketFragmentation,
+                services.ActiveConnectionCount);
         if (Volatile.Read(ref _resumePending) == 0 &&
             session.PendingMessages.Count == 0)
         {
@@ -577,6 +581,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
                     session,
                     connection,
                     _stateData.OutboundBatch,
+                    useWholePacketSpan,
                     cancellationToken).ConfigureAwait(false);
             }
 
@@ -599,12 +604,14 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     /// <param name="session">会话。</param>
     /// <param name="connection">连接。</param>
     /// <param name="batch">批次。</param>
+    /// <param name="useWholePacketSpan">是否使用整包单 Span。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     private static async ValueTask ResumeInflightMessagesAsync(
         MqttZeroSessionState session,
         MqttZeroClientConnection connection,
         List<MqttZeroQueuedMessage> batch,
+            bool useWholePacketSpan,
         CancellationToken cancellationToken)
     {
         batch.Clear();
@@ -631,6 +638,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
         {
             await connection.SendPublishBatchAsync(
                 batch,
+                useWholePacketSpan,
                 cancellationToken,
                 duplicate: true).ConfigureAwait(false);
         }
@@ -672,6 +680,11 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
                     services.TimeProvider.TimestampFrequency));
             int maximumBytes = services.Options.OutboundBatchBytes;
             int maximumMessages = services.Options.OutboundBatchMessages;
+            int activeConnectionCount = services.ActiveConnectionCount;
+            bool useWholePacketSpan =
+                MqttZeroEgressTopology.ShouldUseWholePacketSpan(
+                    connection.AllowPacketFragmentation,
+                    activeConnectionCount);
             if (session.PendingMessages.Count > 0)
             {
                 MqttZeroQueuedMessage head = session.PendingMessages[0];
@@ -689,7 +702,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
                 (maximumBytes, maximumMessages) =
                     MqttZeroEgressBatchPolicy.Resolve(
                         encodedLength,
-                        services.ActiveConnectionCount,
+                        activeConnectionCount,
                         maximumBytes,
                         maximumMessages);
             }
@@ -844,6 +857,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
                     int encodedBytes =
                         await connection.EncodePublishBatchAsync(
                             batch,
+                            useWholePacketSpan,
                             cancellationToken).ConfigureAwait(false);
                     bool encoded = encodedBytes > 0;
                     if (diagnosticsEnabled)
@@ -859,6 +873,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
                             : 0;
                         await connection.SendPublishBatchAsync(
                             batch,
+                            useWholePacketSpan,
                             cancellationToken).ConfigureAwait(false);
                         if (diagnosticsEnabled)
                         {
