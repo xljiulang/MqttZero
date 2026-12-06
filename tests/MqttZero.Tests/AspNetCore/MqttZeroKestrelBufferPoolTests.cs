@@ -3,7 +3,6 @@ using MqttZero.AspNetCore.Transport;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Connections;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using System.Buffers;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -14,140 +13,79 @@ namespace MqttZero.Tests.AspNetCore;
 public sealed class MqttZeroKestrelBufferPoolTests
 {
     [Fact]
-    public void OptionsExposeOnlyMaxBufferSizeBytes()
+    public void PublicApiDoesNotExposeKestrelPoolOptions()
     {
-        MqttZeroKestrelMemoryPoolOptions options = new();
-
-        Assert.Equal(64 * 1024, options.MaxBufferSizeBytes);
-        Assert.Null(typeof(MqttZeroKestrelMemoryPoolOptions).GetProperty(
-            "BlockSizeBytes",
-            BindingFlags.Public | BindingFlags.Instance));
-        Assert.Null(typeof(MqttZeroKestrelMemoryPoolOptions).GetProperty(
-            "MaxCachedBlockCount",
-            BindingFlags.Public | BindingFlags.Instance));
-        Assert.Null(typeof(MqttZeroKestrelMemoryPoolOptions).GetProperty(
-            "MaxBlockSizeBytes",
-            BindingFlags.Public | BindingFlags.Instance));
-        Assert.Null(typeof(MqttZeroKestrelMemoryPoolOptions).GetProperty(
-            "MaxCachedBytes",
-            BindingFlags.Public | BindingFlags.Instance));
-    }
-
-    [Theory]
-    [InlineData(1000, 1024)]
-    [InlineData(1024, 1024)]
-    [InlineData(1025, 2048)]
-    [InlineData(65536, 65536)]
-    [InlineData(2 * 1024 * 1024, 2 * 1024 * 1024)]
-    public void MaxBufferSizeIsRoundedToPowerOfTwo(
-        int requested,
-        int expected)
-    {
-        MqttZeroKestrelPoolLayout layout =
-            MqttZeroKestrelPoolLayout.Create(requested);
-
-        Assert.Equal(expected, layout.MaxBufferSize);
-    }
-
-    [Theory]
-    [InlineData(-1)]
-    [InlineData(0)]
-    [InlineData(2 * 1024 * 1024 + 1)]
-    public void InvalidMaxBufferSizeIsRejected(int requested)
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(
-            () => MqttZeroKestrelPoolLayout.Create(requested));
+        Assert.Null(typeof(MqttZeroBuilderExtensions).Assembly.GetType(
+            "MqttZero.AspNetCore.MqttZeroKestrelMemoryPoolOptions"));
+        Assert.Null(typeof(MqttZeroBuilderExtensions).Assembly.GetType(
+            "MqttZero.AspNetCore.Transport.MqttZeroKestrelPoolHolder"));
+        Assert.DoesNotContain(
+            typeof(MqttZeroBuilderExtensions).GetMethods(
+                BindingFlags.Public | BindingFlags.Static),
+            static method =>
+                method.Name == "ConfigureKestrelMemoryPool");
+        Assert.Null(typeof(MqttZeroKestrelMemoryPoolFactory).GetField(
+            "AppContextSwitchName",
+            BindingFlags.Public | BindingFlags.Static));
     }
 
     [Fact]
-    public void DefaultLayoutUsesCpuPartitionsAndSevenBuckets()
+    public void FixedSizeMapAndLayoutUseEightBucketsAndCpuPartitions()
     {
-        MqttZeroKestrelPoolLayout layout =
-            MqttZeroKestrelPoolLayout.Create(64 * 1024);
+        int[] bucketSizes = MqttZeroKestrelBlockSizeMap.BucketSizes.ToArray();
 
-        Assert.Equal(64 * 1024, layout.MaxBufferSize);
-        Assert.Equal(Math.Max(1, Environment.ProcessorCount), layout.PartitionCount);
         Assert.Equal(
-            [1024, 2048, 4096, 8192, 16384, 32768, 65536],
-            layout.BucketSizes);
+            128 * 1024,
+            MqttZeroKestrelBlockSizeMap.MaximumBufferSize);
         Assert.Equal(
-            (long)layout.BucketSizes.Sum() *
-            layout.PartitionCount *
+            Math.Max(1, Environment.ProcessorCount),
+            MqttZeroKestrelPoolLayout.PartitionCount);
+        Assert.Equal(
+            [1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072],
+            bucketSizes);
+        Assert.Equal(
+            (long)bucketSizes.Sum() *
+            MqttZeroKestrelPoolLayout.PartitionCount *
             MqttZeroKestrelPoolLayout.BlocksPerPartition,
-            layout.MaximumCachedCapacityBytes);
+            MqttZeroKestrelPoolLayout.MaximumCachedCapacityBytes);
     }
 
     [Fact]
-    public void TwoMiBLayoutCreatesTwelveBuckets()
-    {
-        MqttZeroKestrelPoolLayout layout =
-            MqttZeroKestrelPoolLayout.Create(2 * 1024 * 1024);
-
-        Assert.Equal(12, layout.BucketSizes.Length);
-        Assert.Equal(2 * 1024 * 1024, layout.BucketSizes[^1]);
-        Assert.Equal(
-            layout.BucketSizes.Length - 1,
-            MqttZeroKestrelPoolLayout.GetBucketIndex(
-                2 * 1024 * 1024));
-    }
-
-    [Fact]
-    public void BuilderConfiguresMaxBufferSizeBytes()
-    {
-        ServiceCollection services = new();
-        services.AddMqttZero()
-            .ConfigureKestrelMemoryPool(options =>
-                options.MaxBufferSizeBytes = 8 * 1024);
-        using ServiceProvider provider = services.BuildServiceProvider();
-
-        MqttZeroKestrelMemoryPoolOptions options = provider
-            .GetRequiredService<IOptions<
-                MqttZeroKestrelMemoryPoolOptions>>()
-            .Value;
-
-        Assert.Equal(8 * 1024, options.MaxBufferSizeBytes);
-    }
-
-    [Fact]
-    public void FactoryReusesTheProcessWidePoolForTheSameConfiguration()
+    public void FactoryReturnsTheSharedMemoryPool()
     {
         MqttZeroKestrelMemoryPoolFactory first = CreateFactory();
         MqttZeroKestrelMemoryPoolFactory second = CreateFactory();
+        MemoryPool<byte> firstPool = first.Create();
+        MemoryPool<byte> secondPool = second.Create();
 
-        Assert.Same(first.BufferPool, second.BufferPool);
-        Assert.Equal(64 * 1024, first.MaxBufferSize);
-        Assert.Equal(Math.Max(1, Environment.ProcessorCount), first.PartitionCount);
+        Assert.Same(firstPool, secondPool);
+        Assert.Same(MqttZeroKestrelBlockMemoryPool.Shared, firstPool);
     }
 
     [Fact]
-    public void DifferentConfigurationCannotCreateASecondPool()
+    public void SharedBlockPoolCannotBeConstructedExternally()
     {
-        _ = CreateFactory();
+        ConstructorInfo? blockPoolConstructor =
+            typeof(MqttZeroKestrelBlockBufferPool).GetConstructor(
+                BindingFlags.Instance |
+                BindingFlags.Public |
+                BindingFlags.NonPublic,
+                binder: null,
+                Type.EmptyTypes,
+                modifiers: null);
+        ConstructorInfo? memoryPoolConstructor =
+            typeof(MqttZeroKestrelBlockMemoryPool).GetConstructor(
+                BindingFlags.Instance |
+                BindingFlags.Public |
+                BindingFlags.NonPublic,
+                binder: null,
+                Type.EmptyTypes,
+                modifiers: null);
 
-        Assert.Throws<InvalidOperationException>(
-            () => new MqttZeroKestrelMemoryPoolFactory(
-                Options.Create(new MqttZeroKestrelMemoryPoolOptions
-                {
-                    MaxBufferSizeBytes = 16 * 1024
-                })));
-    }
-
-    [Fact]
-    public void EquivalentNormalizedConfigurationReusesThePool()
-    {
-        MqttZeroKestrelMemoryPoolFactory first =
-            new(Options.Create(new MqttZeroKestrelMemoryPoolOptions
-            {
-                MaxBufferSizeBytes = 65535
-            }));
-        MqttZeroKestrelMemoryPoolFactory second =
-            new(Options.Create(new MqttZeroKestrelMemoryPoolOptions
-            {
-                MaxBufferSizeBytes = 65536
-            }));
-
-        Assert.Same(first.BufferPool, second.BufferPool);
-        Assert.Equal(64 * 1024, first.MaxBufferSize);
+        Assert.NotNull(blockPoolConstructor);
+        Assert.True(blockPoolConstructor.IsPrivate);
+        Assert.NotNull(memoryPoolConstructor);
+        Assert.True(memoryPoolConstructor.IsPrivate);
     }
 
     [Fact]
@@ -197,11 +135,11 @@ public sealed class MqttZeroKestrelBufferPoolTests
     }
 
     [Fact]
-    public void WrappersShareBuffersButReturnIndependentOwners()
+    public void SharedMemoryPoolReusesBuffersButReturnsIndependentOwners()
     {
         MqttZeroKestrelMemoryPoolFactory factory = CreateFactory();
-        using MemoryPool<byte> firstPool = factory.Create();
-        using MemoryPool<byte> secondPool = factory.Create();
+        MemoryPool<byte> firstPool = factory.Create();
+        MemoryPool<byte> secondPool = factory.Create();
         IMemoryOwner<byte> firstOwner = firstPool.Rent(8192);
         IMemoryOwner<byte> secondOwner = secondPool.Rent(8192);
         byte[] firstBuffer = GetBuffer(firstOwner);
@@ -224,21 +162,23 @@ public sealed class MqttZeroKestrelBufferPoolTests
     [Fact]
     public void EachBucketHasOnePartitionPerCpuAndFixedSlots()
     {
-        MqttZeroKestrelMemoryPoolFactory factory = CreateFactory();
-        MqttZeroKestrelBlockBufferPool buffers = factory.BufferPool;
+        MqttZeroKestrelBlockBufferPool buffers =
+            MqttZeroKestrelBlockBufferPool.Shared;
 
         Assert.Equal(
-            factory.PartitionCount,
+            MqttZeroKestrelPoolLayout.PartitionCount,
             Environment.ProcessorCount == 0
                 ? 1
                 : Environment.ProcessorCount);
         for (int bucketIndex = 0;
-            bucketIndex < buffers.BucketCount;
+            bucketIndex < MqttZeroKestrelBlockSizeMap.BucketSizes.Length;
             bucketIndex++)
         {
             MqttZeroKestrelBlockBufferBucket bucket =
                 buffers.GetBucketForTest(bucketIndex);
-            Assert.Equal(factory.PartitionCount, bucket.PartitionCount);
+            Assert.Equal(
+                MqttZeroKestrelPoolLayout.PartitionCount,
+                bucket.PartitionCount);
             for (int partitionIndex = 0;
                 partitionIndex < bucket.PartitionCount;
                 partitionIndex++)
@@ -251,28 +191,44 @@ public sealed class MqttZeroKestrelBufferPoolTests
             }
 
             Assert.Equal(
-                factory.PartitionCount *
+                MqttZeroKestrelPoolLayout.PartitionCount *
                 MqttZeroKestrelPoolLayout.BlocksPerPartition,
                 bucket.Capacity);
         }
     }
 
     [Theory]
-    [InlineData(-1, 64 * 1024)]
+    [InlineData(-1, 128 * 1024)]
     [InlineData(0, 1024)]
     [InlineData(1, 1024)]
     [InlineData(8192, 8192)]
     [InlineData(8193, 16384)]
     [InlineData(65536, 65536)]
-    [InlineData(65537, 65537)]
+    [InlineData(65537, 128 * 1024)]
+    [InlineData(131072, 128 * 1024)]
+    [InlineData(131073, 131073)]
     public void RentUsesExpectedBucketOrFallback(int requested, int minimum)
     {
         MqttZeroKestrelMemoryPoolFactory factory = CreateFactory();
-        using MemoryPool<byte> pool = factory.Create();
+        MemoryPool<byte> pool = factory.Create();
         using IMemoryOwner<byte> owner = pool.Rent(requested);
 
         Assert.True(owner.Memory.Length >= minimum);
-        Assert.Equal(64 * 1024, pool.MaxBufferSize);
+        Assert.Equal(128 * 1024, pool.MaxBufferSize);
+    }
+
+    [Fact]
+    public void BucketRentUsesBlockOwnerAndFallbackUsesSystemOwner()
+    {
+        MqttZeroKestrelMemoryPoolFactory factory = CreateFactory();
+        MemoryPool<byte> pool = factory.Create();
+
+        using IMemoryOwner<byte> bucketOwner = pool.Rent(128 * 1024);
+        using IMemoryOwner<byte> fallbackOwner = pool.Rent(
+            (128 * 1024) + 1);
+
+        Assert.IsType<MqttZeroKestrelBlockOwner>(bucketOwner);
+        Assert.IsNotType<MqttZeroKestrelBlockOwner>(fallbackOwner);
     }
 
     [Fact]
@@ -281,9 +237,10 @@ public sealed class MqttZeroKestrelBufferPoolTests
         RunOnFreshThread(() =>
         {
             MqttZeroKestrelMemoryPoolFactory factory = CreateFactory();
-            using MemoryPool<byte> pool = factory.Create();
+            MemoryPool<byte> pool = factory.Create();
             MqttZeroKestrelBlockBufferBucket bucket =
-                factory.BufferPool.GetBucketForTest(0);
+                MqttZeroKestrelBlockBufferPool.Shared
+                    .GetBucketForTest(0);
             List<IMemoryOwner<byte>> owners = [];
             bool sawFallback = false;
 
@@ -291,7 +248,7 @@ public sealed class MqttZeroKestrelBufferPoolTests
             {
                 IMemoryOwner<byte> owner = pool.Rent(1024);
                 owners.Add(owner);
-                if (((MqttZeroKestrelBlockOwner)owner).IsFallbackForTest)
+                if (owner is not MqttZeroKestrelBlockOwner)
                 {
                     sawFallback = true;
                     break;
@@ -313,7 +270,7 @@ public sealed class MqttZeroKestrelBufferPoolTests
         RunOnFreshThread(() =>
         {
             MqttZeroKestrelMemoryPoolFactory factory = CreateFactory();
-            using MemoryPool<byte> pool = factory.Create();
+            MemoryPool<byte> pool = factory.Create();
             IMemoryOwner<byte> first = pool.Rent(8192);
             byte[] firstBuffer = GetBuffer(first);
             first.Dispose();
@@ -329,8 +286,9 @@ public sealed class MqttZeroKestrelBufferPoolTests
     {
         MqttZeroKestrelMemoryPoolFactory factory = CreateFactory();
         MqttZeroKestrelBlockBufferBucket bucket =
-            factory.BufferPool.GetBucketForTest(3);
-        using MemoryPool<byte> pool = factory.Create();
+            MqttZeroKestrelBlockBufferPool.Shared
+                .GetBucketForTest(3);
+        MemoryPool<byte> pool = factory.Create();
 
         Parallel.For(0, 4096, _ =>
         {
@@ -341,91 +299,37 @@ public sealed class MqttZeroKestrelBufferPoolTests
     }
 
     [Fact]
-    public void ConcurrentOwnerDisposeReturnsOwnerOnlyOnce()
+    public void DuplicateOwnerDisposeReturnsBufferOnlyOnce()
     {
-        const int WorkerCount = 16;
-        const int Attempts = 64;
         MqttZeroKestrelMemoryPoolFactory factory = CreateFactory();
-        MqttZeroKestrelBlockOwnerPool ownerPool = new(factory.BufferPool);
+        MemoryPool<byte> pool = factory.Create();
+        MqttZeroKestrelBlockOwner owner =
+            Assert.IsType<MqttZeroKestrelBlockOwner>(pool.Rent(8192));
+        byte[] buffer = GetBuffer(owner);
 
-        for (int attempt = 0; attempt < Attempts; attempt++)
-        {
-            MqttZeroKestrelBlockOwner owner = ownerPool.Rent(8192);
-            using Barrier startBarrier = new(WorkerCount);
-            using Barrier disposedBarrier = new(WorkerCount);
-            MqttZeroKestrelBlockOwner?[] rented =
-                new MqttZeroKestrelBlockOwner?[WorkerCount];
-            Exception?[] errors = new Exception?[WorkerCount];
-            Thread[] workers = new Thread[WorkerCount];
-            for (int index = 0; index < workers.Length; index++)
-            {
-                int workerIndex = index;
-                workers[index] = new Thread(() =>
-                {
-                    try
-                    {
-                        startBarrier.SignalAndWait();
-                        try
-                        {
-                            owner.Dispose();
-                        }
-                        catch (Exception exception)
-                        {
-                            errors[workerIndex] = exception;
-                        }
-                        finally
-                        {
-                            disposedBarrier.SignalAndWait();
-                        }
+        owner.Dispose();
+        owner.Dispose();
 
-                        if (errors[workerIndex] == null)
-                        {
-                            rented[workerIndex] = ownerPool.Rent(8192);
-                        }
-                    }
-                    catch (Exception exception)
-                    {
-                        errors[workerIndex] = exception;
-                    }
-                });
-                workers[index].Start();
-            }
-
-            foreach (Thread worker in workers)
-            {
-                worker.Join();
-            }
-
-            Assert.All(errors, Assert.Null);
-            byte[][] buffers = rented
-                .Select(static value =>
-                    GetBuffer(Assert.IsType<MqttZeroKestrelBlockOwner>(value)))
-                .ToArray();
-            Assert.Equal(
-                WorkerCount,
-                buffers.Distinct(ReferenceEqualityComparer.Instance).Count());
-            foreach (MqttZeroKestrelBlockOwner? value in rented)
-            {
-                value!.Dispose();
-            }
-
-            owner.Dispose();
-        }
+        using IMemoryOwner<byte> reused = pool.Rent(8192);
+        Assert.Same(buffer, GetBuffer(reused));
     }
 
     [Fact]
     public void StaleOwnerDisposeCannotReturnReusedBuffer()
     {
         MqttZeroKestrelMemoryPoolFactory factory = CreateFactory();
-        MqttZeroKestrelBlockOwnerPool ownerPool = new(factory.BufferPool);
-        MqttZeroKestrelBlockOwner staleOwner = ownerPool.Rent(8192);
+        MemoryPool<byte> pool = factory.Create();
+        MqttZeroKestrelBlockOwner staleOwner =
+            Assert.IsType<MqttZeroKestrelBlockOwner>(pool.Rent(8192));
         byte[] staleBuffer = GetBuffer(staleOwner);
         staleOwner.Dispose();
 
-        MqttZeroKestrelBlockOwner activeOwner = ownerPool.Rent(8192);
+        MqttZeroKestrelBlockOwner activeOwner =
+            Assert.IsType<MqttZeroKestrelBlockOwner>(pool.Rent(8192));
         Assert.Same(staleBuffer, GetBuffer(activeOwner));
         staleOwner.Dispose();
-        MqttZeroKestrelBlockOwner thirdOwner = ownerPool.Rent(8192);
+        MqttZeroKestrelBlockOwner thirdOwner =
+            Assert.IsType<MqttZeroKestrelBlockOwner>(pool.Rent(8192));
 
         Assert.NotSame(GetBuffer(activeOwner), GetBuffer(thirdOwner));
         activeOwner.Dispose();
@@ -438,7 +342,7 @@ public sealed class MqttZeroKestrelBufferPoolTests
         RunOnFreshThread(() =>
         {
             MqttZeroKestrelMemoryPoolFactory factory = CreateFactory();
-            using MemoryPool<byte> pool = factory.Create();
+            MemoryPool<byte> pool = factory.Create();
             using (pool.Rent(8192))
             {
             }
@@ -451,38 +355,27 @@ public sealed class MqttZeroKestrelBufferPoolTests
 
             long allocated =
                 GC.GetAllocatedBytesForCurrentThread() - before;
-            Assert.InRange(allocated, 0, 64 * 1000);
+            Assert.InRange(allocated, 0, 24 * 1000);
         });
     }
 
     [Fact]
-    public void WrapperDisposeRejectsNewRentAndAllowsLateOwnerReturn()
+    public void SharedMemoryPoolDisposeDoesNotInvalidateRent()
     {
         MqttZeroKestrelMemoryPoolFactory factory = CreateFactory();
         MemoryPool<byte> pool = factory.Create();
-        IMemoryOwner<byte> owner = pool.Rent(8192);
+        IMemoryOwner<byte> lateOwner = pool.Rent(8192);
 
         pool.Dispose();
 
-        Assert.Throws<ObjectDisposedException>(() => pool.Rent(8192));
-        owner.Dispose();
-    }
-
-    [Fact]
-    public void LateReturnAfterOwnerPoolStopDoesNotThrow()
-    {
-        MqttZeroKestrelMemoryPoolFactory factory = CreateFactory();
-        MqttZeroKestrelBlockOwnerPool ownerPool = new(factory.BufferPool);
-        MqttZeroKestrelBlockOwner owner = ownerPool.Rent(8192);
-
-        ownerPool.Stop();
-        owner.Dispose();
+        using IMemoryOwner<byte> nextOwner = pool.Rent(8192);
+        Assert.True(nextOwner.Memory.Length >= 8192);
+        lateOwner.Dispose();
     }
 
     private static MqttZeroKestrelMemoryPoolFactory CreateFactory()
     {
-        return new MqttZeroKestrelMemoryPoolFactory(
-            Options.Create(new MqttZeroKestrelMemoryPoolOptions()));
+        return new MqttZeroKestrelMemoryPoolFactory();
     }
 
     private static byte[] GetBuffer(IMemoryOwner<byte> owner)
