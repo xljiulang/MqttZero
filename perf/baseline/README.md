@@ -24,10 +24,13 @@ Kestrel it reached `+3.9%` target-cell throughput, a `0.960x` delivery-p99
 ratio and `0.94x` broker CPU per 1,000 deliveries on the two-vCPU development
 host.
 
-The current Shared-style multi-bucket implementation has a local microbenchmark
-smoke in `kestrel-shared-style-pool-local-2026-12-05.md`. It records warm
-Rent/Return throughput and allocation for 1 KiB, 8 KiB, 64 KiB, and CPU-count
-threads.
+The historical Shared-style multi-bucket owner-reuse smoke is recorded in
+`kestrel-shared-style-pool-local-2026-12-05.md`. Its `0 B/op` result is no
+longer valid after the 2026-12-06 owner-lifetime correction. The post-fix
+BenchmarkDotNet result is recorded in
+`kestrel-pool-post-owner-isolation-2026-12-06.md`: custom Rent/Dispose is
+`15.819-16.999 ns/op` and `40 B/op`, versus Shared at `9.135-9.426 ns/op`
+and `24 B/op` on the local development host.
 
 The block-size sweep is recorded in `linux-dev-kestrel-block-size-2026-12-03.md`.
 16 KiB gained about `+2.2%` target-cell throughput but cost `+5.5%` peak
