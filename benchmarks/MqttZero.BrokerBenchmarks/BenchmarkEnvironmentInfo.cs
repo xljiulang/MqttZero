@@ -9,4 +9,5 @@ internal sealed record BenchmarkEnvironmentInfo(
     int ProcessorCount,
     BenchmarkRuntimeSnapshot Runtime,
     BenchmarkTopologyInfo Topology,
-    BenchmarkEgressOptions Egress);
+    BenchmarkEgressOptions Egress,
+    BenchmarkCpuAffinity CpuAffinity);

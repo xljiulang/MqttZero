@@ -40,11 +40,14 @@ BenchmarkTopologyOptions topologyOptions =
 BenchmarkTopologyInfo topology = topologyOptions.CreateInfo();
 BenchmarkEgressOptions egressOptions =
     BenchmarkEgressOptions.Parse(arguments);
+BenchmarkCpuAffinity cpuAffinity =
+    BenchmarkCpuAffinity.FromEnvironment();
 BenchmarkEnvironmentInfo environment =
     BenchmarkObservationCapture.CaptureEnvironment(
         runtimeSnapshot,
         topology,
-        egressOptions);
+        egressOptions,
+        cpuAffinity);
 
 if (mode == "serve")
 {
@@ -145,7 +148,8 @@ else if (mode == "ab")
     await RunAbAsync(
         arguments,
         environment,
-        runtimeConfiguration).ConfigureAwait(false);
+        runtimeConfiguration,
+        cpuAffinity).ConfigureAwait(false);
 }
 else if (mode == "rtt")
 {
@@ -647,7 +651,8 @@ static async Task CompareAsync(
 static async Task RunAbAsync(
     Dictionary<string, string> arguments,
     BenchmarkEnvironmentInfo environment,
-    BenchmarkRuntimeConfiguration runtimeConfiguration)
+    BenchmarkRuntimeConfiguration runtimeConfiguration,
+    BenchmarkCpuAffinity cpuAffinity)
 {
     string baselineAssembly = GetValue(
         arguments,
@@ -789,7 +794,8 @@ static async Task RunAbAsync(
                 diagnostics: diagnostics,
                 kestrelMemoryPool: variant.Name == "baseline"
                     ? baselineKestrelMemoryPool
-                    : candidateKestrelMemoryPool);
+                    : candidateKestrelMemoryPool,
+                cpuAffinity: cpuAffinity);
             long started = Stopwatch.GetTimestamp();
             try
             {
@@ -2306,17 +2312,28 @@ static Process StartServerProcess(
     int memoryProbeMilliseconds = 0,
     int controlProbeMilliseconds = 0,
     bool diagnostics = false,
-    bool kestrelMemoryPool = false)
+    bool kestrelMemoryPool = false,
+    BenchmarkCpuAffinity? cpuAffinity = null)
 {
+    string[] brokerPrefix =
+        (cpuAffinity ?? BenchmarkCpuAffinity.Create(null, null))
+        .CreateBrokerPrefix();
     ProcessStartInfo startInfo = new()
     {
-        FileName = "dotnet",
+        FileName = brokerPrefix.Length == 0
+            ? "dotnet"
+            : brokerPrefix[0],
         RedirectStandardInput = true,
         RedirectStandardOutput = true,
         RedirectStandardError = true,
         UseShellExecute = false,
         CreateNoWindow = true
     };
+    for (int index = 1; index < brokerPrefix.Length; index++)
+    {
+        startInfo.ArgumentList.Add(brokerPrefix[index]);
+    }
+
     startInfo.ArgumentList.Add(assemblyPath);
     startInfo.ArgumentList.Add("serve");
     startInfo.ArgumentList.Add("--broker");

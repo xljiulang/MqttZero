@@ -8,7 +8,8 @@ internal static class BenchmarkObservationCapture
     public static BenchmarkEnvironmentInfo CaptureEnvironment(
         BenchmarkRuntimeSnapshot runtime,
         BenchmarkTopologyInfo topology,
-        BenchmarkEgressOptions egress)
+        BenchmarkEgressOptions egress,
+        BenchmarkCpuAffinity? cpuAffinity = null)
     {
         ArgumentNullException.ThrowIfNull(runtime);
         ArgumentNullException.ThrowIfNull(topology);
@@ -22,7 +23,8 @@ internal static class BenchmarkObservationCapture
             Environment.ProcessorCount,
             runtime,
             topology,
-            egress);
+            egress,
+            cpuAffinity ?? BenchmarkCpuAffinity.Create(null, null));
     }
 
     public static BenchmarkProcessObservation CaptureProcess(
