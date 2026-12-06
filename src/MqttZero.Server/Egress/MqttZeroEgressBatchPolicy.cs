@@ -34,7 +34,7 @@ internal static class MqttZeroEgressBatchPolicy
         int configuredMessages)
     {
         if (!IsLarge(encodedLength) ||
-            activeConnectionCount is > 0 and <= 2)
+            MqttZeroEgressTopology.IsLowFanout(activeConnectionCount))
         {
             return (configuredBytes, configuredMessages);
         }
