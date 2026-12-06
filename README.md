@@ -172,7 +172,6 @@ bool matches = filter.Matches("devices/a/state");
 | `MaxMessageQueueLength` | `1_000` | 单会话待发队列上限（`StoreQos0InQueue` 默认 `true`） |
 | `MaxPacketSize` | `1 MiB` | 接受的单个 MQTT 报文上限 |
 | `MaxBufferedBytes` | `512 MiB` | 池化字节总预算 |
-| `MqttZeroKestrelMemoryPoolOptions.MaxBufferSizeBytes` | `64 KiB` | Kestrel MemoryPool 自建桶维护的最大块大小，可配置到 2 MiB |
 | `MaxRetainedMessages` / `MaxRetainedBytes` | `0`（不限数量）/ `256 MiB` | Retained 预算 |
 | `ConnectTimeout` / `IncompletePacketTimeout` | `15 s` / `30 s` | CONNECT 与半包等待上限 |
 
@@ -182,16 +181,11 @@ Kestrel 的 `IOQueueCount` 仍由宿主按 `SocketTransportOptions` 自行配置
 
 `AddMqttZero` 默认替换整个 Host 的 Kestrel Socket
 `IMemoryPoolFactory<byte>`。该设置同时影响 MQTT、WebSocket、Dashboard 和普通 HTTP
-端点。自建池使用 CPU Partition 和 TLS 快槽，超过自建容量或最大块大小的请求回退
-`ArrayPool<byte>.Shared`。如需调整最大块大小：
-
-```csharp
-builder.Services.AddMqttZero()
-    .ConfigureKestrelMemoryPool(options =>
-    {
-        options.MaxBufferSizeBytes = 64 * 1024;
-    });
-```
+端点。自建池固定维护 `1/2/4/8/16/32/64/128 KiB` 八个桶，使用 CPU 数固定的
+Partition、每 Partition 32 块和每线程每尺寸一个 TLS 快槽。最大自建块固定为
+`128 KiB`，不提供公开配置；更大的请求或自建容量耗尽时直接使用
+`MemoryPool<byte>.Shared`。自建池位于传输层，不限制 MQTT 报文大小，也不占用
+`MaxBufferedBytes` 预算。
 
 `ActiveConnectionCount` 表示已接受、尚未完成清理的 TCP/TLS/WebSocket 连接数（含尚未完成
 CONNECT 的连接）；`ConnectedClientCount` 只表示已完成 CONNECT/CONNACK 的在线客户端数。

@@ -388,20 +388,25 @@ Evidence:
 
 ## Kestrel Shared-style Pool
 
-`MqttZeroKestrelMemoryPoolOptions` now exposes only `MaxBufferSizeBytes`.
-The default is 64 KiB and positive values are rounded up to the next power of
-two up to 2 MiB. The pool uses CPU partitions, 32 slots per partition, and one
-TLS slot per bucket. Requests beyond the custom capacity or maximum block size
-fall back to `ArrayPool<byte>.Shared`.
+The custom pool has a fixed layout of `1/2/4/8/16/32/64/128 KiB` buckets.
+There is no public maximum-size option. It uses CPU partitions, 32 slots per
+partition, and one TLS slot per bucket. Requests above 128 KiB, or requests
+that exhaust the custom capacity, use `MemoryPool<byte>.Shared` directly.
 
-The process-wide pool is static and unique. Multiple factories with the same
-effective configuration share it; a different configuration fails startup.
-The benchmark exposes `--kestrel-max-buffer-size-bytes`.
+The process-wide `MqttZeroKestrelBlockMemoryPool` and its backing pool are
+static and unique. Every factory returns `MqttZeroKestrelBlockMemoryPool.Shared`;
+calling `Dispose()` does not release the process pool. Bucket owners are
+24-byte objects and are never reused; Shared fallback returns the Shared pool's
+own owner.
 
-This is a capacity-aligned replacement for Shared below the configured maximum,
-not a claim of equal performance without A/B evidence. The required gates are
-throughput `>= 0.97x`, p99 `<= 1.05x`, and RSS `<= 1.05x` against the compared
-baseline.
+This is a capacity-aligned replacement for Shared below the fixed 128-KiB
+maximum, not a claim of better performance without A/B evidence. The only
+performance baseline for this pool is the system `MemoryPool<byte>.Shared`.
+The required gates are throughput `>= 0.98x`, delivery p99 `<= 1.02x`,
+broker CPU per delivery `<= 1.02x`, and peak RSS `<= 1.02x`.
+
+The current microbenchmark and owner-lifetime analysis are recorded in
+[`kestrel-pool-fixed-128k-2026-12-06.md`](../../perf/baseline/kestrel-pool-fixed-128k-2026-12-06.md).
 
 Run the isolated Rent/Return comparison on each target host:
 
@@ -414,9 +419,9 @@ dotnet MqttZero.BrokerBenchmarks.dll pool \
   --rounds 5
 ```
 
-Repeat with payloads `1024`, `65536`, and with `--threads` set to the host CPU
-count. The command fails when the custom/shared throughput ratio is below
-`0.97` or when either path allocates after warmup.
+Repeat with payloads `1024`, `8192`, `65536`, `131072`, and with `--threads`
+set to the host CPU count. The command fails when the custom/shared throughput
+ratio is below `0.97` or when either path allocates after warmup.
 
 For statistically stable measurements, use the BenchmarkDotNet comparison:
 
@@ -426,7 +431,8 @@ dotnet run -c Release `
   -- --filter '*KestrelMemoryPoolBenchmarks*'
 ```
 
-That benchmark compares the public `MqttZeroKestrelBlockMemoryPool` wrapper
-with `MemoryPool<byte>.Shared` for 1 KiB, 8 KiB, and 64 KiB. The in-process
-short job is intentional so historical `artifacts/` checkouts cannot create
-ambiguous project names.
+That benchmark compares the internal `MqttZeroKestrelBlockMemoryPool` instance
+with `MemoryPool<byte>.Shared` for 1 KiB, 8 KiB, 64 KiB, and 128 KiB, plus the
+Shared fallback path. It uses `MediumRun` so the result records Mean, Error,
+StdDev, Ratio, allocation, and Gen0. The in-process toolchain is intentional
+so historical `artifacts/` checkouts cannot create ambiguous project names.
