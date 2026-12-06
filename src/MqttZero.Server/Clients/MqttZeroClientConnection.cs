@@ -25,6 +25,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     private readonly CancellationTokenSource _closed = new();
     private readonly MqttZeroEgressControlFramePool _controlFrames;
     private readonly PipeWriter _writer;
+    private readonly MqttZeroPipeWriterDiagnostics? _writerDiagnostics;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
     private readonly DateTimeOffset _connectedAt;
     private MqttZeroSessionEgress? _egress;
@@ -40,6 +41,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     private long _bytesSent;
     private long _messagesReceived;
     private long _messagesSent;
+    private long _lastWriterDiagnosticsMessages;
 
     /// <summary>
     /// 初始化 MqttZeroClientConnection 的新实例。
@@ -87,7 +89,19 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         _controlFrames = new MqttZeroEgressControlFramePool(_bufferPool);
         ConnectionId = Interlocked.Increment(ref NextConnectionId);
         ShardId = shardId;
-        _writer = writer;
+        if (AppContext.TryGetSwitch(
+                MqttZeroBrokerDiagnostics.FanoutAppContextSwitchName,
+                out bool diagnosticsEnabled) &&
+            diagnosticsEnabled)
+        {
+            _writerDiagnostics =
+                new MqttZeroPipeWriterDiagnostics(writer);
+            _writer = _writerDiagnostics;
+        }
+        else
+        {
+            _writer = writer;
+        }
         _timeProvider = timeProvider;
         RemoteEndPoint = remoteEndPoint;
         IsSecure = isSecure;
@@ -644,6 +658,45 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         Interlocked.Add(ref _packetsSent, messageCount);
         Interlocked.Add(ref _bytesSent, encodedBytes);
         Interlocked.Add(ref _messagesSent, messageCount);
+        EmitWriterDiagnosticsIfDue();
+    }
+
+    private void EmitWriterDiagnosticsIfDue()
+    {
+        MqttZeroPipeWriterDiagnostics? diagnostics =
+            _writerDiagnostics;
+        if (diagnostics == null)
+        {
+            return;
+        }
+
+        const int Interval = 4096;
+        long messages = Interlocked.Read(ref _messagesSent);
+        long previous = Volatile.Read(
+            ref _lastWriterDiagnosticsMessages);
+        if (messages - previous < Interval)
+        {
+            return;
+        }
+
+        if (Interlocked.CompareExchange(
+                ref _lastWriterDiagnosticsMessages,
+                messages,
+                previous) != previous)
+        {
+            return;
+        }
+
+        MqttZeroPipeWriterDiagnosticsSnapshot snapshot =
+            diagnostics.GetSnapshot();
+        double averageFlushMicroseconds = snapshot.FlushCount == 0
+            ? 0
+            : snapshot.FlushTicks * 1_000_000d /
+                System.Diagnostics.Stopwatch.Frequency /
+                snapshot.FlushCount;
+        Console.Error.WriteLine(
+            FormattableString.Invariant(
+                $"WRITER_DIAG connection={ConnectionId} remote={RemoteEndPoint} messages={messages} get-span={snapshot.GetSpanCount} zero-hint={snapshot.ZeroHintCount} max-request={snapshot.MaximumRequestedBytes} max-returned={snapshot.MaximumReturnedBytes} advances={snapshot.AdvanceCount} advanced-bytes={snapshot.AdvancedBytes} write-async={snapshot.WriteAsyncCount} max-write-async={snapshot.MaximumWriteAsyncBytes} flushes={snapshot.FlushCount} avg-flush-us={averageFlushMicroseconds:F2}"));
     }
 
     /// <summary>
