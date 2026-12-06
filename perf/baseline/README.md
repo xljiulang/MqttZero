@@ -32,11 +32,18 @@ BenchmarkDotNet result is recorded in
 `15.819-16.999 ns/op` and `40 B/op`, versus Shared at `9.135-9.426 ns/op`
 and `24 B/op` on the local development host.
 
+The fixed 128-KiB singleton-pool follow-up is recorded in
+`kestrel-pool-fixed-128k-2026-12-06.md`. Matching the system Shared owner's
+sequential-idempotent Dispose removed the dominant `Interlocked.Exchange`
+cost. Final Rent/Dispose is `9.417-11.551 ns/op` and `24 B/op` for
+1/8/64/128 KiB; 1 KiB is faster than Shared, 8 KiB is near parity and the
+largest two sizes retain a measured 5.6%-8.7% gap.
+
 The block-size sweep is recorded in `linux-dev-kestrel-block-size-2026-12-03.md`.
 16 KiB gained about `+2.2%` target-cell throughput but cost `+5.5%` peak
 working set at 500 subscribers and did not clear the `+3%` default-change
 gate. The current Shared-style pool replaces these historical knobs with a
-single `MaxBufferSizeBytes` option, defaulting to 64 KiB.
+fixed 128-KiB maximum and no public maximum-size configuration.
 
 The raw client now speaks MQTT 3.1.1 (`--mqtt-version 3.1.1`); the validation is
 recorded in `linux-dev-raw-client-mqtt311-2026-12-03.md`. In the
@@ -106,6 +113,7 @@ was not reproduced as fixed and remains under review.
 - `broker-phase4.5-2026-11-25.md`
 - `broker-transport-ab-2026-11-25.json`
 - `instabox-egress-large-message-batching-2026-12-04.md`
+- `kestrel-pool-fixed-128k-2026-12-06.md`
 - `broker-transport-ab-2026-11-25.md`
 - `broker-phase4.6-diagnostic-2026-11-25.json`
 - `broker-phase4.6-in-progress-2026-11-25.md`

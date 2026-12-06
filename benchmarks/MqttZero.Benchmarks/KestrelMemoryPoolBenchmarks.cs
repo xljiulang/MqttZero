@@ -3,8 +3,6 @@ using BenchmarkDotNet.Configs;
 using BenchmarkDotNet.Diagnosers;
 using BenchmarkDotNet.Jobs;
 using BenchmarkDotNet.Toolchains.InProcess.Emit;
-using Microsoft.Extensions.Options;
-using MqttZero.AspNetCore;
 using MqttZero.AspNetCore.Transport;
 using System.Buffers;
 
@@ -16,13 +14,13 @@ namespace MqttZero.Benchmarks;
 [Config(typeof(Config))]
 public class KestrelMemoryPoolBenchmarks
 {
-    private MqttZeroKestrelMemoryPoolFactory _factory = null!;
     private MemoryPool<byte> _customPool = null!;
+    private readonly MemoryPool<byte> _sharedPool = MemoryPool<byte>.Shared;
 
     /// <summary>
     /// 获取或设置本次测量的缓冲区大小。
     /// </summary>
-    [Params(1024, 8192, 65536)]
+    [Params(1024, 8192, 65536, 131072)]
     public int PayloadSize { get; set; }
 
     /// <summary>
@@ -31,9 +29,7 @@ public class KestrelMemoryPoolBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        _factory = new MqttZeroKestrelMemoryPoolFactory(
-            Options.Create(new MqttZeroKestrelMemoryPoolOptions()));
-        _customPool = _factory.Create();
+        _customPool = new MqttZeroKestrelMemoryPoolFactory().Create();
     }
 
     /// <summary>
@@ -60,7 +56,7 @@ public class KestrelMemoryPoolBenchmarks
     [Benchmark]
     public void SharedRentReturn()
     {
-        using IMemoryOwner<byte> owner = MemoryPool<byte>.Shared.Rent(
+        using IMemoryOwner<byte> owner = _sharedPool.Rent(
             PayloadSize);
     }
 
@@ -72,7 +68,7 @@ public class KestrelMemoryPoolBenchmarks
         /// <summary>初始化 BenchmarkDotNet 配置。</summary>
         public Config()
         {
-            AddJob(Job.ShortRun.WithToolchain(
+            AddJob(Job.MediumRun.WithToolchain(
                 InProcessEmitToolchain.Instance));
             AddDiagnoser(MemoryDiagnoser.Default);
         }

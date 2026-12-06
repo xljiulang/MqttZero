@@ -192,11 +192,6 @@ static async Task ServeAsync(Dictionary<string, string> arguments)
             .MqttZeroKestrelMemoryPoolFactory
             .AppContextSwitchName,
         useKestrelMemoryPool);
-    int kestrelMaxBufferSizeBytes = GetInt(
-        arguments,
-        "kestrel-max-buffer-size-bytes",
-        0);
-
     BenchmarkTopologyOptions topologyOptions =
         BenchmarkTopologyOptions.Parse(arguments);
     BenchmarkEgressOptions egressOptions =
@@ -239,8 +234,7 @@ static async Task ServeAsync(Dictionary<string, string> arguments)
                         _ => allowPacketFragmentation;
                 }));
         });
-        MqttZero.AspNetCore.IMqttZeroBuilder mqttZeroBuilder =
-            builder.Services.AddMqttZero(options =>
+        builder.Services.AddMqttZero(options =>
             {
                 options.MaxMessageQueueLength = 100_000;
                 if (maxInflight > 0)
@@ -257,13 +251,6 @@ static async Task ServeAsync(Dictionary<string, string> arguments)
 
                 egressOptions.ApplyTo(options);
             });
-        if (kestrelMaxBufferSizeBytes > 0)
-        {
-            mqttZeroBuilder.ConfigureKestrelMemoryPool(options =>
-            {
-                options.MaxBufferSizeBytes = kestrelMaxBufferSizeBytes;
-            });
-        }
         if (topologyOptions.IoQueueCount > 0)
         {
             builder.Services.Configure<SocketTransportOptions>(
@@ -690,32 +677,20 @@ static async Task RunAbAsync(
         candidateArguments,
         "kestrel-memory-pool",
         false);
-    int baselineKestrelMaxBufferSizeBytes = GetInt(
-        baselineArguments,
-        "kestrel-max-buffer-size-bytes",
-        0);
-    int candidateKestrelMaxBufferSizeBytes = GetInt(
-        candidateArguments,
-        "kestrel-max-buffer-size-bytes",
-        0);
     BrokerAbVariantInfo baseline = new(
         "baseline",
         Path.GetFullPath(baselineAssembly),
         GetNullableValue(arguments, "baseline-commit"),
         BenchmarkTopologyOptions.Parse(baselineArguments),
         BenchmarkEgressOptions.Parse(baselineArguments),
-        CreateKestrelMemoryPoolInfo(
-            baselineKestrelMemoryPool,
-            baselineKestrelMaxBufferSizeBytes));
+        CreateKestrelMemoryPoolInfo(baselineKestrelMemoryPool));
     BrokerAbVariantInfo candidate = new(
         "candidate",
         Path.GetFullPath(candidateAssembly),
         GetNullableValue(arguments, "candidate-commit"),
         BenchmarkTopologyOptions.Parse(candidateArguments),
         BenchmarkEgressOptions.Parse(candidateArguments),
-        CreateKestrelMemoryPoolInfo(
-            candidateKestrelMemoryPool,
-            candidateKestrelMaxBufferSizeBytes));
+        CreateKestrelMemoryPoolInfo(candidateKestrelMemoryPool));
     int qos = GetInt(arguments, "qos", 1);
     int subscribers = GetInt(arguments, "subscribers", 100);
     int payloadSize = GetInt(arguments, "payload", 64 * 1024);
@@ -814,10 +789,7 @@ static async Task RunAbAsync(
                 diagnostics: diagnostics,
                 kestrelMemoryPool: variant.Name == "baseline"
                     ? baselineKestrelMemoryPool
-                    : candidateKestrelMemoryPool,
-                kestrelMaxBufferSizeBytes: variant.Name == "baseline"
-                    ? baselineKestrelMaxBufferSizeBytes
-                    : candidateKestrelMaxBufferSizeBytes);
+                    : candidateKestrelMemoryPool);
             long started = Stopwatch.GetTimestamp();
             try
             {
@@ -1538,10 +1510,6 @@ static async Task RunExternalMemoryAsync(
         arguments,
         "kestrel-memory-pool",
         false);
-    int kestrelMaxBufferSizeBytes = GetInt(
-        arguments,
-        "kestrel-max-buffer-size-bytes",
-        0);
     string? brokerCommit = GetNullableValue(arguments, "broker-commit");
     BenchmarkTopologyOptions topologyOptions =
         BenchmarkTopologyOptions.Parse(arguments);
@@ -1568,8 +1536,7 @@ static async Task RunExternalMemoryAsync(
         egressOptions,
         bufferQuota,
         probeMilliseconds,
-        kestrelMemoryPool: useKestrelMemoryPool,
-        kestrelMaxBufferSizeBytes: kestrelMaxBufferSizeBytes);
+        kestrelMemoryPool: useKestrelMemoryPool);
     BenchmarkMemoryProbeCollector collector = new();
     using CancellationTokenSource probeLifetime = new();
     Task probeTask = ReadProbeLinesAsync(
@@ -1698,9 +1665,7 @@ static async Task RunExternalMemoryAsync(
                 waves.Max(static wave =>
                     wave.Peak?.WorkingSetBytes ?? 0),
                 idleSnapshot,
-                CreateKestrelMemoryPoolInfo(
-                    useKestrelMemoryPool,
-                    kestrelMaxBufferSizeBytes)));
+                CreateKestrelMemoryPoolInfo(useKestrelMemoryPool)));
         await BenchmarkOutputWriter.WriteAsync(
             GetNullableValue(arguments, "output"),
             benchmark,
@@ -2341,8 +2306,7 @@ static Process StartServerProcess(
     int memoryProbeMilliseconds = 0,
     int controlProbeMilliseconds = 0,
     bool diagnostics = false,
-    bool kestrelMemoryPool = false,
-    int kestrelMaxBufferSizeBytes = 0)
+    bool kestrelMemoryPool = false)
 {
     ProcessStartInfo startInfo = new()
     {
@@ -2408,13 +2372,6 @@ static Process StartServerProcess(
     startInfo.ArgumentList.Add("--kestrel-memory-pool");
     startInfo.ArgumentList.Add(
         kestrelMemoryPool ? "true" : "false");
-    if (kestrelMaxBufferSizeBytes > 0)
-    {
-        startInfo.ArgumentList.Add("--kestrel-max-buffer-size-bytes");
-        startInfo.ArgumentList.Add(
-            kestrelMaxBufferSizeBytes.ToString(CultureInfo.InvariantCulture));
-    }
-
     foreach (KeyValuePair<string, string> variable in
         runtimeConfiguration.CreateBrokerEnvironmentVariables())
     {
@@ -2484,27 +2441,20 @@ static MqttClientOptions CreateClientOptions(int port, string clientId)
 }
 
 static BenchmarkKestrelMemoryPoolInfo CreateKestrelMemoryPoolInfo(
-    bool enabled,
-    int requestedMaxBufferSizeBytes)
+    bool enabled)
 {
     if (!enabled)
     {
         return new(false, 0, 0, 0, 0, 0);
     }
 
-    MqttZeroKestrelMemoryPoolOptions defaults = new();
-    int maxBufferSize = requestedMaxBufferSizeBytes == 0
-        ? defaults.MaxBufferSizeBytes
-        : requestedMaxBufferSizeBytes;
-    MqttZeroKestrelPoolLayout layout =
-        MqttZeroKestrelPoolLayout.Create(maxBufferSize);
     return new(
         true,
-        layout.MaxBufferSize,
-        layout.PartitionCount,
+        MqttZeroKestrelBlockSizeMap.MaximumBufferSize,
+        MqttZeroKestrelPoolLayout.PartitionCount,
         MqttZeroKestrelPoolLayout.BlocksPerPartition,
-        layout.BucketSizes.Length,
-        layout.MaximumCachedCapacityBytes);
+        MqttZeroKestrelBlockSizeMap.BucketSizes.Length,
+        MqttZeroKestrelPoolLayout.MaximumCachedCapacityBytes);
 }
 
 static double PercentileMicroseconds(long[] samples, int count, double percentile)

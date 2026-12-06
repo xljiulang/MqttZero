@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Options;
-using MqttZero.AspNetCore;
 using MqttZero.AspNetCore.Transport;
 using System.Buffers;
 using System.Diagnostics;
@@ -33,9 +31,8 @@ internal static class KestrelPoolBenchmarkRunner
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(threads);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(rounds);
 
-        MqttZeroKestrelMemoryPoolFactory factory = new(
-            Options.Create(new MqttZeroKestrelMemoryPoolOptions()));
-        MqttZeroKestrelBlockBufferPool pool = factory.BufferPool;
+        MqttZeroKestrelBlockBufferPool pool =
+            MqttZeroKestrelBlockBufferPool.Shared;
         double[] custom = new double[rounds];
         double[] shared = new double[rounds];
         long customAllocated = 0;
@@ -149,8 +146,15 @@ internal static class KestrelPoolBenchmarkRunner
     {
         for (int index = 0; index < iterations; index++)
         {
-            byte[] buffer = pool.Rent(payloadSize, out bool isFallback);
-            pool.Return(buffer, isFallback);
+            if (pool.TryRent(payloadSize, out byte[] buffer))
+            {
+                pool.Return(buffer);
+            }
+            else
+            {
+                byte[] fallback = ArrayPool<byte>.Shared.Rent(payloadSize);
+                ArrayPool<byte>.Shared.Return(fallback);
+            }
         }
     }
 
@@ -163,8 +167,15 @@ internal static class KestrelPoolBenchmarkRunner
         long started = Stopwatch.GetTimestamp();
         for (int index = 0; index < iterations; index++)
         {
-            byte[] buffer = pool.Rent(payloadSize, out bool isFallback);
-            pool.Return(buffer, isFallback);
+            if (pool.TryRent(payloadSize, out byte[] buffer))
+            {
+                pool.Return(buffer);
+            }
+            else
+            {
+                byte[] fallback = ArrayPool<byte>.Shared.Rent(payloadSize);
+                ArrayPool<byte>.Shared.Return(fallback);
+            }
         }
 
         long ticks = Stopwatch.GetTimestamp() - started;
