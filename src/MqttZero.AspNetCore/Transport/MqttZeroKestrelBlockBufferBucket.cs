@@ -56,23 +56,6 @@ internal sealed class MqttZeroKestrelBlockBufferBucket
     internal int PartitionCount => _partitions.Length;
 
     /// <summary>
-    /// 获取当前缓存的缓冲区总数。
-    /// </summary>
-    internal int CachedCount
-    {
-        get
-        {
-            int count = 0;
-            foreach (MqttZeroKestrelBlockPartition partition in _partitions)
-            {
-                count += partition.Count;
-            }
-
-            return count;
-        }
-    }
-
-    /// <summary>
     /// 获取一个用于测试的 Partition。
     /// </summary>
     /// <param name="index">Partition 索引。</param>

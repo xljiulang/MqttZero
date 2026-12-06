@@ -12,25 +12,6 @@ namespace MqttZero.AspNetCore;
 public static class MqttZeroBuilderExtensions
 {
     /// <summary>
-    /// 配置 Kestrel MemoryPool 的最大缓冲块大小。
-    /// </summary>
-    /// <param name="builder">The MQTTZero builder.</param>
-    /// <param name="configure">可选的配置回调。</param>
-    /// <returns>The same builder.</returns>
-    public static IMqttZeroBuilder ConfigureKestrelMemoryPool(
-        this IMqttZeroBuilder builder,
-        Action<MqttZeroKestrelMemoryPoolOptions>? configure)
-    {
-        ArgumentNullException.ThrowIfNull(builder);
-        if (configure != null)
-        {
-            builder.Services.Configure(configure);
-        }
-
-        return builder;
-    }
-
-    /// <summary>
     /// 注册 MQTT 发布拦截器。
     /// </summary>
     /// <typeparam name="TInterceptor">The interceptor implementation.</typeparam>

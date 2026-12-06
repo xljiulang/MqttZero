@@ -1,55 +1,45 @@
 using System.Buffers;
+using System.Runtime.CompilerServices;
 
 namespace MqttZero.AspNetCore.Transport;
 
-/// <summary>
-/// 将 MQTTZero 缓冲池适配为 Kestrel MemoryPool。
-/// </summary>
+/// <summary>使用进程级固定 128 KiB 缓冲池的 Kestrel MemoryPool。</summary>
 internal sealed class MqttZeroKestrelBlockMemoryPool : MemoryPool<byte>
 {
-    private readonly MqttZeroKestrelBlockBufferPool _buffers;
-    private readonly MqttZeroKestrelBlockOwnerPool _owners;
-    private int _disposed;
-
     /// <summary>
-    /// 初始化 Kestrel MemoryPool 包装器。
+    /// 获取进程级唯一实例。
     /// </summary>
-    /// <param name="buffers">进程级共享缓冲池。</param>
-    public MqttZeroKestrelBlockMemoryPool(
-        MqttZeroKestrelBlockBufferPool buffers)
+    internal static new readonly MqttZeroKestrelBlockMemoryPool Shared = new();
+
+    /// <summary>初始化进程级共享实例。</summary>
+    private MqttZeroKestrelBlockMemoryPool()
     {
-        _buffers = buffers;
-        _owners = new MqttZeroKestrelBlockOwnerPool(buffers);
     }
 
-    /// <summary>
-    /// 获取首选最大缓冲区大小。
-    /// </summary>
-    public override int MaxBufferSize => _buffers.MaxBufferSize;
+    /// <inheritdoc/>
+    public override int MaxBufferSize =>
+        MqttZeroKestrelBlockSizeMap.MaximumBufferSize;
 
-    /// <summary>
-    /// 租用 Kestrel 缓冲区 Owner。
-    /// </summary>
-    /// <param name="size">请求大小。</param>
-    /// <returns>缓冲区 Owner。</returns>
+    /// <inheritdoc/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public override IMemoryOwner<byte> Rent(int size = -1)
     {
-        ObjectDisposedException.ThrowIf(
-            Volatile.Read(ref _disposed) != 0,
-            this);
-        return _owners.Rent(size);
+        int effectiveSize = size < 0
+            ? MqttZeroKestrelBlockSizeMap.MaximumBufferSize
+            : size;
+        if (MqttZeroKestrelBlockBufferPool.Shared.TryRent(
+            effectiveSize,
+            out byte[] buffer))
+        {
+            return new MqttZeroKestrelBlockOwner(buffer);
+        }
+
+        return MemoryPool<byte>.Shared.Rent(effectiveSize);
     }
 
-    /// <summary>
-    /// 释放包装器。
-    /// </summary>
-    /// <param name="disposing">是否释放托管资源。</param>
+    /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
-        if (disposing &&
-            Interlocked.Exchange(ref _disposed, 1) == 0)
-        {
-            _owners.Stop();
-        }
+        // 进程级共享实例不随单个 Kestrel 所有者释放。
     }
 }

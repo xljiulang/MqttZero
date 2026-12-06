@@ -10,7 +10,7 @@ internal sealed class MqttZeroKestrelBlockPartition
 {
     private readonly byte[]?[] _buffers;
     private SpinLock _lock = new(Debugger.IsAttached);
-    private int _index;
+    private int _count;
 
     /// <summary>
     /// 初始化一个 CPU Partition。
@@ -21,11 +21,6 @@ internal sealed class MqttZeroKestrelBlockPartition
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
         _buffers = new byte[capacity][];
     }
-
-    /// <summary>
-    /// 获取当前缓存的缓冲区数量。
-    /// </summary>
-    internal int Count => Volatile.Read(ref _index);
 
     /// <summary>
     /// 获取最大缓存缓冲区数量。
@@ -43,9 +38,9 @@ internal sealed class MqttZeroKestrelBlockPartition
         try
         {
             _lock.Enter(ref lockTaken);
-            if (_index > 0)
+            if (_count > 0)
             {
-                int position = --_index;
+                int position = --_count;
                 buffer = _buffers[position];
                 _buffers[position] = null;
                 if (buffer != null)
@@ -77,9 +72,9 @@ internal sealed class MqttZeroKestrelBlockPartition
         try
         {
             _lock.Enter(ref lockTaken);
-            if (_index < _buffers.Length)
+            if (_count < _buffers.Length)
             {
-                _buffers[_index++] = buffer;
+                _buffers[_count++] = buffer;
                 return true;
             }
         }

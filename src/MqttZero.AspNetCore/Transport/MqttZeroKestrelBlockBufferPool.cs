@@ -9,46 +9,29 @@ namespace MqttZero.AspNetCore.Transport;
 /// </summary>
 internal sealed class MqttZeroKestrelBlockBufferPool
 {
-    [ThreadStatic] private static MqttZeroKestrelBlockBufferPool? ThreadBufferPool;
     [ThreadStatic] private static byte[]?[]? ThreadBuffers;
 
+    /// <summary>
+    /// 获取进程级唯一的固定布局缓冲池。
+    /// </summary>
+    internal static readonly MqttZeroKestrelBlockBufferPool Shared = new();
+
     private readonly MqttZeroKestrelBlockBufferBucket[] _buckets;
-    private readonly int _maxBufferSize;
 
     /// <summary>
-    /// 初始化进程级缓冲池。
+    /// 初始化固定布局缓冲池。
     /// </summary>
-    /// <param name="layout">不可变池布局。</param>
-    internal MqttZeroKestrelBlockBufferPool(
-        MqttZeroKestrelPoolLayout layout)
+    private MqttZeroKestrelBlockBufferPool()
     {
-        ArgumentNullException.ThrowIfNull(layout);
-        Layout = layout;
-        _maxBufferSize = layout.MaxBufferSize;
         _buckets = new MqttZeroKestrelBlockBufferBucket[
-            layout.BucketSizes.Length];
+            MqttZeroKestrelBlockSizeMap.BucketSizes.Length];
         for (int index = 0; index < _buckets.Length; index++)
         {
             _buckets[index] = new MqttZeroKestrelBlockBufferBucket(
-                layout.BucketSizes[index],
-                layout.PartitionCount);
+                MqttZeroKestrelBlockSizeMap.BucketSizes[index],
+                MqttZeroKestrelPoolLayout.PartitionCount);
         }
     }
-
-    /// <summary>
-    /// 获取不可变池布局。
-    /// </summary>
-    internal MqttZeroKestrelPoolLayout Layout { get; }
-
-    /// <summary>
-    /// 获取自建池的最大块大小。
-    /// </summary>
-    internal int MaxBufferSize => _maxBufferSize;
-
-    /// <summary>
-    /// 获取尺寸桶数量。
-    /// </summary>
-    internal int BucketCount => _buckets.Length;
 
     /// <summary>
     /// 获取一个用于测试的尺寸桶。
@@ -61,96 +44,70 @@ internal sealed class MqttZeroKestrelBlockBufferPool
     }
 
     /// <summary>
-    /// 租用缓冲区并记录其是否来自 Shared。
+    /// 尝试只从自建 bucket 租用缓冲区。
     /// </summary>
-    /// <param name="requestedSize">请求的最小大小。</param>
-    /// <param name="isFallback">缓冲区是否来自 Shared。</param>
-    /// <returns>满足请求大小的缓冲区。</returns>
+    /// <param name="size">非负的请求最小大小。</param>
+    /// <param name="buffer">租用的自建缓冲区。</param>
+    /// <returns>成功租用自建桶缓冲区时为 <see langword="true"/>。</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal byte[] Rent(int requestedSize, out bool isFallback)
+    internal bool TryRent(int size, out byte[] buffer)
     {
-        int size = requestedSize < 0
-            ? _maxBufferSize
-            : requestedSize;
-        if (size > _maxBufferSize)
+        if (size > MqttZeroKestrelBlockSizeMap.MaximumBufferSize)
         {
-            return RentShared(size, out isFallback);
+            buffer = [];
+            return false;
         }
 
-        int bucketIndex = MqttZeroKestrelPoolLayout.GetBucketIndex(size);
+        int bucketIndex = MqttZeroKestrelBlockSizeMap.GetBucketIndex(size);
         byte[]?[] threadBuffers = GetThreadBuffers();
-        byte[]? buffer = threadBuffers[bucketIndex];
-        if (buffer != null)
+        byte[]? cached = threadBuffers[bucketIndex];
+        if (cached != null)
         {
             threadBuffers[bucketIndex] = null;
-            isFallback = false;
-            return buffer;
+            buffer = cached;
+            return true;
         }
 
-        return RentCold(bucketIndex, out isFallback);
+        return RentCold(bucketIndex, out buffer);
     }
 
     /// <summary>
-    /// 获取指定请求对应的桶大小。
-    /// </summary>
-    /// <param name="size">请求大小。</param>
-    /// <returns>对应的桶大小。</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal int GetBucketSize(int size)
-    {
-        return _buckets[MqttZeroKestrelPoolLayout.GetBucketIndex(size)]
-            .BlockSize;
-    }
-
-    /// <summary>
-    /// 从 CPU Partition 或 Shared 获取未命中的缓冲区。
+    /// 从 CPU Partition 或新建所有权槽位获取未命中的缓冲区。
     /// </summary>
     /// <param name="bucketIndex">尺寸桶索引。</param>
-    /// <param name="isFallback">缓冲区是否来自 Shared。</param>
-    /// <returns>租用的缓冲区。</returns>
-    private byte[] RentCold(int bucketIndex, out bool isFallback)
+    /// <param name="buffer">租用的自建缓冲区。</param>
+    /// <returns>容量耗尽前成功租用时为 <see langword="true"/>。</returns>
+    private bool RentCold(int bucketIndex, out byte[] buffer)
     {
         MqttZeroKestrelBlockBufferBucket bucket = _buckets[bucketIndex];
         int processorId = Thread.GetCurrentProcessorId();
         if (bucket.TryRent(processorId, out byte[]? cached) && cached != null)
         {
-            isFallback = false;
-            return cached;
+            buffer = cached;
+            return true;
         }
 
         if (bucket.TryReserveOwned())
         {
-            isFallback = false;
-            return GC.AllocateUninitializedArray<byte>(
+            buffer = GC.AllocateUninitializedArray<byte>(
                 bucket.BlockSize,
                 pinned: true);
+            return true;
         }
 
-        isFallback = true;
-        return ArrayPool<byte>.Shared.Rent(bucket.BlockSize);
+        buffer = [];
+        return false;
     }
 
     /// <summary>
     /// 将租用的缓冲区归还到其所属池。
     /// </summary>
-    /// <param name="buffer">归还的缓冲区。</param>
-    /// <param name="isFallback">缓冲区是否来自 Shared。</param>
+    /// <param name="buffer">归还的自建池缓冲区。</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal void Return(byte[] buffer, bool isFallback)
+    internal void Return(byte[] buffer)
     {
-        if (buffer.Length == 0)
-        {
-            return;
-        }
-
-        if (isFallback)
-        {
-            ArrayPool<byte>.Shared.Return(buffer);
-            return;
-        }
-
         int bucketIndex =
-            MqttZeroKestrelPoolLayout.GetBucketIndex(buffer.Length);
+            MqttZeroKestrelBlockSizeMap.GetBucketIndex(buffer.Length);
         byte[]?[] threadBuffers = GetThreadBuffers();
         if (threadBuffers[bucketIndex] == null)
         {
@@ -184,34 +141,20 @@ internal sealed class MqttZeroKestrelBlockBufferPool
     }
 
     /// <summary>
-    /// 从 Shared 租用超出自建池能力的缓冲区。
-    /// </summary>
-    /// <param name="size">请求大小。</param>
-    /// <param name="isFallback">固定为 <see langword="true"/>。</param>
-    /// <returns>Shared 缓冲区。</returns>
-    private static byte[] RentShared(
-        int size,
-        out bool isFallback)
-    {
-        isFallback = true;
-        return ArrayPool<byte>.Shared.Rent(size);
-    }
-
-    /// <summary>
     /// 获取当前线程按尺寸桶组织的快槽。
     /// </summary>
     /// <returns>线程本地缓冲区槽位。</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private byte[]?[] GetThreadBuffers()
+    private static byte[]?[] GetThreadBuffers()
     {
-        if (!ReferenceEquals(ThreadBufferPool, this))
+        byte[]?[]? buffers = ThreadBuffers;
+        if (buffers == null)
         {
-            ThreadBufferPool = this;
-            ThreadBuffers = new byte[_buckets.Length][];
+            buffers = new byte[
+                MqttZeroKestrelBlockSizeMap.BucketSizes.Length][];
+            ThreadBuffers = buffers;
         }
 
-        return ThreadBuffers ??
-            throw new InvalidOperationException(
-                "The thread-local buffer cache was not initialized.");
+        return buffers;
     }
 }

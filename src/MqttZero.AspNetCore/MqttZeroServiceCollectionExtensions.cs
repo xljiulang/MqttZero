@@ -26,7 +26,6 @@ public static class MqttZeroServiceCollectionExtensions
 
         services.AddOptions();
         services.AddConnections();
-        services.AddOptions<MqttZeroKestrelMemoryPoolOptions>();
         services.AddMqttZeroBroker(configure);
         services.TryAddSingleton<MqttZeroConnectionHandler>();
         bool useKestrelMemoryPool = true;
