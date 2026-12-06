@@ -115,6 +115,11 @@ Broker 与负载进程各自的 CPU / 工作集 / 分配量、端到端吞吐、
 PacketIdentifier、Properties 和 Payload 的总编码长度精确等于目标值。
 该选项与 `--payload` 互斥；结果 JSON 同时记录目标整包大小和实际编码长度。
 
+`--verify-payload-pattern true` 为每条 Benchmark Payload 写入由序号决定的
+确定性模式，仅在出现序号异常时验证内容。诊断服务端的 `--diagnostics true`
+同时启用目标 PipeWriter 的 Span、Advance、WriteAsync 和 Flush 统计，并输出
+`WRITER_DIAG` 日志。
+
 `--publish-interval-ms <毫秒>` 在每次发布完成后延迟指定时间再发布下一条，
 用于固定发布速率的 CPU 归因。`load`、`compare` 和 `ab` 共用该参数；缺省
 `0` 表示不限制发布速率。固定速率结论必须只使用测量窗口的 CPU，不能把

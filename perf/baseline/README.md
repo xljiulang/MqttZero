@@ -188,6 +188,16 @@ was not reproduced as fixed and remains under review.
 - Corrected six-cell 64-KiB development baseline:
   `egress-corrected-development-2026-11-26.json` and
   `egress-corrected-development-2026-11-26.md`.
+- Exact MQTT PUBLISH packet-size diagnostics separate protocol overhead from
+  Payload sizing. The original 8-KiB QoS 1 regression was largely a pool-bucket
+  crossing effect. See `instabox-packet-size-four-20261206.md`.
+- Direct PipeWriter instrumentation records zero-hint versus full-packet span
+  requests, Advance and Flush behavior. See
+  `instabox-pipewriter-confirm-20261206.md`.
+- Deliveries now have duplicate/regression separation, timestamped anomaly
+  samples and optional deterministic Payload validation. The unresolved
+  ordering evidence is recorded in
+  `instabox-publish-writer-ordering-analysis-20261206.md`.
 - Bounded forced-fairness Shard scheduling was evaluated over QoS 0/1,
   100/500 subscribers and 64-KiB payloads. It did not produce a repeatable
   ten-percent gain and regressed two critical cells by more than five percent,
