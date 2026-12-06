@@ -1,0 +1,39 @@
+ab round=1/40 variant=baseline qos=0 subscribers=100 packet-size=8192 payload=8175 port=26001
+ab round=1/40 variant=baseline end-to-end=937.44 msg/s publish-p99=255.0 us delivery-p99=2343190.0 us drain=7.0 ms failed=0 missing=0 duplicates=0
+ab round=1/40 variant=candidate qos=0 subscribers=100 packet-size=8192 payload=8175 port=26002
+ab round=1/40 variant=candidate end-to-end=953.64 msg/s publish-p99=167.0 us delivery-p99=2437855.0 us drain=6.5 ms failed=0 missing=0 duplicates=0
+ab round=2/40 variant=candidate qos=0 subscribers=100 packet-size=8192 payload=8175 port=26003
+ab round=2/40 variant=candidate end-to-end=958.31 msg/s publish-p99=120.0 us delivery-p99=2536344.0 us drain=4.8 ms failed=0 missing=0 duplicates=0
+ab round=2/40 variant=baseline qos=0 subscribers=100 packet-size=8192 payload=8175 port=26004
+ab round=2/40 variant=baseline end-to-end=976.02 msg/s publish-p99=322.0 us delivery-p99=2122299.0 us drain=3.8 ms failed=0 missing=0 duplicates=0
+ab round=3/40 variant=baseline qos=0 subscribers=100 packet-size=8192 payload=8175 port=26005
+ab round=3/40 variant=baseline end-to-end=935.17 msg/s publish-p99=521.0 us delivery-p99=2122299.0 us drain=16.2 ms failed=0 missing=0 duplicates=0
+ab round=3/40 variant=candidate qos=0 subscribers=100 packet-size=8192 payload=8175 port=26006
+ab round=3/40 variant=candidate end-to-end=917.79 msg/s publish-p99=386.0 us delivery-p99=2437855.0 us drain=2.3 ms failed=0 missing=0 duplicates=0
+ab round=4/40 variant=candidate qos=0 subscribers=100 packet-size=8192 payload=8175 port=26007
+ab round=4/40 variant=candidate end-to-end=918.05 msg/s publish-p99=330.0 us delivery-p99=2252201.0 us drain=5.5 ms failed=0 missing=0 duplicates=0
+ab round=4/40 variant=baseline qos=0 subscribers=100 packet-size=8192 payload=8175 port=26008
+ab round=4/40 variant=baseline end-to-end=918.37 msg/s publish-p99=208.0 us delivery-p99=2039888.0 us drain=3.5 ms failed=0 missing=0 duplicates=0
+ab round=5/40 variant=baseline qos=0 subscribers=100 packet-size=8192 payload=8175 port=26009
+ab round=5/40 variant=baseline end-to-end=983.94 msg/s publish-p99=141.0 us delivery-p99=1922232.0 us drain=3.3 ms failed=0 missing=0 duplicates=0
+ab round=5/40 variant=candidate qos=0 subscribers=100 packet-size=8192 payload=8175 port=26010
+ab round=5/40 variant=candidate end-to-end=986.96 msg/s publish-p99=183.0 us delivery-p99=2252201.0 us drain=2.5 ms failed=0 missing=0 duplicates=0
+ab round=6/40 variant=candidate qos=0 subscribers=100 packet-size=8192 payload=8175 port=26011
+ab round=6/40 variant=candidate end-to-end=932.33 msg/s publish-p99=293.0 us delivery-p99=2390054.0 us drain=4.7 ms failed=0 missing=0 duplicates=0
+ab round=6/40 variant=baseline qos=0 subscribers=100 packet-size=8192 payload=8175 port=26012
+ab round=6/40 variant=baseline end-to-end=973.30 msg/s publish-p99=249.0 us delivery-p99=2122299.0 us drain=4.3 ms failed=0 missing=0 duplicates=0
+ab round=7/40 variant=baseline qos=0 subscribers=100 packet-size=8192 payload=8175 port=26013
+ab round=7/40 variant=baseline end-to-end=1026.35 msg/s publish-p99=214.0 us delivery-p99=2297245.0 us drain=2.2 ms failed=0 missing=0 duplicates=0
+ab round=7/40 variant=candidate qos=0 subscribers=100 packet-size=8192 payload=8175 port=26014
+ab round=7/40 variant=candidate end-to-end=991.01 msg/s publish-p99=183.0 us delivery-p99=2638812.0 us drain=7.9 ms failed=0 missing=0 duplicates=0
+ab round=8/40 variant=candidate qos=0 subscribers=100 packet-size=8192 payload=8175 port=26015
+ab round=8/40 variant=candidate end-to-end=996.28 msg/s publish-p99=110.0 us delivery-p99=2800329.0 us drain=7.8 ms failed=0 missing=0 duplicates=0
+ab round=8/40 variant=baseline qos=0 subscribers=100 packet-size=8192 payload=8175 port=26016
+ab round=8/40 variant=baseline end-to-end=923.77 msg/s publish-p99=264.0 us delivery-p99=2913462.0 us drain=2.1 ms failed=0 missing=0 duplicates=0
+ab round=9/40 variant=baseline qos=0 subscribers=100 packet-size=8192 payload=8175 port=26017
+ab round=9/40 variant=baseline end-to-end=939.92 msg/s publish-p99=130.0 us delivery-p99=2437855.0 us drain=2.2 ms failed=0 missing=0 duplicates=0
+ab round=9/40 variant=candidate qos=0 subscribers=100 packet-size=8192 payload=8175 port=26018
+ab round=9/40 variant=candidate end-to-end=944.43 msg/s publish-p99=117.0 us delivery-p99=2486612.0 us drain=70.6 ms failed=0 missing=0 duplicates=0
+ab round=10/40 variant=candidate qos=0 subscribers=100 packet-size=8192 payload=8175 port=26019
+ab round=10/40 variant=candidate end-to-end=1003.26 msg/s publish-p99=116.0 us delivery-p99=1999890.0 us drain=0.0 ms failed=0 missing=0 duplicates=0
+ab round=10/40 variant=baseline qos=0 subscribers=100 packet-size=8192 payload=8175 port=26020

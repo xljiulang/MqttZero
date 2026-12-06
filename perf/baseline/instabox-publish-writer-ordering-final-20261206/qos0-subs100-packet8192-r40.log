@@ -1,0 +1,18 @@
+ab round=1/40 variant=baseline qos=0 subscribers=100 packet-size=8192 payload=8175 port=31401
+ab round=1/40 variant=baseline end-to-end=1068.47 msg/s publish-p99=309.0 us delivery-p99=1811362.0 us drain=1.1 ms failed=0 missing=0 duplicates=0
+ab round=1/40 variant=candidate qos=0 subscribers=100 packet-size=8192 payload=8175 port=31402
+ab round=1/40 variant=candidate end-to-end=1100.58 msg/s publish-p99=109.0 us delivery-p99=1741025.0 us drain=2.4 ms failed=0 missing=0 duplicates=0
+ab round=2/40 variant=candidate qos=0 subscribers=100 packet-size=8192 payload=8175 port=31403
+ab round=2/40 variant=candidate end-to-end=1216.85 msg/s publish-p99=104.0 us delivery-p99=2437855.0 us drain=3.2 ms failed=0 missing=0 duplicates=0
+ab round=2/40 variant=baseline qos=0 subscribers=100 packet-size=8192 payload=8175 port=31404
+ab round=2/40 variant=baseline end-to-end=1047.80 msg/s publish-p99=308.0 us delivery-p99=1922232.0 us drain=5.6 ms failed=0 missing=0 duplicates=0
+ab round=3/40 variant=baseline qos=0 subscribers=100 packet-size=8192 payload=8175 port=31405
+ab round=3/40 variant=baseline end-to-end=1122.16 msg/s publish-p99=137.0 us delivery-p99=2039888.0 us drain=0.0 ms failed=0 missing=0 duplicates=0
+ab round=3/40 variant=candidate qos=0 subscribers=100 packet-size=8192 payload=8175 port=31406
+ab round=3/40 variant=candidate end-to-end=1041.75 msg/s publish-p99=189.0 us delivery-p99=2208040.0 us drain=2.9 ms failed=0 missing=0 duplicates=0
+ab round=4/40 variant=candidate qos=0 subscribers=100 packet-size=8192 payload=8175 port=31407
+SEQUENCE_DIAG subscriber=-1 previous=15934 current=15934 shortfall=0 duplicate=True pattern-valid=True
+ab round=4/40 variant=candidate end-to-end=1072.19 msg/s publish-p99=114.0 us delivery-p99=2208040.0 us drain=0.0 ms failed=0 missing=0 duplicates=1
+ab round=4/40 variant=baseline qos=0 subscribers=100 packet-size=8192 payload=8175 port=31408
+ab round=4/40 variant=baseline end-to-end=1068.92 msg/s publish-p99=93.0 us delivery-p99=2745420.0 us drain=4.3 ms failed=0 missing=0 duplicates=0
+ab round=5/40 variant=baseline qos=0 subscribers=100 packet-size=8192 payload=8175 port=31409

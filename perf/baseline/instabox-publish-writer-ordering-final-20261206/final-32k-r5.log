@@ -1,0 +1,21 @@
+ab round=1/5 variant=baseline qos=0 subscribers=100 packet-size=32768 payload=32750 port=27001
+ab round=1/5 variant=baseline end-to-end=449.46 msg/s publish-p99=1182.0 us delivery-p99=4244364.0 us drain=2.2 ms failed=0 missing=0 duplicates=0
+ab round=1/5 variant=candidate qos=0 subscribers=100 packet-size=32768 payload=32750 port=27002
+ab round=1/5 variant=candidate end-to-end=392.86 msg/s publish-p99=766.0 us delivery-p99=8158649.0 us drain=4.6 ms failed=0 missing=0 duplicates=0
+ab round=2/5 variant=candidate qos=0 subscribers=100 packet-size=32768 payload=32750 port=27003
+ab round=2/5 variant=candidate end-to-end=406.64 msg/s publish-p99=809.0 us delivery-p99=6306901.0 us drain=7.0 ms failed=0 missing=0 duplicates=0
+ab round=2/5 variant=baseline qos=0 subscribers=100 packet-size=32768 payload=32750 port=27004
+ab round=2/5 variant=baseline end-to-end=369.19 msg/s publish-p99=1395.0 us delivery-p99=8321822.0 us drain=7.0 ms failed=0 missing=0 duplicates=0
+ab round=3/5 variant=baseline qos=0 subscribers=100 packet-size=32768 payload=32750 port=27005
+ab round=3/5 variant=baseline end-to-end=367.86 msg/s publish-p99=865.0 us delivery-p99=8658023.0 us drain=6.5 ms failed=0 missing=0 duplicates=0
+ab round=3/5 variant=candidate qos=0 subscribers=100 packet-size=32768 payload=32750 port=27006
+ab round=3/5 variant=candidate end-to-end=332.17 msg/s publish-p99=1351.0 us delivery-p99=10347139.0 us drain=4.3 ms failed=0 missing=0 duplicates=0
+ab round=4/5 variant=candidate qos=0 subscribers=100 packet-size=32768 payload=32750 port=27007
+ab round=4/5 variant=candidate end-to-end=388.59 msg/s publish-p99=744.0 us delivery-p99=7688077.0 us drain=7.3 ms failed=0 missing=0 duplicates=0
+ab round=4/5 variant=baseline qos=0 subscribers=100 packet-size=32768 payload=32750 port=27008
+ab round=4/5 variant=baseline end-to-end=381.19 msg/s publish-p99=1511.0 us delivery-p99=7244647.0 us drain=8.0 ms failed=0 missing=0 duplicates=0
+ab round=5/5 variant=baseline qos=0 subscribers=100 packet-size=32768 payload=32750 port=27009
+ab round=5/5 variant=baseline end-to-end=380.30 msg/s publish-p99=1272.0 us delivery-p99=6963328.0 us drain=7.7 ms failed=0 missing=0 duplicates=0
+ab round=5/5 variant=candidate qos=0 subscribers=100 packet-size=32768 payload=32750 port=27010
+ab round=5/5 variant=candidate end-to-end=403.42 msg/s publish-p99=877.0 us delivery-p99=7537330.0 us drain=4.4 ms failed=0 missing=0 duplicates=0
+ab gate passed=True throughput-change=3.3 % delivery-p99-ratio=1.061 reason=none
