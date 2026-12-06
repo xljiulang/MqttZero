@@ -23,6 +23,7 @@ public sealed class PublishBatchEncodingTests
             int encodedBytes =
                 await encodeConnection.EncodePublishBatchAsync(
                 messages,
+                useWholePacketSpan: false,
                 TestContext.Current.CancellationToken);
             bool encoded = encodedBytes > 0;
             byte[] expected = encodeWriter.WrittenBytes.ToArray();
@@ -32,6 +33,7 @@ public sealed class PublishBatchEncodingTests
                 CreateConnection(sendWriter);
             await sendConnection.SendPublishBatchAsync(
                 messages,
+                useWholePacketSpan: false,
                 TestContext.Current.CancellationToken);
             byte[] actual = sendWriter.WrittenBytes.ToArray();
 
@@ -61,6 +63,7 @@ public sealed class PublishBatchEncodingTests
 
             await connection.SendPublishBatchAsync(
                 messages,
+                useWholePacketSpan: false,
                 TestContext.Current.CancellationToken,
                 duplicate: true);
 
@@ -120,6 +123,7 @@ public sealed class PublishBatchEncodingTests
 
             await connection.SendPublishBatchAsync(
                 [message],
+                useWholePacketSpan: false,
                 TestContext.Current.CancellationToken);
 
             Assert.True(
@@ -138,6 +142,101 @@ public sealed class PublishBatchEncodingTests
         finally
         {
             message.Release();
+        }
+    }
+
+    [Fact(Timeout = 5_000)]
+    public async Task LowFanoutBatchUsesWholePacketSpanForEveryPublish()
+    {
+        List<MqttZeroQueuedMessage> messages = CreateMessages();
+        try
+        {
+            CapturingPipeWriter writer = new();
+            await using MqttZeroClientConnection connection =
+                CreateConnection(writer);
+
+            await connection.SendPublishBatchAsync(
+                messages,
+                useWholePacketSpan: true,
+                TestContext.Current.CancellationToken);
+
+            Assert.Equal(messages.Count, writer.PositiveSpanCount);
+            Assert.Equal(0, writer.ZeroSpanCount);
+            Assert.Equal(messages.Count, writer.AdvanceCount);
+            Assert.Equal(1, writer.FlushCount);
+            Assert.All(
+                writer.RequestedSizes,
+                static size => Assert.True(size > 0));
+            Assert.True(MqttPacketCodec.TryGetPacketLength(
+                new ReadOnlySequence<byte>(writer.WrittenBytes),
+                out _,
+                out _));
+        }
+        finally
+        {
+            for (int index = 0; index < messages.Count; index++)
+            {
+                messages[index].Release();
+            }
+        }
+    }
+
+    [Fact(Timeout = 5_000)]
+    public async Task HighFanoutBatchUsesMasterZeroHintPath()
+    {
+        MqttZeroQueuedMessage message = CreateMessage(
+            "small/topic",
+            ReadOnlySequence<byte>.Empty,
+            new byte[1024],
+            MqttQualityOfServiceLevel.AtMostOnce,
+            packetIdentifier: 0);
+        try
+        {
+            CapturingPipeWriter writer = new();
+            await using MqttZeroClientConnection connection =
+                CreateConnection(writer);
+
+            await connection.SendPublishBatchAsync(
+                [message],
+                useWholePacketSpan: false,
+                TestContext.Current.CancellationToken);
+
+            Assert.Equal(0, writer.PositiveSpanCount);
+            Assert.True(writer.ZeroSpanCount > 0);
+            Assert.Equal(1, writer.FlushCount);
+        }
+        finally
+        {
+            message.Release();
+        }
+    }
+
+    [Fact(Timeout = 5_000)]
+    public async Task NonFragmentableBatchIgnoresWholePacketSpan()
+    {
+        List<MqttZeroQueuedMessage> messages = CreateMessages();
+        try
+        {
+            CapturingPipeWriter writer = new();
+            await using MqttZeroClientConnection connection =
+                CreateConnection(
+                    writer,
+                    allowPacketFragmentation: false);
+
+            await connection.SendPublishBatchAsync(
+                messages,
+                useWholePacketSpan: true,
+                TestContext.Current.CancellationToken);
+
+            Assert.Equal(messages.Count, writer.WriteAsyncCount);
+            Assert.Equal(messages.Count, writer.FlushCount);
+        }
+        finally
+        {
+            for (int index = 0; index < messages.Count; index++)
+            {
+                messages[index].Release();
+            }
         }
     }
 
@@ -206,7 +305,8 @@ public sealed class PublishBatchEncodingTests
     }
 
     private static MqttZeroClientConnection CreateConnection(
-        PipeWriter writer)
+        PipeWriter writer,
+        bool allowPacketFragmentation = true)
     {
         return new MqttZeroClientConnection(
             writer,
@@ -217,7 +317,7 @@ public sealed class PublishBatchEncodingTests
             receiveMaximum: 32,
             maximumPacketSize: 1024 * 1024,
             timeProvider: TimeProvider.System, MqttProtocolVersion.V500,
-            allowPacketFragmentation: true);
+            allowPacketFragmentation: allowPacketFragmentation);
     }
 
     private static List<MqttZeroQueuedMessage> CreateMessages()
@@ -251,6 +351,34 @@ public sealed class PublishBatchEncodingTests
             packetIdentifier: 9,
             subscriptionIdentifiers: new uint[] { 17 });
         return messages;
+    }
+
+    private static MqttZeroQueuedMessage CreateMessage(
+        string topic,
+        ReadOnlySequence<byte> properties,
+        byte[] payload,
+        MqttQualityOfServiceLevel qualityOfServiceLevel,
+        ushort packetIdentifier)
+    {
+        MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
+            new ReadOnlySequence<byte>(
+                System.Text.Encoding.UTF8.GetBytes(topic)),
+            properties,
+            new ReadOnlySequence<byte>(payload),
+            qualityOfServiceLevel,
+            retain: false,
+            messageExpiryInterval: null,
+            subscriptionIdentifier: null);
+        MqttZeroQueuedMessage message =
+            MqttZeroQueuedMessage.RentWithIdentifiers(
+                lease,
+                qualityOfServiceLevel,
+                retain: false,
+                ReadOnlyMemory<uint>.Empty,
+                expiresAt: null);
+        lease.Release();
+        message.PacketIdentifier = packetIdentifier;
+        return message;
     }
 
     private static void AddMessage(
@@ -292,6 +420,16 @@ public sealed class PublishBatchEncodingTests
 
         public int FlushCount { get; private set; }
 
+        public int WriteAsyncCount { get; private set; }
+
+        public int AdvanceCount { get; private set; }
+
+        public int PositiveSpanCount { get; private set; }
+
+        public int ZeroSpanCount { get; private set; }
+
+        public List<int> RequestedSizes { get; } = [];
+
         public ReadOnlyMemory<byte> WrittenBytes
         {
             get
@@ -304,6 +442,7 @@ public sealed class PublishBatchEncodingTests
 
         public override void Advance(int bytes)
         {
+            AdvanceCount++;
             _buffer.Advance(bytes);
         }
 
@@ -335,9 +474,19 @@ public sealed class PublishBatchEncodingTests
 
         public override Span<byte> GetSpan(int sizeHint = 0)
         {
-            MaximumRequestedSize = Math.Max(
-                MaximumRequestedSize,
-                sizeHint);
+            if (sizeHint > 0)
+            {
+                PositiveSpanCount++;
+                RequestedSizes.Add(sizeHint);
+                MaximumRequestedSize = Math.Max(
+                    MaximumRequestedSize,
+                    sizeHint);
+            }
+            else
+            {
+                ZeroSpanCount++;
+            }
+
             return _buffer.GetSpan(sizeHint);
         }
 
@@ -345,6 +494,7 @@ public sealed class PublishBatchEncodingTests
             ReadOnlyMemory<byte> source,
             CancellationToken cancellationToken = default)
         {
+            WriteAsyncCount++;
             source.Span.CopyTo(_buffer.GetSpan(source.Length));
             _buffer.Advance(source.Length);
             return ValueTask.FromResult(new FlushResult(false, false));

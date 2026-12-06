@@ -60,6 +60,62 @@ public sealed class MqttZeroPublishWritePlanTests
         Assert.Equal(1, actual.AdvanceCount);
     }
 
+    [Fact]
+    public void ContiguousPlanEncodingDoesNotAllocateAfterWarmup()
+    {
+        byte[] payload = new byte[64 * 1024];
+        MqttZeroPublishView view = new(
+            new ReadOnlySequence<byte>(
+                "plans/allocation"u8.ToArray()),
+            ReadOnlySequence<byte>.Empty,
+            CreateSegmentedSequence(payload, segmentCount: 4),
+            MqttQualityOfServiceLevel.AtLeastOnce,
+            17,
+            false,
+            false,
+            null,
+            null,
+            null);
+        RecordingBufferWriter destination =
+            new(payload.Length + 1024);
+        MqttZeroPacketWriter headerWriter = new();
+
+        for (int index = 0; index < 10; index++)
+        {
+            destination.Reset();
+            MqttZeroPublishWritePlan plan =
+                MqttPublishPacketCodec.CreateWritePlan(
+                    view,
+                    MqttProtocolVersion.V500);
+            _ = MqttPublishPacketCodec.EncodeContiguousToWriter(
+                view,
+                MqttProtocolVersion.V500,
+                plan,
+                headerWriter,
+                destination);
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int index = 0; index < 100; index++)
+        {
+            destination.Reset();
+            MqttZeroPublishWritePlan plan =
+                MqttPublishPacketCodec.CreateWritePlan(
+                    view,
+                    MqttProtocolVersion.V500);
+            _ = MqttPublishPacketCodec.EncodeContiguousToWriter(
+                view,
+                MqttProtocolVersion.V500,
+                plan,
+                headerWriter,
+                destination);
+        }
+
+        Assert.Equal(
+            0,
+            GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
     private static ReadOnlySequence<byte> CreateSegmentedSequence(
         byte[] bytes,
         int segmentCount)
@@ -133,6 +189,13 @@ public sealed class MqttZeroPublishWritePlanTests
             }
 
             return _buffer.AsSpan(_written);
+        }
+
+        public void Reset()
+        {
+            _written = 0;
+            AdvanceCount = 0;
+            SizeHints.Clear();
         }
     }
 

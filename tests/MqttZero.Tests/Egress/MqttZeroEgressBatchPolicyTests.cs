@@ -19,6 +19,24 @@ public sealed class MqttZeroEgressBatchPolicyTests
     }
 
     [Theory]
+    [InlineData(true, 1, true)]
+    [InlineData(true, 2, true)]
+    [InlineData(true, 0, false)]
+    [InlineData(true, 3, false)]
+    [InlineData(false, 2, false)]
+    public void WholePacketSpanRequiresLowFanoutAndFragmentation(
+        bool allowPacketFragmentation,
+        int activeConnectionCount,
+        bool expected)
+    {
+        Assert.Equal(
+            expected,
+            MqttZeroEgressTopology.ShouldUseWholePacketSpan(
+                allowPacketFragmentation,
+                activeConnectionCount));
+    }
+
+    [Theory]
     [InlineData(8 * 1024, 512 * 1024, 128)]
     [InlineData(32 * 1024, 128 * 1024, 2)]
     [InlineData(64 * 1024, 128 * 1024, 2)]
