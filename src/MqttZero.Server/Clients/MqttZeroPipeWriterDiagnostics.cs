@@ -137,6 +137,10 @@ internal sealed class MqttZeroPipeWriterDiagnostics : PipeWriter
             FlushTicks: flushTicks);
     }
 
+    /// <summary>
+    /// 记录调用方提供的大小提示。
+    /// </summary>
+    /// <param name="sizeHint">大小提示。</param>
     private void RecordHint(int sizeHint)
     {
         if (sizeHint <= 0)
@@ -148,11 +152,20 @@ internal sealed class MqttZeroPipeWriterDiagnostics : PipeWriter
         RecordMaximum(ref _maximumRequestedBytes, sizeHint);
     }
 
+    /// <summary>
+    /// 记录目标写入器返回的 Span 或 Memory 长度。
+    /// </summary>
+    /// <param name="length">返回长度。</param>
     private void RecordReturned(int length)
     {
         RecordMaximum(ref _maximumReturnedBytes, length);
     }
 
+    /// <summary>
+    /// 原子更新诊断最大值。
+    /// </summary>
+    /// <param name="target">最大值字段。</param>
+    /// <param name="value">候选值。</param>
     private static void RecordMaximum(ref long target, long value)
     {
         long current = Volatile.Read(ref target);

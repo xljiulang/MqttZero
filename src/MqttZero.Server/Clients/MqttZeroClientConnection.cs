@@ -673,6 +673,9 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         EmitWriterDiagnosticsIfDue();
     }
 
+    /// <summary>
+    /// 达到采样间隔时输出当前目标写入器统计。
+    /// </summary>
     private void EmitWriterDiagnosticsIfDue()
     {
         MqttZeroPipeWriterDiagnostics? diagnostics =

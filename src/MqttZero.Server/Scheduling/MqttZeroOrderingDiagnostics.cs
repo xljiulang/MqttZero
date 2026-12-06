@@ -6,8 +6,7 @@ namespace MqttZero.Server.Scheduling;
 internal sealed class MqttZeroOrderingDiagnostics
 {
     private readonly object _gate = new();
-    private readonly long[] _lastOrdinals =
-        new long[Enum.GetValues<MqttZeroOrderingBoundary>().Length];
+    private readonly long[] _lastOrdinals = new long[Enum.GetValues<MqttZeroOrderingBoundary>().Length];
     private MqttZeroOrderingAnomaly? _firstAnomaly;
 
     /// <summary>
