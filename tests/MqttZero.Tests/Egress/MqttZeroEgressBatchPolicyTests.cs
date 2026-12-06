@@ -5,6 +5,20 @@ namespace MqttZero.Tests.Egress;
 public sealed class MqttZeroEgressBatchPolicyTests
 {
     [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    [InlineData(3, false)]
+    public void IsLowFanoutUsesTwoActiveConnectionsAsBoundary(
+        int activeConnectionCount,
+        bool expected)
+    {
+        Assert.Equal(
+            expected,
+            MqttZeroEgressTopology.IsLowFanout(activeConnectionCount));
+    }
+
+    [Theory]
     [InlineData(8 * 1024, 512 * 1024, 128)]
     [InlineData(32 * 1024, 128 * 1024, 2)]
     [InlineData(64 * 1024, 128 * 1024, 2)]
