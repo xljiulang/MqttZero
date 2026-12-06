@@ -11,6 +11,13 @@ namespace MqttZero.BrokerBenchmarks;
 
 internal sealed class RawMqttClient : IBenchmarkMqttClient
 {
+    private static readonly bool OrderingDiagnosticsEnabled =
+        AppContext.TryGetSwitch(
+            MqttZero.Server.MqttZeroBrokerDiagnostics
+                .FanoutAppContextSwitchName,
+            out bool orderingDiagnosticsEnabled) &&
+        orderingDiagnosticsEnabled;
+
     /// <summary>
     /// 单次报文写出的上限；写入被取消会让 PipeWriter 停在半途，因此只按超时中止。
     /// </summary>
@@ -45,6 +52,7 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
     private PipeWriter? _writer;
     private int _connected;
     private int _disposed;
+    private long _receiveReadCycle;
     private int _paused;
     private int _nextPacketIdentifier;
     private long _sentMessages;
@@ -616,6 +624,7 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                 ReadResult result = await reader.ReadAsync(cancellationToken)
                     .ConfigureAwait(false);
                 ReadOnlySequence<byte> buffer = result.Buffer;
+                long readCycle = ++_receiveReadCycle;
                 long consumedBytes = 0;
                 while (true)
                 {
@@ -631,10 +640,28 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                             out MqttPacket? packet,
                             out long consumed))
                     {
+                        long anomalyCountBefore =
+                            OrderingDiagnosticsEnabled
+                                ? GetDeliveryAnomalyCount()
+                                : 0;
                         consumedBytes += consumed;
                         await ProcessPacketAsync(
                             packet!,
                             cancellationToken).ConfigureAwait(false);
+                        if (OrderingDiagnosticsEnabled &&
+                            GetDeliveryAnomalyCount() != anomalyCountBefore)
+                        {
+                            long segmentCount = 0;
+                            foreach (ReadOnlyMemory<byte> _ in buffer)
+                            {
+                                segmentCount++;
+                            }
+
+                            Console.Error.WriteLine(
+                                FormattableString.Invariant(
+                                    $"RECEIVE_DIAG read-cycle={readCycle} packet-offset={consumedBytes - consumed} consumed={consumed} buffer-length={buffer.Length} segments={segmentCount} single-segment={buffer.IsSingleSegment} read-completed={result.IsCompleted}"));
+                        }
+
                         continue;
                     }
 
@@ -677,6 +704,17 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
         {
             Volatile.Write(ref _connected, 0);
         }
+    }
+
+    /// <summary>
+    /// 获取当前连接的序号异常总数。
+    /// </summary>
+    /// <returns>序号回退、重复和无法解析数量之和。</returns>
+    private long GetDeliveryAnomalyCount()
+    {
+        return _delivery.SequenceRegressions +
+            _delivery.DuplicateSequenceMessages +
+            _delivery.UnsequencedMessages;
     }
 
     private async ValueTask ProcessPacketAsync(

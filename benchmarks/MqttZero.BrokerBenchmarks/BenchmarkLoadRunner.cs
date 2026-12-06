@@ -115,6 +115,7 @@ internal static class BenchmarkLoadRunner
                 IBenchmarkMqttClient subscriber = clientFactory.Create();
                 subscriberClients.Add(subscriber);
                 subscriberTrackers.Add(subscriber.Delivery);
+                subscriber.Delivery.SubscriberIndex = index;
                 subscriber.Delivery.OnDelivered = SignalDelivery;
                 await subscriber.ConnectAsync(
                     $"subscriber-{index}",

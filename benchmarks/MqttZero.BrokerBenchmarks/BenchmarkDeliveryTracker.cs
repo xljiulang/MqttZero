@@ -191,7 +191,7 @@ internal sealed class BenchmarkDeliveryTracker
                 return;
             }
 
-            _anomalies.Add(new BenchmarkSequenceAnomaly(
+            BenchmarkSequenceAnomaly anomaly = new(
                 SubscriberIndex,
                 previousMaxSequence,
                 receivedSequence,
@@ -199,7 +199,11 @@ internal sealed class BenchmarkDeliveryTracker
                 previousMaxPublishTimestamp,
                 receivedPublishTimestamp,
                 payloadPatternValid,
-                receivedSequence == previousMaxSequence));
+                receivedSequence == previousMaxSequence);
+            _anomalies.Add(anomaly);
+            Console.Error.WriteLine(
+                FormattableString.Invariant(
+                    $"SEQUENCE_DIAG subscriber={anomaly.SubscriberIndex} previous={anomaly.PreviousMaxSequence} current={anomaly.ReceivedSequence} shortfall={anomaly.Shortfall} duplicate={anomaly.IsDuplicate} pattern-valid={anomaly.PayloadPatternValid?.ToString() ?? "unknown"}"));
         }
     }
 }

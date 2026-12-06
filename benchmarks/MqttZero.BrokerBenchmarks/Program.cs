@@ -783,11 +783,16 @@ static async Task RunAbAsync(
     List<BrokerAbRoundResult> results = [];
     int port = startPort;
     bool diagnostics = GetBool(arguments, "diagnostics", false);
+    bool stopOnIntegrityFailure = GetBool(
+        arguments,
+        "stop-on-integrity-failure",
+        true);
     int controlProbeMilliseconds = diagnostics
         ? Math.Max(100, GetInt(arguments, "control-probe-ms", 1000))
         : 0;
     for (int round = 1; round <= rounds; round++)
     {
+        bool roundIntegrityFailed = false;
         BrokerAbVariantInfo[] order = round % 2 == 1
             ? [baseline, candidate]
             : [candidate, baseline];
@@ -879,6 +884,12 @@ static async Task RunAbAsync(
                     ClientObservation = clientObservation,
                     ControlProbe = controlProbe?.Latest
                 });
+                roundIntegrityFailed |=
+                    result.FailedOperations != 0 ||
+                    result.MissingDeliveryMessages != 0 ||
+                    result.DuplicateDeliveryMessages != 0 ||
+                    result.SequenceRegressions != 0 ||
+                    result.UnsequencedDeliveryMessages != 0;
                 Console.Error.WriteLine(
                     FormattableString.Invariant(
                         $"ab round={round}/{rounds} variant={variant.Name} end-to-end={result.EndToEndThroughputPerSecond:F2} msg/s publish-p99={result.PublishCallLatencyP99Microseconds:F1} us delivery-p99={result.DeliveryLatencyP99Microseconds:F1} us drain={result.MeasurementDrainMilliseconds:F1} ms failed={result.FailedOperations} missing={result.MissingDeliveryMessages} duplicates={result.DuplicateDeliveryMessages}"));
@@ -890,6 +901,14 @@ static async Task RunAbAsync(
                     serverProcess.Kill(entireProcessTree: true);
                 }
             }
+        }
+
+        if (stopOnIntegrityFailure && roundIntegrityFailed)
+        {
+            Console.Error.WriteLine(
+                FormattableString.Invariant(
+                    $"ab stopped on integrity failure at round={round}/{rounds}"));
+            break;
         }
     }
 
@@ -1922,6 +1941,12 @@ static async Task ReadControlProbeLinesAsync(
         if (line == null)
         {
             return;
+        }
+
+        if (line.StartsWith("ORDER_DIAG ", StringComparison.Ordinal))
+        {
+            Console.Error.WriteLine(line);
+            continue;
         }
 
         if (!line.StartsWith(Prefix, StringComparison.Ordinal))

@@ -69,6 +69,23 @@ public sealed class BenchmarkDeliveryTrackerTests
     }
 
     [Fact]
+    public void SequenceAnomalyPreservesSubscriberIndex()
+    {
+        BenchmarkDeliveryTracker tracker = new()
+        {
+            SubscriberIndex = 42
+        };
+
+        Receive(tracker, sequence: 5);
+        Receive(tracker, sequence: 5);
+
+        BenchmarkSequenceAnomaly anomaly =
+            Assert.Single(tracker.SequenceAnomalies);
+        Assert.Equal(42, anomaly.SubscriberIndex);
+        Assert.True(anomaly.IsDuplicate);
+    }
+
+    [Fact]
     public void SequenceAnomalyRecordsPayloadPatternMismatch()
     {
         BenchmarkDeliveryTracker tracker = new(
