@@ -15,15 +15,11 @@ internal sealed class MqttZeroKestrelBlockMemoryPool : MemoryPool<byte>
     /// 初始化 Kestrel MemoryPool 包装器。
     /// </summary>
     /// <param name="buffers">进程级共享缓冲池。</param>
-    /// <param name="ownerCacheCapacity">Owner 缓存容量。</param>
     public MqttZeroKestrelBlockMemoryPool(
-        MqttZeroKestrelBlockBufferPool buffers,
-        int ownerCacheCapacity)
+        MqttZeroKestrelBlockBufferPool buffers)
     {
         _buffers = buffers;
-        _owners = new MqttZeroKestrelBlockOwnerPool(
-            buffers,
-            ownerCacheCapacity);
+        _owners = new MqttZeroKestrelBlockOwnerPool(buffers);
     }
 
     /// <summary>

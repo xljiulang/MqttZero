@@ -15,10 +15,7 @@ internal sealed class MqttZeroKestrelMemoryPoolFactory :
     /// </summary>
     public const string AppContextSwitchName = "MqttZero.KestrelMemoryPool";
 
-    private const int MaximumOwnerCacheCapacity = 4096;
-
     private readonly MqttZeroKestrelBlockBufferPool _buffers;
-    private readonly int _ownerCacheCapacity;
 
     /// <summary>
     /// 初始化 Kestrel MemoryPool Factory。
@@ -33,14 +30,6 @@ internal sealed class MqttZeroKestrelMemoryPoolFactory :
         MqttZeroKestrelPoolLayout layout =
             MqttZeroKestrelPoolLayout.Create(value.MaxBufferSizeBytes);
         _buffers = MqttZeroKestrelPoolHolder.GetOrCreate(layout);
-        int totalBucketCapacity = checked(
-            layout.BucketSizes.Length *
-            layout.PartitionCount *
-            MqttZeroKestrelPoolLayout.BlocksPerPartition);
-        _ownerCacheCapacity = Math.Clamp(
-            totalBucketCapacity,
-            1,
-            MaximumOwnerCacheCapacity);
     }
 
     /// <summary>
@@ -70,8 +59,6 @@ internal sealed class MqttZeroKestrelMemoryPoolFactory :
     /// <returns>Kestrel MemoryPool 包装器。</returns>
     public MemoryPool<byte> Create(MemoryPoolOptions? options = null)
     {
-        return new MqttZeroKestrelBlockMemoryPool(
-            _buffers,
-            _ownerCacheCapacity);
+        return new MqttZeroKestrelBlockMemoryPool(_buffers);
     }
 }

@@ -197,13 +197,15 @@ public sealed class MqttZeroKestrelBufferPoolTests
     }
 
     [Fact]
-    public void WrappersShareThePoolAndKeepOwnerPoolsIndependent()
+    public void WrappersShareBuffersButReturnIndependentOwners()
     {
         MqttZeroKestrelMemoryPoolFactory factory = CreateFactory();
         using MemoryPool<byte> firstPool = factory.Create();
         using MemoryPool<byte> secondPool = factory.Create();
         IMemoryOwner<byte> firstOwner = firstPool.Rent(8192);
         IMemoryOwner<byte> secondOwner = secondPool.Rent(8192);
+        byte[] firstBuffer = GetBuffer(firstOwner);
+        byte[] secondBuffer = GetBuffer(secondOwner);
 
         Assert.NotSame(firstOwner, secondOwner);
 
@@ -212,9 +214,11 @@ public sealed class MqttZeroKestrelBufferPoolTests
         using IMemoryOwner<byte> firstReused = firstPool.Rent(8192);
         using IMemoryOwner<byte> secondReused = secondPool.Rent(8192);
 
-        Assert.Same(firstOwner, firstReused);
-        Assert.Same(secondOwner, secondReused);
+        Assert.NotSame(firstOwner, firstReused);
+        Assert.NotSame(secondOwner, secondReused);
         Assert.NotSame(firstReused, secondReused);
+        Assert.Same(firstBuffer, GetBuffer(firstReused));
+        Assert.Same(secondBuffer, GetBuffer(secondReused));
     }
 
     [Fact]
@@ -337,7 +341,99 @@ public sealed class MqttZeroKestrelBufferPoolTests
     }
 
     [Fact]
-    public void RentAndReturnAreAllocationFreeAfterWarmup()
+    public void ConcurrentOwnerDisposeReturnsOwnerOnlyOnce()
+    {
+        const int WorkerCount = 16;
+        const int Attempts = 64;
+        MqttZeroKestrelMemoryPoolFactory factory = CreateFactory();
+        MqttZeroKestrelBlockOwnerPool ownerPool = new(factory.BufferPool);
+
+        for (int attempt = 0; attempt < Attempts; attempt++)
+        {
+            MqttZeroKestrelBlockOwner owner = ownerPool.Rent(8192);
+            using Barrier startBarrier = new(WorkerCount);
+            using Barrier disposedBarrier = new(WorkerCount);
+            MqttZeroKestrelBlockOwner?[] rented =
+                new MqttZeroKestrelBlockOwner?[WorkerCount];
+            Exception?[] errors = new Exception?[WorkerCount];
+            Thread[] workers = new Thread[WorkerCount];
+            for (int index = 0; index < workers.Length; index++)
+            {
+                int workerIndex = index;
+                workers[index] = new Thread(() =>
+                {
+                    try
+                    {
+                        startBarrier.SignalAndWait();
+                        try
+                        {
+                            owner.Dispose();
+                        }
+                        catch (Exception exception)
+                        {
+                            errors[workerIndex] = exception;
+                        }
+                        finally
+                        {
+                            disposedBarrier.SignalAndWait();
+                        }
+
+                        if (errors[workerIndex] == null)
+                        {
+                            rented[workerIndex] = ownerPool.Rent(8192);
+                        }
+                    }
+                    catch (Exception exception)
+                    {
+                        errors[workerIndex] = exception;
+                    }
+                });
+                workers[index].Start();
+            }
+
+            foreach (Thread worker in workers)
+            {
+                worker.Join();
+            }
+
+            Assert.All(errors, Assert.Null);
+            byte[][] buffers = rented
+                .Select(static value =>
+                    GetBuffer(Assert.IsType<MqttZeroKestrelBlockOwner>(value)))
+                .ToArray();
+            Assert.Equal(
+                WorkerCount,
+                buffers.Distinct(ReferenceEqualityComparer.Instance).Count());
+            foreach (MqttZeroKestrelBlockOwner? value in rented)
+            {
+                value!.Dispose();
+            }
+
+            owner.Dispose();
+        }
+    }
+
+    [Fact]
+    public void StaleOwnerDisposeCannotReturnReusedBuffer()
+    {
+        MqttZeroKestrelMemoryPoolFactory factory = CreateFactory();
+        MqttZeroKestrelBlockOwnerPool ownerPool = new(factory.BufferPool);
+        MqttZeroKestrelBlockOwner staleOwner = ownerPool.Rent(8192);
+        byte[] staleBuffer = GetBuffer(staleOwner);
+        staleOwner.Dispose();
+
+        MqttZeroKestrelBlockOwner activeOwner = ownerPool.Rent(8192);
+        Assert.Same(staleBuffer, GetBuffer(activeOwner));
+        staleOwner.Dispose();
+        MqttZeroKestrelBlockOwner thirdOwner = ownerPool.Rent(8192);
+
+        Assert.NotSame(GetBuffer(activeOwner), GetBuffer(thirdOwner));
+        activeOwner.Dispose();
+        thirdOwner.Dispose();
+    }
+
+    [Fact]
+    public void RentAndReturnOnlyAllocateTheOwnerAfterWarmup()
     {
         RunOnFreshThread(() =>
         {
@@ -353,9 +449,9 @@ public sealed class MqttZeroKestrelBufferPoolTests
                 using IMemoryOwner<byte> owner = pool.Rent(8192);
             }
 
-            Assert.Equal(
-                0,
-                GC.GetAllocatedBytesForCurrentThread() - before);
+            long allocated =
+                GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.InRange(allocated, 0, 64 * 1000);
         });
     }
 
@@ -376,9 +472,7 @@ public sealed class MqttZeroKestrelBufferPoolTests
     public void LateReturnAfterOwnerPoolStopDoesNotThrow()
     {
         MqttZeroKestrelMemoryPoolFactory factory = CreateFactory();
-        MqttZeroKestrelBlockOwnerPool ownerPool = new(
-            factory.BufferPool,
-            capacity: 4);
+        MqttZeroKestrelBlockOwnerPool ownerPool = new(factory.BufferPool);
         MqttZeroKestrelBlockOwner owner = ownerPool.Rent(8192);
 
         ownerPool.Stop();

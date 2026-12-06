@@ -66,9 +66,12 @@ Kestrel 监听（TCP / TLS / WebSocket）
   按 CPU 数建立 Partition，每个 Partition 固定缓存 32 块；每个线程还保留每尺寸
   一个 TLS 快槽。自建块拥有量达到 `CPU 数 × 32` 后，新请求回退
   `ArrayPool<byte>.Shared`。
-- 每次 `Create()` 返回独立 `MqttZeroKestrelBlockMemoryPool` 和 Owner 栈，但全部包装器
-  共享底层桶、Partition 和 TLS 缓存。请求超过 `MaxBufferSize` 时使用 Shared，
-  不会向 Kestrel 抛出大小异常。
+- 每次 `Create()` 返回独立 `MqttZeroKestrelBlockMemoryPool`。每次 `Rent` 创建独立的
+  `IMemoryOwner`，归还时只复用底层数组，不复用 Owner 对象；这避免旧租约残留的
+  `Dispose` 在 Owner 被重新租出后误归还新租约。全部包装器共享底层桶、Partition
+  和 TLS 缓存。请求超过 `MaxBufferSize` 时使用 Shared，不会向 Kestrel 抛出大小异常。
+- `MaxBufferSizeBytes` 只影响 transport 缓冲池，不进入 PUBLISH WritePlan，也不限制
+  更大的 MQTT 报文；Writer 不依赖默认的 `64 KiB`，可由 Shared fallback 承载大包。
 - Kestrel transport 不依赖 Broker 的 `MqttZeroBufferPool`，也不占用
   `MaxBufferedBytes` 预算。
 - `MqttZeroMessageLease` 是引用计数的消息所有权单元：Topic、Properties、Payload 以

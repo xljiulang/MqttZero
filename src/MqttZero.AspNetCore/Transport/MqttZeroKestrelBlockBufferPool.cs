@@ -9,6 +9,7 @@ namespace MqttZero.AspNetCore.Transport;
 /// </summary>
 internal sealed class MqttZeroKestrelBlockBufferPool
 {
+    [ThreadStatic] private static MqttZeroKestrelBlockBufferPool? ThreadBufferPool;
     [ThreadStatic] private static byte[]?[]? ThreadBuffers;
 
     private readonly MqttZeroKestrelBlockBufferBucket[] _buckets;
@@ -203,13 +204,14 @@ internal sealed class MqttZeroKestrelBlockBufferPool
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private byte[]?[] GetThreadBuffers()
     {
-        byte[]?[]? buffers = ThreadBuffers;
-        if (buffers == null)
+        if (!ReferenceEquals(ThreadBufferPool, this))
         {
-            buffers = new byte[_buckets.Length][];
-            ThreadBuffers = buffers;
+            ThreadBufferPool = this;
+            ThreadBuffers = new byte[_buckets.Length][];
         }
 
-        return buffers;
+        return ThreadBuffers ??
+            throw new InvalidOperationException(
+                "The thread-local buffer cache was not initialized.");
     }
 }

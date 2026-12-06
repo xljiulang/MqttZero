@@ -11,7 +11,7 @@ internal sealed class MqttZeroKestrelBlockOwner : IMemoryOwner<byte>
     private readonly MqttZeroKestrelBlockOwnerPool _ownerPool;
     private byte[] _buffer = [];
     private bool _isFallback;
-    private bool _returned;
+    private int _returned;
 
     /// <summary>
     /// 初始化 Kestrel 缓冲区 Owner。
@@ -33,41 +33,6 @@ internal sealed class MqttZeroKestrelBlockOwner : IMemoryOwner<byte>
     /// </summary>
     internal bool IsFallbackForTest => _isFallback;
 
-    /// <summary>获取或设置 Owner 栈中的下一个节点。</summary>
-    internal MqttZeroKestrelBlockOwner? Next { get; set; }
-
-    /// <summary>获取拥有当前 Owner 的池。</summary>
-    internal MqttZeroKestrelBlockOwnerPool OwnerPool => _ownerPool;
-
-    /// <summary>
-    /// 尝试复用线程缓存中保留的缓冲区。
-    /// </summary>
-    /// <param name="requestedSize">请求大小。</param>
-    /// <param name="buffers">所属缓冲池。</param>
-    /// <param name="isFallback">缓存的缓冲区是否来自 Shared。</param>
-    /// <returns>能够复用时为 <see langword="true"/>。</returns>
-    internal bool TryReuse(
-        int requestedSize,
-        MqttZeroKestrelBlockBufferPool buffers,
-        out bool isFallback)
-    {
-        int requiredSize = requestedSize < 0
-            ? buffers.MaxBufferSize
-            : requestedSize;
-        bool canReuse = _isFallback
-            ? _buffer.Length >= requiredSize
-            : _buffer.Length == buffers.GetBucketSize(requiredSize);
-        if (!canReuse)
-        {
-            isFallback = false;
-            return false;
-        }
-
-        _returned = false;
-        isFallback = _isFallback;
-        return true;
-    }
-
     /// <summary>
     /// 激活 Owner。
     /// </summary>
@@ -78,7 +43,7 @@ internal sealed class MqttZeroKestrelBlockOwner : IMemoryOwner<byte>
     {
         _buffer = buffer;
         _isFallback = isFallback;
-        _returned = false;
+        Volatile.Write(ref _returned, 0);
     }
 
     /// <summary>
@@ -101,9 +66,8 @@ internal sealed class MqttZeroKestrelBlockOwner : IMemoryOwner<byte>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Dispose()
     {
-        if (!_returned)
+        if (Interlocked.Exchange(ref _returned, 1) == 0)
         {
-            _returned = true;
             _ownerPool.Return(this);
         }
     }
