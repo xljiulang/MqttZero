@@ -2,6 +2,10 @@ namespace MqttZero.BrokerBenchmarks;
 
 internal sealed class BrokerBenchmarkResult
 {
+    public int TargetPacketSize { get; init; }
+
+    public int EncodedPacketSize { get; init; }
+
     public long PublishedMessages { get; init; }
 
     public int Publishers { get; init; } = 1;
@@ -48,6 +52,15 @@ internal sealed class BrokerBenchmarkResult
     public long MissingDeliveryMessages { get; init; }
 
     public long UnsequencedDeliveryMessages { get; init; }
+
+    /// <summary>
+    /// 获取前 8 个序号异常样本，仅用于诊断。
+    /// </summary>
+    public IReadOnlyList<BenchmarkSequenceAnomaly> SequenceAnomalies
+    {
+        get;
+        init;
+    } = [];
 
     public required BenchmarkLoadObservation LoadObservation { get; init; }
 

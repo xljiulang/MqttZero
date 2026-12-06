@@ -230,7 +230,8 @@ internal static class BenchmarkLoadRunner
                 warmup.Token,
                 warmupTail.Token,
                 waitForDelivery: WaitForDeliveryAsync,
-                publishInterval: GetPublishInterval(options))
+                publishInterval: GetPublishInterval(options),
+                verifyPayloadPattern: options.VerifyPayloadPattern)
                 .ConfigureAwait(false);
             if (warmupAbandonedPublishes > 0 &&
                 !cancellationToken.IsCancellationRequested)
@@ -387,7 +388,8 @@ internal static class BenchmarkLoadRunner
                     measurementStop.Token,
                     measurementTail.Token,
                     waitForDelivery: WaitForDeliveryAsync,
-                    publishInterval: GetPublishInterval(options))
+                    publishInterval: GetPublishInterval(options),
+                    verifyPayloadPattern: options.VerifyPayloadPattern)
                     .ConfigureAwait(false);
                 if (abandonedPublishes > 0 &&
                     !cancellationToken.IsCancellationRequested)
@@ -486,6 +488,7 @@ internal static class BenchmarkLoadRunner
             long sequenceRegressions = 0;
             long duplicateDeliveries = 0;
             long unsequencedDeliveries = 0;
+            List<BenchmarkSequenceAnomaly> sequenceAnomalies = [];
             for (int index = 0; index < subscriberTrackers.Count; index++)
             {
                 BenchmarkDeliveryTracker tracker = subscriberTrackers[index];
@@ -493,10 +496,19 @@ internal static class BenchmarkLoadRunner
                     minimumMaxSequence,
                     tracker.MaxSequence);
                 sequenceRegressions += tracker.SequenceRegressions;
-                duplicateDeliveries += Math.Max(
-                    0,
-                    tracker.ReceivedMessages - tracker.MaxSequence);
+                duplicateDeliveries +=
+                    tracker.DuplicateSequenceMessages;
                 unsequencedDeliveries += tracker.UnsequencedMessages;
+                foreach (BenchmarkSequenceAnomaly anomaly in
+                    tracker.SequenceAnomalies)
+                {
+                    if (sequenceAnomalies.Count >= 8)
+                    {
+                        break;
+                    }
+
+                    sequenceAnomalies.Add(anomaly);
+                }
             }
 
             if (subscriberTrackers.Count == 0)
@@ -506,6 +518,11 @@ internal static class BenchmarkLoadRunner
 
             return new BrokerBenchmarkResult
             {
+                TargetPacketSize = options.TargetPacketSize,
+                EncodedPacketSize = BenchmarkPacketSizing.GetEncodedLength(
+                    options.PayloadSize,
+                    options.Qos,
+                    options.ProtocolVersion),
                 PublishedMessages = measuredPublishes,
                 Publishers = options.Publishers,
                 ReceivedMessages = measurementReceived,
@@ -547,6 +564,7 @@ internal static class BenchmarkLoadRunner
                     0,
                     totalPublishedMessages - minimumMaxSequence),
                 UnsequencedDeliveryMessages = unsequencedDeliveries,
+                SequenceAnomalies = sequenceAnomalies,
                 LoadObservation = loadObservation,
                 ConnectionSetupMilliseconds = Stopwatch.GetElapsedTime(
                     setupStarted,
@@ -612,7 +630,8 @@ internal static class BenchmarkLoadRunner
         CancellationToken stopToken,
         CancellationToken cancellationToken,
         Func<CancellationToken, ValueTask>? waitForDelivery = null,
-        TimeSpan? publishInterval = null)
+        TimeSpan? publishInterval = null,
+        bool verifyPayloadPattern = false)
     {
         int abandonedPublishes = 0;
         Task[] tasks = new Task[publishers.Count];
@@ -655,10 +674,17 @@ internal static class BenchmarkLoadRunner
                             return;
                         }
 
+                        long sequence = nextSequence();
                         BenchmarkDeliveryEnvelope.Write(
                             payload,
-                            nextSequence(),
+                            sequence,
                             Stopwatch.GetTimestamp());
+                        if (verifyPayloadPattern)
+                        {
+                            BenchmarkDeliveryEnvelope.WritePattern(
+                                payload,
+                                sequence);
+                        }
                         long started = Stopwatch.GetTimestamp();
                         try
                         {

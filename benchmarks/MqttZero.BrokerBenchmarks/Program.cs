@@ -53,22 +53,31 @@ if (mode == "serve")
 else if (mode == "load")
 {
     int port = GetInt(arguments, "port", 1883);
+    int loadQos = GetInt(arguments, "qos", 0);
+    MqttProtocolVersion loadVersion = ParseMqttVersion(arguments);
+    (int payloadSize, int targetPacketSize) = ResolvePacketSizing(
+        arguments,
+        loadQos,
+        loadVersion,
+        GetInt(arguments, "payload", 1024));
     BenchmarkRunOptions options = new(
         GetInt(arguments, "subscribers", 10),
         GetInt(arguments, "publishers", 1),
-        GetInt(arguments, "qos", 0),
-        GetInt(arguments, "payload", 1024),
+        loadQos,
+        payloadSize,
         GetInt(arguments, "warmup", 2),
         GetInt(arguments, "seconds", 10),
         GetInt(arguments, "max-pending", 1024),
-        ParseMqttVersion(arguments),
+        loadVersion,
         GetInt(arguments, "message-expiry", 0),
         GetInt(arguments, "subscriber-delay-us", 0),
         GetLong(
             arguments,
             "max-pending-bytes",
             BenchmarkLoadRunner.DefaultMaxPendingBytes),
-        GetInt(arguments, "publish-interval-ms", 0));
+        GetInt(arguments, "publish-interval-ms", 0),
+        GetBool(arguments, "verify-payload-pattern", false),
+        targetPacketSize);
     EnsureRawBenchmarkClientSupportsExpiry(options);
     TimeSpan drainTimeout = GetDrainTimeout(arguments);
     BrokerBenchmarkResult result = await BenchmarkLoadRunner.RunAsync(
@@ -80,7 +89,8 @@ else if (mode == "load")
             receiveDelay: GetReceiveDelay(options),
             directWrite: GetBool(arguments, "direct-write", false),
             trackAcknowledgementTiming:
-                GetBool(arguments, "client-timing", false)),
+                GetBool(arguments, "client-timing", false),
+            verifyPayloadPattern: options.VerifyPayloadPattern),
         CancellationToken.None,
         update => WriteProgress(
             1,
@@ -458,7 +468,9 @@ static async Task CompareAsync(
                 GetLong(
                     arguments,
                     "max-pending-bytes",
-                    BenchmarkLoadRunner.DefaultMaxPendingBytes));
+                    BenchmarkLoadRunner.DefaultMaxPendingBytes),
+                VerifyPayloadPattern:
+                    GetBool(arguments, "verify-payload-pattern", false));
             EnsureRawBenchmarkClientSupportsExpiry(options);
             BrokerBenchmarkResult result;
             try
@@ -469,7 +481,9 @@ static async Task CompareAsync(
                     new BenchmarkMqttClientFactory(
                         runPort,
                         options.ProtocolVersion,
-                        receiveDelay: GetReceiveDelay(options)),
+                        receiveDelay: GetReceiveDelay(options),
+                        verifyPayloadPattern:
+                            options.VerifyPayloadPattern),
                     CancellationToken.None,
                     update => WriteProgress(
                         runNumber,
@@ -705,6 +719,11 @@ static async Task RunAbAsync(
     int qos = GetInt(arguments, "qos", 1);
     int subscribers = GetInt(arguments, "subscribers", 100);
     int payloadSize = GetInt(arguments, "payload", 64 * 1024);
+    (payloadSize, int targetPacketSize) = ResolvePacketSizing(
+        arguments,
+        qos,
+        protocolVersion,
+        payloadSize);
     int publishers = GetInt(arguments, "publishers", 1);
     int warmup = GetInt(arguments, "warmup", 5);
     int seconds = GetInt(arguments, "seconds", 20);
@@ -740,6 +759,27 @@ static async Task RunAbAsync(
             "The raw benchmark client supports QoS 0 and QoS 1 only.");
     }
 
+    BenchmarkRunOptions options = new(
+        subscribers,
+        publishers,
+        qos,
+        payloadSize,
+        warmup,
+        seconds,
+        maxPendingMessages,
+        protocolVersion,
+        GetInt(arguments, "message-expiry", 0),
+        GetInt(arguments, "subscriber-delay-us", 0),
+        MaxPendingBytes: GetLong(
+            arguments,
+            "max-pending-bytes",
+            BenchmarkLoadRunner.DefaultMaxPendingBytes),
+        PublishIntervalMilliseconds:
+            GetInt(arguments, "publish-interval-ms", 0),
+        VerifyPayloadPattern:
+            GetBool(arguments, "verify-payload-pattern", false),
+        TargetPacketSize: targetPacketSize);
+
     List<BrokerAbRoundResult> results = [];
     int port = startPort;
     bool diagnostics = GetBool(arguments, "diagnostics", false);
@@ -756,7 +796,7 @@ static async Task RunAbAsync(
             port++;
             Console.Error.WriteLine(
                 FormattableString.Invariant(
-                    $"ab round={round}/{rounds} variant={variant.Name} qos={qos} subscribers={subscribers} payload={payloadSize} port={port}"));
+                    $"ab round={round}/{rounds} variant={variant.Name} qos={qos} subscribers={subscribers} packet-size={targetPacketSize} payload={payloadSize} port={port}"));
             using Process serverProcess = StartServerProcess(
                 variant.AssemblyPath,
                 "mqttzero",
@@ -793,19 +833,6 @@ static async Task RunAbAsync(
                         controlProbeLifetime!.Token);
                 }
 
-                BenchmarkRunOptions options = new(
-                    subscribers,
-                    publishers,
-                    qos,
-                    payloadSize,
-                    warmup,
-                    seconds,
-                    maxPendingMessages,
-                    protocolVersion,
-                    GetInt(arguments, "message-expiry", 0),
-                    GetInt(arguments, "subscriber-delay-us", 0),
-                    PublishIntervalMilliseconds:
-                        GetInt(arguments, "publish-interval-ms", 0));
                 EnsureRawBenchmarkClientSupportsExpiry(options);
                 BrokerBenchmarkResult result =
                     await BenchmarkLoadRunner.RunAsync(
@@ -814,7 +841,9 @@ static async Task RunAbAsync(
                         new BenchmarkMqttClientFactory(
                             port,
                             options.ProtocolVersion,
-                            receiveDelay: GetReceiveDelay(options)),
+                            receiveDelay: GetReceiveDelay(options),
+                            verifyPayloadPattern:
+                                options.VerifyPayloadPattern),
                         CancellationToken.None,
                         progress: null,
                         drainTimeout: drainTimeout).ConfigureAwait(false);
@@ -878,6 +907,7 @@ static async Task RunAbAsync(
         qos,
         subscribers,
         payloadSize,
+        targetPacketSize,
         results,
         summary);
     await BenchmarkOutputWriter.WriteAsync(
@@ -2555,6 +2585,32 @@ static MqttProtocolVersion ParseMqttVersion(
         _ => throw new ArgumentException(
             $"Unsupported MQTT version '{value}'. Use 5 or 3.1.1.")
     };
+}
+
+static (int PayloadSize, int TargetPacketSize) ResolvePacketSizing(
+    IReadOnlyDictionary<string, string> arguments,
+    int qos,
+    MqttProtocolVersion version,
+    int payloadSize)
+{
+    int targetPacketSize = GetInt(arguments, "packet-size", 0);
+    if (targetPacketSize == 0)
+    {
+        return (payloadSize, 0);
+    }
+
+    if (arguments.ContainsKey("payload"))
+    {
+        throw new ArgumentException(
+            "The payload and packet-size options are mutually exclusive.");
+    }
+
+    return (
+        BenchmarkPacketSizing.ResolvePayloadSize(
+            targetPacketSize,
+            qos,
+            version),
+        targetPacketSize);
 }
 
 static int GetInt(

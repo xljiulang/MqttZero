@@ -7,5 +7,6 @@ internal sealed record BrokerAbReport(
     int Qos,
     int Subscribers,
     int PayloadSize,
+    int TargetPacketSize,
     IReadOnlyList<BrokerAbRoundResult> Rounds,
     BrokerAbSummary Summary);

@@ -42,4 +42,24 @@ public sealed class BenchmarkDeliveryEnvelopeTests
         Assert.Equal(0, sequence);
         Assert.Equal(0, publishTimestamp);
     }
+
+    [Fact]
+    public void PatternValidationDetectsSequenceDependentCorruption()
+    {
+        byte[] payload = new byte[64];
+        BenchmarkDeliveryEnvelope.Write(
+            payload,
+            sequence: 42,
+            publishTimestamp: 1);
+        BenchmarkDeliveryEnvelope.WritePattern(payload, sequence: 42);
+
+        Assert.True(BenchmarkDeliveryEnvelope.ValidatePattern(
+            new System.Buffers.ReadOnlySequence<byte>(payload),
+            sequence: 42));
+
+        payload[^1] ^= byte.MaxValue;
+        Assert.False(BenchmarkDeliveryEnvelope.ValidatePattern(
+            new System.Buffers.ReadOnlySequence<byte>(payload),
+            sequence: 42));
+    }
 }

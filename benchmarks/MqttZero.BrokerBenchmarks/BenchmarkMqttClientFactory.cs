@@ -18,7 +18,8 @@ internal sealed class BenchmarkMqttClientFactory :
         Func<BenchmarkDeliveryTracker>? trackerFactory = null,
         TimeSpan receiveDelay = default,
         bool directWrite = false,
-        bool trackAcknowledgementTiming = false)
+        bool trackAcknowledgementTiming = false,
+        bool verifyPayloadPattern = false)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(port);
         _port = port;
@@ -27,7 +28,8 @@ internal sealed class BenchmarkMqttClientFactory :
         _trackAcknowledgementTiming = trackAcknowledgementTiming;
         _protocolVersion = protocolVersion;
         _trackerFactory = trackerFactory ??
-            (() => new BenchmarkDeliveryTracker());
+            (() => new BenchmarkDeliveryTracker(
+                verifyPayloadPattern: verifyPayloadPattern));
     }
 
     public IBenchmarkMqttClient Create()

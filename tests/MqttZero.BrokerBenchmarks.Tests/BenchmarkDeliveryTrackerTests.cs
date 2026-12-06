@@ -33,10 +33,59 @@ public sealed class BenchmarkDeliveryTrackerTests
 
         Assert.Equal(4, tracker.ReceivedMessages);
         Assert.Equal(3, tracker.MaxSequence);
-        Assert.Equal(1, tracker.SequenceRegressions);
+        Assert.Equal(0, tracker.SequenceRegressions);
+        Assert.Equal(1, tracker.DuplicateSequenceMessages);
         Assert.Equal(
             1,
             tracker.ReceivedMessages - tracker.MaxSequence);
+    }
+
+    [Fact]
+    public void SeparatesDuplicateSequenceFromTrueRegression()
+    {
+        BenchmarkDeliveryTracker tracker = new();
+
+        Receive(tracker, sequence: 1);
+        Receive(tracker, sequence: 3);
+        Receive(tracker, sequence: 2);
+        Receive(tracker, sequence: 3);
+
+        Assert.Equal(1, tracker.SequenceRegressions);
+        Assert.Equal(1, tracker.DuplicateSequenceMessages);
+    }
+
+    [Fact]
+    public void SequenceAnomalyPreservesPublishTimestamps()
+    {
+        BenchmarkDeliveryTracker tracker = new();
+
+        Receive(tracker, sequence: 5, publishTimestamp: 1_000);
+        Receive(tracker, sequence: 3, publishTimestamp: 900);
+
+        BenchmarkSequenceAnomaly anomaly =
+            Assert.Single(tracker.SequenceAnomalies);
+        Assert.Equal(1_000, anomaly.PreviousMaxPublishTimestamp);
+        Assert.Equal(900, anomaly.ReceivedPublishTimestamp);
+    }
+
+    [Fact]
+    public void SequenceAnomalyRecordsPayloadPatternMismatch()
+    {
+        BenchmarkDeliveryTracker tracker = new(
+            verifyPayloadPattern: true);
+
+        ReceivePattern(
+            tracker,
+            sequence: 5,
+            corruptPayload: false);
+        ReceivePattern(
+            tracker,
+            sequence: 3,
+            corruptPayload: true);
+
+        BenchmarkSequenceAnomaly anomaly =
+            Assert.Single(tracker.SequenceAnomalies);
+        Assert.False(anomaly.PayloadPatternValid);
     }
 
     [Fact]
@@ -96,6 +145,26 @@ public sealed class BenchmarkDeliveryTrackerTests
             payload,
             sequence,
             publishTimestamp ?? Stopwatch.GetTimestamp());
+        tracker.OnMessageReceived(
+            new ReadOnlySequence<byte>(payload));
+    }
+
+    private static void ReceivePattern(
+        BenchmarkDeliveryTracker tracker,
+        long sequence,
+        bool corruptPayload)
+    {
+        byte[] payload = new byte[64];
+        BenchmarkDeliveryEnvelope.Write(
+            payload,
+            sequence,
+            Stopwatch.GetTimestamp());
+        BenchmarkDeliveryEnvelope.WritePattern(payload, sequence);
+        if (corruptPayload)
+        {
+            payload[^1] ^= byte.MaxValue;
+        }
+
         tracker.OnMessageReceived(
             new ReadOnlySequence<byte>(payload));
     }

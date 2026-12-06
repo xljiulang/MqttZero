@@ -14,4 +14,6 @@ internal sealed record BenchmarkRunOptions(
     int MessageExpirySeconds = 0,
     int SubscriberDelayMicroseconds = 0,
     long MaxPendingBytes = BenchmarkLoadRunner.DefaultMaxPendingBytes,
-    int PublishIntervalMilliseconds = 0);
+    int PublishIntervalMilliseconds = 0,
+    bool VerifyPayloadPattern = false,
+    int TargetPacketSize = 0);

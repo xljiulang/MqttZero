@@ -19,6 +19,20 @@ public sealed class BrokerBenchmarkJsonContractTests
                 0,
                 0,
                 0),
+            TargetPacketSize = 8 * 1024,
+            EncodedPacketSize = 8 * 1024,
+            SequenceAnomalies =
+            [
+                new BenchmarkSequenceAnomaly(
+                    SubscriberIndex: 3,
+                    PreviousMaxSequence: 10,
+                    ReceivedSequence: 9,
+                    Shortfall: 1,
+                    PreviousMaxPublishTimestamp: 1_000,
+                    ReceivedPublishTimestamp: 900,
+                    PayloadPatternValid: false,
+                    IsDuplicate: false)
+            ],
             ClientAcknowledgementTiming =
                 new RawMqttClientAcknowledgementTimingSnapshot(
                     Count: 1,
@@ -60,6 +74,16 @@ public sealed class BrokerBenchmarkJsonContractTests
             root.TryGetProperty(
                 "MeasurementDrainMilliseconds",
                 out _));
+        Assert.Equal(
+            8 * 1024,
+            root.GetProperty("TargetPacketSize").GetInt32());
+        Assert.Equal(
+            8 * 1024,
+            root.GetProperty("EncodedPacketSize").GetInt32());
+        Assert.False(
+            root.GetProperty("SequenceAnomalies")[0]
+                .GetProperty("PayloadPatternValid")
+                .GetBoolean());
         Assert.True(
             root.GetProperty("ClientAcknowledgementTiming")
                 .TryGetProperty("ResumeP99Microseconds", out _));

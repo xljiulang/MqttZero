@@ -10,15 +10,22 @@ internal sealed class BenchmarkDeliveryTracker
 {
     private MqttZeroLatencyHistogram? _latency;
     private long _maxSequence;
+    private long _maxPublishTimestamp;
     private long _receivedMessages;
     private long _sequenceRegressions;
+    private long _duplicateSequenceMessages;
     private long _unsequencedMessages;
     private Action? _onDelivered;
+    private readonly bool _verifyPayloadPattern;
+    private readonly object _anomalyGate = new();
+    private readonly List<BenchmarkSequenceAnomaly> _anomalies = [];
 
     public BenchmarkDeliveryTracker(
-        MqttZeroLatencyHistogram? latency = null)
+        MqttZeroLatencyHistogram? latency = null,
+        bool verifyPayloadPattern = false)
     {
         _latency = latency;
+        _verifyPayloadPattern = verifyPayloadPattern;
     }
 
     public void AttachLatency(MqttZeroLatencyHistogram? latency)
@@ -66,11 +73,32 @@ internal sealed class BenchmarkDeliveryTracker
         }
     }
 
+    public long DuplicateSequenceMessages
+    {
+        get
+        {
+            return Interlocked.Read(ref _duplicateSequenceMessages);
+        }
+    }
+
     public long UnsequencedMessages
     {
         get
         {
             return Interlocked.Read(ref _unsequencedMessages);
+        }
+    }
+
+    public int SubscriberIndex { get; set; } = -1;
+
+    public IReadOnlyList<BenchmarkSequenceAnomaly> SequenceAnomalies
+    {
+        get
+        {
+            lock (_anomalyGate)
+            {
+                return _anomalies.ToArray();
+            }
         }
     }
 
@@ -101,7 +129,27 @@ internal sealed class BenchmarkDeliveryTracker
             long current = Volatile.Read(ref _maxSequence);
             if (sequence <= current)
             {
-                Interlocked.Increment(ref _sequenceRegressions);
+                bool? payloadPatternValid = _verifyPayloadPattern
+                    ? BenchmarkDeliveryEnvelope.ValidatePattern(
+                        payload,
+                        sequence)
+                    : null;
+                if (sequence == current)
+                {
+                    Interlocked.Increment(
+                        ref _duplicateSequenceMessages);
+                }
+                else
+                {
+                    Interlocked.Increment(ref _sequenceRegressions);
+                }
+
+                RecordAnomaly(
+                    current,
+                    sequence,
+                    Volatile.Read(ref _maxPublishTimestamp),
+                    publishTimestamp,
+                    payloadPatternValid);
                 break;
             }
 
@@ -110,6 +158,9 @@ internal sealed class BenchmarkDeliveryTracker
                 sequence,
                 current) == current)
             {
+                Volatile.Write(
+                    ref _maxPublishTimestamp,
+                    publishTimestamp);
                 break;
             }
         }
@@ -123,6 +174,32 @@ internal sealed class BenchmarkDeliveryTracker
             {
                 latency.RecordTicks(now - publishTimestamp);
             }
+        }
+    }
+
+    private void RecordAnomaly(
+        long previousMaxSequence,
+        long receivedSequence,
+        long previousMaxPublishTimestamp,
+        long receivedPublishTimestamp,
+        bool? payloadPatternValid)
+    {
+        lock (_anomalyGate)
+        {
+            if (_anomalies.Count >= 8)
+            {
+                return;
+            }
+
+            _anomalies.Add(new BenchmarkSequenceAnomaly(
+                SubscriberIndex,
+                previousMaxSequence,
+                receivedSequence,
+                previousMaxSequence - receivedSequence,
+                previousMaxPublishTimestamp,
+                receivedPublishTimestamp,
+                payloadPatternValid,
+                receivedSequence == previousMaxSequence));
         }
     }
 }
