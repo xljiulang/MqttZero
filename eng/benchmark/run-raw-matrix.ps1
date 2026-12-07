@@ -543,8 +543,8 @@ function Invoke-RawMatrixBackground {
 
     Invoke-RemoteCommand -Ssh $Ssh -Command (
         "cd '$remoteCampaign' && " +
-        "setsid nohup bash './run-raw-campaign.sh' './' " +
-        "> './campaign.log' 2>&1 < /dev/null & echo launched")
+        "setsid --fork nohup bash './run-raw-campaign.sh' './' " +
+        "> './campaign.log' 2>&1 < /dev/null; echo launched")
 
     for ($attempt = 0; $attempt -lt 20; $attempt++) {
         Start-Sleep -Seconds 1
