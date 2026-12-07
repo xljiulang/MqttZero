@@ -143,7 +143,7 @@ internal sealed class MqttZeroQueuedMessage
     /// <summary>
     /// 状态。
     /// </summary>
-    public MqttZeroOutboundState State { get; private set; }
+    public MqttZeroPublishAcknowledgementStage State { get; private set; }
 
     /// <summary>
     /// 消息Id。
@@ -250,12 +250,8 @@ internal sealed class MqttZeroQueuedMessage
         message.MessageId = 0;
         message.InflightSinceTimestampTicks = 0;
         message.PubRecReceivedTimestampTicks = 0;
-        message.State = qualityOfServiceLevel switch
-        {
-            MqttQualityOfServiceLevel.ExactlyOnce => MqttZeroOutboundState.AwaitPubRec,
-            MqttQualityOfServiceLevel.AtLeastOnce => MqttZeroOutboundState.AwaitPubAck,
-            _ => MqttZeroOutboundState.AwaitPubAck
-        };
+        message.State = MqttZeroPublishHandshake.InitialStage(
+            qualityOfServiceLevel);
         return message;
     }
 
@@ -308,7 +304,7 @@ internal sealed class MqttZeroQueuedMessage
     /// </summary>
     public void SetAwaitPubComp()
     {
-        State = MqttZeroOutboundState.AwaitPubComp;
+        State = MqttZeroPublishAcknowledgementStage.AwaitPubComp;
     }
 
     /// <summary>
@@ -316,7 +312,7 @@ internal sealed class MqttZeroQueuedMessage
     /// </summary>
     public void SetAwaitPubRec()
     {
-        State = MqttZeroOutboundState.AwaitPubRec;
+        State = MqttZeroPublishAcknowledgementStage.AwaitPubRec;
     }
 
     /// <summary>
@@ -355,7 +351,9 @@ internal sealed class MqttZeroQueuedMessage
     /// </summary>
     /// <param name="packetIdentifier">报文标识符。</param>
     /// <param name="state">状态。</param>
-    public void Restore(ushort packetIdentifier, MqttZeroOutboundState state)
+    public void Restore(
+        ushort packetIdentifier,
+        MqttZeroPublishAcknowledgementStage state)
     {
         PacketIdentifier = packetIdentifier;
         State = state;
@@ -367,7 +365,10 @@ internal sealed class MqttZeroQueuedMessage
     /// <param name="messageId">消息Id。</param>
     /// <param name="packetIdentifier">报文标识符。</param>
     /// <param name="state">状态。</param>
-    public void Restore(long messageId, ushort packetIdentifier, MqttZeroOutboundState state)
+    public void Restore(
+        long messageId,
+        ushort packetIdentifier,
+        MqttZeroPublishAcknowledgementStage state)
     {
         MessageId = messageId;
         PacketIdentifier = packetIdentifier;
@@ -469,7 +470,7 @@ internal sealed class MqttZeroQueuedMessage
         IsQueued = false;
         IsQos0Queued = false;
         QueueVersion++;
-        State = MqttZeroOutboundState.AwaitPubAck;
+        State = MqttZeroPublishAcknowledgementStage.AwaitPubAck;
         _ = MessagePool.Return(this);
     }
 }

@@ -3,7 +3,7 @@ using MqttZero.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using System.Buffers;
-using System.Buffers.Binary;
+
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO.Pipelines;
@@ -846,25 +846,19 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttReasonCode reasonCode,
         CancellationToken cancellationToken)
     {
-        bool includeReason =
-            _protocolVersion == MqttProtocolVersion.V500 &&
-            reasonCode != MqttReasonCode.Success;
-        int length = includeReason ? 6 : 4;
+        int length = MqttZeroAcknowledgementEncoder.GetLength(
+            _protocolVersion,
+            reasonCode);
         await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             Span<byte> destination = _pipe.Output.GetSpan(length);
-            destination[0] = MqttPacketHeader.GetFirstByte(packetType);
-            destination[1] = (byte)(includeReason ? 4 : 2);
-            BinaryPrimitives.WriteUInt16BigEndian(
-                destination[2..],
-                packetIdentifier);
-            if (includeReason)
-            {
-                destination[4] = (byte)reasonCode;
-                destination[5] = 0;
-            }
-
+            MqttZeroAcknowledgementEncoder.Write(
+                destination,
+                packetType,
+                packetIdentifier,
+                reasonCode,
+                _protocolVersion);
             _pipe.Output.Advance(length);
             FlushResult result = await _pipe.Output
                 .FlushAsync(cancellationToken)
@@ -1004,7 +998,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         {
             _session.Register(_session.RentPublish(
                 packetIdentifier,
-                MqttZeroClientInflightStage.AwaitPubAck,
+                MqttZeroPublishHandshake.InitialStage(message.QualityOfServiceLevel),
                 waiter));
             await WritePublishAsync(message, packetIdentifier, duplicate: false, cancellationToken)
                 .ConfigureAwait(false);
@@ -1045,7 +1039,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         {
             _session.Register(_session.RentPublish(
                 packetIdentifier,
-                MqttZeroClientInflightStage.AwaitPubRec,
+                MqttZeroPublishHandshake.InitialStage(message.QualityOfServiceLevel),
                 first,
                 second));
             await WritePublishAsync(message, packetIdentifier, duplicate: false, cancellationToken)
@@ -1399,7 +1393,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     private void CompletePubAck(MqttPubAckPacket pubAck)
     {
         if (_session.TryGet(pubAck.PacketIdentifier, out MqttZeroClientInflightPublishEntry? entry) &&
-            entry.Stage == MqttZeroClientInflightStage.AwaitPubAck)
+                entry.Stage == MqttZeroPublishAcknowledgementStage.AwaitPubAck)
         {
             if (_session.TryRemove(
                 pubAck.PacketIdentifier,
@@ -1417,7 +1411,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     private void CompletePubRec(MqttPubRecPacket pubRec)
     {
         if (_session.TryGet(pubRec.PacketIdentifier, out MqttZeroClientInflightPublishEntry? entry) &&
-            entry.Stage == MqttZeroClientInflightStage.AwaitPubRec &&
+                entry.Stage == MqttZeroPublishAcknowledgementStage.AwaitPubRec &&
             entry.NextWaiter != null)
         {
             MqttZeroClientAcknowledgementWaiter first = entry.Waiter;
@@ -1438,7 +1432,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     private void CompletePubComp(MqttPubCompPacket pubComp)
     {
         if (_session.TryGet(pubComp.PacketIdentifier, out MqttZeroClientInflightPublishEntry? entry) &&
-            entry.Stage == MqttZeroClientInflightStage.AwaitPubComp)
+                entry.Stage == MqttZeroPublishAcknowledgementStage.AwaitPubComp)
         {
             if (_session.TryRemove(
                 pubComp.PacketIdentifier,

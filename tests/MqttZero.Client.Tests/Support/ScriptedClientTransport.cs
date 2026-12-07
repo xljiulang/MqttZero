@@ -63,6 +63,27 @@ internal sealed class ScriptedClientTransport : IMqttZeroClientTransport
         TimeSpan timeout,
         CancellationToken cancellationToken)
     {
+        ReadOnlyMemory<byte> bytes = await ReadRawAsync(
+            timeout,
+            cancellationToken).ConfigureAwait(false);
+        if (!MqttPacketCodec.TryDecode(
+                new ReadOnlySequence<byte>(bytes),
+                version,
+                out MqttPacket? packet,
+                out _))
+        {
+            throw new InvalidOperationException(
+                "The scripted decoder rejected a complete packet.");
+        }
+
+        return packet ?? throw new InvalidOperationException(
+            "The scripted decoder produced a null packet.");
+    }
+
+    public async ValueTask<ReadOnlyMemory<byte>> ReadRawAsync(
+        TimeSpan timeout,
+        CancellationToken cancellationToken)
+    {
         long deadline = Environment.TickCount64 + (long)timeout.TotalMilliseconds;
         while (true)
         {
@@ -101,11 +122,19 @@ internal sealed class ScriptedClientTransport : IMqttZeroClientTransport
             }
 
             ReadOnlySequence<byte> buffer = result.Buffer;
-            if (MqttPacketCodec.TryDecode(buffer, version, out MqttPacket? packet, out long consumed))
+            if (MqttPacketCodec.TryGetPacketLength(
+                    buffer,
+                    out long packetLength,
+                    out bool complete) &&
+                complete)
             {
-                outbound.Reader.AdvanceTo(buffer.GetPosition(consumed), buffer.End);
-                return packet ?? throw new InvalidOperationException(
-                    "The scripted decoder produced a null packet.");
+                ReadOnlyMemory<byte> bytes = buffer
+                    .Slice(0, packetLength)
+                    .ToArray();
+                outbound.Reader.AdvanceTo(
+                    buffer.GetPosition(packetLength),
+                    buffer.End);
+                return bytes;
             }
 
             outbound.Reader.AdvanceTo(buffer.Start, buffer.End);

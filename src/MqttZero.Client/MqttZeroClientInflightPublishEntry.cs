@@ -1,3 +1,5 @@
+using MqttZero.Protocol;
+
 namespace MqttZero.Client;
 
 /// <summary>
@@ -15,7 +17,7 @@ internal sealed class MqttZeroClientInflightPublishEntry
     /// <summary>
     /// 获取或设置当前握手阶段。
     /// </summary>
-    public MqttZeroClientInflightStage Stage { get; set; }
+    public MqttZeroPublishAcknowledgementStage Stage { get; set; }
 
     /// <summary>
     /// 获取或设置当前等待的确认等待器。
@@ -33,7 +35,7 @@ internal sealed class MqttZeroClientInflightPublishEntry
     public void Reset()
     {
         PacketIdentifier = 0;
-        Stage = MqttZeroClientInflightStage.AwaitPubAck;
+        Stage = MqttZeroPublishAcknowledgementStage.AwaitPubAck;
         Waiter = EmptyWaiter;
         NextWaiter = null;
     }

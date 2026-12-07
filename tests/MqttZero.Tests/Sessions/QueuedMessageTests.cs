@@ -133,14 +133,14 @@ namespace MqttZero.Tests.Sessions
             try
             {
                 message.SetAwaitPubComp();
-                Assert.Equal(MqttZeroOutboundState.AwaitPubComp, message.State);
+                Assert.Equal(MqttZeroPublishAcknowledgementStage.AwaitPubComp, message.State);
                 message.SetAwaitPubRec();
-                Assert.Equal(MqttZeroOutboundState.AwaitPubRec, message.State);
-                message.Restore(42, 7, MqttZeroOutboundState.AwaitPubComp);
+                Assert.Equal(MqttZeroPublishAcknowledgementStage.AwaitPubRec, message.State);
+                message.Restore(42, 7, MqttZeroPublishAcknowledgementStage.AwaitPubComp);
 
                 Assert.Equal(42, message.MessageId);
                 Assert.Equal((ushort)7, message.PacketIdentifier);
-                Assert.Equal(MqttZeroOutboundState.AwaitPubComp, message.State);
+                Assert.Equal(MqttZeroPublishAcknowledgementStage.AwaitPubComp, message.State);
             }
             finally
             {

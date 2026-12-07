@@ -398,11 +398,13 @@ internal sealed partial class MqttZeroBroker
 
         try
         {
-            MqttZeroOutboundState state = persisted.State switch
+            MqttZeroPublishAcknowledgementStage state = persisted.State switch
             {
-                MqttZeroPersistedDeliveryState.AwaitPubComp => MqttZeroOutboundState.AwaitPubComp,
-                MqttZeroPersistedDeliveryState.AwaitPubRec => MqttZeroOutboundState.AwaitPubRec,
-                _ => MqttZeroOutboundState.AwaitPubAck
+                MqttZeroPersistedDeliveryState.AwaitPubComp =>
+                    MqttZeroPublishAcknowledgementStage.AwaitPubComp,
+                MqttZeroPersistedDeliveryState.AwaitPubRec =>
+                    MqttZeroPublishAcknowledgementStage.AwaitPubRec,
+                _ => MqttZeroPublishAcknowledgementStage.AwaitPubAck
             };
             message.Restore(persisted.MessageId, persisted.PacketIdentifier, state);
             if (persisted.Kind == MqttZeroPersistedMessageKind.OutboundInflight)
@@ -1318,9 +1320,9 @@ internal sealed partial class MqttZeroBroker
     {
         MqttZeroPersistedDeliveryState state = message.State switch
         {
-            MqttZeroOutboundState.AwaitPubComp =>
+            MqttZeroPublishAcknowledgementStage.AwaitPubComp =>
                 MqttZeroPersistedDeliveryState.AwaitPubComp,
-            MqttZeroOutboundState.AwaitPubRec =>
+            MqttZeroPublishAcknowledgementStage.AwaitPubRec =>
                 MqttZeroPersistedDeliveryState.AwaitPubRec,
             _ => MqttZeroPersistedDeliveryState.AwaitPubAck
         };

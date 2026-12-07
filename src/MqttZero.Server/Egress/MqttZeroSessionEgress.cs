@@ -614,7 +614,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
         batch.Clear();
         foreach (MqttZeroQueuedMessage message in session.InflightMessages.Values)
         {
-            if (message.State == MqttZeroOutboundState.AwaitPubComp)
+            if (message.State == MqttZeroPublishAcknowledgementStage.AwaitPubComp)
             {
                 await connection.SendPubRelWithoutWaitingAsync(
                     message.PacketIdentifier,

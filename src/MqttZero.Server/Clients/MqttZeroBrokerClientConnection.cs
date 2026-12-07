@@ -5,7 +5,7 @@ using MqttZero.Server.Scheduling;
 using MqttZero.Protocol;
 using MqttZero.Server.Sessions;
 using System.Buffers;
-using System.Buffers.Binary;
+
 using System.IO.Pipelines;
 using System.Net;
 
@@ -1031,7 +1031,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     {
         ArgumentOutOfRangeException.ThrowIfZero(packetIdentifier);
         return SendAckDirectAsync(
-            MqttPacketHeader.GetFirstByte(packetType),
+            packetType,
             packetIdentifier,
             reasonCode,
             cancellationToken,
@@ -1717,7 +1717,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// <summary>
     /// 发送确认Direct。
     /// </summary>
-    /// <param name="firstByte">第一个字节。</param>
+    /// <param name="packetType">报文类型。</param>
     /// <param name="packetIdentifier">报文标识符。</param>
     /// <param name="reasonCode">原因代码。</param>
     /// <param name="cancellationToken">取消令牌。</param>
@@ -1727,7 +1727,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// <param name="inboundQueuedTimestampTicks">入站入队时间；0 表示未启用诊断。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask SendAckDirectAsync(
-        byte firstByte,
+        MqttPacketType packetType,
         ushort packetIdentifier,
         MqttReasonCode reasonCode,
         CancellationToken cancellationToken,
@@ -1736,10 +1736,9 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
         long publishReceivedTimestampTicks = 0,
         long inboundQueuedTimestampTicks = 0)
     {
-        bool includeReason =
-            ProtocolVersion.SupportsReasonCodes() &&
-            reasonCode != MqttReasonCode.Success;
-        int encodedLength = includeReason ? 6 : 4;
+        int encodedLength = MqttZeroAcknowledgementEncoder.GetLength(
+            ProtocolVersion,
+            reasonCode);
         if (encodedLength > MaximumPacketSize)
         {
             throw new InvalidOperationException(
@@ -1751,12 +1750,12 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
         if (frame != null)
         {
             Span<byte> destination = frame.Writer.GetSpan(encodedLength);
-            WriteAcknowledgement(
+            MqttZeroAcknowledgementEncoder.Write(
                 destination,
-                firstByte,
+                packetType,
                 packetIdentifier,
-                includeReason,
-                reasonCode);
+                reasonCode,
+                ProtocolVersion);
             frame.Writer.Advance(encodedLength);
             frame.SetQos1PubAckTiming(
                 publishReceivedTimestampTicks,
@@ -1810,12 +1809,12 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
             try
             {
                 Span<byte> destination = _writer.GetSpan(encodedLength);
-                WriteAcknowledgement(
+                MqttZeroAcknowledgementEncoder.Write(
                     destination,
-                    firstByte,
+                    packetType,
                     packetIdentifier,
-                    includeReason,
-                    reasonCode);
+                    reasonCode,
+                    ProtocolVersion);
                 _writer.Advance(encodedLength);
                 _ = await _writer.FlushAsync(cancellationToken).ConfigureAwait(false);
                 MarkPacketSent(encodedLength, false);
@@ -1839,31 +1838,6 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
             {
                 EndControlWrite();
             }
-        }
-    }
-
-    /// <summary>
-    /// 写入确认。
-    /// </summary>
-    /// <param name="destination">对应的 destination。</param>
-    /// <param name="firstByte">第一个字节。</param>
-    /// <param name="packetIdentifier">报文标识符。</param>
-    /// <param name="includeReason">include原因。</param>
-    /// <param name="reasonCode">原因代码。</param>
-    private static void WriteAcknowledgement(
-        Span<byte> destination,
-        byte firstByte,
-        ushort packetIdentifier,
-        bool includeReason,
-        MqttReasonCode reasonCode)
-    {
-        destination[0] = firstByte;
-        destination[1] = includeReason ? (byte)4 : (byte)2;
-        BinaryPrimitives.WriteUInt16BigEndian(destination[2..], packetIdentifier);
-        if (includeReason)
-        {
-            destination[4] = (byte)reasonCode;
-            destination[5] = 0;
         }
     }
 

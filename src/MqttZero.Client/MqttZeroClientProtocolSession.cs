@@ -1,4 +1,5 @@
 using MqttZero.Memory;
+using MqttZero.Protocol;
 using System.Diagnostics.CodeAnalysis;
 
 namespace MqttZero.Client;
@@ -67,7 +68,7 @@ internal sealed class MqttZeroClientProtocolSession
     /// <returns>未完成发布条目。</returns>
     public MqttZeroClientInflightPublishEntry RentPublish(
         ushort packetIdentifier,
-        MqttZeroClientInflightStage stage,
+        MqttZeroPublishAcknowledgementStage stage,
         MqttZeroClientAcknowledgementWaiter waiter,
         MqttZeroClientAcknowledgementWaiter? nextWaiter = null)
     {
@@ -175,12 +176,12 @@ internal sealed class MqttZeroClientProtocolSession
             if (!_inflight.TryGetValue(
                 packetIdentifier,
                 out MqttZeroClientInflightPublishEntry? entry) ||
-                entry.Stage != MqttZeroClientInflightStage.AwaitPubRec)
+                entry.Stage != MqttZeroPublishAcknowledgementStage.AwaitPubRec)
             {
                 return false;
             }
 
-            entry.Stage = MqttZeroClientInflightStage.AwaitPubComp;
+            entry.Stage = MqttZeroPublishAcknowledgementStage.AwaitPubComp;
             entry.Waiter = waiter;
             waiter.Touch();
             return true;

@@ -33,11 +33,13 @@ public sealed class MqttZeroClientAcknowledgementTests
             version,
             cancellationToken);
 
+        ReadOnlyMemory<byte> bytes = await transport.ReadRawAsync(
+            TimeSpan.FromSeconds(5),
+            cancellationToken);
+        Assert.Equal(new byte[] { 0x40, 0x02, 0x00, 0x07 },
+            bytes.ToArray());
         MqttPubAckPacket ack = Assert.IsType<MqttPubAckPacket>(
-            await transport.ReadAsync(
-                version,
-                TimeSpan.FromSeconds(5),
-                cancellationToken));
+            Decode(bytes, version));
         Assert.Equal((ushort)7, ack.PacketIdentifier);
         Assert.Equal(MqttReasonCode.Success, ack.ReasonCode);
         await client.DisconnectAsync(cancellationToken: cancellationToken);
@@ -67,11 +69,13 @@ public sealed class MqttZeroClientAcknowledgementTests
             MqttProtocolVersion.V500,
             cancellationToken);
 
+        ReadOnlyMemory<byte> pubRecBytes = await transport.ReadRawAsync(
+            TimeSpan.FromSeconds(5),
+            cancellationToken);
+        Assert.Equal(new byte[] { 0x50, 0x02, 0x00, 0x09 },
+            pubRecBytes.ToArray());
         MqttPubRecPacket pubRec = Assert.IsType<MqttPubRecPacket>(
-            await transport.ReadAsync(
-                MqttProtocolVersion.V500,
-                TimeSpan.FromSeconds(5),
-                cancellationToken));
+            Decode(pubRecBytes, MqttProtocolVersion.V500));
         Assert.Equal((ushort)9, pubRec.PacketIdentifier);
 
         await transport.SendAsync(
@@ -83,11 +87,13 @@ public sealed class MqttZeroClientAcknowledgementTests
             MqttProtocolVersion.V500,
             cancellationToken);
 
+        ReadOnlyMemory<byte> pubCompBytes = await transport.ReadRawAsync(
+            TimeSpan.FromSeconds(5),
+            cancellationToken);
+        Assert.Equal(new byte[] { 0x70, 0x02, 0x00, 0x09 },
+            pubCompBytes.ToArray());
         MqttPubCompPacket pubComp = Assert.IsType<MqttPubCompPacket>(
-            await transport.ReadAsync(
-                MqttProtocolVersion.V500,
-                TimeSpan.FromSeconds(5),
-                cancellationToken));
+            Decode(pubCompBytes, MqttProtocolVersion.V500));
         Assert.Equal((ushort)9, pubComp.PacketIdentifier);
         await client.DisconnectAsync(cancellationToken: cancellationToken);
     }
@@ -109,5 +115,22 @@ public sealed class MqttZeroClientAcknowledgementTests
             version,
             cancellationToken);
         await connecting;
+    }
+
+    private static MqttPacket Decode(
+        ReadOnlyMemory<byte> bytes,
+        MqttProtocolVersion version)
+    {
+        if (!MqttPacketCodec.TryDecode(
+                new ReadOnlySequence<byte>(bytes),
+                version,
+                out MqttPacket? packet,
+                out _))
+        {
+            throw new InvalidOperationException("The ack packet could not be decoded.");
+        }
+
+        return packet ?? throw new InvalidOperationException(
+            "The ack packet decoded to null.");
     }
 }

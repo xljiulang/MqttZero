@@ -1,3 +1,5 @@
+using MqttZero.Protocol;
+
 namespace MqttZero.Client.Tests;
 
 public sealed class MqttZeroClientQos2WaiterTests
@@ -12,7 +14,7 @@ public sealed class MqttZeroClientQos2WaiterTests
         session.Register(new MqttZeroClientInflightPublishEntry
         {
             PacketIdentifier = packetIdentifier,
-            Stage = MqttZeroClientInflightStage.AwaitPubRec,
+            Stage = MqttZeroPublishAcknowledgementStage.AwaitPubRec,
             Waiter = first,
             NextWaiter = second
         });
@@ -38,7 +40,7 @@ public sealed class MqttZeroClientQos2WaiterTests
         MqttZeroClientAcknowledgementWaiter waiter = session.RentWaiter();
         MqttZeroClientInflightPublishEntry entry = session.RentPublish(
             7,
-            MqttZeroClientInflightStage.AwaitPubAck,
+            MqttZeroPublishAcknowledgementStage.AwaitPubAck,
             waiter);
         session.Register(entry);
         Assert.True(session.TryRemove(7, out MqttZeroClientInflightPublishEntry? removed));
@@ -46,12 +48,12 @@ public sealed class MqttZeroClientQos2WaiterTests
 
         MqttZeroClientInflightPublishEntry again = session.RentPublish(
             9,
-            MqttZeroClientInflightStage.AwaitPubRec,
+            MqttZeroPublishAcknowledgementStage.AwaitPubRec,
             waiter);
 
         Assert.Same(entry, again);
         Assert.Equal((ushort)9, again.PacketIdentifier);
-        Assert.Equal(MqttZeroClientInflightStage.AwaitPubRec, again.Stage);
+        Assert.Equal(MqttZeroPublishAcknowledgementStage.AwaitPubRec, again.Stage);
         Assert.Null(again.NextWaiter);
     }
 
@@ -62,7 +64,7 @@ public sealed class MqttZeroClientQos2WaiterTests
         MqttZeroClientAcknowledgementWaiter waiter = session.RentWaiter();
         MqttZeroClientInflightPublishEntry entry = session.RentPublish(
             11,
-            MqttZeroClientInflightStage.AwaitPubAck,
+            MqttZeroPublishAcknowledgementStage.AwaitPubAck,
             waiter);
         session.Register(entry);
 
@@ -74,7 +76,7 @@ public sealed class MqttZeroClientQos2WaiterTests
 
         MqttZeroClientInflightPublishEntry again = session.RentPublish(
             12,
-            MqttZeroClientInflightStage.AwaitPubAck,
+            MqttZeroPublishAcknowledgementStage.AwaitPubAck,
             waiter);
         Assert.Same(entry, again);
     }
@@ -86,11 +88,11 @@ public sealed class MqttZeroClientQos2WaiterTests
         MqttZeroClientAcknowledgementWaiter waiter = session.RentWaiter();
         MqttZeroClientInflightPublishEntry first = session.RentPublish(
             21,
-            MqttZeroClientInflightStage.AwaitPubAck,
+            MqttZeroPublishAcknowledgementStage.AwaitPubAck,
             waiter);
         MqttZeroClientInflightPublishEntry second = session.RentPublish(
             22,
-            MqttZeroClientInflightStage.AwaitPubAck,
+            MqttZeroPublishAcknowledgementStage.AwaitPubAck,
             waiter);
         session.Register(first);
         session.Register(second);
@@ -99,7 +101,7 @@ public sealed class MqttZeroClientQos2WaiterTests
 
         MqttZeroClientInflightPublishEntry rented = session.RentPublish(
             23,
-            MqttZeroClientInflightStage.AwaitPubAck,
+            MqttZeroPublishAcknowledgementStage.AwaitPubAck,
             waiter);
         Assert.True(ReferenceEquals(rented, first) || ReferenceEquals(rented, second));
     }
