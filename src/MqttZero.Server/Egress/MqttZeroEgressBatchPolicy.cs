@@ -1,5 +1,6 @@
 using MqttZero.Server.Clients;
 using MqttZero.Protocol;
+using System.Numerics;
 
 namespace MqttZero.Server.Egress;
 
@@ -51,11 +52,12 @@ internal static class MqttZeroEgressBatchPolicy
         int batchBytes = ShrunkBatchBytes;
         if (qualityOfServiceLevel == MqttQualityOfServiceLevel.AtMostOnce)
         {
-            while (batchBytes < twoMessageBytes &&
-                batchBytes < MaximumLargeMessageBatchBytes)
-            {
-                batchBytes *= 2;
-            }
+            uint targetBytes = (uint)Math.Clamp(
+                twoMessageBytes,
+                ShrunkBatchBytes,
+                MaximumLargeMessageBatchBytes);
+            batchBytes =
+                (int)BitOperations.RoundUpToPowerOf2(targetBytes);
         }
 
         return (
