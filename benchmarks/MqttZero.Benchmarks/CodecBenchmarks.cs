@@ -185,8 +185,13 @@ public class CodecBenchmarks
     public int EncodeToWriterFast()
     {
         _mqttZeroWriter.Reset();
+        MqttZeroPublishView view = _queuedMessage.CreateView(false);
         MqttPublishPacketCodec.EncodeToWriter(
-            _queuedMessage.CreateView(false), MqttProtocolVersion.V500,
+            view,
+            MqttProtocolVersion.V500,
+            MqttPublishPacketCodec.CreateWritePlan(
+                view,
+                MqttProtocolVersion.V500),
             _mqttZeroHeaderWriter,
             _mqttZeroWriter);
         return _mqttZeroWriter.WrittenCount;
@@ -213,10 +218,15 @@ public class CodecBenchmarks
     [BenchmarkCategory("Encode")]
     public int EncodeHeaderFast()
     {
-        MqttZeroPublishPacketBuffer buffer = MqttPublishPacketCodec.EncodeHeader(
-            _queuedMessage.CreateView(false),
+        MqttZeroPublishView view = _queuedMessage.CreateView(false);
+        ReadOnlyMemory<byte> header = MqttPublishPacketCodec.EncodeHeader(
+            view,
+            MqttProtocolVersion.V500,
+            MqttPublishPacketCodec.CreateWritePlan(
+                view,
+                MqttProtocolVersion.V500),
             _mqttZeroHeaderWriter);
-        return buffer.Header.Length;
+        return header.Length;
     }
 
     /// <summary>

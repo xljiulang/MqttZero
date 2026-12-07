@@ -130,11 +130,20 @@ namespace MqttZero.Tests.Protocol
             MqttPublishPacketCodec.TryDecode(source, MqttProtocolVersion.V500, out MqttZeroPublishView view, out _);
 
             MqttZeroPacketWriter headerWriter = new();
-            MqttZeroPublishPacketBuffer buffer = MqttPublishPacketCodec.EncodeHeader(view, headerWriter);
+            MqttZeroPublishWritePlan plan =
+                MqttPublishPacketCodec.CreateWritePlan(
+                    view,
+                    MqttProtocolVersion.V500);
+            System.ReadOnlyMemory<byte> header =
+                MqttPublishPacketCodec.EncodeHeader(
+                    view,
+                    MqttProtocolVersion.V500,
+                    plan,
+                    headerWriter);
             System.Buffers.ArrayBufferWriter<byte> materialized = new();
-            buffer.Header.Span.CopyTo(materialized.GetSpan(buffer.Header.Length));
-            materialized.Advance(buffer.Header.Length);
-            foreach (System.ReadOnlyMemory<byte> segment in buffer.Payload)
+            header.Span.CopyTo(materialized.GetSpan(header.Length));
+            materialized.Advance(header.Length);
+            foreach (System.ReadOnlyMemory<byte> segment in view.Payload)
             {
                 segment.Span.CopyTo(materialized.GetSpan(segment.Length));
                 materialized.Advance(segment.Length);
@@ -158,15 +167,27 @@ namespace MqttZero.Tests.Protocol
             System.Buffers.ReadOnlySequence<byte> source = new(sourceWriter.WrittenMemory);
             MqttPublishPacketCodec.TryDecode(source, MqttProtocolVersion.V500, out MqttZeroPublishView view, out _);
             MqttZeroPacketWriter writer = new();
+            MqttZeroPublishWritePlan plan =
+                MqttPublishPacketCodec.CreateWritePlan(
+                    view,
+                    MqttProtocolVersion.V500);
             for (int index = 0; index < 10; index++)
             {
-                _ = MqttPublishPacketCodec.EncodeHeader(view, writer);
+                _ = MqttPublishPacketCodec.EncodeHeader(
+                    view,
+                    MqttProtocolVersion.V500,
+                    plan,
+                    writer);
             }
 
             long before = GC.GetAllocatedBytesForCurrentThread();
             for (int index = 0; index < 1000; index++)
             {
-                _ = MqttPublishPacketCodec.EncodeHeader(view, writer);
+                _ = MqttPublishPacketCodec.EncodeHeader(
+                    view,
+                    MqttProtocolVersion.V500,
+                    plan,
+                    writer);
             }
 
             Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);

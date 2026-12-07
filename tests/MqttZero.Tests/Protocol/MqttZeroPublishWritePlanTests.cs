@@ -10,7 +10,7 @@ public sealed class MqttZeroPublishWritePlanTests
     [InlineData(MqttProtocolVersion.V311, 64 * 1024, 4)]
     [InlineData(MqttProtocolVersion.V500, 32, 1)]
     [InlineData(MqttProtocolVersion.V500, 64 * 1024, 4)]
-    public void ContiguousPlanEncodingMatchesFullEncode(
+    public void WholePacketPlanEncodingMatchesFullEncode(
         MqttProtocolVersion version,
         int payloadSize,
         int segmentCount)
@@ -47,7 +47,7 @@ public sealed class MqttZeroPublishWritePlanTests
         RecordingBufferWriter actual = new(plan.EncodedLength);
 
         int encodedLength =
-            MqttPublishPacketCodec.EncodeContiguousToWriter(
+            MqttPublishPacketCodec.EncodeWholePacketToWriter(
                 view,
                 version,
                 plan,
@@ -61,7 +61,7 @@ public sealed class MqttZeroPublishWritePlanTests
     }
 
     [Fact]
-    public void ContiguousPlanEncodingDoesNotAllocateAfterWarmup()
+    public void WholePacketPlanEncodingDoesNotAllocateAfterWarmup()
     {
         byte[] payload = new byte[64 * 1024];
         MqttZeroPublishView view = new(
@@ -87,7 +87,7 @@ public sealed class MqttZeroPublishWritePlanTests
                 MqttPublishPacketCodec.CreateWritePlan(
                     view,
                     MqttProtocolVersion.V500);
-            _ = MqttPublishPacketCodec.EncodeContiguousToWriter(
+            _ = MqttPublishPacketCodec.EncodeWholePacketToWriter(
                 view,
                 MqttProtocolVersion.V500,
                 plan,
@@ -103,7 +103,7 @@ public sealed class MqttZeroPublishWritePlanTests
                 MqttPublishPacketCodec.CreateWritePlan(
                     view,
                     MqttProtocolVersion.V500);
-            _ = MqttPublishPacketCodec.EncodeContiguousToWriter(
+            _ = MqttPublishPacketCodec.EncodeWholePacketToWriter(
                 view,
                 MqttProtocolVersion.V500,
                 plan,

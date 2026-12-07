@@ -226,81 +226,14 @@ internal static class MqttPublishPacketCodec
     }
 
     /// <summary>
-    /// 编码头部。
-    /// </summary>
-    /// <param name="view">PUBLISH 视图。</param>
-    /// <param name="writer">写入器。</param>
-    /// <returns>编码后的头部缓冲区。</returns>
-    public static MqttZeroPublishPacketBuffer EncodeHeader(
-        in MqttZeroPublishView view,
-        MqttZeroPacketWriter writer)
-    {
-        int propertyLength = GetPropertyLength(view);
-        int bodyHeaderLength =
-            2 +
-            (int)view.Topic.Length +
-            (view.QualityOfServiceLevel == MqttQualityOfServiceLevel.AtMostOnce ? 0 : 2) +
-            MqttZeroWireFormat.GetVariableByteIntegerSize((uint)propertyLength) +
-            propertyLength;
-        uint remainingLength = (uint)bodyHeaderLength +
-            (uint)view.Payload.Length;
-        int remainingLengthSize = MqttZeroWireFormat.GetVariableByteIntegerSize(remainingLength);
-        int headerLength = 1 + remainingLengthSize + bodyHeaderLength;
-        writer.Reset();
-        Span<byte> destination = writer.GetSpan(headerLength);
-        int offset = 0;
-        destination[offset++] = MqttPacketHeader.GetPublishFirstByte(
-            view.Duplicate,
-            view.QualityOfServiceLevel,
-            view.Retain);
-        offset += MqttZeroWireFormat.WriteVariableByteInteger(
-            destination[offset..],
-            (int)remainingLength);
-        BinaryPrimitives.WriteUInt16BigEndian(
-            destination[offset..],
-            (ushort)view.Topic.Length);
-        offset += 2;
-        WriteSequence(destination, view.Topic, ref offset);
-        if (view.QualityOfServiceLevel != MqttQualityOfServiceLevel.AtMostOnce)
-        {
-            BinaryPrimitives.WriteUInt16BigEndian(
-                destination[offset..],
-                view.PacketIdentifier);
-            offset += 2;
-        }
-
-        offset += MqttZeroWireFormat.WriteVariableByteInteger(
-            destination[offset..],
-            propertyLength);
-        if (view.Properties.IsEmpty)
-        {
-            WriteScalarProperties(destination, view, ref offset);
-        }
-        else
-        {
-            offset += MqttZeroPublishPropertyTransformer.WriteWithoutMessageExpiry(
-                destination[offset..],
-                view.Properties,
-                view.PropertyLayout,
-                view.MessageExpiryInterval);
-            WriteAdditionalScalarProperties(destination, view, ref offset);
-        }
-
-        writer.Advance(headerLength);
-        return new MqttZeroPublishPacketBuffer(
-            writer.WrittenMemory,
-            view.Payload);
-    }
-
-    /// <summary>
     /// 按协议版本和编码计划预编码 PUBLISH 头部。
     /// </summary>
     /// <param name="view">PUBLISH 视图。</param>
     /// <param name="version">协议版本。</param>
     /// <param name="plan">编码计划。</param>
     /// <param name="writer">头部写入器。</param>
-    /// <returns>编码后的头部缓冲区。</returns>
-    public static MqttZeroPublishPacketBuffer EncodeHeader(
+    /// <returns>编码后的头部字节。</returns>
+    public static ReadOnlyMemory<byte> EncodeHeader(
         in MqttZeroPublishView view,
         MqttProtocolVersion version,
         in MqttZeroPublishWritePlan plan,
@@ -370,9 +303,7 @@ internal static class MqttPublishPacketCodec
         }
 
         writer.Advance(plan.HeaderLength);
-        return new MqttZeroPublishPacketBuffer(
-            writer.WrittenMemory,
-            view.Payload);
+        return writer.WrittenMemory;
     }
 
     /// <summary>
@@ -384,14 +315,14 @@ internal static class MqttPublishPacketCodec
     /// <param name="headerWriter">头部写入器。</param>
     /// <param name="writer">目标写入器。</param>
     /// <returns>编码后的总字节数。</returns>
-    public static int EncodeContiguousToWriter(
+    public static int EncodeWholePacketToWriter(
         in MqttZeroPublishView view,
         MqttProtocolVersion version,
         in MqttZeroPublishWritePlan plan,
         MqttZeroPacketWriter headerWriter,
         IBufferWriter<byte> writer)
     {
-        MqttZeroPublishPacketBuffer buffer = EncodeHeader(
+        ReadOnlyMemory<byte> header = EncodeHeader(
             view,
             version,
             plan,
@@ -403,39 +334,37 @@ internal static class MqttPublishPacketCodec
                 "The buffer writer did not provide the planned contiguous span.");
         }
 
-        buffer.Header.Span.CopyTo(destination);
-        buffer.Payload.CopyTo(
-            destination[plan.HeaderLength..]);
+        header.Span.CopyTo(destination);
+        view.Payload.CopyTo(destination[plan.HeaderLength..]);
         writer.Advance(plan.EncodedLength);
         return plan.EncodedLength;
     }
 
     /// <summary>
-    /// 按指定协议版本编码发布到写入器。
+    /// 按已计算好的计划把 Header 与 Payload 分别写入目标。
     /// </summary>
     /// <param name="view">PUBLISH 视图。</param>
     /// <param name="version">协议版本。</param>
+    /// <param name="plan">编码计划。</param>
     /// <param name="headerWriter">头部写入器。</param>
     /// <param name="writer">写入器。</param>
     /// <returns>计算得到的数值。</returns>
     public static int EncodeToWriter(
         in MqttZeroPublishView view,
         MqttProtocolVersion version,
+        in MqttZeroPublishWritePlan plan,
         MqttZeroPacketWriter headerWriter,
         IBufferWriter<byte> writer)
     {
         ThrowIfUnknown(version);
-        if (!version.SupportsProperties() ||
-            view.Payload.Length >= 64 * 1024 ||
-            !view.Properties.IsEmpty)
-        {
-            return Encode(view, version, writer);
-        }
-
-        MqttZeroPublishPacketBuffer buffer = EncodeHeader(view, headerWriter);
-        WriteMemory(writer, buffer.Header);
+        ReadOnlyMemory<byte> header = EncodeHeader(
+            view,
+            version,
+            plan,
+            headerWriter);
+        WriteMemory(writer, header);
         WriteSequence(writer, view.Payload);
-        return buffer.Length;
+        return plan.EncodedLength;
     }
 
     /// <summary>

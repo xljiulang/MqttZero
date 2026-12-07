@@ -146,6 +146,97 @@ public sealed class PublishBatchEncodingTests
     }
 
     [Fact(Timeout = 5_000)]
+    public async Task WholePacketLayoutIsIdenticalForV311AndV500()
+    {
+        List<MqttZeroQueuedMessage> messages =
+            CreateEmptyPropertyMessages();
+        try
+        {
+            CapturingPipeWriter v500Writer = new();
+            await using (MqttZeroClientConnection v500 =
+                CreateConnection(v500Writer))
+            {
+                await v500.SendPublishBatchAsync(
+                    messages,
+                    activeConnectionCount: 1,
+                    TestContext.Current.CancellationToken);
+            }
+
+            CapturingPipeWriter v311Writer = new();
+            await using (MqttZeroClientConnection v311 =
+                CreateConnection(
+                    v311Writer,
+                    version: MqttProtocolVersion.V311))
+            {
+                await v311.SendPublishBatchAsync(
+                    messages,
+                    activeConnectionCount: 1,
+                    TestContext.Current.CancellationToken);
+            }
+
+            Assert.Equal(v500Writer.FlushCount, v311Writer.FlushCount);
+            Assert.Equal(v500Writer.AdvanceCount, v311Writer.AdvanceCount);
+            Assert.Equal(
+                v500Writer.PositiveSpanCount,
+                v311Writer.PositiveSpanCount);
+            Assert.Equal(
+                v500Writer.ZeroSpanCount,
+                v311Writer.ZeroSpanCount);
+            Assert.Equal(
+                ReadPayloads(v500Writer.WrittenBytes, MqttProtocolVersion.V500),
+                ReadPayloads(v311Writer.WrittenBytes, MqttProtocolVersion.V311));
+        }
+        finally
+        {
+            ReleaseMessages(messages);
+        }
+    }
+
+    [Fact(Timeout = 5_000)]
+    public async Task SegmentedLayoutUsesZeroHintSpansForV311AndV500()
+    {
+        List<MqttZeroQueuedMessage> messages =
+            CreateEmptyPropertyMessages();
+        try
+        {
+            CapturingPipeWriter v500Writer = new();
+            await using (MqttZeroClientConnection v500 =
+                CreateConnection(v500Writer))
+            {
+                await v500.SendPublishBatchAsync(
+                    messages,
+                    activeConnectionCount: 100,
+                    TestContext.Current.CancellationToken);
+            }
+
+            CapturingPipeWriter v311Writer = new();
+            await using (MqttZeroClientConnection v311 =
+                CreateConnection(
+                    v311Writer,
+                    version: MqttProtocolVersion.V311))
+            {
+                await v311.SendPublishBatchAsync(
+                    messages,
+                    activeConnectionCount: 100,
+                    TestContext.Current.CancellationToken);
+            }
+
+            Assert.Equal(0, v500Writer.PositiveSpanCount);
+            Assert.Equal(0, v311Writer.PositiveSpanCount);
+            Assert.True(v500Writer.ZeroSpanCount > 0);
+            Assert.True(v311Writer.ZeroSpanCount > 0);
+            Assert.Equal(v500Writer.FlushCount, v311Writer.FlushCount);
+            Assert.Equal(
+                ReadPayloads(v500Writer.WrittenBytes, MqttProtocolVersion.V500),
+                ReadPayloads(v311Writer.WrittenBytes, MqttProtocolVersion.V311));
+        }
+        finally
+        {
+            ReleaseMessages(messages);
+        }
+    }
+
+    [Fact(Timeout = 5_000)]
     public async Task LowFanoutBatchUsesWholePacketSpanForEveryPublish()
     {
         List<MqttZeroQueuedMessage> messages = CreateMessages();
@@ -306,7 +397,8 @@ public sealed class PublishBatchEncodingTests
 
     private static MqttZeroClientConnection CreateConnection(
         PipeWriter writer,
-        bool allowPacketFragmentation = true)
+        bool allowPacketFragmentation = true,
+        MqttProtocolVersion version = MqttProtocolVersion.V500)
     {
         return new MqttZeroClientConnection(
             writer,
@@ -316,8 +408,32 @@ public sealed class PublishBatchEncodingTests
             keepAliveSeconds: 0,
             receiveMaximum: 32,
             maximumPacketSize: 1024 * 1024,
-            timeProvider: TimeProvider.System, MqttProtocolVersion.V500,
+            timeProvider: TimeProvider.System, version,
             allowPacketFragmentation: allowPacketFragmentation);
+    }
+
+    private static List<byte[]> ReadPayloads(
+        ReadOnlyMemory<byte> bytes,
+        MqttProtocolVersion version)
+    {
+        List<byte[]> payloads = [];
+        long offset = 0;
+        while (offset < bytes.Length)
+        {
+            ReadOnlySequence<byte> remaining =
+                new(bytes[checked((int)offset)..]);
+            Assert.True(MqttPacketCodec.TryDecode(
+                remaining,
+                version,
+                out MqttPacket? packet,
+                out long consumed));
+            MqttPublishPacket publish =
+                Assert.IsType<MqttPublishPacket>(packet);
+            payloads.Add(publish.Payload.ToArray());
+            offset += consumed;
+        }
+
+        return payloads;
     }
 
     private static List<MqttZeroQueuedMessage> CreateMessages()
@@ -351,6 +467,40 @@ public sealed class PublishBatchEncodingTests
             packetIdentifier: 9,
             subscriptionIdentifiers: new uint[] { 17 });
         return messages;
+    }
+
+    private static List<MqttZeroQueuedMessage> CreateEmptyPropertyMessages()
+    {
+        return
+        [
+            CreateMessage(
+                "parity/one",
+                ReadOnlySequence<byte>.Empty,
+                "payload-one"u8.ToArray(),
+                MqttQualityOfServiceLevel.AtMostOnce,
+                packetIdentifier: 0),
+            CreateMessage(
+                "parity/two",
+                ReadOnlySequence<byte>.Empty,
+                "payload-two"u8.ToArray(),
+                MqttQualityOfServiceLevel.AtLeastOnce,
+                packetIdentifier: 7),
+            CreateMessage(
+                "parity/three",
+                ReadOnlySequence<byte>.Empty,
+                "payload-three"u8.ToArray(),
+                MqttQualityOfServiceLevel.ExactlyOnce,
+                packetIdentifier: 9)
+        ];
+    }
+
+    private static void ReleaseMessages(
+        List<MqttZeroQueuedMessage> messages)
+    {
+        for (int index = 0; index < messages.Count; index++)
+        {
+            messages[index].Release();
+        }
     }
 
     private static MqttZeroQueuedMessage CreateMessage(

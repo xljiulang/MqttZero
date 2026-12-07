@@ -67,6 +67,9 @@ namespace MqttZero.Tests.Protocol
 
             int encodedLength = MqttPublishPacketCodec.EncodeToWriter(
                 view, MqttProtocolVersion.V500,
+                MqttPublishPacketCodec.CreateWritePlan(
+                    view,
+                    MqttProtocolVersion.V500),
                 headerWriter,
                 writer);
 
@@ -99,6 +102,9 @@ namespace MqttZero.Tests.Protocol
 
             _ = MqttPublishPacketCodec.EncodeToWriter(
                 view, MqttProtocolVersion.V500,
+                MqttPublishPacketCodec.CreateWritePlan(
+                    view,
+                    MqttProtocolVersion.V500),
                 headerWriter,
                 writer);
 

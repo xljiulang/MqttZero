@@ -565,7 +565,6 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     {
         int encodedBytes = 0;
         DateTimeOffset now = _timeProvider.GetUtcNow();
-        bool supportsProperties = ProtocolVersion.SupportsProperties();
         for (int index = 0; index < messages.Count; index++)
         {
             MqttZeroQueuedMessage message = messages[index];
@@ -591,83 +590,45 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 messages.Count,
                 (int)message.Lease.Payload.Length,
                 message.Lease.Properties.IsEmpty);
-            if (mode == MqttZeroPublishWriteMode.WholePacketSpan)
-            {
-                MqttZeroPublishWritePlan plan =
-                    MqttPublishPacketCodec.CreateWritePlan(
-                        view,
-                        ProtocolVersion);
-                if (plan.EncodedLength > MaximumPacketSize)
-                {
-                    throw new InvalidOperationException(
-                        "The outbound MQTT packet exceeds the client maximum packet size.");
-                }
-
-                _ = MqttPublishPacketCodec.EncodeContiguousToWriter(
+            MqttZeroPublishWritePlan plan =
+                MqttPublishPacketCodec.CreateWritePlan(
                     view,
-                    ProtocolVersion,
-                    plan,
-                    _bufferWriter,
-                    _writer);
-                _orderingDiagnostics?.Observe(
-                    MqttZeroOrderingBoundary.PipeAdvance,
-                    diagnosticOrdinal);
-                encodedBytes += plan.EncodedLength;
-                continue;
-            }
-
-            int encodedLength;
-            int propertyLength = -1;
-            if (supportsProperties &&
-                message.IsEncodedLengthValidFor(MaximumPacketSize))
-            {
-                encodedLength = message.EncodedLength;
-            }
-            else
-            {
-                propertyLength = supportsProperties
-                    ? MqttPublishPacketCodec.GetPropertyLength(view)
-                    : 0;
-                encodedLength = MqttPublishPacketCodec.GetEncodedLength(
-                    view,
-                    ProtocolVersion,
-                    propertyLength);
-            }
-
-            if (encodedLength > MaximumPacketSize)
+                    ProtocolVersion);
+            if (plan.EncodedLength > MaximumPacketSize)
             {
                 throw new InvalidOperationException(
                     "The outbound MQTT packet exceeds the client maximum packet size.");
             }
 
-            if (mode == MqttZeroPublishWriteMode.HeaderPlusSegments)
+            if (mode == MqttZeroPublishWriteMode.WholePacketSpan)
+            {
+                _ = MqttPublishPacketCodec.EncodeWholePacketToWriter(
+                    view,
+                    ProtocolVersion,
+                    plan,
+                    _bufferWriter,
+                    _writer);
+            }
+            else if (mode == MqttZeroPublishWriteMode.HeaderPlusSegments)
             {
                 _ = MqttPublishPacketCodec.EncodeToWriter(
                     view, ProtocolVersion,
+                    plan,
                     _bufferWriter,
                     _writer);
             }
             else
             {
-                if (propertyLength >= 0)
-                {
-                    MqttPublishPacketCodec.Encode(
-                        view, ProtocolVersion,
-                        _writer,
-                        propertyLength);
-                }
-                else
-                {
-                    MqttPublishPacketCodec.Encode(
-                        view, ProtocolVersion,
-                        _writer);
-                }
+                MqttPublishPacketCodec.Encode(
+                    view, ProtocolVersion,
+                    _writer,
+                    plan.PropertyLength);
             }
 
             _orderingDiagnostics?.Observe(
                 MqttZeroOrderingBoundary.PipeAdvance,
                 diagnosticOrdinal);
-            encodedBytes += encodedLength;
+            encodedBytes += plan.EncodedLength;
         }
 
         return encodedBytes;
@@ -1422,8 +1383,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         CancellationToken cancellationToken)
     {
         uint? remainingExpiry = GetRemainingMessageExpiry(expiresAt);
-        int propertyLength = 0;
-        int encodedLength;
+        MqttZeroPublishWritePlan plan;
         {
             MqttZeroPublishView measureView = new(
                 topic,
@@ -1437,18 +1397,12 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 null,
                 subscriptionIdentifiers,
                 null);
-            if (ProtocolVersion.SupportsProperties())
-            {
-                propertyLength = MqttPublishPacketCodec.GetPropertyLength(measureView);
-            }
-
-            encodedLength = MqttPublishPacketCodec.GetEncodedLength(
+            plan = MqttPublishPacketCodec.CreateWritePlan(
                 measureView,
-                ProtocolVersion,
-                propertyLength);
+                ProtocolVersion);
         }
 
-        if (encodedLength > MaximumPacketSize)
+        if (plan.EncodedLength > MaximumPacketSize)
         {
             throw new InvalidOperationException(
                 "The outbound MQTT packet exceeds the client maximum packet size.");
@@ -1473,17 +1427,17 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 MqttPublishPacketCodec.Encode(
                     view, ProtocolVersion,
                     _writer,
-                    propertyLength);
+                    plan.PropertyLength);
             }
             else
             {
                 using MqttZeroPooledBufferWriter packetWriter = new(
                     _bufferPool,
-                    encodedLength);
+                    plan.EncodedLength);
                 MqttPublishPacketCodec.Encode(
                     view, ProtocolVersion,
                     packetWriter,
-                    propertyLength);
+                    plan.PropertyLength);
                 _ = await _writer.WriteAsync(
                     packetWriter.WrittenMemory,
                     cancellationToken).ConfigureAwait(false);
@@ -1492,7 +1446,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             _ = await _writer.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        MarkPacketSent(encodedLength, true);
+        MarkPacketSent(plan.EncodedLength, true);
     }
 
     /// <summary>
