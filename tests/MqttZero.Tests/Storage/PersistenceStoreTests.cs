@@ -56,19 +56,19 @@ namespace MqttZero.Tests.Storage
             [
                 CreateKindMessage(
                     1,
-                    MqttZeroPersistedMessageKind.Queued,
+                    MqttZeroPersistedMessageKind.OutboundQueued,
                     MqttZeroPersistedDeliveryState.AwaitPubAck),
                 CreateKindMessage(
                     2,
-                    MqttZeroPersistedMessageKind.Outbound,
+                    MqttZeroPersistedMessageKind.OutboundInflight,
                     MqttZeroPersistedDeliveryState.AwaitPubRec),
                 CreateKindMessage(
                     3,
-                    MqttZeroPersistedMessageKind.InboundQos2,
+                    MqttZeroPersistedMessageKind.InboundQos2AwaitingPubRel,
                     MqttZeroPersistedDeliveryState.Queued),
                 CreateKindMessage(
                     4,
-                    MqttZeroPersistedMessageKind.InboundDispatch,
+                    MqttZeroPersistedMessageKind.InboundQos1AwaitingDispatch,
                     MqttZeroPersistedDeliveryState.Queued)
             ];
 
@@ -173,7 +173,7 @@ namespace MqttZero.Tests.Storage
             Assert.Equal(1, session.InboundQos2MessageCount);
             Assert.Single(
                 messageStore.Messages,
-                message => message.Kind == MqttZeroPersistedMessageKind.InboundQos2);
+                message => message.Kind == MqttZeroPersistedMessageKind.InboundQos2AwaitingPubRel);
         }
 
         [Fact]
@@ -322,7 +322,7 @@ namespace MqttZero.Tests.Storage
                 ClientId = "limited",
                 MessageId = messageId,
                 PacketIdentifier = packetIdentifier,
-                Kind = MqttZeroPersistedMessageKind.Outbound,
+                Kind = MqttZeroPersistedMessageKind.OutboundInflight,
                 State = MqttZeroPersistedDeliveryState.AwaitPubAck,
                 Topic = "limited/topic"u8.ToArray(),
                 Payload = new byte[256],
@@ -356,7 +356,7 @@ namespace MqttZero.Tests.Storage
                 ClientId = "awaiting",
                 MessageId = packetIdentifier,
                 PacketIdentifier = packetIdentifier,
-                Kind = MqttZeroPersistedMessageKind.InboundQos2,
+                Kind = MqttZeroPersistedMessageKind.InboundQos2AwaitingPubRel,
                 State = MqttZeroPersistedDeliveryState.Queued,
                 Topic = "awaiting/topic"u8.ToArray(),
                 Payload = "value"u8.ToArray(),

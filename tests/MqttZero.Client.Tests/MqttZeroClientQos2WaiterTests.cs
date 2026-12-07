@@ -5,11 +5,11 @@ public sealed class MqttZeroClientQos2WaiterTests
     [Fact]
     public void OldPubRecWaiterCannotTimeoutNewPubCompStage()
     {
-        MqttZeroClientSession session = new();
-        MqttZeroClientAckWaiter first = session.RentWaiter();
-        MqttZeroClientAckWaiter second = session.RentWaiter();
+        MqttZeroClientProtocolSession session = new();
+        MqttZeroClientAcknowledgementWaiter first = session.RentWaiter();
+        MqttZeroClientAcknowledgementWaiter second = session.RentWaiter();
         const ushort packetIdentifier = 7;
-        session.Register(new MqttZeroClientInflightPublish
+        session.Register(new MqttZeroClientInflightPublishEntry
         {
             PacketIdentifier = packetIdentifier,
             Stage = MqttZeroClientInflightStage.AwaitPubRec,
@@ -34,17 +34,17 @@ public sealed class MqttZeroClientQos2WaiterTests
     [Fact]
     public void RentPublishReusesReturnedEntryAndResetsState()
     {
-        MqttZeroClientSession session = new();
-        MqttZeroClientAckWaiter waiter = session.RentWaiter();
-        MqttZeroClientInflightPublish entry = session.RentPublish(
+        MqttZeroClientProtocolSession session = new();
+        MqttZeroClientAcknowledgementWaiter waiter = session.RentWaiter();
+        MqttZeroClientInflightPublishEntry entry = session.RentPublish(
             7,
             MqttZeroClientInflightStage.AwaitPubAck,
             waiter);
         session.Register(entry);
-        Assert.True(session.TryRemove(7, out MqttZeroClientInflightPublish? removed));
+        Assert.True(session.TryRemove(7, out MqttZeroClientInflightPublishEntry? removed));
         session.ReturnPublish(removed);
 
-        MqttZeroClientInflightPublish again = session.RentPublish(
+        MqttZeroClientInflightPublishEntry again = session.RentPublish(
             9,
             MqttZeroClientInflightStage.AwaitPubRec,
             waiter);
@@ -58,9 +58,9 @@ public sealed class MqttZeroClientQos2WaiterTests
     [Fact]
     public void TimeoutReturnsTheEntryToThePool()
     {
-        MqttZeroClientSession session = new();
-        MqttZeroClientAckWaiter waiter = session.RentWaiter();
-        MqttZeroClientInflightPublish entry = session.RentPublish(
+        MqttZeroClientProtocolSession session = new();
+        MqttZeroClientAcknowledgementWaiter waiter = session.RentWaiter();
+        MqttZeroClientInflightPublishEntry entry = session.RentPublish(
             11,
             MqttZeroClientInflightStage.AwaitPubAck,
             waiter);
@@ -72,7 +72,7 @@ public sealed class MqttZeroClientQos2WaiterTests
             waiter.Version,
             new TimeoutException("timeout")));
 
-        MqttZeroClientInflightPublish again = session.RentPublish(
+        MqttZeroClientInflightPublishEntry again = session.RentPublish(
             12,
             MqttZeroClientInflightStage.AwaitPubAck,
             waiter);
@@ -82,13 +82,13 @@ public sealed class MqttZeroClientQos2WaiterTests
     [Fact]
     public void FailAllReturnsEveryEntryToThePool()
     {
-        MqttZeroClientSession session = new();
-        MqttZeroClientAckWaiter waiter = session.RentWaiter();
-        MqttZeroClientInflightPublish first = session.RentPublish(
+        MqttZeroClientProtocolSession session = new();
+        MqttZeroClientAcknowledgementWaiter waiter = session.RentWaiter();
+        MqttZeroClientInflightPublishEntry first = session.RentPublish(
             21,
             MqttZeroClientInflightStage.AwaitPubAck,
             waiter);
-        MqttZeroClientInflightPublish second = session.RentPublish(
+        MqttZeroClientInflightPublishEntry second = session.RentPublish(
             22,
             MqttZeroClientInflightStage.AwaitPubAck,
             waiter);
@@ -97,7 +97,7 @@ public sealed class MqttZeroClientQos2WaiterTests
 
         session.FailAll(new InvalidOperationException("failed"));
 
-        MqttZeroClientInflightPublish rented = session.RentPublish(
+        MqttZeroClientInflightPublishEntry rented = session.RentPublish(
             23,
             MqttZeroClientInflightStage.AwaitPubAck,
             waiter);

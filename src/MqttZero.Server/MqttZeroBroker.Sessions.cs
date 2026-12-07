@@ -27,7 +27,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask DetachConnectionAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         bool cleanDisconnect)
     {
         MqttZeroShardSet? shards = Volatile.Read(ref _shardSet);
@@ -75,7 +75,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask DetachConnectionOnShardAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         bool cleanDisconnect,
         CancellationToken cancellationToken)
     {

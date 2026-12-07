@@ -83,7 +83,9 @@ public static class MqttZeroBrokerExtensions
         {
             MqttZeroLimitedPipeWriter limitedWriter = new(
                 writer,
-                broker.MaximumPacketSize);
+                (int)Math.Min(
+                    broker.MaximumPacketSize,
+                    int.MaxValue));
             await payloadFactory(limitedWriter).ConfigureAwait(false);
             await limitedWriter.FlushAsync(cancellationToken).ConfigureAwait(false);
         }

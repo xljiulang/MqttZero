@@ -34,17 +34,17 @@ internal sealed partial class MqttZeroBroker
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
     private async ValueTask<MqttZeroSubscriptionDecision> EvaluateSubscriptionAsync(
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttSubscriptionRequest request,
         uint? subscriptionIdentifier,
         List<MqttZeroSubscription> candidate,
         CancellationToken cancellationToken)
     {
-        if (request.NoLocal &&
-            MqttZeroProtocolValidator.IsSharedTopicFilter(
-                request.TopicFilter))
+        if (!MqttZeroProtocolValidator.IsValidSubscriptionOptions(
+                request.TopicFilter,
+                request.NoLocal))
         {
-            return MqttZeroSubscriptionDecision.Closed(
+            return MqttZeroSubscriptionDecision.Close(
                 MqttReasonCode.ProtocolError);
         }
 
@@ -62,14 +62,14 @@ internal sealed partial class MqttZeroBroker
                 .ConfigureAwait(false);
         if (interception == MqttZeroInterceptionResult.CloseConnection)
         {
-            return MqttZeroSubscriptionDecision.Closed(
+            return MqttZeroSubscriptionDecision.Close(
                 context.ReasonCode,
                 context.ReasonString);
         }
 
         if (interception == MqttZeroInterceptionResult.Consume)
         {
-            return MqttZeroSubscriptionDecision.Consumed(
+            return MqttZeroSubscriptionDecision.Handled(
                 context.ReasonCode,
                 context.ReasonString);
         }
@@ -79,7 +79,7 @@ internal sealed partial class MqttZeroBroker
         bool existed = existingIndex >= 0;
         if (!existed && candidate.Count >= _options.MaxSubscriptionsPerSession)
         {
-            return MqttZeroSubscriptionDecision.QuotaExceeded();
+            return MqttZeroSubscriptionDecision.Rejected();
         }
 
         MqttZeroSubscription subscription = new(
@@ -97,7 +97,7 @@ internal sealed partial class MqttZeroBroker
             candidate.Add(subscription);
         }
 
-        return MqttZeroSubscriptionDecision.Subscribed(
+        return MqttZeroSubscriptionDecision.Accepted(
             existed,
             GetGrantedReasonCode(request.QualityOfServiceLevel));
     }
@@ -111,7 +111,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
     private static async ValueTask<MqttZeroUnsubscriptionDecision> EvaluateUnsubscriptionAsync(
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         ReadOnlySequence<byte> encodedFilter,
         List<MqttZeroSubscription> candidate,
         CancellationToken cancellationToken)
@@ -120,11 +120,11 @@ internal sealed partial class MqttZeroBroker
         int existingIndex = IndexOfSubscription(candidate, filter);
         if (existingIndex < 0)
         {
-            return MqttZeroUnsubscriptionDecision.Unsubscribed(changed: false);
+            return MqttZeroUnsubscriptionDecision.Accepted(changed: false);
         }
 
         candidate.RemoveAt(existingIndex);
-        return MqttZeroUnsubscriptionDecision.Unsubscribed(changed: true);
+        return MqttZeroUnsubscriptionDecision.Accepted(changed: true);
     }
 
     /// <summary>

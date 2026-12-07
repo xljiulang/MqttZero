@@ -5,7 +5,7 @@ namespace MqttZero.Client;
 /// <summary>
 /// 一条订阅请求。
 /// </summary>
-public sealed class MqttZeroClientSubscription
+public sealed class MqttZeroClientSubscriptionOptions
 {
     /// <summary>
     /// 获取或设置主题过滤器；共享订阅使用 <c>$share/{group}/{filter}</c>。

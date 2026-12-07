@@ -15,7 +15,7 @@ public sealed class MqttZeroClientSubscriptionRegistryTests
             [
                 new MqttZeroClientInstanceMessageHandlerRegistration
                 {
-                    Subscription = new MqttZeroClientSubscription
+                    Subscription = new MqttZeroClientSubscriptionOptions
                     {
                         TopicFilter = initial
                     },
@@ -24,7 +24,7 @@ public sealed class MqttZeroClientSubscriptionRegistryTests
             ]);
         Assert.Empty(registry.SnapshotActive());
 
-        MqttZeroClientSubscription[] subscriptions =
+        MqttZeroClientSubscriptionOptions[] subscriptions =
         [
             new() { TopicFilter = accepted },
             new() { TopicFilter = rejected }
@@ -32,10 +32,14 @@ public sealed class MqttZeroClientSubscriptionRegistryTests
         registry.ApplySubscribeResults(
             subscriptions,
             [
-                new MqttZeroClientSubscribeReason(accepted, 0),
-                new MqttZeroClientSubscribeReason(
+                new MqttZeroSubscriptionResult(
+                    accepted,
+                    MqttQualityOfServiceLevel.AtMostOnce,
+                    MqttReasonCode.Success),
+                new MqttZeroSubscriptionResult(
                     rejected,
-                    (byte)MqttReasonCode.NotAuthorized)
+                    MqttQualityOfServiceLevel.AtMostOnce,
+                    MqttReasonCode.NotAuthorized)
             ]);
 
         Assert.Equal([accepted], registry.SnapshotActive());
@@ -48,10 +52,10 @@ public sealed class MqttZeroClientSubscriptionRegistryTests
 
         registry.ApplyUnsubscribeResults(
             [
-                new MqttZeroClientUnsubscribeResult(
+                new MqttZeroUnsubscriptionResult(
                     accepted,
                     MqttReasonCode.NotAuthorized),
-                new MqttZeroClientUnsubscribeResult(
+                new MqttZeroUnsubscriptionResult(
                     initial,
                     MqttReasonCode.Success)
             ]);

@@ -109,14 +109,14 @@ namespace MqttZero.Tests.Interceptors
         private sealed class FirstConnectionObserver : IMqttZeroConnectionObserver
         {
             public ValueTask OnConnectedAsync(
-                MqttZeroClientConnectedContext context,
+                MqttZeroBrokerClientConnectedContext context,
                 CancellationToken cancellationToken)
             {
                 return ValueTask.CompletedTask;
             }
 
             public ValueTask OnDisconnectedAsync(
-                MqttZeroClientDisconnectedContext context,
+                MqttZeroBrokerClientDisconnectedContext context,
                 CancellationToken cancellationToken)
             {
                 return ValueTask.CompletedTask;
@@ -126,14 +126,14 @@ namespace MqttZero.Tests.Interceptors
         private sealed class SecondConnectionObserver : IMqttZeroConnectionObserver
         {
             public ValueTask OnConnectedAsync(
-                MqttZeroClientConnectedContext context,
+                MqttZeroBrokerClientConnectedContext context,
                 CancellationToken cancellationToken)
             {
                 return ValueTask.CompletedTask;
             }
 
             public ValueTask OnDisconnectedAsync(
-                MqttZeroClientDisconnectedContext context,
+                MqttZeroBrokerClientDisconnectedContext context,
                 CancellationToken cancellationToken)
             {
                 return ValueTask.CompletedTask;

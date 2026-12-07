@@ -395,11 +395,10 @@ namespace MqttZero.Tests.Broker
             AddSession(broker, receiver);
             await broker.ResetRouteEpochFromSessionsAsync();
             PipeWriter writer = PipeWriter.Create(Stream.Null);
-            await using MqttZeroClientConnection senderConnection = new(
+            await using MqttZeroBrokerClientConnection senderConnection = new(
                 writer,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,

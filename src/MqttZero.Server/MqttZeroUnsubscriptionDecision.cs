@@ -43,7 +43,7 @@ internal readonly struct MqttZeroUnsubscriptionDecision
     /// </summary>
     /// <param name="changed">对应的 changed。</param>
     /// <returns>对应的结果。</returns>
-    public static MqttZeroUnsubscriptionDecision Unsubscribed(bool changed)
+    public static MqttZeroUnsubscriptionDecision Accepted(bool changed)
     {
         return new MqttZeroUnsubscriptionDecision(
             changed
@@ -58,7 +58,7 @@ internal readonly struct MqttZeroUnsubscriptionDecision
     /// </summary>
     /// <param name="reasonCode">原因代码。</param>
     /// <returns>对应的结果。</returns>
-    public static MqttZeroUnsubscriptionDecision Consumed(MqttReasonCode reasonCode)
+    public static MqttZeroUnsubscriptionDecision Handled(MqttReasonCode reasonCode)
     {
         return new MqttZeroUnsubscriptionDecision(reasonCode, false, false);
     }
@@ -68,7 +68,7 @@ internal readonly struct MqttZeroUnsubscriptionDecision
     /// </summary>
     /// <param name="reasonCode">原因代码。</param>
     /// <returns>对应的结果。</returns>
-    public static MqttZeroUnsubscriptionDecision Closed(MqttReasonCode reasonCode)
+    public static MqttZeroUnsubscriptionDecision Close(MqttReasonCode reasonCode)
     {
         return new MqttZeroUnsubscriptionDecision(reasonCode, false, true);
     }

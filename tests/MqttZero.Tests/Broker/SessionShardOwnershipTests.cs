@@ -25,11 +25,10 @@ public sealed class SessionShardOwnershipTests
             TimeProvider.System);
         await broker.StartAsync(cancellationToken);
         OwnershipPipeWriter writer = new();
-        await using MqttZeroClientConnection connection = new(
+        await using MqttZeroBrokerClientConnection connection = new(
             writer,
             null,
-            false,
-            false,
+            MqttZeroTransportKind.Tcp,
             0,
             32,
             1024 * 1024,

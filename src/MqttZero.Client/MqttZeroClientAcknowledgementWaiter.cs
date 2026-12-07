@@ -7,7 +7,7 @@ namespace MqttZero.Client;
 /// <summary>
 /// 可池化的确认等待器。
 /// </summary>
-internal sealed class MqttZeroClientAckWaiter : IValueTaskSource<MqttPacket>
+internal sealed class MqttZeroClientAcknowledgementWaiter : IValueTaskSource<MqttPacket>
 {
     private ManualResetValueTaskSourceCore<MqttPacket> _core;
     private int _completed;

@@ -3,9 +3,9 @@ namespace MqttZero.Client;
 /// <summary>
 /// 一条未完成的出站发布。
 /// </summary>
-internal sealed class MqttZeroClientInflightPublish
+internal sealed class MqttZeroClientInflightPublishEntry
 {
-    private static readonly MqttZeroClientAckWaiter EmptyWaiter = new();
+    private static readonly MqttZeroClientAcknowledgementWaiter EmptyWaiter = new();
 
     /// <summary>
     /// 获取报文标识符。
@@ -20,12 +20,12 @@ internal sealed class MqttZeroClientInflightPublish
     /// <summary>
     /// 获取或设置当前等待的确认等待器。
     /// </summary>
-    public MqttZeroClientAckWaiter Waiter { get; set; } = EmptyWaiter;
+    public MqttZeroClientAcknowledgementWaiter Waiter { get; set; } = EmptyWaiter;
 
     /// <summary>
     /// 获取或设置 QoS 2 PUBREL 阶段使用的等待器。
     /// </summary>
-    public MqttZeroClientAckWaiter? NextWaiter { get; set; }
+    public MqttZeroClientAcknowledgementWaiter? NextWaiter { get; set; }
 
     /// <summary>
     /// 清空字段以便对象池复用。

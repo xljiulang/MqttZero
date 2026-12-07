@@ -16,11 +16,10 @@ namespace MqttZero.Tests.Broker
         public async Task WebSocketPublishUsesOneContiguousPipeSpan()
         {
             AllocationPipeWriter writer = new(16 * 1024);
-            MqttZeroClientConnection connection = new(
+            MqttZeroBrokerClientConnection connection = new(
                 writer,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                true,
+                MqttZeroTransportKind.WebSocket,
                 0,
                 32,
                 1024 * 1024,

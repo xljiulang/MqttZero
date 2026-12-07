@@ -36,7 +36,7 @@ internal sealed class MqttZeroSessionEgressBufferState
     /// <param name="inflightLimit">在途上限。</param>
     internal void SelectBatch(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttZeroOptions options,
         TimeProvider timeProvider,
         MqttZeroFanoutDiagnostics diagnostics,
@@ -230,7 +230,7 @@ internal sealed class MqttZeroSessionEgressBufferState
     /// <param name="message">消息。</param>
     /// <param name="tooLarge">对应的 tooLarge。</param>
     private static void ValidateEncodedLength(
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttZeroQueuedMessage message,
         out bool tooLarge)
     {

@@ -38,7 +38,7 @@ public sealed class MqttZeroClientCapabilityTests
             () => connecting.WaitAsync(
                 TimeSpan.FromSeconds(1),
                 cancellationToken));
-        Assert.Equal(MqttZeroClientState.Stopped, client.State);
+        Assert.Equal(MqttZeroClientState.Disconnected, client.State);
     }
 
     [Fact(Timeout = 10_000)]
@@ -63,7 +63,7 @@ public sealed class MqttZeroClientCapabilityTests
             cancellationToken);
         await WaitForStateAsync(
             client,
-            MqttZeroClientState.Stopped,
+            MqttZeroClientState.Disconnected,
             cancellationToken);
         MqttDisconnectPacket disconnect =
             Assert.IsType<MqttDisconnectPacket>(
@@ -134,7 +134,7 @@ public sealed class MqttZeroClientCapabilityTests
             () => client.ConnectAsync(cancellationToken).AsTask()
                 .WaitAsync(TimeSpan.FromSeconds(2), cancellationToken));
         Assert.IsAssignableFrom<OperationCanceledException>(exception.InnerException);
-        Assert.Equal(MqttZeroClientState.Stopped, client.State);
+        Assert.Equal(MqttZeroClientState.Disconnected, client.State);
     }
 
     [Fact(Timeout = 5_000)]
@@ -161,7 +161,7 @@ public sealed class MqttZeroClientCapabilityTests
 
         await WaitForStateAsync(
             client,
-            MqttZeroClientState.Stopped,
+            MqttZeroClientState.Disconnected,
             cancellationToken).WaitAsync(
                 TimeSpan.FromSeconds(1),
                 cancellationToken);
@@ -209,7 +209,7 @@ public sealed class MqttZeroClientCapabilityTests
         await Assert.ThrowsAsync<MqttZeroClientException>(() =>
             client.SubscribeAsync(
                 [
-                    new MqttZeroClientSubscription
+                    new MqttZeroClientSubscriptionOptions
                     {
                         TopicFilter = "wild/#"
                     }
@@ -218,7 +218,7 @@ public sealed class MqttZeroClientCapabilityTests
         await Assert.ThrowsAsync<MqttZeroClientException>(() =>
             client.SubscribeAsync(
                 [
-                    new MqttZeroClientSubscription
+                    new MqttZeroClientSubscriptionOptions
                     {
                         TopicFilter = "$share/group/plain"
                     }
@@ -227,7 +227,7 @@ public sealed class MqttZeroClientCapabilityTests
         await Assert.ThrowsAsync<MqttZeroClientException>(() =>
             client.SubscribeAsync(
                 [
-                    new MqttZeroClientSubscription
+                    new MqttZeroClientSubscriptionOptions
                     {
                         TopicFilter = "plain",
                         SubscriptionIdentifier = 7
@@ -402,7 +402,7 @@ public sealed class MqttZeroClientCapabilityTests
             MqttProtocolVersion.V500,
             cancellationToken);
 
-        await WaitForStateAsync(client, MqttZeroClientState.Stopped, cancellationToken);
+        await WaitForStateAsync(client, MqttZeroClientState.Disconnected, cancellationToken);
     }
 
     [Fact(Timeout = 30_000)]

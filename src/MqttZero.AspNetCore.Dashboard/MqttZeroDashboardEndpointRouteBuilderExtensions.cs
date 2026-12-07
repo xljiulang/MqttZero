@@ -105,12 +105,18 @@ public static class MqttZeroDashboardEndpointRouteBuilderExtensions
         int pageSize = 0)
     {
         DashboardClientDto[] allClients = broker.GetClientSnapshots()
-            .OrderBy(static client => client.ClientId, StringComparer.Ordinal)
+            .OrderBy(
+                static client => client.ClientInfo.ClientId,
+                StringComparer.Ordinal)
             .Select(static client => new DashboardClientDto(
-                client.ClientId,
-                client.RemoteEndPoint?.ToString(),
-                client.IsSecure,
-                client.IsWebSocket,
+                client.ClientInfo.ClientId,
+                client.ClientInfo.RemoteEndPoint?.ToString(),
+                client.ClientInfo.TransportKind is
+                    MqttZeroTransportKind.TcpTls or
+                    MqttZeroTransportKind.WebSocketTls,
+                client.ClientInfo.TransportKind is
+                    MqttZeroTransportKind.WebSocket or
+                    MqttZeroTransportKind.WebSocketTls,
                 client.SubscriptionCount))
             .ToArray();
         DashboardClientPageDto result = CreatePage(

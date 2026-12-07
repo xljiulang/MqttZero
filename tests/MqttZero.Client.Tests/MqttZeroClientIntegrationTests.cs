@@ -401,14 +401,14 @@ public sealed class MqttZeroClientIntegrationTests
         await using TestBrokerHost broker = await TestBrokerHost.StartTcpAsync();
         await using ServiceProvider provider = ClientTestHost.Build(broker.Port, MqttProtocolVersion.V500);
         await using IMqttZeroClient client = provider.CreateClient("edge");
-        Assert.Equal(MqttZeroClientState.Stopped, client.State);
+        Assert.Equal(MqttZeroClientState.Disconnected, client.State);
 
         await client.ConnectAsync(cancellationToken);
         MqttZeroClientDiagnosticsSnapshot snapshot = client.GetDiagnostics();
         Assert.Equal(MqttZeroClientState.Connected, snapshot.State);
 
         await client.DisconnectAsync(cancellationToken: cancellationToken);
-        Assert.Equal(MqttZeroClientState.Stopped, client.State);
+        Assert.Equal(MqttZeroClientState.Disconnected, client.State);
     }
 
     [Fact(Timeout = 30_000)]
@@ -429,7 +429,7 @@ public sealed class MqttZeroClientIntegrationTests
         await transport.AbortAsync();
         await WaitForStateAsync(
             client,
-            MqttZeroClientState.Stopped,
+            MqttZeroClientState.Disconnected,
             cancellationToken);
         await client.ConnectAsync(cancellationToken);
 

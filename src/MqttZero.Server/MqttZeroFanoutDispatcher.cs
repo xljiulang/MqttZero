@@ -14,7 +14,7 @@ namespace MqttZero.Server;
 /// </summary>
 internal sealed class MqttZeroFanoutDispatcher
 {
-    private readonly Func<MqttZeroPlannedDelivery, MqttZeroMessageLease, MqttZeroClientConnection?, CancellationToken, ValueTask> _deliver;
+    private readonly Func<MqttZeroPlannedDelivery, MqttZeroMessageLease, MqttZeroBrokerClientConnection?, CancellationToken, ValueTask> _deliver;
     private readonly MqttZeroFanoutDiagnostics? _diagnostics;
     private readonly Action<Exception> _faulted;
     private readonly MqttZeroShardSet _shards;
@@ -31,7 +31,7 @@ internal sealed class MqttZeroFanoutDispatcher
         Func<
             MqttZeroPlannedDelivery,
             MqttZeroMessageLease,
-            MqttZeroClientConnection?,
+            MqttZeroBrokerClientConnection?,
             CancellationToken,
             ValueTask> deliver,
         Action<Exception> faulted,
@@ -60,7 +60,7 @@ internal sealed class MqttZeroFanoutDispatcher
         MqttZeroRoutePlan plan,
         MqttZeroRoutePlanBuffer buffer,
         MqttZeroMessageLease lease,
-        MqttZeroClientConnection? senderConnection,
+        MqttZeroBrokerClientConnection? senderConnection,
         int publisherShardId,
         CancellationToken cancellationToken)
     {
@@ -124,7 +124,7 @@ internal sealed class MqttZeroFanoutDispatcher
         MqttZeroRoutePlan plan,
         MqttZeroRoutePlanBuffer buffer,
         MqttZeroMessageLease lease,
-        MqttZeroClientConnection? senderConnection,
+        MqttZeroBrokerClientConnection? senderConnection,
         int publisherShardId,
         Action<MqttZeroRoutePlanBuffer> returnBuffer,
         CancellationToken cancellationToken)
@@ -167,7 +167,7 @@ internal sealed class MqttZeroFanoutDispatcher
         MqttZeroRoutePlan plan,
         MqttZeroRoutePlanBuffer buffer,
         MqttZeroMessageLease lease,
-        MqttZeroClientConnection? senderConnection,
+        MqttZeroBrokerClientConnection? senderConnection,
         int publisherShardId,
         CancellationToken cancellationToken,
         Action<MqttZeroRoutePlanBuffer>? returnBuffer = null)

@@ -71,7 +71,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
     private static async ValueTask<MqttReasonCode> RejectPublishAsync(
-        MqttZeroClientConnection senderConnection,
+        MqttZeroBrokerClientConnection senderConnection,
         MqttZeroMessageLease lease,
         MqttZeroInterceptionResult interception,
         MqttZeroPublishContext context,

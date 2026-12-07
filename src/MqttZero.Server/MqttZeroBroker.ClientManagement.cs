@@ -31,7 +31,7 @@ internal sealed partial class MqttZeroBroker
             return false;
         }
 
-        MqttZeroClientConnection? connection = session.Connection;
+        MqttZeroBrokerClientConnection? connection = session.Connection;
 
         if (connection == null ||
             connection.IsClosed ||
@@ -53,7 +53,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     internal static bool IsConnectionAttached(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection)
+        MqttZeroBrokerClientConnection connection)
     {
         return ReferenceEquals(session.Connection, connection);
     }
@@ -66,18 +66,13 @@ internal sealed partial class MqttZeroBroker
     /// <returns>对应的结果。</returns>
     internal static MqttZeroClientSnapshot CreateClientSnapshot(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection)
+        MqttZeroBrokerClientConnection connection)
     {
         EnsureAttached(session, connection);
 
         return new MqttZeroClientSnapshot
         {
-            ClientId = session.ClientId,
-            UserName = connection.ClientInfo.UserName,
-            RemoteEndPoint = connection.RemoteEndPoint,
-            IsSecure = connection.IsSecure,
-            IsWebSocket = connection.IsWebSocket,
-            ProtocolVersion = connection.ClientInfo.ProtocolVersion,
+            ClientInfo = connection.ClientInfo,
             SubscriptionCount = session.Subscriptions.Count,
             Statistics = connection.GetStatistics()
         };
@@ -92,9 +87,9 @@ internal sealed partial class MqttZeroBroker
     /// <param name="subscriptionIdentifier">订阅标识符。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
-    internal ValueTask<IReadOnlyList<MqttZeroSubscribeResult>> SubscribeConnectedClientAsync(
+    internal ValueTask<IReadOnlyList<MqttZeroSubscriptionResult>> SubscribeConnectedClientAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         IReadOnlyList<MqttSubscriptionRequest> subscriptions,
         uint? subscriptionIdentifier,
         CancellationToken cancellationToken)
@@ -104,7 +99,7 @@ internal sealed partial class MqttZeroBroker
             InvokeAsync,
             cancellationToken);
 
-        ValueTask<IReadOnlyList<MqttZeroSubscribeResult>> InvokeAsync(
+        ValueTask<IReadOnlyList<MqttZeroSubscriptionResult>> InvokeAsync(
             CancellationToken token)
         {
             return SubscribeConnectedClientCoreAsync(
@@ -119,10 +114,10 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 订阅Connected客户端。
     /// </summary>
-    private async ValueTask<IReadOnlyList<MqttZeroSubscribeResult>>
+    private async ValueTask<IReadOnlyList<MqttZeroSubscriptionResult>>
         SubscribeConnectedClientCoreAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         IReadOnlyList<MqttSubscriptionRequest> subscriptions,
         uint? subscriptionIdentifier,
         CancellationToken cancellationToken)
@@ -132,7 +127,7 @@ internal sealed partial class MqttZeroBroker
             nameof(SubscribeConnectedClientCoreAsync));
         EnsureAttached(session, connection);
         ArgumentNullException.ThrowIfNull(subscriptions);
-        List<MqttZeroSubscribeResult> results = new(subscriptions.Count);
+        List<MqttZeroSubscriptionResult> results = new(subscriptions.Count);
         bool changed = false;
         List<MqttZeroSubscription> original =
             [.. session.Subscriptions.Snapshot()];
@@ -164,18 +159,16 @@ internal sealed partial class MqttZeroBroker
             }
 
             bool quotaExceeded =
-                decision.Outcome == MqttZeroSubscriptionOutcome.QuotaExceeded;
-            results.Add(new MqttZeroSubscribeResult
-            {
-                TopicFilter = MqttZeroTopicFilter.Parse(
+                decision.Outcome == MqttZeroOperationOutcome.Rejected;
+            results.Add(new MqttZeroSubscriptionResult(
+                MqttZeroTopicFilter.Parse(
                     GetTopicFilterText(request.TopicFilter),
                     provider: null),
-                QualityOfServiceLevel = quotaExceeded
+                quotaExceeded
                     ? default
                     : request.QualityOfServiceLevel,
-                ReasonCode = decision.ReasonCode
-            });
-            if (decision.Outcome != MqttZeroSubscriptionOutcome.Subscribed)
+                decision.ReasonCode));
+            if (decision.Outcome != MqttZeroOperationOutcome.Accepted)
             {
                 continue;
             }
@@ -218,9 +211,9 @@ internal sealed partial class MqttZeroBroker
     /// <param name="topicFilters">主题过滤器。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
-    internal ValueTask<IReadOnlyList<MqttZeroUnsubscribeResult>> UnsubscribeConnectedClientAsync(
+    internal ValueTask<IReadOnlyList<MqttZeroUnsubscriptionResult>> UnsubscribeConnectedClientAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         IReadOnlyList<MqttZeroTopicFilter> topicFilters,
         CancellationToken cancellationToken)
     {
@@ -229,7 +222,7 @@ internal sealed partial class MqttZeroBroker
             InvokeAsync,
             cancellationToken);
 
-        ValueTask<IReadOnlyList<MqttZeroUnsubscribeResult>> InvokeAsync(
+        ValueTask<IReadOnlyList<MqttZeroUnsubscriptionResult>> InvokeAsync(
             CancellationToken token)
         {
             return UnsubscribeConnectedClientCoreAsync(
@@ -243,10 +236,10 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 退订Connected客户端。
     /// </summary>
-    private async ValueTask<IReadOnlyList<MqttZeroUnsubscribeResult>>
+    private async ValueTask<IReadOnlyList<MqttZeroUnsubscriptionResult>>
         UnsubscribeConnectedClientCoreAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         IReadOnlyList<MqttZeroTopicFilter> topicFilters,
         CancellationToken cancellationToken)
     {
@@ -255,7 +248,7 @@ internal sealed partial class MqttZeroBroker
             nameof(UnsubscribeConnectedClientCoreAsync));
         EnsureAttached(session, connection);
         ArgumentNullException.ThrowIfNull(topicFilters);
-        List<MqttZeroUnsubscribeResult> results = new(topicFilters.Count);
+        List<MqttZeroUnsubscriptionResult> results = new(topicFilters.Count);
         bool changed = false;
         List<MqttZeroSubscription> original =
             [.. session.Subscriptions.Snapshot()];
@@ -281,11 +274,9 @@ internal sealed partial class MqttZeroBroker
             }
 
             changed |= decision.Changed;
-            results.Add(new MqttZeroUnsubscribeResult
-            {
-                TopicFilter = topicFilter,
-                ReasonCode = decision.ReasonCode
-            });
+            results.Add(new MqttZeroUnsubscriptionResult(
+                topicFilter,
+                decision.ReasonCode));
         }
 
         if (changed)
@@ -310,7 +301,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>异步操作的结果。</returns>
     internal ValueTask<bool> TrySendPublishToClientAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttZeroPublishMessage message,
         CancellationToken cancellationToken)
     {
@@ -339,7 +330,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>异步操作的结果。</returns>
     private async ValueTask<bool> SendPublishToClientCoreAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttZeroPublishMessage message,
         CancellationToken cancellationToken)
     {
@@ -354,64 +345,69 @@ internal sealed partial class MqttZeroBroker
             return false;
         }
 
-        ReadOnlySequence<byte> topic = MqttZeroServerTopicEncoder.EncodeTopic(
-            message.Topic,
-            nameof(message));
-        MqttZeroProtocolValidator.ValidatePublishProperties(
-            message.Properties,
-            nameof(message));
-
+        MqttZeroProtocolValidator.ValidatePublishMessage(
+            message,
+            nameof(message),
+            MqttProtocolVersion.V500);
         MqttPublishProperties properties = message.Properties;
-        if (properties.PayloadFormatIndicator == MqttPayloadFormatIndicator.Utf8 &&
-            !MqttZeroProtocolValidator.IsValidUtf8(message.Payload))
-        {
-            throw new ArgumentException("The MQTT payload is not valid UTF-8.", nameof(message));
-        }
-
-        MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
-            topic,
-            properties,
-            message.Payload,
-            message.QualityOfServiceLevel,
-            message.Retain,
-            properties.MessageExpiryInterval,
-            null,
-            _arrayPool);
-        lease.SetExpiresAt(CalculateMessageExpiresAt(properties.MessageExpiryInterval));
+        int topicLength = MqttZeroTopicCodec.GetByteCount(message.Topic);
+        byte[] topicBuffer = _arrayPool.Rent(topicLength);
         try
         {
-            MqttZeroPublishView view = new(
-                lease.TopicSequence,
-                lease.PropertiesSequence,
-                lease.PayloadSequence,
-                lease.QualityOfServiceLevel,
-                0,
-                false,
-                lease.RetainFlag,
-                lease.MessageExpiryInterval,
-                null,
-                null);
-            if (MqttPublishPacketCodec.GetEncodedLength(
-                    view,
-                    MqttProtocolVersion.V500) > _options.MaxPacketSize)
-            {
-                throw new InvalidOperationException(
-                    "The outbound MQTT packet exceeds the broker maximum packet size.");
-            }
-
-            await EnqueueLeaseAsync(
-                session,
-                lease,
+            _ = MqttZeroTopicCodec.Encode(
+                message.Topic,
+                topicBuffer.AsSpan(0, topicLength));
+            MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
+                new ReadOnlySequence<byte>(topicBuffer, 0, topicLength),
+                properties,
+                message.Payload,
                 message.QualityOfServiceLevel,
                 message.Retain,
-                ReadOnlyMemory<uint>.Empty,
+                properties.MessageExpiryInterval,
                 null,
-                cancellationToken).ConfigureAwait(false);
-            return true;
+                _arrayPool);
+            lease.SetExpiresAt(
+                CalculateMessageExpiresAt(properties.MessageExpiryInterval));
+            try
+            {
+                MqttZeroPublishView view = new(
+                    lease.TopicSequence,
+                    lease.PropertiesSequence,
+                    lease.PayloadSequence,
+                    lease.QualityOfServiceLevel,
+                    0,
+                    false,
+                    lease.RetainFlag,
+                    lease.MessageExpiryInterval,
+                    null,
+                    null);
+                if (MqttPublishPacketCodec.GetEncodedLength(
+                        view,
+                        MqttProtocolVersion.V500) >
+                    _options.MaximumPacketSize)
+                {
+                    throw new InvalidOperationException(
+                        "The outbound MQTT packet exceeds the broker maximum packet size.");
+                }
+
+                await EnqueueLeaseAsync(
+                    session,
+                    lease,
+                    message.QualityOfServiceLevel,
+                    message.Retain,
+                    ReadOnlyMemory<uint>.Empty,
+                    null,
+                    cancellationToken).ConfigureAwait(false);
+                return true;
+            }
+            finally
+            {
+                lease.Release();
+            }
         }
         finally
         {
-            lease.Release();
+            _arrayPool.Return(topicBuffer);
         }
     }
 
@@ -425,7 +421,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>异步操作的结果。</returns>
     internal ValueTask<bool> TryDisconnectConnectedClientAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttReasonCode reasonCode,
         CancellationToken cancellationToken)
     {
@@ -454,7 +450,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>异步操作的结果。</returns>
     private static async ValueTask<bool> DisconnectConnectedClientCoreAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttReasonCode reasonCode,
         CancellationToken cancellationToken)
     {
@@ -508,7 +504,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="connection">连接。</param>
     private static void EnsureAttached(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection)
+        MqttZeroBrokerClientConnection connection)
     {
         if (!ReferenceEquals(session.Connection, connection))
         {

@@ -568,7 +568,7 @@ namespace MqttZero.Tests.Broker
             }
 
             public ValueTask OnConnectedAsync(
-                MqttZeroClientConnectedContext context,
+                MqttZeroBrokerClientConnectedContext context,
                 CancellationToken cancellationToken)
             {
                 _recorder.Connected.TrySetResult(true);
@@ -576,7 +576,7 @@ namespace MqttZero.Tests.Broker
             }
 
             public ValueTask OnDisconnectedAsync(
-                MqttZeroClientDisconnectedContext context,
+                MqttZeroBrokerClientDisconnectedContext context,
                 CancellationToken cancellationToken)
             {
                 _recorder.SetDisconnected(context.DisconnectType);
@@ -599,14 +599,14 @@ namespace MqttZero.Tests.Broker
         private sealed class ThrowingConnectionObserver : IMqttZeroConnectionObserver
         {
             public ValueTask OnConnectedAsync(
-                MqttZeroClientConnectedContext context,
+                MqttZeroBrokerClientConnectedContext context,
                 CancellationToken cancellationToken)
             {
                 throw new InvalidOperationException("Observer failed.");
             }
 
             public ValueTask OnDisconnectedAsync(
-                MqttZeroClientDisconnectedContext context,
+                MqttZeroBrokerClientDisconnectedContext context,
                 CancellationToken cancellationToken)
             {
                 throw new InvalidOperationException("Observer failed.");

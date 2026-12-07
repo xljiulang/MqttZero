@@ -3,7 +3,7 @@ namespace MqttZero.Server.Clients;
 /// <summary>
 /// 连接统计。
 /// </summary>
-public sealed class MqttZeroClientStatistics
+public sealed class MqttZeroClientConnectionStatistics
 {
     /// <summary>获取连接时间戳。</summary>
     public DateTimeOffset ConnectedAt { get; init; }

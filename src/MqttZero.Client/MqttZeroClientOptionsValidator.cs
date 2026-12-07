@@ -57,8 +57,12 @@ internal static class MqttZeroClientOptionsValidator
                 "MqttZeroClientOptions.KeepAlive must be between zero and 65535 seconds.");
         }
 
-        ValidatePositive(options.ConnectTimeout, nameof(options.ConnectTimeout));
-        ValidatePositive(options.ResponseTimeout, nameof(options.ResponseTimeout));
+        MqttZeroOptionValidation.Positive(
+            options.ConnectTimeout,
+            nameof(options.ConnectTimeout));
+        MqttZeroOptionValidation.Positive(
+            options.ResponseTimeout,
+            nameof(options.ResponseTimeout));
         if (options.ReceiveMaximum == 0)
         {
             throw new ArgumentOutOfRangeException(
@@ -73,11 +77,11 @@ internal static class MqttZeroClientOptionsValidator
                 "MqttZeroClientOptions.MaximumPacketSize must be positive.");
         }
 
-        if (options.MaxInflightPublishes <= 0)
+        if (options.MaxInflight <= 0)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(options),
-                "MqttZeroClientOptions.MaxInflightPublishes must be positive.");
+                "MqttZeroClientOptions.MaxInflight must be positive.");
         }
 
         if (options.SessionExpiryInterval.HasValue &&
@@ -97,19 +101,6 @@ internal static class MqttZeroClientOptionsValidator
         MqttZeroProtocolValidator.ValidateUtf8String(
             options.UserName,
             nameof(options.UserName));
-    }
-
-    /// <summary>
-    /// 校验时间间隔为正。
-    /// </summary>
-    private static void ValidatePositive(TimeSpan value, string parameterName)
-    {
-        if (value <= TimeSpan.Zero)
-        {
-            throw new ArgumentOutOfRangeException(
-                parameterName,
-                $"{parameterName} must be positive.");
-        }
     }
 
     /// <summary>

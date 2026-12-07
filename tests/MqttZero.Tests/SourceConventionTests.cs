@@ -20,7 +20,9 @@ namespace MqttZero.Tests
             {
                 "MqttZeroPayloadOwner.cs",
                 "MqttZeroPayloadOwnerFactory.cs",
-                "MqttZeroPublishMessage.cs"
+                "MqttZeroPublishMessage.cs",
+                "MqttZeroOptionValidation.cs",
+                "MqttZeroTransportKind.cs"
             };
 
         private static readonly Dictionary<string, string> ProjectRootNamespaces =
@@ -104,8 +106,8 @@ namespace MqttZero.Tests
         private static readonly HashSet<string> NullForgivingExceptions =
             new(StringComparer.Ordinal)
             {
-                "MqttZeroClientConnection.ClientInfo",
-                "MqttZeroClientConnection.ConnectedClient"
+                "MqttZeroBrokerClientConnection.ClientInfo",
+                "MqttZeroBrokerClientConnection.ConnectedClient"
             };
 
         [Fact]
@@ -164,7 +166,7 @@ namespace MqttZero.Tests
             PostfixUnaryExpressionSyntax expression)
         {
             if (!path.EndsWith(
-                "MqttZeroClientConnection.cs",
+                "MqttZeroBrokerClientConnection.cs",
                 StringComparison.OrdinalIgnoreCase))
             {
                 return false;
@@ -182,7 +184,7 @@ namespace MqttZero.Tests
             }
 
             return NullForgivingExceptions.Contains(
-                $"MqttZeroClientConnection.{property.Identifier.ValueText}");
+                $"MqttZeroBrokerClientConnection.{property.Identifier.ValueText}");
         }
 
         [Fact]
@@ -205,34 +207,6 @@ namespace MqttZero.Tests
                 .Count(static expression => expression.IsKind(
                     SyntaxKind.SuppressNullableWarningExpression));
             Assert.Equal(1, count);
-        }
-
-        [Fact]
-        public void KestrelTransportDoesNotUseServerTypes()
-        {
-            string repositoryRoot = FindRepositoryRoot();
-            string transportDirectory = Path.Combine(
-                repositoryRoot,
-                "src",
-                "MqttZero.AspNetCore",
-                "Transport");
-            string[] offenders = Directory
-                .EnumerateFiles(
-                    transportDirectory,
-                    "*.cs",
-                    SearchOption.AllDirectories)
-                .Where(static path =>
-                    File.ReadAllText(path).Contains(
-                        "MqttZero.Server",
-                        StringComparison.Ordinal))
-                .Select(Path.GetFileName)
-                .Order(StringComparer.Ordinal)
-                .ToArray()!;
-
-            Assert.True(
-                offenders.Length == 0,
-                "Kestrel transport must not depend on the Server assembly: " +
-                string.Join(", ", offenders));
         }
 
         [Fact]

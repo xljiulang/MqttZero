@@ -5,13 +5,13 @@ namespace MqttZero.Server.Clients;
 /// </summary>
 internal readonly struct MqttZeroWriteLease : IDisposable
 {
-    private readonly MqttZeroClientConnection? _connection;
+    private readonly MqttZeroBrokerClientConnection? _connection;
 
     /// <summary>
     /// 初始化 MqttZeroWriteLease 的新实例。
     /// </summary>
     /// <param name="connection">连接。</param>
-    internal MqttZeroWriteLease(MqttZeroClientConnection connection)
+    internal MqttZeroWriteLease(MqttZeroBrokerClientConnection connection)
     {
         _connection = connection;
     }

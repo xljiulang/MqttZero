@@ -86,7 +86,7 @@ namespace MqttZero.Tests.Broker
             Assert.True(broker.TryGetClient("saved-subscription", out var connected));
             MqttZeroRouteEpoch baseline = broker.RouteEpoch;
 
-            IReadOnlyList<MqttZeroSubscribeResult> results =
+            IReadOnlyList<MqttZeroSubscriptionResult> results =
                 await connected!.SubscribeAsync(
                     [
                         new MqttSubscriptionRequest

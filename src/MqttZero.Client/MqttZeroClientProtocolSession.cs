@@ -6,14 +6,14 @@ namespace MqttZero.Client;
 /// <summary>
 /// 跨连接存活的客户端协议会话状态。
 /// </summary>
-internal sealed class MqttZeroClientSession
+internal sealed class MqttZeroClientProtocolSession
 {
     private readonly object _gate = new();
-    private readonly Dictionary<ushort, MqttZeroClientInflightPublish> _inflight = [];
+    private readonly Dictionary<ushort, MqttZeroClientInflightPublishEntry> _inflight = [];
     private readonly HashSet<ushort> _inboundQos2 = [];
-    private readonly MqttZeroClientPacketIdentifierSource _packetIdentifiers = new();
-    private readonly MqttZeroBoundedObjectPool<MqttZeroClientAckWaiter> _waiterPool = new(2_048);
-    private readonly MqttZeroBoundedObjectPool<MqttZeroClientInflightPublish> _publishPool = new(2_048);
+    private readonly MqttZeroClientPacketIdentifierAllocator _packetIdentifiers = new();
+    private readonly MqttZeroBoundedObjectPool<MqttZeroClientAcknowledgementWaiter> _waiterPool = new(2_048);
+    private readonly MqttZeroBoundedObjectPool<MqttZeroClientInflightPublishEntry> _publishPool = new(2_048);
 
     /// <summary>
     /// 获取或设置最近一次 CONNACK 报告的会话恢复状态。
@@ -38,12 +38,12 @@ internal sealed class MqttZeroClientSession
     /// 租用一个已重置的确认等待器。
     /// </summary>
     /// <returns>确认等待器。</returns>
-    public MqttZeroClientAckWaiter RentWaiter()
+    public MqttZeroClientAcknowledgementWaiter RentWaiter()
     {
-        MqttZeroClientAckWaiter waiter = _waiterPool.TryRent(
-            out MqttZeroClientAckWaiter? rented)
+        MqttZeroClientAcknowledgementWaiter waiter = _waiterPool.TryRent(
+            out MqttZeroClientAcknowledgementWaiter? rented)
             ? rented
-            : new MqttZeroClientAckWaiter();
+            : new MqttZeroClientAcknowledgementWaiter();
         waiter.Reset();
         return waiter;
     }
@@ -52,7 +52,7 @@ internal sealed class MqttZeroClientSession
     /// 归还确认等待器。
     /// </summary>
     /// <param name="waiter">确认等待器。</param>
-    public void ReturnWaiter(MqttZeroClientAckWaiter waiter)
+    public void ReturnWaiter(MqttZeroClientAcknowledgementWaiter waiter)
     {
         _waiterPool.Return(waiter);
     }
@@ -65,16 +65,16 @@ internal sealed class MqttZeroClientSession
     /// <param name="waiter">确认等待器。</param>
     /// <param name="nextWaiter">PUBREL 阶段等待器。</param>
     /// <returns>未完成发布条目。</returns>
-    public MqttZeroClientInflightPublish RentPublish(
+    public MqttZeroClientInflightPublishEntry RentPublish(
         ushort packetIdentifier,
         MqttZeroClientInflightStage stage,
-        MqttZeroClientAckWaiter waiter,
-        MqttZeroClientAckWaiter? nextWaiter = null)
+        MqttZeroClientAcknowledgementWaiter waiter,
+        MqttZeroClientAcknowledgementWaiter? nextWaiter = null)
     {
-        MqttZeroClientInflightPublish entry =
-            _publishPool.TryRent(out MqttZeroClientInflightPublish? rented)
+        MqttZeroClientInflightPublishEntry entry =
+            _publishPool.TryRent(out MqttZeroClientInflightPublishEntry? rented)
                 ? rented
-                : new MqttZeroClientInflightPublish();
+                : new MqttZeroClientInflightPublishEntry();
         entry.PacketIdentifier = packetIdentifier;
         entry.Stage = stage;
         entry.Waiter = waiter;
@@ -86,7 +86,7 @@ internal sealed class MqttZeroClientSession
     /// 归还一条已不再被引用的未完成发布条目。
     /// </summary>
     /// <param name="entry">发布条目。</param>
-    public void ReturnPublish(MqttZeroClientInflightPublish entry)
+    public void ReturnPublish(MqttZeroClientInflightPublishEntry entry)
     {
         entry.Reset();
         _publishPool.Return(entry);
@@ -114,7 +114,7 @@ internal sealed class MqttZeroClientSession
     /// 登记一条未完成的发布。
     /// </summary>
     /// <param name="entry">发布条目。</param>
-    public void Register(MqttZeroClientInflightPublish entry)
+    public void Register(MqttZeroClientInflightPublishEntry entry)
     {
         lock (_gate)
         {
@@ -130,7 +130,7 @@ internal sealed class MqttZeroClientSession
     /// <returns>存在时为 <see langword="true"/>。</returns>
     public bool TryGet(
         ushort packetIdentifier,
-        [NotNullWhen(true)] out MqttZeroClientInflightPublish? entry)
+        [NotNullWhen(true)] out MqttZeroClientInflightPublishEntry? entry)
     {
         lock (_gate)
         {
@@ -146,7 +146,7 @@ internal sealed class MqttZeroClientSession
     /// <returns>存在时为 <see langword="true"/>。</returns>
     public bool TryRemove(
         ushort packetIdentifier,
-        [NotNullWhen(true)] out MqttZeroClientInflightPublish? entry)
+        [NotNullWhen(true)] out MqttZeroClientInflightPublishEntry? entry)
     {
         lock (_gate)
         {
@@ -168,13 +168,13 @@ internal sealed class MqttZeroClientSession
     /// <returns>阶段匹配时为 <see langword="true"/>。</returns>
     public bool TryTransitionToPubComp(
         ushort packetIdentifier,
-        MqttZeroClientAckWaiter waiter)
+        MqttZeroClientAcknowledgementWaiter waiter)
     {
         lock (_gate)
         {
             if (!_inflight.TryGetValue(
                 packetIdentifier,
-                out MqttZeroClientInflightPublish? entry) ||
+                out MqttZeroClientInflightPublishEntry? entry) ||
                 entry.Stage != MqttZeroClientInflightStage.AwaitPubRec)
             {
                 return false;
@@ -197,16 +197,16 @@ internal sealed class MqttZeroClientSession
     /// <returns>超时生效时为 <see langword="true"/>。</returns>
     public bool TryTimeout(
         ushort packetIdentifier,
-        MqttZeroClientAckWaiter expectedWaiter,
+        MqttZeroClientAcknowledgementWaiter expectedWaiter,
         int version,
         Exception exception)
     {
-        MqttZeroClientInflightPublish? removedEntry;
+        MqttZeroClientInflightPublishEntry? removedEntry;
         lock (_gate)
         {
             if (!_inflight.TryGetValue(
                 packetIdentifier,
-                out MqttZeroClientInflightPublish? entry) ||
+                out MqttZeroClientInflightPublishEntry? entry) ||
                 !ReferenceEquals(entry.Waiter, expectedWaiter) ||
                 entry.Waiter.Version != version)
             {
@@ -230,11 +230,11 @@ internal sealed class MqttZeroClientSession
     /// 获取按报文标识符升序排列的发布快照。
     /// </summary>
     /// <returns>发布快照。</returns>
-    public MqttZeroClientInflightPublish[] Snapshot()
+    public MqttZeroClientInflightPublishEntry[] Snapshot()
     {
         lock (_gate)
         {
-            MqttZeroClientInflightPublish[] entries = [.. _inflight.Values];
+            MqttZeroClientInflightPublishEntry[] entries = [.. _inflight.Values];
             Array.Sort(entries, static (left, right) =>
                 left.PacketIdentifier.CompareTo(right.PacketIdentifier));
             return entries;
@@ -247,14 +247,14 @@ internal sealed class MqttZeroClientSession
     /// <param name="exception">失败原因。</param>
     public void FailAll(Exception exception)
     {
-        MqttZeroClientInflightPublish[] entries;
+        MqttZeroClientInflightPublishEntry[] entries;
         lock (_gate)
         {
             entries = [.. _inflight.Values];
             _inflight.Clear();
         }
 
-        foreach (MqttZeroClientInflightPublish entry in entries)
+        foreach (MqttZeroClientInflightPublishEntry entry in entries)
         {
             entry.Waiter.TrySetException(entry.Waiter.Version, exception);
             _packetIdentifiers.Return(entry.PacketIdentifier);

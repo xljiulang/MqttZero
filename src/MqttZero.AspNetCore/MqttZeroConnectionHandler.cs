@@ -52,6 +52,13 @@ internal sealed class MqttZeroConnectionHandler : ConnectionHandler
         ITlsConnectionFeature? tlsFeature = connection.Features.Get<ITlsConnectionFeature>();
         bool isWebSocket = httpContext?.WebSockets.IsWebSocketRequest == true;
         bool isSecure = httpContext?.Request.IsHttps == true || tlsFeature != null;
+        MqttZeroTransportKind transportKind = (isWebSocket, isSecure) switch
+        {
+            (true, true) => MqttZeroTransportKind.WebSocketTls,
+            (true, false) => MqttZeroTransportKind.WebSocket,
+            (false, true) => MqttZeroTransportKind.TcpTls,
+            _ => MqttZeroTransportKind.Tcp
+        };
         MqttZeroEndpointOptions endpointOptions =
             connection.Items.TryGetValue(EndpointOptionsKey, out object? value) &&
             value is MqttZeroEndpointOptions configuredOptions
@@ -77,8 +84,7 @@ internal sealed class MqttZeroConnectionHandler : ConnectionHandler
                     ? System.Diagnostics.Stopwatch.GetTimestamp()
                     : 0,
             RemoteEndPoint = connection.RemoteEndPoint,
-            IsSecure = isSecure,
-            IsWebSocket = isWebSocket,
+            TransportKind = transportKind,
             ClientCertificate = clientCertificate
         };
 

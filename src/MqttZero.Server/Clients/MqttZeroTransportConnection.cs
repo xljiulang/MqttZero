@@ -30,14 +30,9 @@ public sealed class MqttZeroTransportConnection
     public EndPoint? RemoteEndPoint { get; init; }
 
     /// <summary>
-    /// 获取连接是否使用 TLS。
+    /// 获取连接使用的传输类型。
     /// </summary>
-    public bool IsSecure { get; init; }
-
-    /// <summary>
-    /// 获取连接是否使用 WebSocket 传输。
-    /// </summary>
-    public bool IsWebSocket { get; init; }
+    public MqttZeroTransportKind TransportKind { get; init; }
 
     /// <summary>
     /// 获取传输层提供的可选客户端证书。

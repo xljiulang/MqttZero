@@ -78,7 +78,7 @@ public sealed class MqttZeroClientConnectionObserverTests
             await Task.Delay(10, cancellationToken);
         }
 
-        Assert.Equal(MqttZeroClientState.Stopped, client.State);
+        Assert.Equal(MqttZeroClientState.Disconnected, client.State);
         Assert.Single(observer.Disconnected);
         MqttZeroClientDisconnectedContext disconnected =
             Assert.Single(observer.Disconnected);
@@ -134,7 +134,7 @@ public sealed class MqttZeroClientConnectionObserverTests
 
         Assert.Equal(operationCancellation.Token, observer.ConnectedToken);
         Assert.Equal(operationCancellation.Token, observer.DisconnectedToken);
-        Assert.Equal(MqttZeroClientState.Stopped, client.State);
+        Assert.Equal(MqttZeroClientState.Disconnected, client.State);
     }
 
     [Fact(Timeout = 30_000)]

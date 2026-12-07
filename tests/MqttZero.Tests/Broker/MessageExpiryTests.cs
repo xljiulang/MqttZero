@@ -18,11 +18,10 @@ namespace MqttZero.Tests.Broker
             DateTimeOffset now = new(2026, 11, 24, 0, 0, 0, TimeSpan.Zero);
             FakeTimeProvider timeProvider = new(now);
             CapturingPipeWriter writer = new(4096);
-            MqttZeroClientConnection connection = new(
+            MqttZeroBrokerClientConnection connection = new(
                 writer,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 4096,

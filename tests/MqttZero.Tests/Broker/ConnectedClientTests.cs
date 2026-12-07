@@ -96,7 +96,7 @@ namespace MqttZero.Tests.Broker
                         TopicFilter = new ReadOnlySequence<byte>("invalid/#/filter"u8.ToArray())
                     }],
                     cancellationToken: TestContext.Current.CancellationToken));
-            IReadOnlyList<MqttZeroSubscribeResult> quota = await connected.SubscribeAsync(
+            IReadOnlyList<MqttZeroSubscriptionResult> quota = await connected.SubscribeAsync(
                 [new MqttSubscriptionRequest
                 {
                     TopicFilter = new ReadOnlySequence<byte>("quota/#"u8.ToArray())
@@ -105,7 +105,7 @@ namespace MqttZero.Tests.Broker
             Assert.Equal(
                 MqttReasonCode.QuotaExceeded,
                 Assert.Single(quota).ReasonCode);
-            IReadOnlyList<MqttZeroSubscribeResult> replacedSubscription =
+            IReadOnlyList<MqttZeroSubscriptionResult> replacedSubscription =
                 await connected.SubscribeAsync(
                     [new MqttSubscriptionRequest
                     {
@@ -125,14 +125,14 @@ namespace MqttZero.Tests.Broker
                         Payload = new ReadOnlySequence<byte>("value"u8.ToArray())
                     },
                     TestContext.Current.CancellationToken));
-            IReadOnlyList<MqttZeroUnsubscribeResult> unsubscribeResults =
+            IReadOnlyList<MqttZeroUnsubscriptionResult> unsubscribeResults =
                 await connected.UnsubscribeAsync(
                     ["managed/#"],
                     TestContext.Current.CancellationToken);
             Assert.Equal(
                 MqttReasonCode.Success,
                 Assert.Single(unsubscribeResults).ReasonCode);
-            IReadOnlyList<MqttZeroUnsubscribeResult> missingSubscription =
+            IReadOnlyList<MqttZeroUnsubscriptionResult> missingSubscription =
                 await connected.UnsubscribeAsync(
                     ["managed/#"],
                     TestContext.Current.CancellationToken);
@@ -218,7 +218,7 @@ namespace MqttZero.Tests.Broker
             }
 
             public async ValueTask OnConnectedAsync(
-                MqttZeroClientConnectedContext context,
+                MqttZeroBrokerClientConnectedContext context,
                 CancellationToken cancellationToken)
             {
                 _recorder.Items = context.ConnectedClient.Items;
@@ -234,7 +234,7 @@ namespace MqttZero.Tests.Broker
             }
 
             public ValueTask OnDisconnectedAsync(
-                MqttZeroClientDisconnectedContext context,
+                MqttZeroBrokerClientDisconnectedContext context,
                 CancellationToken cancellationToken)
             {
                 return ValueTask.CompletedTask;

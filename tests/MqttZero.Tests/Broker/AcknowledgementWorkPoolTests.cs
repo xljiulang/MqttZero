@@ -14,7 +14,7 @@ public sealed class AcknowledgementWorkPoolTests
     {
         CancellationToken cancellationToken =
             TestContext.Current.CancellationToken;
-        (MqttZeroSessionState session, MqttZeroClientConnection connection) =
+        (MqttZeroSessionState session, MqttZeroBrokerClientConnection connection) =
             await CreateContextAsync();
         try
         {
@@ -67,7 +67,7 @@ public sealed class AcknowledgementWorkPoolTests
     {
         CancellationToken cancellationToken =
             TestContext.Current.CancellationToken;
-        (MqttZeroSessionState session, MqttZeroClientConnection connection) =
+        (MqttZeroSessionState session, MqttZeroBrokerClientConnection connection) =
             await CreateContextAsync();
         try
         {
@@ -129,7 +129,7 @@ public sealed class AcknowledgementWorkPoolTests
 
     private static async Task<int> RentAndReleaseAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         bool throwFault,
         CancellationToken cancellationToken)
     {
@@ -169,14 +169,13 @@ public sealed class AcknowledgementWorkPoolTests
 
     private static async Task<(
         MqttZeroSessionState Session,
-        MqttZeroClientConnection Connection)> CreateContextAsync()
+        MqttZeroBrokerClientConnection Connection)> CreateContextAsync()
     {
         MqttZeroSessionState session = new("pool-client");
-        MqttZeroClientConnection connection = new(
+        MqttZeroBrokerClientConnection connection = new(
             new DiscardingPipeWriter(),
             null,
-            false,
-            false,
+            MqttZeroTransportKind.Tcp,
             0,
             32,
             1024 * 1024,

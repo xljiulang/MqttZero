@@ -42,13 +42,13 @@ public sealed class MqttZeroTopicFilterContractTests
     {
         Assert.Equal(
             typeof(MqttZeroTopicFilter),
-            typeof(MqttZeroSubscribeResult)
-                .GetProperty(nameof(MqttZeroSubscribeResult.TopicFilter))!
+            typeof(MqttZeroSubscriptionResult)
+                .GetProperty(nameof(MqttZeroSubscriptionResult.TopicFilter))!
                 .PropertyType);
         Assert.Equal(
             typeof(MqttZeroTopicFilter),
-            typeof(MqttZeroUnsubscribeResult)
-                .GetProperty(nameof(MqttZeroUnsubscribeResult.TopicFilter))!
+            typeof(MqttZeroUnsubscriptionResult)
+                .GetProperty(nameof(MqttZeroUnsubscriptionResult.TopicFilter))!
                 .PropertyType);
         AssertUnsubscribeUsesStrongType(
             typeof(MqttZeroConnectedClient)

@@ -25,10 +25,10 @@ public class FanoutBenchmarks : IDisposable
     private MqttZeroBroker _broker = null!;
     private MqttZeroMessageLease _lease = null!;
     private MqttZeroSessionState[] _receivers = [];
-    private MqttZeroClientConnection[] _connections = [];
+    private MqttZeroBrokerClientConnection[] _connections = [];
     private MemoryWriter[] _writers = [];
     private MqttZeroSessionState _sender = null!;
-    private MqttZeroClientConnection _senderConnection = null!;
+    private MqttZeroBrokerClientConnection _senderConnection = null!;
     private MemoryWriter _senderWriter = null!;
 
     /// <summary>
@@ -58,7 +58,7 @@ public class FanoutBenchmarks : IDisposable
             options,
             TimeProvider.System);
         _receivers = new MqttZeroSessionState[Subscribers];
-        _connections = new MqttZeroClientConnection[Subscribers];
+        _connections = new MqttZeroBrokerClientConnection[Subscribers];
         _writers = new MemoryWriter[Subscribers];
         FieldInfo sessionsField = typeof(MqttZeroBroker).GetField(
             "_sessions",
@@ -75,11 +75,10 @@ public class FanoutBenchmarks : IDisposable
                 false,
                 null));
             MemoryWriter writer = new(16 * 1024);
-            MqttZeroClientConnection connection = new(
+            MqttZeroBrokerClientConnection connection = new(
                 writer,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -96,11 +95,10 @@ public class FanoutBenchmarks : IDisposable
             BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_broker, null);
         _sender = new MqttZeroSessionState("sender");
         _senderWriter = new MemoryWriter(16 * 1024);
-        _senderConnection = new MqttZeroClientConnection(
+        _senderConnection = new MqttZeroBrokerClientConnection(
             _senderWriter,
             new IPEndPoint(IPAddress.Loopback, 0),
-            false,
-            false,
+            MqttZeroTransportKind.Tcp,
             0,
             32,
             1024 * 1024,
@@ -153,7 +151,7 @@ public class FanoutBenchmarks : IDisposable
     public void Dispose()
     {
         _lease.Release();
-        foreach (MqttZeroClientConnection connection in _connections)
+        foreach (MqttZeroBrokerClientConnection connection in _connections)
         {
             connection.DisposeAsync().AsTask().GetAwaiter().GetResult();
         }

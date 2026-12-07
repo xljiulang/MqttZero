@@ -31,7 +31,7 @@ internal sealed partial class MqttZeroBroker
     /// </remarks>
     private async ValueTask RoutePublishLeaseFastAsync(
         MqttZeroSessionState sender,
-        MqttZeroClientConnection senderConnection,
+        MqttZeroBrokerClientConnection senderConnection,
         MqttZeroMessageLease lease,
         bool suppressPublisherAck,
         CancellationToken cancellationToken,
@@ -267,7 +267,7 @@ internal sealed partial class MqttZeroBroker
             return ValueTask.CompletedTask;
         }
 
-        MqttZeroClientConnection? connection = session.Connection;
+        MqttZeroBrokerClientConnection? connection = session.Connection;
 
         if (qos == MqttQualityOfServiceLevel.AtMostOnce &&
             connection == null &&
@@ -315,7 +315,7 @@ internal sealed partial class MqttZeroBroker
                 return ValueTask.CompletedTask;
             }
 
-            MqttZeroClientConnection? currentConnection =
+            MqttZeroBrokerClientConnection? currentConnection =
                 session.Connection;
             if (currentConnection != null &&
                 ReferenceEquals(currentConnection, connection))

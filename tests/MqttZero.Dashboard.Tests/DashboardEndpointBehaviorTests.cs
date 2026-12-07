@@ -272,8 +272,11 @@ namespace MqttZero.Dashboard.Tests
         {
             return new MqttZeroClientSnapshot
             {
-                ClientId = clientId,
-                Statistics = new MqttZeroClientStatistics()
+                ClientInfo = new MqttZeroClientConnectionInfo
+                {
+                    ClientId = clientId
+                },
+                Statistics = new MqttZeroClientConnectionStatistics()
             };
         }
 
@@ -296,7 +299,7 @@ namespace MqttZero.Dashboard.Tests
 
             public long PublishedWillCount { get; set; }
 
-            public int MaximumPacketSize { get; set; } = 1024 * 1024;
+            public uint MaximumPacketSize { get; set; } = 1024u * 1024u;
 
             public IReadOnlyList<MqttZeroClientSnapshot> Clients { get; set; } = [];
 

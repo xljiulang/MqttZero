@@ -163,7 +163,7 @@ namespace MqttZero.Tests.Broker
             Assert.Equal(0, session.InflightMessageCount);
             Assert.Single(messageStore.Messages);
             Assert.Equal(
-                MqttZeroPersistedMessageKind.Queued,
+                MqttZeroPersistedMessageKind.OutboundQueued,
                 messageStore.Messages.Single().Kind);
             await app.StopAsync(cancellationToken);
         }
@@ -286,7 +286,7 @@ namespace MqttZero.Tests.Broker
             Assert.Equal(["once"], received.ToArray());
             Assert.DoesNotContain(
                 messageStore.Messages,
-                message => message.Kind == MqttZeroPersistedMessageKind.InboundQos2);
+                message => message.Kind == MqttZeroPersistedMessageKind.InboundQos2AwaitingPubRel);
             await subscriber.DisconnectAsync(cancellationToken: cancellationToken);
             await app.StopAsync(cancellationToken);
         }
@@ -410,7 +410,7 @@ namespace MqttZero.Tests.Broker
             await WaitUntilAsync(
                 () => messageStore.Messages.Count == 1 &&
                     messageStore.Messages.Single().Kind ==
-                        MqttZeroPersistedMessageKind.Queued,
+                        MqttZeroPersistedMessageKind.OutboundQueued,
                 cancellationToken);
             messageStore.FailNextDeleteMessage = true;
             await WaitUntilAsync(

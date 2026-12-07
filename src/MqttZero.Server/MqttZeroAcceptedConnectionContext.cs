@@ -22,22 +22,22 @@ namespace MqttZero.Server;
 /// <summary>
 /// 连接受理过程中的可变状态。
 /// </summary>
-internal sealed class AcceptedConnectionContext : IDisposable
+internal sealed class MqttZeroAcceptedConnectionContext : IDisposable
 {
     public const int MaximumPendingPublishesInFlight = 16;
 
     private readonly MqttZeroBroker _broker;
-    private readonly MqttZeroShardCommand<MqttZeroInboundBufferAction> _shardCommand = new();
+    private readonly MqttZeroShardCommand<MqttZeroInboundReadAction> _shardCommand = new();
     private readonly MqttZeroPendingDrain _acknowledgementDrain = new();
     private readonly MqttZeroPendingDrain _pendingPublishDrain = new();
 
     /// <summary>
-    /// 初始化 AcceptedConnectionContext 的新实例。
+    /// 初始化 MqttZeroAcceptedConnectionContext 的新实例。
     /// </summary>
     /// <param name="broker">对应的 broker。</param>
     /// <param name="transport">传输。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    public AcceptedConnectionContext(
+    public MqttZeroAcceptedConnectionContext(
         MqttZeroBroker broker,
         MqttZeroTransportConnection transport,
         CancellationToken cancellationToken)
@@ -46,8 +46,7 @@ internal sealed class AcceptedConnectionContext : IDisposable
         Input = transport.Input;
         Output = transport.Output;
         RemoteEndPoint = transport.RemoteEndPoint;
-        IsSecure = transport.IsSecure;
-        IsWebSocket = transport.IsWebSocket;
+        TransportKind = transport.TransportKind;
         ClientCertificate = transport.ClientCertificate;
         AcceptedConnectionId = _broker.NextAcceptedConnectionId();
         AcceptedTimestampTicks = transport.AcceptedTimestampTicks;
@@ -92,14 +91,9 @@ internal sealed class AcceptedConnectionContext : IDisposable
     public EndPoint? RemoteEndPoint { get; }
 
     /// <summary>
-    /// 判断是否Secure。
+    /// 传输类型。
     /// </summary>
-    public bool IsSecure { get; }
-
-    /// <summary>
-    /// 判断是否WebSocket。
-    /// </summary>
-    public bool IsWebSocket { get; }
+    public MqttZeroTransportKind TransportKind { get; }
 
     /// <summary>
     /// 客户端Certificate。
@@ -139,7 +133,7 @@ internal sealed class AcceptedConnectionContext : IDisposable
     /// <summary>
     /// 连接。
     /// </summary>
-    public MqttZeroClientConnection? Connection { get; set; }
+    public MqttZeroBrokerClientConnection? Connection { get; set; }
 
     /// <summary>
     /// 会话。
@@ -204,7 +198,7 @@ internal sealed class AcceptedConnectionContext : IDisposable
     /// <summary>
     /// Cached连接Invocation。
     /// </summary>
-    public Func<CancellationToken, ValueTask<ConnectionAttachment?>> CachedConnectInvocation { get; }
+    public Func<CancellationToken, ValueTask<MqttZeroConnectionAttachment?>> CachedConnectInvocation { get; }
 
     /// <summary>
     /// Cached报文Invocation。
@@ -214,7 +208,7 @@ internal sealed class AcceptedConnectionContext : IDisposable
     /// <summary>
     /// 缓存的分片内发布处理回调，复用委托避免逐条发布分配。
     /// </summary>
-    public Func<CancellationToken, ValueTask<MqttZeroInboundBufferAction>> CachedOwnedPublishInvocation { get; }
+    public Func<CancellationToken, ValueTask<MqttZeroInboundReadAction>> CachedOwnedPublishInvocation { get; }
 
     /// <summary>
     /// Cached待处理发布Completed。
@@ -244,7 +238,7 @@ internal sealed class AcceptedConnectionContext : IDisposable
     /// <summary>
     /// 缓存的同步确认处理回调，用于不经过工作项的快速路径。
     /// </summary>
-    public Func<CancellationToken, ValueTask<MqttZeroInboundBufferAction>> CachedSynchronousAcknowledgementInvocation { get; }
+    public Func<CancellationToken, ValueTask<MqttZeroInboundReadAction>> CachedSynchronousAcknowledgementInvocation { get; }
 
     /// <summary>
     /// CurrentOwnedPublishLease 的值。
@@ -334,12 +328,12 @@ internal sealed class AcceptedConnectionContext : IDisposable
     /// <summary>
     /// 调用分片Command。
     /// </summary>
-    public ValueTask<MqttZeroInboundBufferAction>
+    public ValueTask<MqttZeroInboundReadAction>
         InvokeShardCommandAsync(
         MqttZeroEventLoop shard,
         Func<
             CancellationToken,
-            ValueTask<MqttZeroInboundBufferAction>> operation,
+            ValueTask<MqttZeroInboundReadAction>> operation,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(shard);
@@ -370,7 +364,7 @@ internal sealed class AcceptedConnectionContext : IDisposable
     /// </summary>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
-    private ValueTask<ConnectionAttachment?> InvokeConnectAsync(
+    private ValueTask<MqttZeroConnectionAttachment?> InvokeConnectAsync(
         CancellationToken cancellationToken)
     {
         MqttConnectPacket connectPacket = CurrentConnectPacket ??
@@ -380,8 +374,7 @@ internal sealed class AcceptedConnectionContext : IDisposable
             connectPacket,
             Output,
             RemoteEndPoint,
-            IsSecure,
-            IsWebSocket,
+            TransportKind,
             ClientCertificate,
             ConnectClientId,
             AssignedClientIdentifier,
@@ -400,7 +393,7 @@ internal sealed class AcceptedConnectionContext : IDisposable
         MqttPacket packet = CurrentPacket ??
             throw new InvalidOperationException(
                 "The MQTT packet is not available.");
-        MqttZeroClientConnection connection = Connection ??
+        MqttZeroBrokerClientConnection connection = Connection ??
             throw new InvalidOperationException(
                 "The MQTT connection is not available.");
         MqttZeroSessionState session = Session ??
@@ -421,7 +414,7 @@ internal sealed class AcceptedConnectionContext : IDisposable
     /// <summary>
     /// 调用Owned发布On分片。
     /// </summary>
-    private ValueTask<MqttZeroInboundBufferAction>
+    private ValueTask<MqttZeroInboundReadAction>
         InvokeOwnedPublishOnShardAsync(
         CancellationToken cancellationToken)
     {
@@ -439,11 +432,11 @@ internal sealed class AcceptedConnectionContext : IDisposable
     /// <summary>
     /// 调用确认On分片。
     /// </summary>
-    private ValueTask<MqttZeroInboundBufferAction>
+    private ValueTask<MqttZeroInboundReadAction>
         InvokeAcknowledgementOnShardAsync(
         CancellationToken cancellationToken)
     {
-        MqttZeroClientConnection connection = Connection ??
+        MqttZeroBrokerClientConnection connection = Connection ??
             throw new InvalidOperationException(
                 "The MQTT connection is not available.");
         MqttZeroSessionState session = Session ??
@@ -459,10 +452,10 @@ internal sealed class AcceptedConnectionContext : IDisposable
     /// <summary>
     /// 调用确认。
     /// </summary>
-    private async ValueTask<MqttZeroInboundBufferAction>
+    private async ValueTask<MqttZeroInboundReadAction>
         InvokeAcknowledgementCoreAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttZeroAcknowledgementView acknowledgement,
         CancellationToken cancellationToken)
     {
@@ -472,7 +465,7 @@ internal sealed class AcceptedConnectionContext : IDisposable
             acknowledgement,
             cancellationToken,
             CurrentAcknowledgementQueuedTicks).ConfigureAwait(false);
-        return MqttZeroInboundBufferAction.Handled;
+        return MqttZeroInboundReadAction.Handled;
     }
 
 }

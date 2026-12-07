@@ -25,7 +25,7 @@ internal sealed partial class MqttZeroBroker
             session.ShardId,
             nameof(RegisterSessionDeadlines),
             _fanoutDiagnostics);
-        MqttZeroClientConnection? connection = session.Connection;
+        MqttZeroBrokerClientConnection? connection = session.Connection;
         DateTimeOffset? keepAliveDueAt = null;
         if (connection != null && connection.KeepAliveSeconds > 0)
         {
@@ -464,7 +464,7 @@ internal sealed partial class MqttZeroBroker
             return;
         }
 
-        MqttZeroClientConnection? connection = session.Connection;
+        MqttZeroBrokerClientConnection? connection = session.Connection;
         if (connection == null || connection.KeepAliveSeconds == 0)
         {
             return;
@@ -792,7 +792,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async Task CloseKeepAliveTimeoutConnectionAsync(
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         CancellationToken cancellationToken)
     {
         try

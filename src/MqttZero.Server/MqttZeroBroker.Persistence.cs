@@ -257,13 +257,13 @@ internal sealed partial class MqttZeroBroker
                 continue;
             }
 
-            if (persisted.Kind == MqttZeroPersistedMessageKind.InboundQos2)
+            if (persisted.Kind == MqttZeroPersistedMessageKind.InboundQos2AwaitingPubRel)
             {
                 await RestoreInboundQos2MessageAsync(persisted, session, cancellationToken).ConfigureAwait(false);
                 continue;
             }
 
-            if (persisted.Kind == MqttZeroPersistedMessageKind.InboundDispatch)
+            if (persisted.Kind == MqttZeroPersistedMessageKind.InboundQos1AwaitingDispatch)
             {
                 RestoreInboundDispatchMessage(persisted, session, inboundDispatches);
                 released = false;
@@ -362,10 +362,10 @@ internal sealed partial class MqttZeroBroker
         MqttZeroSessionState session,
         CancellationToken cancellationToken)
     {
-        if ((persisted.Kind == MqttZeroPersistedMessageKind.Outbound &&
+        if ((persisted.Kind == MqttZeroPersistedMessageKind.OutboundInflight &&
                 (session.InflightMessages.ContainsKey(persisted.PacketIdentifier) ||
                     session.InflightMessages.Count >= _options.MaxInflight)) ||
-            (persisted.Kind == MqttZeroPersistedMessageKind.Queued &&
+            (persisted.Kind == MqttZeroPersistedMessageKind.OutboundQueued &&
                 session.PendingMessages.Count >= _options.MaxMessageQueueLength))
         {
             await DeletePersistedMessageAsync(persisted, cancellationToken).ConfigureAwait(false);
@@ -405,7 +405,7 @@ internal sealed partial class MqttZeroBroker
                 _ => MqttZeroOutboundState.AwaitPubAck
             };
             message.Restore(persisted.MessageId, persisted.PacketIdentifier, state);
-            if (persisted.Kind == MqttZeroPersistedMessageKind.Outbound)
+            if (persisted.Kind == MqttZeroPersistedMessageKind.OutboundInflight)
             {
                 session.InflightMessages.Add(message.PacketIdentifier, message);
             }
@@ -694,7 +694,7 @@ internal sealed partial class MqttZeroBroker
             message.ClientId,
             (Store: _messageStore, Message: message),
             static (state, token) =>
-                state.Message.Kind == MqttZeroPersistedMessageKind.InboundQos2
+                state.Message.Kind == MqttZeroPersistedMessageKind.InboundQos2AwaitingPubRel
                     ? state.Store.DeleteInboundQos2Async(
                         state.Message.ClientId,
                         state.Message.PacketIdentifier,
@@ -750,7 +750,7 @@ internal sealed partial class MqttZeroBroker
             return false;
         }
 
-        if (message.Kind == MqttZeroPersistedMessageKind.InboundQos2)
+        if (message.Kind == MqttZeroPersistedMessageKind.InboundQos2AwaitingPubRel)
         {
             return message.QualityOfServiceLevel ==
                     MqttQualityOfServiceLevel.ExactlyOnce &&
@@ -758,7 +758,7 @@ internal sealed partial class MqttZeroBroker
                 message.PacketIdentifier != 0;
         }
 
-        if (message.Kind == MqttZeroPersistedMessageKind.InboundDispatch)
+        if (message.Kind == MqttZeroPersistedMessageKind.InboundQos1AwaitingDispatch)
         {
             return message.MessageId > 0 &&
                 message.QualityOfServiceLevel ==
@@ -772,14 +772,14 @@ internal sealed partial class MqttZeroBroker
             return false;
         }
 
-        if (message.Kind == MqttZeroPersistedMessageKind.Queued)
+        if (message.Kind == MqttZeroPersistedMessageKind.OutboundQueued)
         {
             return message.State == MqttZeroPersistedDeliveryState.AwaitPubAck &&
                 (message.QualityOfServiceLevel == MqttQualityOfServiceLevel.AtMostOnce ||
                     message.PacketIdentifier != 0);
         }
 
-        return message.Kind == MqttZeroPersistedMessageKind.Outbound &&
+        return message.Kind == MqttZeroPersistedMessageKind.OutboundInflight &&
             message.PacketIdentifier != 0 &&
             message.State switch
             {
@@ -965,7 +965,7 @@ internal sealed partial class MqttZeroBroker
         MqttZeroPersistedMessage persisted = CreatePersistedMessage(
             message,
             clientId,
-            MqttZeroPersistedMessageKind.Queued);
+            MqttZeroPersistedMessageKind.OutboundQueued);
         await PersistAsync(
             "SaveQueuedAsync",
             clientId,
@@ -994,7 +994,7 @@ internal sealed partial class MqttZeroBroker
         MqttZeroPersistedMessage persisted = CreatePersistedMessage(
             message,
             clientId,
-            MqttZeroPersistedMessageKind.Outbound);
+            MqttZeroPersistedMessageKind.OutboundInflight);
         await PersistAsync(
             "SaveOutboundAsync",
             clientId,
@@ -1113,7 +1113,7 @@ internal sealed partial class MqttZeroBroker
         MqttZeroPersistedMessage persisted = CreatePersistedMessage(
             message,
             clientId,
-            MqttZeroPersistedMessageKind.Outbound);
+            MqttZeroPersistedMessageKind.OutboundInflight);
         await PersistAsync(
             nameof(IMqttZeroMessageStore.TransitionQueuedToOutboundAsync),
             clientId,
@@ -1152,7 +1152,7 @@ internal sealed partial class MqttZeroBroker
         MqttZeroPersistedMessage persisted = CreatePersistedMessage(
             message,
             clientId,
-            MqttZeroPersistedMessageKind.Queued);
+            MqttZeroPersistedMessageKind.OutboundQueued);
         await PersistAsync(
             nameof(IMqttZeroMessageStore.ReplaceQueuedAsync),
             clientId,
@@ -1402,7 +1402,7 @@ internal sealed partial class MqttZeroBroker
             clientId,
             packetIdentifier,
             packetIdentifier,
-            MqttZeroPersistedMessageKind.InboundQos2,
+            MqttZeroPersistedMessageKind.InboundQos2AwaitingPubRel,
             MqttZeroPersistedDeliveryState.Queued,
             lease.Topic,
             lease.Properties,
@@ -1429,7 +1429,7 @@ internal sealed partial class MqttZeroBroker
             clientId,
             messageId,
             lease.PacketIdentifier,
-            MqttZeroPersistedMessageKind.InboundDispatch,
+            MqttZeroPersistedMessageKind.InboundQos1AwaitingDispatch,
             MqttZeroPersistedDeliveryState.Queued,
             lease.Topic,
             lease.Properties,

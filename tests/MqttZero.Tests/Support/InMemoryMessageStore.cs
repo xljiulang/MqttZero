@@ -145,7 +145,7 @@ namespace MqttZero.Tests.Support
 
             Messages.RemoveAll(message =>
                 message.ClientId == clientId &&
-                message.Kind == MqttZeroPersistedMessageKind.InboundQos2 &&
+                message.Kind == MqttZeroPersistedMessageKind.InboundQos2AwaitingPubRel &&
                 message.PacketIdentifier == packetIdentifier);
             return ValueTask.CompletedTask;
         }

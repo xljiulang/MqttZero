@@ -36,7 +36,7 @@ namespace MqttZero.Tests.Broker
             MqttReasonCode reasonCode)
         {
             DrainCountingPipeWriter writer = new();
-            MqttZeroClientConnection connection = CreateConnection(writer);
+            MqttZeroBrokerClientConnection connection = CreateConnection(writer);
             try
             {
                 await SendAcknowledgementAsync(connection, packetKind, reasonCode);
@@ -54,7 +54,7 @@ namespace MqttZero.Tests.Broker
         public async Task PingResponseMatchesTheCodec()
         {
             DrainCountingPipeWriter writer = new();
-            MqttZeroClientConnection connection = CreateConnection(writer);
+            MqttZeroBrokerClientConnection connection = CreateConnection(writer);
             try
             {
                 await connection.SendPingRespAsync(TestContext.Current.CancellationToken);
@@ -73,7 +73,7 @@ namespace MqttZero.Tests.Broker
         public async Task SubscriptionAcknowledgementsMatchTheCodec()
         {
             DrainCountingPipeWriter writer = new();
-            MqttZeroClientConnection connection = CreateConnection(writer);
+            MqttZeroBrokerClientConnection connection = CreateConnection(writer);
             try
             {
                 MqttSubAckPacket subAck = new()
@@ -114,7 +114,7 @@ namespace MqttZero.Tests.Broker
         public async Task ConnAckAndDisconnectMatchTheCodec()
         {
             DrainCountingPipeWriter writer = new();
-            MqttZeroClientConnection connection = CreateConnection(writer);
+            MqttZeroBrokerClientConnection connection = CreateConnection(writer);
             try
             {
                 MqttConnAckPacket connAck = new()
@@ -152,13 +152,12 @@ namespace MqttZero.Tests.Broker
             }
         }
 
-        private static MqttZeroClientConnection CreateConnection(PipeWriter writer)
+        private static MqttZeroBrokerClientConnection CreateConnection(PipeWriter writer)
         {
-            return new MqttZeroClientConnection(
+            return new MqttZeroBrokerClientConnection(
                 writer,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -166,7 +165,7 @@ namespace MqttZero.Tests.Broker
         }
 
         private static ValueTask SendAcknowledgementAsync(
-            MqttZeroClientConnection connection,
+            MqttZeroBrokerClientConnection connection,
             string packetKind,
             MqttReasonCode reasonCode)
         {

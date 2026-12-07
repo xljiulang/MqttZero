@@ -20,30 +20,28 @@ namespace MqttZero.Server;
 /// <summary>
 /// 一次 CONNECT 处理的事务状态，失败时用于回滚。
 /// </summary>
-internal sealed class ConnectTransaction
+internal sealed class MqttZeroConnectTransaction
 {
     private MqttZeroSessionState? _session;
 
     /// <summary>
-    /// 初始化 ConnectTransaction 的新实例。
+    /// 初始化 MqttZeroConnectTransaction 的新实例。
     /// </summary>
     /// <param name="broker">对应的 broker。</param>
     /// <param name="connectPacket">连接报文。</param>
     /// <param name="output">对应的 output。</param>
     /// <param name="remoteEndPoint">远端EndPoint。</param>
-    /// <param name="isSecure">对应的 isSecure。</param>
-    /// <param name="isWebSocket">对应的 isWebSocket。</param>
+    /// <param name="transportKind">传输类型。</param>
     /// <param name="clientCertificate">客户端Certificate。</param>
     /// <param name="clientId">客户端Id。</param>
     /// <param name="assignedClientIdentifier">assigned客户端标识符。</param>
     /// <param name="sessionShardId">会话分片Id。</param>
-    public ConnectTransaction(
+    public MqttZeroConnectTransaction(
         MqttZeroBroker broker,
         MqttConnectPacket connectPacket,
         PipeWriter output,
         EndPoint? remoteEndPoint,
-        bool isSecure,
-        bool isWebSocket,
+        MqttZeroTransportKind transportKind,
         X509Certificate2? clientCertificate,
         string clientId,
         bool assignedClientIdentifier,
@@ -54,11 +52,10 @@ internal sealed class ConnectTransaction
         AssignedClientIdentifier = assignedClientIdentifier;
         EffectiveExpiry = broker.ResolveSessionExpiry(connectPacket);
         Now = broker.BrokerTimeProvider.GetUtcNow();
-        NewConnection = new MqttZeroClientConnection(
+        NewConnection = new MqttZeroBrokerClientConnection(
             output,
             remoteEndPoint,
-            isSecure,
-            isWebSocket,
+            transportKind,
             connectPacket.KeepAliveSeconds,
             connectPacket.ReceiveMaximum,
             connectPacket.MaximumPacketSize,
@@ -74,8 +71,7 @@ internal sealed class ConnectTransaction
                 ? Encoding.UTF8.GetString(connectPacket.UserName)
                 : null,
             RemoteEndPoint = remoteEndPoint,
-            IsSecure = isSecure,
-            IsWebSocket = isWebSocket,
+            TransportKind = transportKind,
             ProtocolVersion = connectPacket.ProtocolVersion,
             ClientCertificate = clientCertificate
         };
@@ -110,7 +106,7 @@ internal sealed class ConnectTransaction
     /// <summary>
     /// New连接。
     /// </summary>
-    public MqttZeroClientConnection NewConnection { get; }
+    public MqttZeroBrokerClientConnection NewConnection { get; }
 
     /// <summary>
     /// 客户端Info。
@@ -201,7 +197,7 @@ internal sealed class ConnectTransaction
     /// <summary>
     /// Old连接。
     /// </summary>
-    public MqttZeroClientConnection? OldConnection { get; set; }
+    public MqttZeroBrokerClientConnection? OldConnection { get; set; }
 
     /// <summary>
     /// Takeover遗嘱。

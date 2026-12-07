@@ -15,7 +15,7 @@ namespace MqttZero.Tests.Broker
         public async Task PubAckOverMaximumPacketSizeDoesNotWrite()
         {
             TrackingPipeWriter writer = new();
-            await using MqttZeroClientConnection connection = CreateConnection(
+            await using MqttZeroBrokerClientConnection connection = CreateConnection(
                 writer,
                 maximumPacketSize: 3);
 
@@ -32,7 +32,7 @@ namespace MqttZero.Tests.Broker
         public async Task PingResponseOverMaximumPacketSizeDoesNotWrite()
         {
             TrackingPipeWriter writer = new();
-            await using MqttZeroClientConnection connection = CreateConnection(
+            await using MqttZeroBrokerClientConnection connection = CreateConnection(
                 writer,
                 maximumPacketSize: 1);
 
@@ -47,7 +47,7 @@ namespace MqttZero.Tests.Broker
         public async Task ConnAckTrimsOptionalProblemInformationToFitMaximumPacketSize()
         {
             TrackingPipeWriter writer = new();
-            await using MqttZeroClientConnection connection = CreateConnection(
+            await using MqttZeroBrokerClientConnection connection = CreateConnection(
                 writer,
                 maximumPacketSize: 6);
 
@@ -74,7 +74,7 @@ namespace MqttZero.Tests.Broker
         public async Task DisconnectTrimsOptionalProblemInformationToFitMaximumPacketSize()
         {
             TrackingPipeWriter writer = new();
-            await using MqttZeroClientConnection connection = CreateConnection(
+            await using MqttZeroBrokerClientConnection connection = CreateConnection(
                 writer,
                 maximumPacketSize: 6);
 
@@ -103,7 +103,7 @@ namespace MqttZero.Tests.Broker
         public async Task ConnAckTrimsReasonStringOnly()
         {
             TrackingPipeWriter writer = new();
-            await using MqttZeroClientConnection connection = CreateConnection(
+            await using MqttZeroBrokerClientConnection connection = CreateConnection(
                 writer,
                 maximumPacketSize: 6);
 
@@ -126,7 +126,7 @@ namespace MqttZero.Tests.Broker
         public async Task ConnAckTrimsUserPropertiesOnly()
         {
             TrackingPipeWriter writer = new();
-            await using MqttZeroClientConnection connection = CreateConnection(
+            await using MqttZeroBrokerClientConnection connection = CreateConnection(
                 writer,
                 maximumPacketSize: 5);
 
@@ -149,7 +149,7 @@ namespace MqttZero.Tests.Broker
         public async Task SubAckTrimsReasonStringToFitMaximumPacketSize()
         {
             TrackingPipeWriter writer = new();
-            await using MqttZeroClientConnection connection = CreateConnection(
+            await using MqttZeroBrokerClientConnection connection = CreateConnection(
                 writer,
                 maximumPacketSize: 6);
 
@@ -173,7 +173,7 @@ namespace MqttZero.Tests.Broker
         public async Task UnsubAckTrimsUserPropertiesToFitMaximumPacketSize()
         {
             TrackingPipeWriter writer = new();
-            await using MqttZeroClientConnection connection = CreateConnection(
+            await using MqttZeroBrokerClientConnection connection = CreateConnection(
                 writer,
                 maximumPacketSize: 6);
 
@@ -197,7 +197,7 @@ namespace MqttZero.Tests.Broker
         public async Task DisconnectTrimsReasonStringOnly()
         {
             TrackingPipeWriter writer = new();
-            await using MqttZeroClientConnection connection = CreateConnection(
+            await using MqttZeroBrokerClientConnection connection = CreateConnection(
                 writer,
                 maximumPacketSize: 4);
 
@@ -220,7 +220,7 @@ namespace MqttZero.Tests.Broker
         public async Task DisconnectTrimsServerReferenceOnly()
         {
             TrackingPipeWriter writer = new();
-            await using MqttZeroClientConnection connection = CreateConnection(
+            await using MqttZeroBrokerClientConnection connection = CreateConnection(
                 writer,
                 maximumPacketSize: 4);
 
@@ -242,7 +242,7 @@ namespace MqttZero.Tests.Broker
         [Fact]
         public async Task DisposeIsIdempotent()
         {
-            MqttZeroClientConnection connection = CreateConnection(
+            MqttZeroBrokerClientConnection connection = CreateConnection(
                 new TrackingPipeWriter(),
                 maximumPacketSize: 1024);
 
@@ -253,11 +253,10 @@ namespace MqttZero.Tests.Broker
         [Fact]
         public async Task TopicAliasReplacementKeepsLatestTopicOnDispose()
         {
-            MqttZeroClientConnection connection = new(
+            MqttZeroBrokerClientConnection connection = new(
                 new TrackingPipeWriter(),
                 null,
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024,
@@ -281,7 +280,7 @@ namespace MqttZero.Tests.Broker
         public async Task SubAckAndUnsubAckUseDirectControlEncoding()
         {
             TrackingPipeWriter writer = new();
-            await using MqttZeroClientConnection connection = CreateConnection(
+            await using MqttZeroBrokerClientConnection connection = CreateConnection(
                 writer,
                 maximumPacketSize: 1024);
 
@@ -308,7 +307,7 @@ namespace MqttZero.Tests.Broker
         public async Task CloseAsyncPublishesDisconnectReasonAndCancelsClosedToken()
         {
             TrackingPipeWriter writer = new();
-            await using MqttZeroClientConnection connection = CreateConnection(
+            await using MqttZeroBrokerClientConnection connection = CreateConnection(
                 writer,
                 maximumPacketSize: 1024);
 
@@ -324,15 +323,14 @@ namespace MqttZero.Tests.Broker
             Assert.NotEmpty(writer.WrittenBytes);
         }
 
-        private static MqttZeroClientConnection CreateConnection(
+        private static MqttZeroBrokerClientConnection CreateConnection(
             PipeWriter writer,
             uint maximumPacketSize)
         {
-            return new MqttZeroClientConnection(
+            return new MqttZeroBrokerClientConnection(
                 writer,
                 null,
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 maximumPacketSize,

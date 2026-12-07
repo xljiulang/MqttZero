@@ -49,7 +49,7 @@ internal sealed partial class MqttZeroBroker
     private ValueTask DeliverPlannedAsync(
         MqttZeroPlannedDelivery delivery,
         MqttZeroMessageLease lease,
-        MqttZeroClientConnection? senderConnection,
+        MqttZeroBrokerClientConnection? senderConnection,
         CancellationToken cancellationToken)
     {
         if (!_sessions.TryGetValue(
@@ -115,7 +115,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>异步操作的结果。</returns>
     private ValueTask<int> RouteToSubscribersAsync(
         MqttZeroSessionState? sender,
-        MqttZeroClientConnection? senderConnection,
+        MqttZeroBrokerClientConnection? senderConnection,
         MqttZeroMessageLease lease,
         bool scheduleWithoutWaiting,
         CancellationToken cancellationToken,
@@ -196,7 +196,7 @@ internal sealed partial class MqttZeroBroker
         MqttZeroFanoutDispatcher dispatcher,
         MqttZeroRoutePlannerLanes lanes,
         MqttZeroSessionState? sender,
-        MqttZeroClientConnection? senderConnection,
+        MqttZeroBrokerClientConnection? senderConnection,
         MqttZeroMessageLease lease,
         int publisherShardId,
         bool scheduleWithoutWaiting,
@@ -263,7 +263,7 @@ internal sealed partial class MqttZeroBroker
         MqttZeroShardSet shards,
         MqttZeroFanoutDispatcher dispatcher,
         MqttZeroSessionState? sender,
-        MqttZeroClientConnection? senderConnection,
+        MqttZeroBrokerClientConnection? senderConnection,
         MqttZeroMessageLease lease,
         int publisherShardId,
         CancellationToken cancellationToken)
@@ -420,7 +420,7 @@ internal sealed partial class MqttZeroBroker
         MqttQualityOfServiceLevel qos,
         bool retain,
         uint? subscriptionIdentifier,
-        MqttZeroClientConnection? senderConnection,
+        MqttZeroBrokerClientConnection? senderConnection,
         CancellationToken cancellationToken)
     {
         if (!subscriptionIdentifier.HasValue)
@@ -477,7 +477,7 @@ internal sealed partial class MqttZeroBroker
         MqttQualityOfServiceLevel qos,
         bool retain,
         ReadOnlyMemory<uint> subscriptionIdentifiers,
-        MqttZeroClientConnection? senderConnection,
+        MqttZeroBrokerClientConnection? senderConnection,
         CancellationToken cancellationToken,
         bool copySubscriptionIdentifiers = false)
     {
@@ -542,7 +542,7 @@ internal sealed partial class MqttZeroBroker
         }
 
         MqttZeroQueuedMessage? message = null;
-        MqttZeroClientConnection? connection = null;
+        MqttZeroBrokerClientConnection? connection = null;
         bool messageHeld = false;
         MqttZeroQueuedMessage? evicted = null;
         bool dropOfflineQos0 = false;
@@ -618,7 +618,7 @@ internal sealed partial class MqttZeroBroker
                     senderConnection?.ConnectedClient,
                     session,
                     lease,
-                    MqttZeroMessageDropReason.OfflineClient,
+                    MqttZeroMessageDropReason.OfflineQos0NotQueued,
                     cancellationToken).ConfigureAwait(false);
                 return;
             }
@@ -889,7 +889,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask ProcessOutboundPubRecAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         ushort packetIdentifier,
         MqttReasonCode reasonCode,
         CancellationToken cancellationToken)
@@ -992,7 +992,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask ProcessOutboundPubCompAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         ushort packetIdentifier,
         CancellationToken cancellationToken)
     {
@@ -1074,7 +1074,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask ProcessInboundPubRelAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         ushort packetIdentifier,
         CancellationToken cancellationToken)
     {
@@ -1202,7 +1202,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>对应的结果。</returns>
     internal MqttZeroSessionEgress StartEgress(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         CancellationToken cancellationToken)
     {
         MqttZeroSessionEgress? egress = null;
@@ -1287,7 +1287,7 @@ internal sealed partial class MqttZeroBroker
     internal async ValueTask EnqueueInboundAsync(
         MqttZeroMessageLease lease,
         MqttZeroSessionState sender,
-        MqttZeroClientConnection senderConnection,
+        MqttZeroBrokerClientConnection senderConnection,
         CancellationToken cancellationToken,
         long messageId = 0)
     {

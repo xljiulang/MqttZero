@@ -19,7 +19,7 @@ public sealed class MqttZeroClientSubscriptionResultTests
         await using IMqttZeroClient client = provider.CreateClient("edge");
         await ConnectAsync(transport, client, cancellationToken);
 
-        Task<MqttZeroClientSubscribeResult> subscribing = client
+        Task<IReadOnlyList<MqttZeroSubscriptionResult>> subscribing = client
             .SubscribeAsync(
                 [
                     CreateSubscription("without-id", null),
@@ -55,11 +55,17 @@ public sealed class MqttZeroClientSubscriptionResultTests
             [1, 2],
             cancellationToken);
 
-        MqttZeroClientSubscribeResult result = await subscribing;
+        IReadOnlyList<MqttZeroSubscriptionResult> result = await subscribing;
         Assert.Equal(
             ["without-id", "id-1-a", "id-1-b"],
-            result.Reasons.Select(static reason => reason.TopicFilter.Value));
-        Assert.Equal([0, 1, 2], result.Reasons.Select(static reason => reason.ReasonCode));
+            result.Select(static reason => reason.TopicFilter.Value));
+        Assert.Equal(
+            [
+                MqttReasonCode.Success,
+                MqttReasonCode.GrantedQos1,
+                MqttReasonCode.GrantedQos2
+            ],
+            result.Select(static reason => reason.ReasonCode));
     }
 
     [Fact(Timeout = 30_000)]
@@ -75,7 +81,7 @@ public sealed class MqttZeroClientSubscriptionResultTests
         await using IMqttZeroClient client = provider.CreateClient("edge");
         await ConnectAsync(transport, client, cancellationToken);
 
-        Task<IReadOnlyList<MqttZeroClientUnsubscribeResult>> unsubscribing =
+        Task<IReadOnlyList<MqttZeroUnsubscriptionResult>> unsubscribing =
             client.UnsubscribeAsync(
                 ["accepted/#", "rejected/#"],
                 cancellationToken).AsTask();
@@ -98,7 +104,7 @@ public sealed class MqttZeroClientSubscriptionResultTests
             MqttProtocolVersion.V500,
             cancellationToken);
 
-        IReadOnlyList<MqttZeroClientUnsubscribeResult> results =
+        IReadOnlyList<MqttZeroUnsubscriptionResult> results =
             await unsubscribing;
         Assert.True(results[0].Succeeded);
         Assert.False(results[1].Succeeded);
@@ -124,11 +130,11 @@ public sealed class MqttZeroClientSubscriptionResultTests
         await connecting;
     }
 
-    private static MqttZeroClientSubscription CreateSubscription(
+    private static MqttZeroClientSubscriptionOptions CreateSubscription(
         string filter,
         uint? identifier)
     {
-        return new MqttZeroClientSubscription
+        return new MqttZeroClientSubscriptionOptions
         {
             TopicFilter = filter,
             SubscriptionIdentifier = identifier

@@ -12,7 +12,7 @@ internal sealed class MqttZeroAcknowledgementWork
 {
     private static readonly MqttZeroBoundedObjectPool<MqttZeroAcknowledgementWork> Pool = new(MqttZeroBoundedObjectPool<MqttZeroAcknowledgementWork>.DefaultCapacity);
     private Action<TaskCompletionSource>? _completed;
-    private MqttZeroClientConnection? _connection;
+    private MqttZeroBrokerClientConnection? _connection;
     private MqttZeroSessionState? _session;
 
     /// <summary>
@@ -41,7 +41,7 @@ internal sealed class MqttZeroAcknowledgementWork
     /// <summary>
     /// 获取处理该确认的连接；尚未租用时访问会抛出异常。
     /// </summary>
-    public MqttZeroClientConnection Connection
+    public MqttZeroBrokerClientConnection Connection
     {
         get
         {
@@ -83,7 +83,7 @@ internal sealed class MqttZeroAcknowledgementWork
     /// <returns>对应的结果。</returns>
     public static MqttZeroAcknowledgementWork Rent(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttZeroAcknowledgementView acknowledgement,
         Action<TaskCompletionSource> completed,
         TaskCompletionSource completion)

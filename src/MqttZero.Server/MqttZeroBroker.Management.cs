@@ -29,7 +29,7 @@ internal sealed partial class MqttZeroBroker
         List<MqttZeroClientSnapshot> clients = [];
         foreach (MqttZeroSessionState session in _sessions.Values)
         {
-            MqttZeroClientConnection? connection =
+            MqttZeroBrokerClientConnection? connection =
                 session.Connection;
 
             if (connection == null ||
@@ -41,12 +41,7 @@ internal sealed partial class MqttZeroBroker
 
             clients.Add(new MqttZeroClientSnapshot
             {
-                ClientId = session.ClientId,
-                UserName = connection.ClientInfo.UserName,
-                RemoteEndPoint = connection.RemoteEndPoint,
-                IsSecure = connection.IsSecure,
-                IsWebSocket = connection.IsWebSocket,
-                ProtocolVersion = connection.ClientInfo.ProtocolVersion,
+                ClientInfo = connection.ClientInfo,
                 SubscriptionCount = session.Subscriptions.Count,
                 Statistics = connection.GetStatistics()
             });
@@ -115,19 +110,10 @@ internal sealed partial class MqttZeroBroker
             throw new InvalidOperationException("The MQTTZero broker is not running.");
         }
 
-        MqttZeroProtocolValidator.ValidateTopicName(
-            message.Topic,
-            nameof(message));
-        MqttZeroProtocolValidator.ValidatePublishProperties(
-            message.Properties,
-            nameof(message));
-
-        if (message.Properties.PayloadFormatIndicator ==
-                MqttPayloadFormatIndicator.Utf8 &&
-            !MqttZeroProtocolValidator.IsValidUtf8(message.Payload))
-        {
-            throw new ArgumentException("The MQTT payload is not valid UTF-8.", nameof(message));
-        }
+        MqttZeroProtocolValidator.ValidatePublishMessage(
+            message,
+            nameof(message),
+            MqttProtocolVersion.V500);
 
         if (_publishInterceptors.Length == 0)
         {
@@ -165,7 +151,7 @@ internal sealed partial class MqttZeroBroker
         MqttZeroPublishMessage message,
         CancellationToken cancellationToken)
     {
-        int topicLength = Encoding.UTF8.GetByteCount(message.Topic);
+        int topicLength = MqttZeroTopicCodec.GetByteCount(message.Topic);
         int propertyLength = MqttPublishPropertiesCodec.GetMessagePropertiesLength(
             message.Properties,
             Array.Empty<uint>(),
@@ -176,7 +162,7 @@ internal sealed partial class MqttZeroBroker
                 propertyLength,
                 payloadLength,
                 message.QualityOfServiceLevel,
-                MqttProtocolVersion.V500) > _options.MaxPacketSize)
+                MqttProtocolVersion.V500) > _options.MaximumPacketSize)
         {
             throw new InvalidOperationException(
                 "The outbound MQTT packet exceeds the broker maximum packet size.");
@@ -188,7 +174,7 @@ internal sealed partial class MqttZeroBroker
             : _arrayPool.Rent(scratchLength);
         try
         {
-            _ = Encoding.UTF8.GetBytes(
+            _ = MqttZeroTopicCodec.Encode(
                 message.Topic,
                 scratch.AsSpan(0, topicLength));
             if (propertyLength > 0)
@@ -252,11 +238,11 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 获取 Broker 可接受的最大 MQTT 报文大小。
     /// </summary>
-    public int MaximumPacketSize
+    public uint MaximumPacketSize
     {
         get
         {
-            return _options.MaxPacketSize;
+            return _options.MaximumPacketSize;
         }
     }
 
@@ -303,7 +289,7 @@ internal sealed partial class MqttZeroBroker
             session.ShardId,
             nameof(DisconnectClientCoreAsync),
             _fanoutDiagnostics);
-        MqttZeroClientConnection? connection =
+        MqttZeroBrokerClientConnection? connection =
             session.Connection;
 
         if (connection == null || connection.IsClosed)

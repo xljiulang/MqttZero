@@ -29,7 +29,7 @@ public class MemoryTransportBenchmarks : IDisposable
 {
     private MqttZeroBroker _broker = null!;
     private ReadOnlySequence<byte> _encodedPublish;
-    private MqttZeroClientConnection _receiverConnection = null!;
+    private MqttZeroBrokerClientConnection _receiverConnection = null!;
     private MqttZeroSessionState _receiver = null!;
     private MemoryPipeWriter _receiverWriter = null!;
     private MqttZeroSessionState _sender = null!;
@@ -59,11 +59,10 @@ public class MemoryTransportBenchmarks : IDisposable
             false,
             null));
         _receiverWriter = new MemoryPipeWriter(16 * 1024);
-        _receiverConnection = new MqttZeroClientConnection(
+        _receiverConnection = new MqttZeroBrokerClientConnection(
             _receiverWriter,
             new IPEndPoint(IPAddress.Loopback, 0),
-            false,
-            false,
+            MqttZeroTransportKind.Tcp,
             0,
             32,
             1024 * 1024,

@@ -3,7 +3,7 @@ namespace MqttZero.Server;
 /// <summary>
 /// 判断 QoS 0 发布能否绕过会话分片直接路由。
 /// </summary>
-internal static class MqttZeroQosZeroDirectRouting
+internal static class MqttZeroQosZeroRoutingPolicy
 {
     /// <summary>
     /// 获取是否可以直接路由该 QoS 0 发布而不经过分片。

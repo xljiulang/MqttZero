@@ -138,7 +138,7 @@ namespace MqttZero.Tests.Broker
             MqttZeroBroker broker = MqttZeroBroker.Create(
                 new MqttZeroOptions
                 {
-                    MaxPacketSize = 32
+                    MaximumPacketSize = 32
                 },
                 TimeProvider.System);
             await broker.StartAsync(TestContext.Current.CancellationToken);

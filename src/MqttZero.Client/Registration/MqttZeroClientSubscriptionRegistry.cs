@@ -8,7 +8,7 @@ namespace MqttZero.Client.Registration;
 internal sealed class MqttZeroClientSubscriptionRegistry
 {
     private readonly object _gate = new();
-    private readonly Dictionary<MqttZeroTopicFilter, MqttZeroClientSubscription> _desired = [];
+    private readonly Dictionary<MqttZeroTopicFilter, MqttZeroClientSubscriptionOptions> _desired = [];
     private readonly HashSet<MqttZeroTopicFilter> _active = [];
 
     /// <summary>
@@ -29,7 +29,7 @@ internal sealed class MqttZeroClientSubscriptionRegistry
     /// <summary>
     /// 获取期望订阅快照。
     /// </summary>
-    public MqttZeroClientSubscription[] SnapshotDesired()
+    public MqttZeroClientSubscriptionOptions[] SnapshotDesired()
     {
         lock (_gate)
         {
@@ -63,20 +63,20 @@ internal sealed class MqttZeroClientSubscriptionRegistry
     /// 应用一次订阅结果。
     /// </summary>
     public void ApplySubscribeResults(
-        IReadOnlyList<MqttZeroClientSubscription> subscriptions,
-        IReadOnlyList<MqttZeroClientSubscribeReason> reasons)
+        IReadOnlyList<MqttZeroClientSubscriptionOptions> subscriptions,
+        IReadOnlyList<MqttZeroSubscriptionResult> reasons)
     {
         lock (_gate)
         {
-            Dictionary<MqttZeroTopicFilter, MqttZeroClientSubscription> byFilter = [];
-            foreach (MqttZeroClientSubscription subscription in subscriptions)
+            Dictionary<MqttZeroTopicFilter, MqttZeroClientSubscriptionOptions> byFilter = [];
+            foreach (MqttZeroClientSubscriptionOptions subscription in subscriptions)
             {
                 byFilter[subscription.TopicFilter] = subscription;
             }
-            foreach (MqttZeroClientSubscribeReason reason in reasons)
+            foreach (MqttZeroSubscriptionResult reason in reasons)
             {
                 if (!reason.Succeeded ||
-                    !byFilter.TryGetValue(reason.TopicFilter, out MqttZeroClientSubscription? subscription))
+                    !byFilter.TryGetValue(reason.TopicFilter, out MqttZeroClientSubscriptionOptions? subscription))
                 {
                     continue;
                 }
@@ -91,11 +91,11 @@ internal sealed class MqttZeroClientSubscriptionRegistry
     /// 应用一次退订结果。
     /// </summary>
     public void ApplyUnsubscribeResults(
-        IReadOnlyList<MqttZeroClientUnsubscribeResult> results)
+        IReadOnlyList<MqttZeroUnsubscriptionResult> results)
     {
         lock (_gate)
         {
-            foreach (MqttZeroClientUnsubscribeResult result in results)
+            foreach (MqttZeroUnsubscriptionResult result in results)
             {
                 if (!result.Succeeded)
                 {

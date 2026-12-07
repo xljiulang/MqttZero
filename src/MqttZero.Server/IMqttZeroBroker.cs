@@ -33,7 +33,7 @@ public interface IMqttZeroBroker
     /// <summary>
     /// 获取 Broker 可接受的最大 MQTT 报文大小。
     /// </summary>
-    int MaximumPacketSize { get; }
+    uint MaximumPacketSize { get; }
 
     /// <summary>
     /// 发布一条服务端发起的消息给匹配的订阅者。

@@ -22,14 +22,14 @@ internal sealed class MqttZeroFanoutOperation : IValueTaskSource<bool>
     private int _autoReleaseArmed;
     private MqttZeroRoutePlanBuffer? _buffer;
     private int _completed;
-    private Func<MqttZeroPlannedDelivery, MqttZeroMessageLease, MqttZeroClientConnection?, CancellationToken, ValueTask>? _deliver;
+    private Func<MqttZeroPlannedDelivery, MqttZeroMessageLease, MqttZeroBrokerClientConnection?, CancellationToken, ValueTask>? _deliver;
     private Exception? _failure;
     private Action<Exception>? _faulted;
     private MqttZeroMessageLease? _lease;
     private MqttZeroRoutePlan _plan;
     private int _remainingBatchCount;
     private int _returned;
-    private MqttZeroClientConnection? _senderConnection;
+    private MqttZeroBrokerClientConnection? _senderConnection;
     private Action<MqttZeroRoutePlanBuffer>? _returnBuffer;
     private short _version;
 
@@ -79,12 +79,12 @@ internal sealed class MqttZeroFanoutOperation : IValueTaskSource<bool>
         MqttZeroRoutePlan plan,
         MqttZeroRoutePlanBuffer buffer,
         MqttZeroMessageLease lease,
-        MqttZeroClientConnection? senderConnection,
+        MqttZeroBrokerClientConnection? senderConnection,
         int expectedBatchCount,
         Func<
             MqttZeroPlannedDelivery,
             MqttZeroMessageLease,
-            MqttZeroClientConnection?,
+            MqttZeroBrokerClientConnection?,
             CancellationToken,
             ValueTask> deliver,
         Action<Exception> faulted,
@@ -151,7 +151,7 @@ internal sealed class MqttZeroFanoutOperation : IValueTaskSource<bool>
         Func<
             MqttZeroPlannedDelivery,
             MqttZeroMessageLease,
-            MqttZeroClientConnection?,
+            MqttZeroBrokerClientConnection?,
             CancellationToken,
             ValueTask> deliver = _deliver ??
                 throw new InvalidOperationException(

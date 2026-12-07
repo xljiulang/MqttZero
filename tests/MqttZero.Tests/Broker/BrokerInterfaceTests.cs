@@ -14,7 +14,7 @@ namespace MqttZero.Tests.Broker
         public async Task AddMqttZeroRegistersTheBrokerInterfaceAsASingleton()
         {
             ServiceCollection services = new();
-            services.AddMqttZero(options => options.MaxPacketSize = 256);
+            services.AddMqttZero(options => options.MaximumPacketSize = 256);
             await using ServiceProvider provider = services.BuildServiceProvider();
 
             IMqttZeroBroker broker = provider.GetRequiredService<IMqttZeroBroker>();
@@ -22,7 +22,7 @@ namespace MqttZero.Tests.Broker
                 provider.GetRequiredService<IMqttZeroBroker>();
 
             Assert.Same(broker, resolvedAgain);
-            Assert.Equal(256, broker.MaximumPacketSize);
+            Assert.Equal(256u, broker.MaximumPacketSize);
         }
 
         [Fact]

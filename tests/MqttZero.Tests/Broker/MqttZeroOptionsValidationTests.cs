@@ -12,7 +12,7 @@ namespace MqttZero.Tests.Broker
         [InlineData(nameof(MqttZeroOptions.MaxInflight))]
         [InlineData(nameof(MqttZeroOptions.MaxAwaitingPubRel))]
         [InlineData(nameof(MqttZeroOptions.MaxMessageQueueLength))]
-        [InlineData(nameof(MqttZeroOptions.MaxPacketSize))]
+        [InlineData(nameof(MqttZeroOptions.MaximumPacketSize))]
         public void RejectsNonPositiveIntegerLimits(string propertyName)
         {
             MqttZeroOptions options = new();
@@ -20,7 +20,11 @@ namespace MqttZero.Tests.Broker
                 propertyName,
                 BindingFlags.Public | BindingFlags.NonPublic |
                     BindingFlags.Instance)!;
-            property.SetValue(options, 0);
+            property.SetValue(
+                options,
+                property.PropertyType == typeof(uint)
+                    ? (object)0u
+                    : (object)0);
 
             ArgumentOutOfRangeException exception =
                 Assert.Throws<ArgumentOutOfRangeException>(

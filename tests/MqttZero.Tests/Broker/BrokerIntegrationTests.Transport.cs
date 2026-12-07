@@ -124,8 +124,9 @@ namespace MqttZero.Tests.Broker
                 await observer.Selected.Task.WaitAsync(
                     TimeSpan.FromSeconds(5),
                     cancellationToken);
-            Assert.True(transportInfo.IsSecure);
-            Assert.False(transportInfo.IsWebSocket);
+            Assert.Equal(
+                MqttZeroTransportKind.TcpTls,
+                transportInfo.TransportKind);
             await subscriber.SubscribeAsync(
                 new MqttClientSubscribeOptionsBuilder()
                     .WithTopicFilter("tls/options")
@@ -360,7 +361,7 @@ namespace MqttZero.Tests.Broker
             } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
             public ValueTask OnConnectedAsync(
-                MqttZeroClientConnectedContext context,
+                MqttZeroBrokerClientConnectedContext context,
                 CancellationToken cancellationToken)
             {
                 Selected.TrySetResult(context.ConnectedClient.ClientInfo);
@@ -368,7 +369,7 @@ namespace MqttZero.Tests.Broker
             }
 
             public ValueTask OnDisconnectedAsync(
-                MqttZeroClientDisconnectedContext context,
+                MqttZeroBrokerClientDisconnectedContext context,
                 CancellationToken cancellationToken)
             {
                 return ValueTask.CompletedTask;

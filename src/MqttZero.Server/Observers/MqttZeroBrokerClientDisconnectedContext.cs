@@ -6,7 +6,7 @@ namespace MqttZero.Server.Observers;
 /// <summary>
 /// 客户端连接断开事件。
 /// </summary>
-public sealed class MqttZeroClientDisconnectedContext
+public sealed class MqttZeroBrokerClientDisconnectedContext
 {
     /// <summary>获取客户端信息。</summary>
     public required MqttZeroClientConnectionInfo Client { get; init; }

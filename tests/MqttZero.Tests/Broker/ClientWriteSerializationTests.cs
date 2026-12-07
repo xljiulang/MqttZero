@@ -15,7 +15,7 @@ namespace MqttZero.Tests.Broker
         public async Task ControlWriteClosesConnectionWhenTheGateStaysBusy()
         {
             BlockingFlushPipeWriter writer = new();
-            await using MqttZeroClientConnection connection =
+            await using MqttZeroBrokerClientConnection connection =
                 CreateConnection(writer);
             List<MqttZeroQueuedMessage> messages = CreateMessages();
             using CancellationTokenSource cancellation =
@@ -63,7 +63,7 @@ namespace MqttZero.Tests.Broker
         {
             OverlapDetectingPipeWriter writer = new(
                 TimeSpan.FromMilliseconds(2));
-            await using MqttZeroClientConnection connection =
+            await using MqttZeroBrokerClientConnection connection =
                 CreateConnection(writer);
             List<MqttZeroQueuedMessage> messages = CreateMessages();
             using CancellationTokenSource cancellation =
@@ -116,7 +116,7 @@ namespace MqttZero.Tests.Broker
         {
             OverlapDetectingPipeWriter writer = new(
                 TimeSpan.FromMilliseconds(2));
-            await using MqttZeroClientConnection connection =
+            await using MqttZeroBrokerClientConnection connection =
                 CreateConnection(writer);
             List<MqttZeroQueuedMessage> messages = CreateMessages();
             using CancellationTokenSource cancellation =
@@ -165,14 +165,13 @@ namespace MqttZero.Tests.Broker
             }
         }
 
-        private static MqttZeroClientConnection CreateConnection(
+        private static MqttZeroBrokerClientConnection CreateConnection(
             PipeWriter writer)
         {
-            return new MqttZeroClientConnection(
+            return new MqttZeroBrokerClientConnection(
                 writer,
                 remoteEndPoint: null,
-                isSecure: false,
-                isWebSocket: false,
+                transportKind: MqttZeroTransportKind.Tcp,
                 keepAliveSeconds: 0,
                 receiveMaximum: 32,
                 maximumPacketSize: 1024 * 1024,

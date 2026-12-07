@@ -19,12 +19,12 @@ namespace MqttZero.Tests.Broker
         public async Task SubscribeAndUnsubscribeReturnPerFilterResults()
         {
             MqttZeroBroker broker = CreateBroker(new MqttZeroOptions());
-            (MqttZeroSessionState session, MqttZeroClientConnection connection) =
+            (MqttZeroSessionState session, MqttZeroBrokerClientConnection connection) =
                 CreateConnection(broker, "unit");
             await using MqttZeroBroker brokerLifetime = broker;
-            await using MqttZeroClientConnection connectionLifetime = connection;
+            await using MqttZeroBrokerClientConnection connectionLifetime = connection;
 
-            IReadOnlyList<MqttZeroSubscribeResult> subscribed =
+            IReadOnlyList<MqttZeroSubscriptionResult> subscribed =
                 await connection.ConnectedClient.SubscribeAsync(
                     [
                         CreateSubscription("a/#", MqttQualityOfServiceLevel.AtMostOnce),
@@ -41,7 +41,7 @@ namespace MqttZero.Tests.Broker
                 ],
                 subscribed.Select(static result => result.ReasonCode));
 
-            IReadOnlyList<MqttZeroUnsubscribeResult> unsubscribed =
+            IReadOnlyList<MqttZeroUnsubscriptionResult> unsubscribed =
                 await connection.ConnectedClient.UnsubscribeAsync(
                     ["a/#", "missing/#"],
                     TestContext.Current.CancellationToken);
@@ -61,11 +61,11 @@ namespace MqttZero.Tests.Broker
                     MaxSubscriptionsPerSession = 1
                 },
                 new ConsumingSubscribeInterceptor());
-            (_, MqttZeroClientConnection connection) = CreateConnection(broker, "unit");
+            (_, MqttZeroBrokerClientConnection connection) = CreateConnection(broker, "unit");
             await using MqttZeroBroker brokerLifetime = broker;
-            await using MqttZeroClientConnection connectionLifetime = connection;
+            await using MqttZeroBrokerClientConnection connectionLifetime = connection;
 
-            IReadOnlyList<MqttZeroSubscribeResult> consumed =
+            IReadOnlyList<MqttZeroSubscriptionResult> consumed =
                 await connection.ConnectedClient.SubscribeAsync(
                     [CreateSubscription("denied/#", MqttQualityOfServiceLevel.AtLeastOnce)],
                     cancellationToken: TestContext.Current.CancellationToken);
@@ -78,15 +78,15 @@ namespace MqttZero.Tests.Broker
                 {
                     MaxSubscriptionsPerSession = 1
                 });
-            (_, MqttZeroClientConnection allowedConnection) =
+            (_, MqttZeroBrokerClientConnection allowedConnection) =
                 CreateConnection(allowedBroker, "quota");
             await using MqttZeroBroker allowedLifetime = allowedBroker;
-            await using MqttZeroClientConnection allowedConnectionLifetime =
+            await using MqttZeroBrokerClientConnection allowedConnectionLifetime =
                 allowedConnection;
             _ = await allowedConnection.ConnectedClient.SubscribeAsync(
                 [CreateSubscription("first/#")],
                 cancellationToken: TestContext.Current.CancellationToken);
-            IReadOnlyList<MqttZeroSubscribeResult> quota =
+            IReadOnlyList<MqttZeroSubscriptionResult> quota =
                 await allowedConnection.ConnectedClient.SubscribeAsync(
                     [CreateSubscription("second/#")],
                     cancellationToken: TestContext.Current.CancellationToken);
@@ -100,9 +100,9 @@ namespace MqttZero.Tests.Broker
             MqttZeroBroker broker = CreateBroker(
                 new MqttZeroOptions(),
                 new CloseSubscribeInterceptor());
-            (_, MqttZeroClientConnection connection) = CreateConnection(broker, "close");
+            (_, MqttZeroBrokerClientConnection connection) = CreateConnection(broker, "close");
             await using MqttZeroBroker brokerLifetime = broker;
-            await using MqttZeroClientConnection connectionLifetime = connection;
+            await using MqttZeroBrokerClientConnection connectionLifetime = connection;
 
             await Assert.ThrowsAsync<InvalidOperationException>(async () =>
                 await connection.ConnectedClient.SubscribeAsync(
@@ -127,10 +127,10 @@ namespace MqttZero.Tests.Broker
                     Retain = true
                 },
                 TestContext.Current.CancellationToken);
-            (MqttZeroSessionState session, MqttZeroClientConnection connection) = CreateConnection(
+            (MqttZeroSessionState session, MqttZeroBrokerClientConnection connection) = CreateConnection(
                 broker,
                 "retained");
-            await using MqttZeroClientConnection connectionLifetime = connection;
+            await using MqttZeroBrokerClientConnection connectionLifetime = connection;
             await using MqttZeroSessionEgress pump =
                 broker.StartEgress(
                     session,
@@ -169,10 +169,10 @@ namespace MqttZero.Tests.Broker
         public async Task UnsubscribeRejectsInvalidFilterBeforeMutation()
         {
             MqttZeroBroker broker = CreateBroker(new MqttZeroOptions());
-            (MqttZeroSessionState session, MqttZeroClientConnection connection) =
+            (MqttZeroSessionState session, MqttZeroBrokerClientConnection connection) =
                 CreateConnection(broker, "invalid-unsubscribe");
             await using MqttZeroBroker brokerLifetime = broker;
-            await using MqttZeroClientConnection connectionLifetime = connection;
+            await using MqttZeroBrokerClientConnection connectionLifetime = connection;
             _ = await connection.ConnectedClient.SubscribeAsync(
                 [CreateSubscription("kept/#")],
                 cancellationToken: TestContext.Current.CancellationToken);
@@ -188,11 +188,11 @@ namespace MqttZero.Tests.Broker
         public async Task SendPublishReturnsFalseWhenBrokerIsNotRunning()
         {
             MqttZeroBroker broker = CreateBroker(new MqttZeroOptions());
-            (_, MqttZeroClientConnection connection) = CreateConnection(
+            (_, MqttZeroBrokerClientConnection connection) = CreateConnection(
                 broker,
                 "not-running");
             await using MqttZeroBroker brokerLifetime = broker;
-            await using MqttZeroClientConnection connectionLifetime = connection;
+            await using MqttZeroBrokerClientConnection connectionLifetime = connection;
 
             bool sent = await connection.ConnectedClient.TrySendPublishAsync(
                 new MqttZeroPublishMessage
@@ -218,17 +218,16 @@ namespace MqttZero.Tests.Broker
             await using MqttZeroBroker brokerLifetime = broker;
             MqttZeroSessionState session =
                 broker.CreateSessionState("sharded-api");
-            MqttZeroClientConnection connection = new(
+            MqttZeroBrokerClientConnection connection = new(
                 new TrackingPipeWriter(),
                 null,
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
                 TimeProvider.System, MqttProtocolVersion.V500,
                 shardId: session.ShardId);
-            await using MqttZeroClientConnection connectionLifetime =
+            await using MqttZeroBrokerClientConnection connectionLifetime =
                 connection;
             connection.ClientInfo = new MqttZeroClientConnectionInfo
             {
@@ -260,17 +259,16 @@ namespace MqttZero.Tests.Broker
             await using MqttZeroBroker brokerLifetime = broker;
             MqttZeroSessionState session =
                 broker.CreateSessionState("sharded-reentrant");
-            MqttZeroClientConnection connection = new(
+            MqttZeroBrokerClientConnection connection = new(
                 new TrackingPipeWriter(),
                 null,
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
                 TimeProvider.System, MqttProtocolVersion.V500,
                 shardId: session.ShardId);
-            await using MqttZeroClientConnection connectionLifetime =
+            await using MqttZeroBrokerClientConnection connectionLifetime =
                 connection;
             connection.ClientInfo = new MqttZeroClientConnectionInfo
             {
@@ -322,15 +320,14 @@ namespace MqttZero.Tests.Broker
 
         private static (
             MqttZeroSessionState Session,
-            MqttZeroClientConnection Connection) CreateConnection(
+            MqttZeroBrokerClientConnection Connection) CreateConnection(
             MqttZeroBroker broker,
             string clientId)
         {
-            MqttZeroClientConnection connection = new(
+            MqttZeroBrokerClientConnection connection = new(
                 new TrackingPipeWriter(),
                 null,
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -361,7 +358,7 @@ namespace MqttZero.Tests.Broker
         }
 
         private static async Task<long> WaitForMessagesSentAsync(
-            MqttZeroClientConnection connection,
+            MqttZeroBrokerClientConnection connection,
             long expected,
             CancellationToken cancellationToken)
         {

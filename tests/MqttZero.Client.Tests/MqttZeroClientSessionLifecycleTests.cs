@@ -34,7 +34,7 @@ public sealed class MqttZeroClientSessionLifecycleTests
 
         await Assert.ThrowsAsync<MqttZeroClientException>(
             () => publish.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken));
-        await WaitForStateAsync(client, MqttZeroClientState.Stopped, cancellationToken);
+        await WaitForStateAsync(client, MqttZeroClientState.Disconnected, cancellationToken);
         await Task.Delay(100, cancellationToken);
         Assert.Equal(1, transport.ConnectionCount);
     }
@@ -53,7 +53,7 @@ public sealed class MqttZeroClientSessionLifecycleTests
 
         await ConnectAsync(transport, client, sessionPresent: true, expectedFilter: null, cancellationToken);
         await client.DisconnectAsync(cancellationToken: cancellationToken);
-        Assert.Equal(MqttZeroClientState.Stopped, client.State);
+        Assert.Equal(MqttZeroClientState.Disconnected, client.State);
 
         await ConnectAsync(transport, client, sessionPresent: false, expectedFilter: null, cancellationToken);
 
@@ -75,7 +75,7 @@ public sealed class MqttZeroClientSessionLifecycleTests
 
         await ConnectAsync(transport, client, sessionPresent: false, "test/#", cancellationToken);
         transport.Abort();
-        await WaitForStateAsync(client, MqttZeroClientState.Stopped, cancellationToken);
+        await WaitForStateAsync(client, MqttZeroClientState.Disconnected, cancellationToken);
 
         await ConnectAsync(transport, client, sessionPresent: true, "test/#", cancellationToken);
 
@@ -114,7 +114,7 @@ public sealed class MqttZeroClientSessionLifecycleTests
         await publisher.ConnectAsync(cancellationToken);
 
         await transport.AbortAsync();
-        await WaitForStateAsync(subscriber, MqttZeroClientState.Stopped, cancellationToken);
+        await WaitForStateAsync(subscriber, MqttZeroClientState.Disconnected, cancellationToken);
         await subscriber.ConnectAsync(cancellationToken);
 
         await publisher.PublishAsync(

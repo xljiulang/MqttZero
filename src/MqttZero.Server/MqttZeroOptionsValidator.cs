@@ -1,6 +1,5 @@
 using MqttZero.Protocol;
 using System.Diagnostics.CodeAnalysis;
-
 namespace MqttZero.Server;
 
 /// <summary>
@@ -15,11 +14,13 @@ internal static class MqttZeroOptionsValidator
     public static void Validate(MqttZeroOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        ValidatePositive(
+        MqttZeroOptionValidation.Positive(
             options.MaxActiveConnections,
             nameof(options.MaxActiveConnections));
-        ValidatePositive(options.MaxSessions, nameof(options.MaxSessions));
-        ArgumentOutOfRangeException.ThrowIfNegative(
+        MqttZeroOptionValidation.Positive(
+            options.MaxSessions,
+            nameof(options.MaxSessions));
+        MqttZeroOptionValidation.NonNegative(
             options.EventLoopShardCount,
             nameof(options.EventLoopShardCount));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(
@@ -27,40 +28,45 @@ internal static class MqttZeroOptionsValidator
             256,
             nameof(options.EventLoopShardCount));
 
-        ValidatePositive(
+        MqttZeroOptionValidation.Positive(
             options.MaxSubscriptionsPerSession,
             nameof(options.MaxSubscriptionsPerSession));
-        ValidatePositive(options.MaxInflight, nameof(options.MaxInflight));
-        ValidatePositive(
+        MqttZeroOptionValidation.Positive(
+            options.MaxInflight,
+            nameof(options.MaxInflight));
+        MqttZeroOptionValidation.Positive(
             options.OutboundBatchBytes,
             nameof(options.OutboundBatchBytes));
-        ValidatePositive(
+        MqttZeroOptionValidation.Positive(
             options.OutboundBatchMessages,
             nameof(options.OutboundBatchMessages));
-        ValidatePositive(
+        MqttZeroOptionValidation.Positive(
             options.OutboundBatchDuration,
             nameof(options.OutboundBatchDuration));
-        ValidatePositive(
-            options.OutboundBatchBytes,
-            nameof(options.OutboundBatchBytes));
 
-        ValidatePositive(options.MaxAwaitingPubRel, nameof(options.MaxAwaitingPubRel));
-        ValidatePositive(
+        MqttZeroOptionValidation.Positive(
+            options.MaxAwaitingPubRel,
+            nameof(options.MaxAwaitingPubRel));
+        MqttZeroOptionValidation.Positive(
             options.MaxMessageQueueLength,
             nameof(options.MaxMessageQueueLength));
-        ValidatePositive(options.MaxPacketSize, nameof(options.MaxPacketSize));
-        ArgumentOutOfRangeException.ThrowIfNegative(
+        MqttZeroOptionValidation.Positive(
+            options.MaximumPacketSize,
+            nameof(options.MaximumPacketSize));
+        MqttZeroOptionValidation.NonNegative(
             options.MaxRetainedMessages,
             nameof(options.MaxRetainedMessages));
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
+        MqttZeroOptionValidation.Positive(
             options.MaxRetainedBytes,
             nameof(options.MaxRetainedBytes));
 
-        ValidatePositive(options.ConnectTimeout, nameof(options.ConnectTimeout));
-        ValidatePositive(
+        MqttZeroOptionValidation.Positive(
+            options.ConnectTimeout,
+            nameof(options.ConnectTimeout));
+        MqttZeroOptionValidation.Positive(
             options.IncompletePacketTimeout,
             nameof(options.IncompletePacketTimeout));
-        ValidatePositive(
+        MqttZeroOptionValidation.Positive(
             options.KeepAliveCheckInterval,
             nameof(options.KeepAliveCheckInterval));
         if (options.MaxSessionExpiryInterval.HasValue &&
@@ -78,48 +84,21 @@ internal static class MqttZeroOptionsValidator
     }
 
     /// <summary>
-    /// 校验整数配置为正数。
-    /// </summary>
-    /// <param name="value">值。</param>
-    /// <param name="propertyName">属性名称。</param>
-    private static void ValidatePositive(int value, string propertyName)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
-            value,
-            propertyName);
-    }
-
-    /// <summary>
-    /// 校验时长配置为正数。
-    /// </summary>
-    /// <param name="value">值。</param>
-    /// <param name="propertyName">属性名称。</param>
-    private static void ValidatePositive(TimeSpan value, string propertyName)
-    {
-        if (value <= TimeSpan.Zero)
-        {
-            ThrowOutOfRange(
-                propertyName,
-                value,
-                $"MqttZeroOptions.{propertyName} must be positive.");
-        }
-    }
-
-    /// <summary>
     /// 抛出指向配置属性的范围异常。
     /// </summary>
-    /// <param name="propertyName">配置属性名称。</param>
+    /// <param name="parameterName">配置属性名称。</param>
     /// <param name="actualValue">实际值。</param>
     /// <param name="message">异常消息。</param>
     [DoesNotReturn]
     private static void ThrowOutOfRange(
-        string propertyName,
+        string parameterName,
         object actualValue,
         string message)
     {
         throw new ArgumentOutOfRangeException(
-            propertyName,
+            parameterName,
             actualValue,
             message);
     }
+
 }

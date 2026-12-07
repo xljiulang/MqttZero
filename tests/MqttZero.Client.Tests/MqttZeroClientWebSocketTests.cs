@@ -25,7 +25,7 @@ public sealed class MqttZeroClientWebSocketTests
         MessageSink sink = provider.GetRequiredService<MessageSink>();
         await client.ConnectAsync(cancellationToken);
         Assert.Equal(MqttZeroClientState.Connected, client.State);
-        Assert.Equal(MqttZeroClientTransportKind.WebSocket, client.TransportKind);
+        Assert.Equal(MqttZeroTransportKind.WebSocket, client.TransportKind);
 
         byte[] payload = Encoding.UTF8.GetBytes("web-socket");
         await client.PublishAsync(
@@ -62,7 +62,7 @@ public sealed class MqttZeroClientWebSocketTests
         MessageSink sink = provider.GetRequiredService<MessageSink>();
         await client.ConnectAsync(cancellationToken);
         Assert.Equal(MqttZeroClientState.Connected, client.State);
-        Assert.Equal(MqttZeroClientTransportKind.WebSocketTls, client.TransportKind);
+        Assert.Equal(MqttZeroTransportKind.WebSocketTls, client.TransportKind);
 
         byte[] payload = Encoding.UTF8.GetBytes("secure-web-socket");
         await client.PublishAsync(

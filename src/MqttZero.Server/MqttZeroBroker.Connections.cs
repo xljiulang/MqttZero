@@ -53,7 +53,7 @@ internal sealed partial class MqttZeroBroker
         MqttZeroTransportConnection transport,
         CancellationToken cancellationToken)
     {
-        using AcceptedConnectionContext context = new(
+        using MqttZeroAcceptedConnectionContext context = new(
             this,
             transport,
             cancellationToken);
@@ -84,7 +84,7 @@ internal sealed partial class MqttZeroBroker
     /// </summary>
     /// <param name="context">上下文。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
-    private bool TryAcceptConnection(AcceptedConnectionContext context)
+    private bool TryAcceptConnection(MqttZeroAcceptedConnectionContext context)
     {
         lock (_sessionGate)
         {
@@ -107,7 +107,7 @@ internal sealed partial class MqttZeroBroker
     /// </summary>
     /// <param name="context">上下文。</param>
     /// <returns>表示异步操作的任务。</returns>
-    private async ValueTask RunConnectionAsync(AcceptedConnectionContext context)
+    private async ValueTask RunConnectionAsync(MqttZeroAcceptedConnectionContext context)
     {
         while (!context.ConnectionLifetime.IsCancellationRequested)
         {
@@ -119,7 +119,7 @@ internal sealed partial class MqttZeroBroker
                     context.Buffer,
                     out long packetLength,
                     out _) &&
-                packetLength > _options.MaxPacketSize)
+                packetLength > _options.MaximumPacketSize)
             {
                 throw new InvalidOperationException(
                     "The inbound MQTT packet exceeds the broker maximum.");
@@ -152,7 +152,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="context">上下文。</param>
     /// <returns>异步操作的结果。</returns>
     private async ValueTask<ReadResult> ReadConnectionBufferAsync(
-        AcceptedConnectionContext context)
+        MqttZeroAcceptedConnectionContext context)
     {
         CancellationToken readToken = context.Session == null
             ? context.ConnectTimeout.Token
@@ -186,11 +186,11 @@ internal sealed partial class MqttZeroBroker
     /// <param name="context">上下文。</param>
     /// <returns>异步操作的结果。</returns>
     private async ValueTask<bool> ProcessConnectionBufferAsync(
-        AcceptedConnectionContext context)
+        MqttZeroAcceptedConnectionContext context)
     {
         while (!context.Buffer.IsEmpty)
         {
-            MqttZeroClientConnection? connection = context.Connection;
+            MqttZeroBrokerClientConnection? connection = context.Connection;
             MqttZeroSessionState? session = context.Session;
             if (session != null &&
                 connection != null &&
@@ -202,26 +202,26 @@ internal sealed partial class MqttZeroBroker
                 return false;
             }
 
-            MqttZeroInboundBufferAction publishAction =
+            MqttZeroInboundReadAction publishAction =
                 await ProcessFastPublishAsync(context).ConfigureAwait(false);
-            if (publishAction == MqttZeroInboundBufferAction.Stop)
+            if (publishAction == MqttZeroInboundReadAction.Stop)
             {
                 return false;
             }
 
-            if (publishAction == MqttZeroInboundBufferAction.Handled)
+            if (publishAction == MqttZeroInboundReadAction.Handled)
             {
                 continue;
             }
 
-            MqttZeroInboundBufferAction acknowledgementAction =
+            MqttZeroInboundReadAction acknowledgementAction =
                 await ProcessAcknowledgementAsync(context).ConfigureAwait(false);
-            if (acknowledgementAction == MqttZeroInboundBufferAction.Stop)
+            if (acknowledgementAction == MqttZeroInboundReadAction.Stop)
             {
                 return false;
             }
 
-            if (acknowledgementAction == MqttZeroInboundBufferAction.Handled)
+            if (acknowledgementAction == MqttZeroInboundReadAction.Handled)
             {
                 continue;
             }
@@ -266,8 +266,8 @@ internal sealed partial class MqttZeroBroker
     /// <remarks>
     /// 运行在连接读线程而不是分片线程；返回 Handled 之前必须已经切片 <c>context.Buffer</c>。
     /// </remarks>
-    private async ValueTask<MqttZeroInboundBufferAction> ProcessFastPublishAsync(
-        AcceptedConnectionContext context)
+    private async ValueTask<MqttZeroInboundReadAction> ProcessFastPublishAsync(
+        MqttZeroAcceptedConnectionContext context)
     {
         if (!context.Buffer.IsEmpty)
         {
@@ -278,7 +278,7 @@ internal sealed partial class MqttZeroBroker
                 (fixedHeader & 0x06) == 0;
             if (isQosZeroPublish &&
                 context.PendingPublishCount >=
-                    AcceptedConnectionContext.
+                    MqttZeroAcceptedConnectionContext.
                         MaximumPendingPublishesInFlight)
             {
                 await context.WaitForPendingPublishesAsync()
@@ -289,7 +289,7 @@ internal sealed partial class MqttZeroBroker
         if (context.Session == null ||
             context.Connection == null)
         {
-            return MqttZeroInboundBufferAction.NotHandled;
+            return MqttZeroInboundReadAction.NotHandled;
         }
 
         long publishReceivedTimestampTicks =
@@ -302,7 +302,7 @@ internal sealed partial class MqttZeroBroker
                 out MqttZeroPublishView publishView,
                 out long publishConsumed))
         {
-            return MqttZeroInboundBufferAction.NotHandled;
+            return MqttZeroInboundReadAction.NotHandled;
         }
 
         long publishDecodedTimestampTicks =
@@ -322,7 +322,7 @@ internal sealed partial class MqttZeroBroker
                 context.AcceptedTimestampTicks);
         }
 
-        MqttZeroClientConnection connection = context.Connection;
+        MqttZeroBrokerClientConnection connection = context.Connection;
         MqttZeroSessionState session = context.Session;
         ushort publishPacketIdentifier =
             publishView.PacketIdentifier;
@@ -345,8 +345,8 @@ internal sealed partial class MqttZeroBroker
                     context.ConnectionLifetime.Token).ConfigureAwait(false);
                 context.Buffer = context.Buffer.Slice(publishConsumed);
                 return stop
-                    ? MqttZeroInboundBufferAction.Stop
-                    : MqttZeroInboundBufferAction.Handled;
+                    ? MqttZeroInboundReadAction.Stop
+                    : MqttZeroInboundReadAction.Handled;
             }
 
             context.CurrentOwnedPublishLease = candidate;
@@ -374,7 +374,7 @@ internal sealed partial class MqttZeroBroker
                             .ConfigureAwait(false);
                         context.Buffer =
                             context.Buffer.Slice(publishConsumed);
-                        return MqttZeroInboundBufferAction.Handled;
+                        return MqttZeroInboundReadAction.Handled;
                     }
 
                     _fanoutDiagnostics.RecordQosZeroRoute(direct: false);
@@ -409,7 +409,7 @@ internal sealed partial class MqttZeroBroker
                 }
 
                 context.Buffer = context.Buffer.Slice(publishConsumed);
-                return MqttZeroInboundBufferAction.Handled;
+                return MqttZeroInboundReadAction.Handled;
             }
 
             if (candidate.QualityOfServiceLevel ==
@@ -419,7 +419,7 @@ internal sealed partial class MqttZeroBroker
                 await OwnInboundLeaseAsync(
                     candidate,
                     context.ConnectionLifetime.Token).ConfigureAwait(false);
-                MqttZeroInboundBufferAction qosOneAction =
+                MqttZeroInboundReadAction qosOneAction =
                     await ProcessQosOnePublishDirectAsync(
                         session,
                         connection,
@@ -429,16 +429,16 @@ internal sealed partial class MqttZeroBroker
                         context.ConnectionLifetime.Token)
                         .ConfigureAwait(false);
                 context.CurrentOwnedPublishLease = null;
-                if (qosOneAction == MqttZeroInboundBufferAction.Stop)
+                if (qosOneAction == MqttZeroInboundReadAction.Stop)
                 {
-                    return MqttZeroInboundBufferAction.Stop;
+                    return MqttZeroInboundReadAction.Stop;
                 }
 
                 context.Buffer = context.Buffer.Slice(publishConsumed);
-                return MqttZeroInboundBufferAction.Handled;
+                return MqttZeroInboundReadAction.Handled;
             }
 
-            MqttZeroInboundBufferAction action;
+            MqttZeroInboundReadAction action;
             try
             {
                 action = await context.InvokeShardCommandAsync(
@@ -450,13 +450,13 @@ internal sealed partial class MqttZeroBroker
             {
                 context.CurrentOwnedPublishLease = null;
             }
-            if (action == MqttZeroInboundBufferAction.Stop)
+            if (action == MqttZeroInboundReadAction.Stop)
             {
-                return MqttZeroInboundBufferAction.Stop;
+                return MqttZeroInboundReadAction.Stop;
             }
 
             context.Buffer = context.Buffer.Slice(publishConsumed);
-            return MqttZeroInboundBufferAction.Handled;
+            return MqttZeroInboundReadAction.Handled;
         }
     }
 
@@ -470,7 +470,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
     private static async ValueTask<bool> RejectInvalidPublishAsync(
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttQualityOfServiceLevel qualityOfServiceLevel,
         ushort packetIdentifier,
         MqttReasonCode reasonCode,
@@ -512,15 +512,15 @@ internal sealed partial class MqttZeroBroker
     /// <param name="inboundPacketIdentifier">入站报文标识符。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
-    internal async ValueTask<MqttZeroInboundBufferAction> ProcessOwnedPublishAsync(
-        AcceptedConnectionContext context,
+    internal async ValueTask<MqttZeroInboundReadAction> ProcessOwnedPublishAsync(
+        MqttZeroAcceptedConnectionContext context,
         MqttZeroMessageLease lease,
         ushort inboundPacketIdentifier,
         CancellationToken cancellationToken)
     {
         MqttZeroSessionState session = context.Session ??
             throw new InvalidOperationException("连接受理上下文缺少会话。");
-        MqttZeroClientConnection connection = context.Connection ??
+        MqttZeroBrokerClientConnection connection = context.Connection ??
             throw new InvalidOperationException("连接受理上下文缺少连接。");
         await OwnInboundLeaseAsync(lease, cancellationToken).ConfigureAwait(false);
         return await ProcessOwnedPublishCoreAsync(
@@ -535,10 +535,10 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 处理QosOne发布Direct。
     /// </summary>
-    private async ValueTask<MqttZeroInboundBufferAction>
+    private async ValueTask<MqttZeroInboundReadAction>
         ProcessQosOnePublishDirectAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttZeroMessageLease lease,
         long publishReceivedTimestampTicks,
         long publishDecodedTimestampTicks,
@@ -547,7 +547,7 @@ internal sealed partial class MqttZeroBroker
         bool transferred = false;
         try
         {
-            PublishDispatchResult result =
+            MqttZeroPublishDispatchResult result =
                 await DispatchQosOnePublishAsync(
                     session,
                     connection,
@@ -555,10 +555,10 @@ internal sealed partial class MqttZeroBroker
                     publishReceivedTimestampTicks,
                     publishDecodedTimestampTicks,
                     cancellationToken).ConfigureAwait(false);
-            transferred = result == PublishDispatchResult.Transferred;
-            return result == PublishDispatchResult.Stop
-                ? MqttZeroInboundBufferAction.Stop
-                : MqttZeroInboundBufferAction.Handled;
+            transferred = result == MqttZeroPublishDispatchResult.Transferred;
+            return result == MqttZeroPublishDispatchResult.Stop
+                ? MqttZeroInboundReadAction.Stop
+                : MqttZeroInboundReadAction.Handled;
         }
         finally
         {
@@ -572,10 +572,10 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 处理Owned发布。
     /// </summary>
-    private async ValueTask<MqttZeroInboundBufferAction>
+    private async ValueTask<MqttZeroInboundReadAction>
         ProcessOwnedPublishCoreAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttZeroMessageLease lease,
         ushort inboundPacketIdentifier,
         bool releaseLease,
@@ -600,17 +600,17 @@ internal sealed partial class MqttZeroBroker
                     MqttQualityOfServiceLevel.AtLeastOnce &&
                 CanDispatchInbound)
             {
-                PublishDispatchResult result = await DispatchQosOnePublishAsync(
+                MqttZeroPublishDispatchResult result = await DispatchQosOnePublishAsync(
                     session,
                     connection,
                     lease,
                     0,
                     0,
                     cancellationToken).ConfigureAwait(false);
-                transferred = result == PublishDispatchResult.Transferred;
-                if (result == PublishDispatchResult.Stop)
+                transferred = result == MqttZeroPublishDispatchResult.Transferred;
+                if (result == MqttZeroPublishDispatchResult.Stop)
                 {
-                    return MqttZeroInboundBufferAction.Stop;
+                    return MqttZeroInboundReadAction.Stop;
                 }
             }
             else
@@ -622,7 +622,7 @@ internal sealed partial class MqttZeroBroker
                     cancellationToken).ConfigureAwait(false);
             }
 
-            return MqttZeroInboundBufferAction.Handled;
+            return MqttZeroInboundReadAction.Handled;
         }
         finally
         {
@@ -644,9 +644,9 @@ internal sealed partial class MqttZeroBroker
     /// <param name="shardWork">分片工作项。</param>
     /// <returns>对应的结果。</returns>
     private MqttZeroEventLoop TryPrepareFastPublish(
-        AcceptedConnectionContext context,
+        MqttZeroAcceptedConnectionContext context,
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttZeroMessageLease lease,
         ushort packetIdentifier,
         out MqttZeroInboundShardWork shardWork)
@@ -682,7 +682,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="lease">租约。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     private bool CanRouteQosZeroDirectly(
-        AcceptedConnectionContext context,
+        MqttZeroAcceptedConnectionContext context,
         MqttZeroMessageLease lease)
     {
         bool anyStoreEnabled =
@@ -693,7 +693,7 @@ internal sealed partial class MqttZeroBroker
             _publishInterceptors.Length != 0 ||
             _enqueueInterceptors.Length != 0 ||
             _deliveryObservers.Length != 0;
-        return MqttZeroQosZeroDirectRouting.CanRoute(
+        return MqttZeroQosZeroRoutingPolicy.CanRoute(
             context.PendingPublishCount,
             lease.RetainFlag,
             anyStoreEnabled,
@@ -710,10 +710,10 @@ internal sealed partial class MqttZeroBroker
         MqttZeroInboundWork work,
         CancellationToken cancellationToken)
     {
-        MqttZeroClientConnection? connection = work.SenderConnection;
+        MqttZeroBrokerClientConnection? connection = work.SenderConnection;
         try
         {
-            MqttZeroInboundBufferAction action =
+            MqttZeroInboundReadAction action =
                 await ProcessOwnedPublishCoreAsync(
                     work.Sender,
                     connection ??
@@ -723,7 +723,7 @@ internal sealed partial class MqttZeroBroker
                     checked((ushort)work.MessageId),
                     releaseLease: false,
                     cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (action == MqttZeroInboundBufferAction.Stop)
+            if (action == MqttZeroInboundReadAction.Stop)
             {
                 await connection.CloseAsync(
                     MqttReasonCode.UnspecifiedError,
@@ -761,9 +761,9 @@ internal sealed partial class MqttZeroBroker
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask EnqueueAcknowledgementAsync(
-        AcceptedConnectionContext context,
+        MqttZeroAcceptedConnectionContext context,
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttZeroAcknowledgementView acknowledgement,
         CancellationToken cancellationToken)
     {
@@ -865,9 +865,9 @@ internal sealed partial class MqttZeroBroker
     /// <param name="publishDecodedTimestampTicks">PUBLISH 解码完成时间；0 表示未启用诊断。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
-    private async ValueTask<PublishDispatchResult> DispatchQosOnePublishAsync(
+    private async ValueTask<MqttZeroPublishDispatchResult> DispatchQosOnePublishAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttZeroMessageLease lease,
         long publishReceivedTimestampTicks,
         long publishDecodedTimestampTicks,
@@ -890,7 +890,7 @@ internal sealed partial class MqttZeroBroker
                     : prepared.ReasonCode,
                 prepared.ReasonString,
                 cancellationToken).ConfigureAwait(false);
-            return PublishDispatchResult.Stop;
+            return MqttZeroPublishDispatchResult.Stop;
         }
 
         if (prepared.Result != MqttZeroInterceptionResult.Continue ||
@@ -901,7 +901,7 @@ internal sealed partial class MqttZeroBroker
                 prepared.ReasonCode,
                 prepared.ReasonString,
                 cancellationToken).ConfigureAwait(false);
-            return PublishDispatchResult.NotTransferred;
+            return MqttZeroPublishDispatchResult.NotTransferred;
         }
 
         long messageId = _messageStore.IsEnabled
@@ -998,7 +998,7 @@ internal sealed partial class MqttZeroBroker
                 cancellationToken).ConfigureAwait(false);
         }
 
-        return PublishDispatchResult.Transferred;
+        return MqttZeroPublishDispatchResult.Transferred;
     }
 
     /// <summary>
@@ -1006,8 +1006,8 @@ internal sealed partial class MqttZeroBroker
     /// </summary>
     /// <param name="context">上下文。</param>
     /// <returns>异步操作的结果。</returns>
-    private async ValueTask<MqttZeroInboundBufferAction> ProcessAcknowledgementAsync(
-        AcceptedConnectionContext context)
+    private async ValueTask<MqttZeroInboundReadAction> ProcessAcknowledgementAsync(
+        MqttZeroAcceptedConnectionContext context)
     {
         if (context.Session == null ||
             context.Connection == null ||
@@ -1015,10 +1015,10 @@ internal sealed partial class MqttZeroBroker
             !MqttPacketCodec.IsAcknowledgementPacketType(
                 (MqttPacketType)(context.Buffer.Slice(0, 1).FirstSpan[0] >> 4)))
         {
-            return MqttZeroInboundBufferAction.NotHandled;
+            return MqttZeroInboundReadAction.NotHandled;
         }
 
-        MqttZeroClientConnection connection = context.Connection;
+        MqttZeroBrokerClientConnection connection = context.Connection;
         MqttZeroSessionState session = context.Session;
         if (MqttPacketCodec.TryDecodeAcknowledgement(
                 context.Buffer,
@@ -1069,7 +1069,7 @@ internal sealed partial class MqttZeroBroker
             }
 
             context.Buffer = context.Buffer.Slice(acknowledgementConsumed);
-            return MqttZeroInboundBufferAction.Handled;
+            return MqttZeroInboundReadAction.Handled;
         }
 
         if (MqttPacketCodec.TryGetPacketLength(
@@ -1081,10 +1081,10 @@ internal sealed partial class MqttZeroBroker
             await connection.CloseAsync(
                 MqttReasonCode.ProtocolError,
                 context.ConnectionLifetime.Token).ConfigureAwait(false);
-            return MqttZeroInboundBufferAction.Stop;
+            return MqttZeroInboundReadAction.Stop;
         }
 
-        return MqttZeroInboundBufferAction.NotHandled;
+        return MqttZeroInboundReadAction.NotHandled;
     }
 
     /// <summary>
@@ -1124,7 +1124,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>表示异步操作的任务。</returns>
     internal async ValueTask ProcessAcknowledgementCoreAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttZeroAcknowledgementView acknowledgement,
         CancellationToken cancellationToken,
         long queuedTimestampTicks = 0)
@@ -1199,7 +1199,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="consumed">对应的 consumed。</param>
     /// <returns>异步操作的结果。</returns>
     private async ValueTask<bool> ProcessConnectPacketAsync(
-        AcceptedConnectionContext context,
+        MqttZeroAcceptedConnectionContext context,
         MqttPacket packet,
         long consumed)
     {
@@ -1215,7 +1215,7 @@ internal sealed partial class MqttZeroBroker
             : Encoding.UTF8.GetString(connectPacket.ClientId);
         context.SessionShardId = SessionShardMap.GetShardId(
             context.ConnectClientId);
-        ConnectionAttachment? attachment = await ShardSet[context.SessionShardId]
+        MqttZeroConnectionAttachment? attachment = await ShardSet[context.SessionShardId]
             .InvokeAsync(
                 context.CachedConnectInvocation,
                 context.ConnectionLifetime.Token)
@@ -1253,7 +1253,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="consumed">对应的 consumed。</param>
     /// <returns>异步操作的结果。</returns>
     private async ValueTask<bool> ProcessDecodedPacketAsync(
-        AcceptedConnectionContext context,
+        MqttZeroAcceptedConnectionContext context,
         MqttPacket packet,
         long consumed)
     {
@@ -1292,7 +1292,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="context">上下文。</param>
     /// <param name="incompletePacket">incomplete报文。</param>
     private void UpdateIncompletePacket(
-        AcceptedConnectionContext context,
+        MqttZeroAcceptedConnectionContext context,
         bool incompletePacket)
     {
         if (context.Connection != null)
@@ -1315,7 +1315,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="context">上下文。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask CleanupAcceptedConnectionAsync(
-        AcceptedConnectionContext context)
+        MqttZeroAcceptedConnectionContext context)
     {
         context.CloseRegistration.Dispose();
         try
@@ -1342,7 +1342,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="context">上下文。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask DetachAcceptedConnectionAsync(
-        AcceptedConnectionContext context)
+        MqttZeroAcceptedConnectionContext context)
     {
         try
         {
@@ -1382,10 +1382,10 @@ internal sealed partial class MqttZeroBroker
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask NotifyDisconnectedAsync(
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         CancellationToken cancellationToken)
     {
-        MqttZeroClientDisconnectedContext disconnectedContext = new()
+        MqttZeroBrokerClientDisconnectedContext disconnectedContext = new()
         {
             Client = connection.ClientInfo,
             DisconnectType = connection.DisconnectType,
@@ -1416,7 +1416,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="context">上下文。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask ReleaseAcceptedConnectionAsync(
-        AcceptedConnectionContext context)
+        MqttZeroAcceptedConnectionContext context)
     {
         _acceptedConnections.TryRemove(context.AcceptedConnectionId, out _);
         int remaining = Interlocked.Decrement(ref _activeConnectionCount);
@@ -1444,20 +1444,18 @@ internal sealed partial class MqttZeroBroker
     /// <param name="connectPacket">连接报文。</param>
     /// <param name="output">对应的 output。</param>
     /// <param name="remoteEndPoint">远端EndPoint。</param>
-    /// <param name="isSecure">对应的 isSecure。</param>
-    /// <param name="isWebSocket">对应的 isWebSocket。</param>
+    /// <param name="transportKind">传输类型。</param>
     /// <param name="clientCertificate">客户端Certificate。</param>
     /// <param name="clientId">客户端Id。</param>
     /// <param name="assignedClientIdentifier">assigned客户端标识符。</param>
     /// <param name="sessionShardId">会话分片Id。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
-    internal async ValueTask<ConnectionAttachment?> ConnectAsync(
+    internal async ValueTask<MqttZeroConnectionAttachment?> ConnectAsync(
         MqttConnectPacket connectPacket,
         PipeWriter output,
         EndPoint? remoteEndPoint,
-        bool isSecure,
-        bool isWebSocket,
+        MqttZeroTransportKind transportKind,
         X509Certificate2? clientCertificate,
         string clientId,
         bool assignedClientIdentifier,
@@ -1468,18 +1466,17 @@ internal sealed partial class MqttZeroBroker
             sessionShardId,
             nameof(ConnectAsync),
             _fanoutDiagnostics);
-        ConnectTransaction transaction = new(
+        MqttZeroConnectTransaction transaction = new(
             this,
             connectPacket,
             output,
             remoteEndPoint,
-            isSecure,
-            isWebSocket,
+            transportKind,
             clientCertificate,
             clientId,
             assignedClientIdentifier,
             sessionShardId);
-        MqttZeroClientConnection newConnection = transaction.NewConnection;
+        MqttZeroBrokerClientConnection newConnection = transaction.NewConnection;
         if (!await PrepareConnectAsync(
                 transaction,
                 cancellationToken).ConfigureAwait(false))
@@ -1520,7 +1517,7 @@ internal sealed partial class MqttZeroBroker
                 await ActivateConnectionAsync(
                     transaction,
                     cancellationToken).ConfigureAwait(false);
-                return new ConnectionAttachment(
+                return new MqttZeroConnectionAttachment(
                     transaction.Session,
                     transaction.NewConnection);
             }
@@ -1590,7 +1587,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
     private async ValueTask<bool> PrepareConnectAsync(
-        ConnectTransaction transaction,
+        MqttZeroConnectTransaction transaction,
         CancellationToken cancellationToken)
     {
         MqttConnectPacket connectPacket = transaction.ConnectPacket;
@@ -1663,7 +1660,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="reasonString">原因字符串。</param>
     /// <returns>异步操作的结果。</returns>
     private static async ValueTask<bool> RejectConnectAsync(
-        ConnectTransaction transaction,
+        MqttZeroConnectTransaction transaction,
         MqttReasonCode reasonCode,
         string? reasonString = null)
     {
@@ -1689,7 +1686,7 @@ internal sealed partial class MqttZeroBroker
     /// 挂接会话。
     /// </summary>
     /// <param name="transaction">对应的 transaction。</param>
-    private void AttachSession(ConnectTransaction transaction)
+    private void AttachSession(MqttZeroConnectTransaction transaction)
     {
         MqttConnectPacket connectPacket = transaction.ConnectPacket;
         lock (_sessionGate)
@@ -1709,7 +1706,7 @@ internal sealed partial class MqttZeroBroker
             SelectConnectionSession(transaction, existing);
             MqttZeroSessionLifecycleSnapshot lifecycle =
                 transaction.Session.Lifecycle;
-            MqttZeroClientConnection? currentConnection =
+            MqttZeroBrokerClientConnection? currentConnection =
                 lifecycle.Connection;
             if (currentConnection != null)
             {
@@ -1746,7 +1743,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="transaction">对应的 transaction。</param>
     /// <param name="existing">对应的 existing。</param>
     private void SelectConnectionSession(
-        ConnectTransaction transaction,
+        MqttZeroConnectTransaction transaction,
         MqttZeroSessionState? existing)
     {
         MqttConnectPacket connectPacket = transaction.ConnectPacket;
@@ -1816,7 +1813,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="transaction">对应的 transaction。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask PersistSessionAsync(
-        ConnectTransaction transaction)
+        MqttZeroConnectTransaction transaction)
     {
         if (transaction.ReplacingSession)
         {
@@ -1840,7 +1837,7 @@ internal sealed partial class MqttZeroBroker
     /// InstallPersisted会话。
     /// </summary>
     /// <param name="transaction">对应的 transaction。</param>
-    private void InstallPersistedSession(ConnectTransaction transaction)
+    private void InstallPersistedSession(MqttZeroConnectTransaction transaction)
     {
         if (transaction.ReplacedSession is { } previous)
         {
@@ -1880,7 +1877,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask ActivateConnectionAsync(
-        ConnectTransaction transaction,
+        MqttZeroConnectTransaction transaction,
         CancellationToken cancellationToken)
     {
         await StopEgressAsync(transaction.PreviousPump).ConfigureAwait(false);
@@ -1920,7 +1917,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="transaction">对应的 transaction。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask PublishTakeoverWillAsync(
-        ConnectTransaction transaction)
+        MqttZeroConnectTransaction transaction)
     {
         if (transaction.TakeoverWill == null)
         {
@@ -1940,7 +1937,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="transaction">对应的 transaction。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask SendSuccessfulConnAckAsync(
-        ConnectTransaction transaction)
+        MqttZeroConnectTransaction transaction)
     {
         await transaction.NewConnection.SendConnAckAsync(
             new MqttConnAckPacket
@@ -1950,7 +1947,7 @@ internal sealed partial class MqttZeroBroker
                 TopicAliasMaximum = _options.TopicAliasMaximum,
                 ReceiveMaximum =
                     (ushort)Math.Min(_options.MaxInflight, ushort.MaxValue),
-                MaximumPacketSize = (uint)_options.MaxPacketSize,
+                MaximumPacketSize = (uint)_options.MaximumPacketSize,
                 SessionExpiryInterval = transaction.EffectiveExpiry,
                 AssignedClientIdentifier =
                     transaction.AssignedClientIdentifier
@@ -1970,7 +1967,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="transaction">对应的 transaction。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask ClosePreviousConnectionAsync(
-        ConnectTransaction transaction)
+        MqttZeroConnectTransaction transaction)
     {
         if (transaction.OldConnection == null ||
             ReferenceEquals(
@@ -2006,7 +2003,7 @@ internal sealed partial class MqttZeroBroker
         bool sessionPresent,
         CancellationToken cancellationToken)
     {
-        MqttZeroClientConnectedContext connectedContext = new()
+        MqttZeroBrokerClientConnectedContext connectedContext = new()
         {
             ConnectedClient = connectedClient,
             SessionPresent = sessionPresent
@@ -2039,7 +2036,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="persistRestoredSession">persistRestored会话。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask RollbackTransactionAsync(
-        ConnectTransaction transaction,
+        MqttZeroConnectTransaction transaction,
         bool registerDeadlines,
         bool removeDeadlines,
         bool persistRestoredSession)
@@ -2094,7 +2091,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>对应的结果。</returns>
     private static MqttZeroSessionRestoreState CreateRestoreState(
         MqttZeroSessionState? replacedSession,
-        MqttZeroClientConnection? oldConnection,
+        MqttZeroBrokerClientConnection? oldConnection,
         MqttZeroSessionState? previousPumpSession,
         MqttZeroSessionEgress? previousPump,
         bool previousPumpStopped,
@@ -2340,7 +2337,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="pumpStopped">对应的 pumpStopped。</param>
     private void RestoreSessionEgress(
         MqttZeroSessionState? session,
-        MqttZeroClientConnection? connection,
+        MqttZeroBrokerClientConnection? connection,
         MqttZeroSessionEgress? pump,
         bool pumpStopped)
     {
@@ -2384,7 +2381,7 @@ internal sealed partial class MqttZeroBroker
     /// 释放Connected客户端数量。
     /// </summary>
     /// <param name="connection">连接。</param>
-    private void ReleaseConnectedClientCount(MqttZeroClientConnection connection)
+    private void ReleaseConnectedClientCount(MqttZeroBrokerClientConnection connection)
     {
         if (!connection.IsConnectedClientCounted)
         {

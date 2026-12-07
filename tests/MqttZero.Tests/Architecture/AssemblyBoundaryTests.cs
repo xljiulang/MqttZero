@@ -45,7 +45,7 @@ namespace MqttZero.Tests.Architecture
             AssertTypeName(
                 "MqttZero.Server.Clients.MqttZeroClientSnapshot, MqttZero.Server");
             AssertTypeName(
-                "MqttZero.Server.Clients.MqttZeroClientConnection, MqttZero.Server");
+                "MqttZero.Server.Clients.MqttZeroBrokerClientConnection, MqttZero.Server");
             AssertTypeName(
                 "MqttZero.Server.Sessions.MqttZeroSessionSnapshot, MqttZero.Server");
             AssertTypeName(

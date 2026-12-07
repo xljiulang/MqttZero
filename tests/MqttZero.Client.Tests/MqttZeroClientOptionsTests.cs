@@ -121,7 +121,7 @@ public sealed class MqttZeroClientOptionsTests
     public void RejectsZeroInflightWindow()
     {
         MqttZeroClientOptions options = CreateValid();
-        options.MaxInflightPublishes = 0;
+        options.MaxInflight = 0;
         Assert.Throws<ArgumentOutOfRangeException>(
             () => MqttZeroClientOptionsValidator.Validate(options));
     }

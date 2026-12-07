@@ -8,5 +8,5 @@ internal abstract class MqttZeroClientMessageHandlerRegistration
     /// <summary>
     /// 获取注册对应的订阅请求。
     /// </summary>
-    public required MqttZeroClientSubscription Subscription { get; init; }
+    public required MqttZeroClientSubscriptionOptions Subscription { get; init; }
 }

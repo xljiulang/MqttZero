@@ -18,7 +18,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
 
     private readonly Queue<MqttZeroEgressControlFrame> _controlQueue = new();
     private readonly List<MqttZeroEgressControlFrame> _controlBatch = [];
-    private readonly MqttZeroClientConnection? _connection;
+    private readonly MqttZeroBrokerClientConnection? _connection;
     private readonly Func<CancellationToken, ValueTask<bool>> _drainData;
     private readonly Action<Exception> _faulted;
     private readonly MqttZeroEgressFlushOperation _flushOperation;
@@ -80,7 +80,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     /// <param name="faulted">故障回调。</param>
     internal MqttZeroSessionEgress(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttZeroEgressScheduler scheduler,
         MqttZeroSessionEgressServices services,
         Action<Exception> faulted)
@@ -558,7 +558,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
         MqttZeroSessionState session = _session ??
             throw new InvalidOperationException(
                 "The session egress owner has no session.");
-        MqttZeroClientConnection connection = _connection ??
+        MqttZeroBrokerClientConnection connection = _connection ??
             throw new InvalidOperationException(
                 "The session egress owner has no connection.");
         int activeConnectionCount = services.ActiveConnectionCount;
@@ -606,7 +606,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     /// <returns>表示异步操作的任务。</returns>
     private static async ValueTask ResumeInflightMessagesAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         List<MqttZeroQueuedMessage> batch,
         int activeConnectionCount,
         CancellationToken cancellationToken)
@@ -658,7 +658,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     /// </remarks>
     private async ValueTask<bool> DrainQueuedMessagesAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttZeroSessionEgressServices services,
         CancellationToken cancellationToken)
     {
@@ -878,7 +878,9 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
                     services.Diagnostics.RecordEncodedPublishes(
                         batch.Count);
                     bool flushPending = false;
-                    if (!connection.IsWebSocket)
+                    if (connection.TransportKind is not (
+                        MqttZeroTransportKind.WebSocket or
+                        MqttZeroTransportKind.WebSocketTls))
                     {
                         long flushStarted = diagnosticsEnabled
                             ? Stopwatch.GetTimestamp()

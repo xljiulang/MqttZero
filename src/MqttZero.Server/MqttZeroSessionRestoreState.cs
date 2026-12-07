@@ -24,7 +24,7 @@ internal readonly struct MqttZeroSessionRestoreState
     /// <param name="previousWillDueAt">前一个遗嘱DueAt。</param>
     public MqttZeroSessionRestoreState(
         MqttZeroSessionState? replacedSession,
-        MqttZeroClientConnection? oldConnection,
+        MqttZeroBrokerClientConnection? oldConnection,
         MqttZeroSessionState? previousPumpSession,
         MqttZeroSessionEgress? previousPump,
         bool previousPumpStopped,
@@ -54,7 +54,7 @@ internal readonly struct MqttZeroSessionRestoreState
     /// <summary>
     /// Old连接。
     /// </summary>
-    public MqttZeroClientConnection? OldConnection { get; }
+    public MqttZeroBrokerClientConnection? OldConnection { get; }
 
     /// <summary>
     /// 前一个Pump会话。

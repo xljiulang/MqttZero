@@ -38,7 +38,7 @@ public sealed class MqttZeroOptions
     /// <summary>
     /// 获取或设置可接受的 MQTT 报文最大字节数。
     /// </summary>
-    public int MaxPacketSize { get; set; } = 1024 * 1024;
+    public uint MaximumPacketSize { get; set; } = 1024u * 1024u;
 
     /// <summary>
     /// 获取或设置保留消息数量上限；取 0 表示不限数量。

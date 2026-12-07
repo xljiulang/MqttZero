@@ -20,7 +20,7 @@ namespace MqttZero.Server;
 /// <summary>
 /// 发布分发的处理结果。
 /// </summary>
-internal enum PublishDispatchResult
+internal enum MqttZeroPublishDispatchResult
 {
     NotTransferred,
     Transferred,

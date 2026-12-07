@@ -16,7 +16,7 @@ namespace MqttZero.Server.Clients;
 /// <summary>
 /// 一条 MQTT 客户端连接的读循环、写门与出站协调。
 /// </summary>
-internal sealed class MqttZeroClientConnection : IAsyncDisposable
+internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
 {
     private static long NextConnectionId;
     private static readonly TimeSpan WriteGateTimeout = TimeSpan.FromSeconds(2);
@@ -45,12 +45,11 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     private long _lastWriterDiagnosticsMessages;
 
     /// <summary>
-    /// 初始化 MqttZeroClientConnection 的新实例。
+    /// 初始化 MqttZeroBrokerClientConnection 的新实例。
     /// </summary>
     /// <param name="writer">写入器。</param>
     /// <param name="remoteEndPoint">远端EndPoint。</param>
-    /// <param name="isSecure">对应的 isSecure。</param>
-    /// <param name="isWebSocket">对应的 isWebSocket。</param>
+    /// <param name="transportKind">传输类型。</param>
     /// <param name="keepAliveSeconds">对应的 keepAliveSeconds。</param>
     /// <param name="receiveMaximum">receive最大。</param>
     /// <param name="maximumPacketSize">最大报文大小。</param>
@@ -59,11 +58,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// <param name="requestProblemInformation">对应的 requestProblemInformation。</param>
     /// <param name="requestResponseInformation">对应的 requestResponseInformation。</param>
     /// <param name="shardId">分片Id。</param>
-    public MqttZeroClientConnection(
+    public MqttZeroBrokerClientConnection(
         PipeWriter writer,
         EndPoint? remoteEndPoint,
-        bool isSecure,
-        bool isWebSocket,
+        MqttZeroTransportKind transportKind,
         ushort keepAliveSeconds,
         ushort receiveMaximum,
         uint maximumPacketSize,
@@ -103,8 +101,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         }
         _timeProvider = timeProvider;
         RemoteEndPoint = remoteEndPoint;
-        IsSecure = isSecure;
-        IsWebSocket = isWebSocket;
+        TransportKind = transportKind;
         KeepAliveSeconds = keepAliveSeconds;
         ReceiveMaximum = receiveMaximum;
         MaximumPacketSize = maximumPacketSize;
@@ -159,14 +156,22 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     }
 
     /// <summary>
-    /// 判断是否Secure。
+    /// 传输类型。
     /// </summary>
-    public bool IsSecure { get; }
+    public MqttZeroTransportKind TransportKind { get; }
 
     /// <summary>
-    /// 判断是否WebSocket。
+    /// 获取是否使用 WebSocket 传输。
     /// </summary>
-    public bool IsWebSocket { get; }
+    private bool IsWebSocketTransport
+    {
+        get
+        {
+            return TransportKind is
+                MqttZeroTransportKind.WebSocket or
+                MqttZeroTransportKind.WebSocketTls;
+        }
+    }
 
     /// <summary>
     /// KeepAliveSeconds 的值。
@@ -308,9 +313,9 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// 获取统计。
     /// </summary>
     /// <returns>对应的结果。</returns>
-    public MqttZeroClientStatistics GetStatistics()
+    public MqttZeroClientConnectionStatistics GetStatistics()
     {
-        return new MqttZeroClientStatistics
+        return new MqttZeroClientConnectionStatistics
         {
             ConnectedAt = _connectedAt,
             LastPacketReceivedAt = LastPacketReceivedAt,
@@ -524,12 +529,12 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         CancellationToken cancellationToken)
     {
         if (messages.Count == 0 ||
-            (!flush && IsWebSocket))
+            (!flush && IsWebSocketTransport))
         {
             return 0;
         }
 
-        if (IsWebSocket)
+        if (IsWebSocketTransport)
         {
             for (int index = 0; index < messages.Count; index++)
             {
@@ -1400,7 +1405,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     {
         uint? remainingExpiry = GetRemainingMessageExpiry(expiresAt);
         MqttZeroPublishWriteMode mode =
-            MqttZeroPublishWritePolicy.ResolveSingle(IsWebSocket);
+            MqttZeroPublishWritePolicy.ResolveSingle(
+                IsWebSocketTransport);
         MqttZeroPublishWritePlan plan;
         {
             MqttZeroPublishView measureView = new(

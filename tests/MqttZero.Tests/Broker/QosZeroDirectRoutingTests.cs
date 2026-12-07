@@ -7,7 +7,7 @@ public sealed class QosZeroDirectRoutingTests
     [Fact]
     public void DirectRouteIsAllowedWhenNothingIsPending()
     {
-        Assert.True(MqttZeroQosZeroDirectRouting.CanRoute(
+        Assert.True(MqttZeroQosZeroRoutingPolicy.CanRoute(
             pendingPublishCount: 0,
             retainFlag: false,
             anyStoreEnabled: false,
@@ -17,7 +17,7 @@ public sealed class QosZeroDirectRoutingTests
     [Fact]
     public void DeferredPublishBlocksTheDirectRoute()
     {
-        Assert.False(MqttZeroQosZeroDirectRouting.CanRoute(
+        Assert.False(MqttZeroQosZeroRoutingPolicy.CanRoute(
             pendingPublishCount: 1,
             retainFlag: false,
             anyStoreEnabled: false,
@@ -33,7 +33,7 @@ public sealed class QosZeroDirectRoutingTests
         bool anyStoreEnabled,
         bool anyExtensionRegistered)
     {
-        Assert.False(MqttZeroQosZeroDirectRouting.CanRoute(
+        Assert.False(MqttZeroQosZeroRoutingPolicy.CanRoute(
             pendingPublishCount: 0,
             retainFlag,
             anyStoreEnabled,

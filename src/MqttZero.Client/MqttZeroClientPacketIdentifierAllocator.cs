@@ -3,7 +3,7 @@ namespace MqttZero.Client;
 /// <summary>
 /// 分配不重复的 MQTT 报文标识符。
 /// </summary>
-internal sealed class MqttZeroClientPacketIdentifierSource
+internal sealed class MqttZeroClientPacketIdentifierAllocator
 {
     private readonly object _gate = new();
     private readonly HashSet<ushort> _inUse = [];

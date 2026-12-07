@@ -122,7 +122,7 @@ internal sealed class MqttZeroSessionState
     /// <summary>
     /// Connection 的值。
     /// </summary>
-    public MqttZeroClientConnection? Connection
+    public MqttZeroBrokerClientConnection? Connection
     {
         get
         {
@@ -292,7 +292,7 @@ internal sealed class MqttZeroSessionState
     /// <param name="egress">出站。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     internal bool TryAttachEgress(
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttZeroSessionEgress egress)
     {
         if (!ReferenceEquals(Connection, connection))

@@ -15,10 +15,8 @@ public sealed class MqttZeroClientConnectionInfo
     public string? UserName { get; init; }
     /// <summary>获取远端地址。</summary>
     public EndPoint? RemoteEndPoint { get; init; }
-    /// <summary>获取连接是否使用 TLS。</summary>
-    public bool IsSecure { get; init; }
-    /// <summary>获取连接是否使用 WebSocket。</summary>
-    public bool IsWebSocket { get; init; }
+    /// <summary>获取连接使用的传输类型。</summary>
+    public MqttZeroTransportKind TransportKind { get; init; }
     /// <summary>获取 MQTT 协议版本。</summary>
     public MqttProtocolVersion ProtocolVersion { get; init; }
     /// <summary>获取客户端证书。</summary>

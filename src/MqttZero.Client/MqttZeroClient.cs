@@ -27,7 +27,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     private readonly TimeProvider _timeProvider;
     private readonly ArrayPool<byte> _arrayPool;
     private readonly MqttZeroClientDiagnostics _diagnostics = new();
-    private readonly MqttZeroClientSession _session = new();
+    private readonly MqttZeroClientProtocolSession _session = new();
     private readonly SemaphoreSlim _lifecycleLock = new(1, 1);
     private readonly object _disposeGate = new();
     private readonly object _operationGate = new();
@@ -157,17 +157,17 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     }
 
     /// <inheritdoc />
-    public MqttZeroClientTransportKind TransportKind
+    public MqttZeroTransportKind TransportKind
     {
         get
         {
             return _endPoint.Scheme.ToLowerInvariant() switch
             {
-                "mqtt" => MqttZeroClientTransportKind.Tcp,
-                "mqtts" => MqttZeroClientTransportKind.Tls,
-                "ws" => MqttZeroClientTransportKind.WebSocket,
-                "wss" => MqttZeroClientTransportKind.WebSocketTls,
-                _ => MqttZeroClientTransportKind.Custom
+                "mqtt" => MqttZeroTransportKind.Tcp,
+                "mqtts" => MqttZeroTransportKind.TcpTls,
+                "ws" => MqttZeroTransportKind.WebSocket,
+                "wss" => MqttZeroTransportKind.WebSocketTls,
+                _ => MqttZeroTransportKind.Custom
             };
         }
     }
@@ -247,7 +247,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
             {
                 _session.ResetState(exception);
                 _subscriptions.ClearActive();
-                SetState(MqttZeroClientState.Stopped);
+                SetState(MqttZeroClientState.Disconnected);
                 if (connection != null)
                 {
                     await connection.DisposeAsync().ConfigureAwait(false);
@@ -312,12 +312,12 @@ internal sealed class MqttZeroClient : IMqttZeroClient
                 Interlocked.Exchange(ref _connection, null);
             if (connection == null)
             {
-                SetState(MqttZeroClientState.Stopped);
+                SetState(MqttZeroClientState.Disconnected);
                 OpenOperations();
                 return;
             }
 
-            SetState(MqttZeroClientState.Stopped);
+            SetState(MqttZeroClientState.Disconnected);
             bool graceful = false;
             Exception? failure = null;
             try
@@ -382,13 +382,13 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     }
 
     /// <inheritdoc />
-    public async ValueTask<MqttZeroClientSubscribeResult> SubscribeAsync(
-        IReadOnlyList<MqttZeroClientSubscription> subscriptions,
+    public async ValueTask<IReadOnlyList<MqttZeroSubscriptionResult>> SubscribeAsync(
+        IReadOnlyList<MqttZeroClientSubscriptionOptions> subscriptions,
         CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(subscriptions);
-        foreach (MqttZeroClientSubscription subscription in subscriptions)
+        foreach (MqttZeroClientSubscriptionOptions subscription in subscriptions)
         {
             MqttZeroProtocolValidator.ValidateSubscriptionOptions(
                 subscription.TopicFilter,
@@ -400,10 +400,10 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         try
         {
             MqttZeroClientConnection connection = GetConnection();
-            MqttZeroClientSubscribeResult result = await connection
+            IReadOnlyList<MqttZeroSubscriptionResult> result = await connection
                 .SubscribeAsync(subscriptions, cancellationToken)
                 .ConfigureAwait(false);
-            _subscriptions.ApplySubscribeResults(subscriptions, result.Reasons);
+            _subscriptions.ApplySubscribeResults(subscriptions, result);
             return result;
         }
         finally
@@ -413,7 +413,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     }
 
     /// <inheritdoc />
-    public async ValueTask<IReadOnlyList<MqttZeroClientUnsubscribeResult>>
+    public async ValueTask<IReadOnlyList<MqttZeroUnsubscriptionResult>>
         UnsubscribeAsync(
         IReadOnlyList<MqttZeroTopicFilter> topicFilters,
         CancellationToken cancellationToken = default)
@@ -424,7 +424,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         try
         {
             MqttZeroClientConnection connection = GetConnection();
-            IReadOnlyList<MqttZeroClientUnsubscribeResult> results =
+            IReadOnlyList<MqttZeroUnsubscriptionResult> results =
                 await connection.UnsubscribeAsync(topicFilters, cancellationToken)
                     .ConfigureAwait(false);
             _subscriptions.ApplyUnsubscribeResults(results);
@@ -486,7 +486,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         try
         {
             connection = Interlocked.Exchange(ref _connection, null);
-            SetState(MqttZeroClientState.Stopped);
+            SetState(MqttZeroClientState.Disconnected);
             if (connection != null)
             {
                 Exception? failure = null;
@@ -536,18 +536,18 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         MqttZeroClientConnection connection,
         CancellationToken cancellationToken)
     {
-        MqttZeroClientSubscription[] subscriptions =
+        MqttZeroClientSubscriptionOptions[] subscriptions =
             _subscriptions.SnapshotDesired();
         if (subscriptions.Length == 0)
         {
             return;
         }
 
-        MqttZeroClientSubscribeResult result = await connection
+        IReadOnlyList<MqttZeroSubscriptionResult> result = await connection
             .SubscribeAsync(subscriptions, cancellationToken)
             .ConfigureAwait(false);
-        MqttZeroClientSubscribeReason? rejected = result.Reasons
-            .Cast<MqttZeroClientSubscribeReason?>()
+        MqttZeroSubscriptionResult? rejected = result
+            .Cast<MqttZeroSubscriptionResult?>()
             .FirstOrDefault(static reason => reason?.Succeeded == false);
         if (rejected.HasValue)
         {
@@ -556,7 +556,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         }
 
         _subscriptions.ClearActive();
-        _subscriptions.ApplySubscribeResults(subscriptions, result.Reasons);
+        _subscriptions.ApplySubscribeResults(subscriptions, result);
     }
 
     /// <summary>
@@ -575,7 +575,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
             return;
         }
 
-        SetState(MqttZeroClientState.Stopped);
+        SetState(MqttZeroClientState.Disconnected);
         CloseOperations();
         _subscriptions.ClearActive();
         Exception exception = connection.CloseException ??
@@ -640,7 +640,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         _subscriptions.ClearActive();
         _session.ResetState(exception ?? new MqttZeroClientException(
             $"The MQTT client '{_name}' disconnected."));
-        SetState(MqttZeroClientState.Stopped);
+        SetState(MqttZeroClientState.Disconnected);
     }
 
     /// <summary>

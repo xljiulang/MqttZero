@@ -34,7 +34,7 @@ public static class MqttZeroClientBuilderExtensions
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(topicFilter);
-        return builder.AddMessageHandler<THandler>(new MqttZeroClientSubscription
+        return builder.AddMessageHandler<THandler>(new MqttZeroClientSubscriptionOptions
         {
             TopicFilter = topicFilter,
             QualityOfServiceLevel = qualityOfService,
@@ -54,7 +54,7 @@ public static class MqttZeroClientBuilderExtensions
     public static IMqttZeroClientBuilder AddMessageHandler<
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler>(
         this IMqttZeroClientBuilder builder,
-        MqttZeroClientSubscription subscription)
+        MqttZeroClientSubscriptionOptions subscription)
         where THandler : class, IMqttZeroClientMessageHandler
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -100,7 +100,7 @@ public static class MqttZeroClientBuilderExtensions
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(handler);
         ArgumentNullException.ThrowIfNull(topicFilter);
-        MqttZeroClientSubscription subscription = new()
+        MqttZeroClientSubscriptionOptions subscription = new()
         {
             TopicFilter = topicFilter,
             QualityOfServiceLevel = qualityOfService,
@@ -145,7 +145,7 @@ public static class MqttZeroClientBuilderExtensions
             options => options.HandlerRegistrations.Add(
                 new MqttZeroClientDelegateMessageHandlerRegistration
                 {
-                    Subscription = new MqttZeroClientSubscription
+                    Subscription = new MqttZeroClientSubscriptionOptions
                     {
                         TopicFilter = topicFilter,
                         QualityOfServiceLevel = qualityOfService

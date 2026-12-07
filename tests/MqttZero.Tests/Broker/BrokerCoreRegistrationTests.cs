@@ -18,7 +18,7 @@ public sealed class BrokerCoreRegistrationTests
     {
         ServiceCollection services = new();
         services.AddMqttZeroBroker(
-            options => options.MaxPacketSize = 256);
+            options => options.MaximumPacketSize = 256);
         await using ServiceProvider provider = services.BuildServiceProvider();
 
         MqttZeroBroker concrete =
@@ -27,7 +27,7 @@ public sealed class BrokerCoreRegistrationTests
             provider.GetRequiredService<IMqttZeroBroker>();
 
         Assert.Same(concrete, broker);
-        Assert.Equal(256, broker.MaximumPacketSize);
+        Assert.Equal(256u, broker.MaximumPacketSize);
         Assert.IsNotType<NullLogger<MqttZeroBroker>>(
             provider.GetRequiredService<ILogger<MqttZeroBroker>>());
         Assert.Same(

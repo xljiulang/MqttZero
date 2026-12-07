@@ -20,16 +20,16 @@ namespace MqttZero.Server;
 /// <summary>
 /// CONNECT 完成后挂到会话上的连接信息。
 /// </summary>
-internal sealed class ConnectionAttachment
+internal sealed class MqttZeroConnectionAttachment
 {
     /// <summary>
-    /// 初始化 ConnectionAttachment 的新实例。
+    /// 初始化 MqttZeroConnectionAttachment 的新实例。
     /// </summary>
     /// <param name="session">会话。</param>
     /// <param name="connection">连接。</param>
-    public ConnectionAttachment(
+    public MqttZeroConnectionAttachment(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection)
+        MqttZeroBrokerClientConnection connection)
     {
         Session = session;
         Connection = connection;
@@ -43,5 +43,5 @@ internal sealed class ConnectionAttachment
     /// <summary>
     /// 连接。
     /// </summary>
-    public MqttZeroClientConnection Connection { get; }
+    public MqttZeroBrokerClientConnection Connection { get; }
 }

@@ -18,7 +18,7 @@ public sealed class PublishBatchEncodingTests
         try
         {
             CapturingPipeWriter encodeWriter = new();
-            await using MqttZeroClientConnection encodeConnection =
+            await using MqttZeroBrokerClientConnection encodeConnection =
                 CreateConnection(encodeWriter);
             int encodedBytes =
                 await encodeConnection.EncodePublishBatchAsync(
@@ -29,7 +29,7 @@ public sealed class PublishBatchEncodingTests
             byte[] expected = encodeWriter.WrittenBytes.ToArray();
 
             CapturingPipeWriter sendWriter = new();
-            await using MqttZeroClientConnection sendConnection =
+            await using MqttZeroBrokerClientConnection sendConnection =
                 CreateConnection(sendWriter);
             await sendConnection.SendPublishBatchAsync(
                 messages,
@@ -58,7 +58,7 @@ public sealed class PublishBatchEncodingTests
         try
         {
             CapturingPipeWriter writer = new();
-            await using MqttZeroClientConnection connection =
+            await using MqttZeroBrokerClientConnection connection =
                 CreateConnection(writer);
 
             await connection.SendPublishBatchAsync(
@@ -118,7 +118,7 @@ public sealed class PublishBatchEncodingTests
         try
         {
             CapturingPipeWriter writer = new();
-            await using MqttZeroClientConnection connection =
+            await using MqttZeroBrokerClientConnection connection =
                 CreateConnection(writer);
 
             await connection.SendPublishBatchAsync(
@@ -153,7 +153,7 @@ public sealed class PublishBatchEncodingTests
         try
         {
             CapturingPipeWriter v500Writer = new();
-            await using (MqttZeroClientConnection v500 =
+            await using (MqttZeroBrokerClientConnection v500 =
                 CreateConnection(v500Writer))
             {
                 await v500.SendPublishBatchAsync(
@@ -163,7 +163,7 @@ public sealed class PublishBatchEncodingTests
             }
 
             CapturingPipeWriter v311Writer = new();
-            await using (MqttZeroClientConnection v311 =
+            await using (MqttZeroBrokerClientConnection v311 =
                 CreateConnection(
                     v311Writer,
                     version: MqttProtocolVersion.V311))
@@ -200,7 +200,7 @@ public sealed class PublishBatchEncodingTests
         try
         {
             CapturingPipeWriter v500Writer = new();
-            await using (MqttZeroClientConnection v500 =
+            await using (MqttZeroBrokerClientConnection v500 =
                 CreateConnection(v500Writer))
             {
                 await v500.SendPublishBatchAsync(
@@ -210,7 +210,7 @@ public sealed class PublishBatchEncodingTests
             }
 
             CapturingPipeWriter v311Writer = new();
-            await using (MqttZeroClientConnection v311 =
+            await using (MqttZeroBrokerClientConnection v311 =
                 CreateConnection(
                     v311Writer,
                     version: MqttProtocolVersion.V311))
@@ -243,7 +243,7 @@ public sealed class PublishBatchEncodingTests
         try
         {
             CapturingPipeWriter writer = new();
-            await using MqttZeroClientConnection connection =
+            await using MqttZeroBrokerClientConnection connection =
                 CreateConnection(writer);
 
             await connection.SendPublishBatchAsync(
@@ -284,7 +284,7 @@ public sealed class PublishBatchEncodingTests
         try
         {
             CapturingPipeWriter writer = new();
-            await using MqttZeroClientConnection connection =
+            await using MqttZeroBrokerClientConnection connection =
                 CreateConnection(writer);
 
             await connection.SendPublishBatchAsync(
@@ -309,7 +309,7 @@ public sealed class PublishBatchEncodingTests
         try
         {
             CapturingPipeWriter writer = new();
-            await using MqttZeroClientConnection connection =
+            await using MqttZeroBrokerClientConnection connection =
                 CreateConnection(
                     writer,
                     isWebSocket: true);
@@ -340,7 +340,7 @@ public sealed class PublishBatchEncodingTests
         try
         {
             CapturingPipeWriter writer = new();
-            await using MqttZeroClientConnection connection =
+            await using MqttZeroBrokerClientConnection connection =
                 CreateConnection(
                     writer,
                     isWebSocket: true);
@@ -425,16 +425,17 @@ public sealed class PublishBatchEncodingTests
         return MqttPublishPacketCodec.GetEncodedLength(view, MqttProtocolVersion.V500);
     }
 
-    private static MqttZeroClientConnection CreateConnection(
+    private static MqttZeroBrokerClientConnection CreateConnection(
         PipeWriter writer,
         bool isWebSocket = false,
         MqttProtocolVersion version = MqttProtocolVersion.V500)
     {
-        return new MqttZeroClientConnection(
+        return new MqttZeroBrokerClientConnection(
             writer,
             remoteEndPoint: null,
-            isSecure: false,
-            isWebSocket: isWebSocket,
+            transportKind: isWebSocket
+                ? MqttZeroTransportKind.WebSocket
+                : MqttZeroTransportKind.Tcp,
             keepAliveSeconds: 0,
             receiveMaximum: 32,
             maximumPacketSize: 1024 * 1024,

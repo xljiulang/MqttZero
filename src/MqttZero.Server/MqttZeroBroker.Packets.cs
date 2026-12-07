@@ -27,7 +27,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>表示异步操作的任务。</returns>
     internal async ValueTask ProcessPacketAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttPacket packet,
         CancellationToken cancellationToken)
     {
@@ -114,7 +114,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask ProcessOutboundPubAckAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         ushort packetIdentifier,
         CancellationToken cancellationToken)
     {
@@ -183,7 +183,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask ProcessSubscribeAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttSubscribePacket packet,
         CancellationToken cancellationToken)
     {
@@ -220,8 +220,8 @@ internal sealed partial class MqttZeroBroker
             reasonStrings[index] = decision.ReasonString;
             existed[index] = decision.Existed;
             subscribed[index] =
-                decision.Outcome == MqttZeroSubscriptionOutcome.Subscribed;
-            changed |= decision.Outcome == MqttZeroSubscriptionOutcome.Subscribed;
+                decision.Outcome == MqttZeroOperationOutcome.Accepted;
+            changed |= decision.Outcome == MqttZeroOperationOutcome.Accepted;
         }
 
         MqttSubAckPacket subAck = new()
@@ -273,7 +273,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask ProcessUnsubscribeAsync(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttUnsubscribePacket packet,
         CancellationToken cancellationToken)
     {

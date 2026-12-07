@@ -36,11 +36,10 @@ namespace MqttZero.Tests.Broker
                 TimeProvider.System);
             await broker.StartAsync(TestContext.Current.CancellationToken);
             BlockingPipeWriter subscriberWriter = new();
-            MqttZeroClientConnection subscriberConnection = new(
+            MqttZeroBrokerClientConnection subscriberConnection = new(
                 subscriberWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -62,11 +61,10 @@ namespace MqttZero.Tests.Broker
                 subscriberConnection,
                 pumpLifetime.Token);
             TrackingPipeWriter publisherWriter = new();
-            MqttZeroClientConnection publisherConnection = new(
+            MqttZeroBrokerClientConnection publisherConnection = new(
                 publisherWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -143,12 +141,11 @@ namespace MqttZero.Tests.Broker
                 await broker.StartAsync(
                     TestContext.Current.CancellationToken);
                 BlockingPipeWriter subscriberWriter = new();
-                await using MqttZeroClientConnection subscriberConnection =
+                await using MqttZeroBrokerClientConnection subscriberConnection =
                     new(
                         subscriberWriter,
                         new IPEndPoint(IPAddress.Loopback, 0),
-                        false,
-                        false,
+                        MqttZeroTransportKind.Tcp,
                         0,
                         32,
                         1024 * 1024,
@@ -170,12 +167,11 @@ namespace MqttZero.Tests.Broker
                     receiver,
                     subscriberConnection,
                     pumpLifetime.Token);
-                await using MqttZeroClientConnection publisherConnection =
+                await using MqttZeroBrokerClientConnection publisherConnection =
                     new(
                         new TrackingPipeWriter(),
                         new IPEndPoint(IPAddress.Loopback, 0),
-                        false,
-                        false,
+                        MqttZeroTransportKind.Tcp,
                         0,
                         32,
                         1024 * 1024,
@@ -255,11 +251,10 @@ namespace MqttZero.Tests.Broker
                 TimeProvider.System);
             await broker.StartAsync(TestContext.Current.CancellationToken);
             BlockingPipeWriter subscriberWriter = new();
-            MqttZeroClientConnection subscriberConnection = new(
+            MqttZeroBrokerClientConnection subscriberConnection = new(
                 subscriberWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -281,11 +276,10 @@ namespace MqttZero.Tests.Broker
                 subscriberConnection,
                 pumpLifetime.Token);
             TrackingPipeWriter publisherWriter = new();
-            MqttZeroClientConnection publisherConnection = new(
+            MqttZeroBrokerClientConnection publisherConnection = new(
                 publisherWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -355,11 +349,10 @@ namespace MqttZero.Tests.Broker
                 TimeProvider.System);
             await broker.StartAsync(TestContext.Current.CancellationToken);
             BlockingPipeWriter subscriberWriter = new();
-            MqttZeroClientConnection subscriberConnection = new(
+            MqttZeroBrokerClientConnection subscriberConnection = new(
                 subscriberWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -383,11 +376,10 @@ namespace MqttZero.Tests.Broker
                 subscriberConnection,
                 pumpLifetime.Token);
             TrackingPipeWriter publisherWriter = new();
-            MqttZeroClientConnection publisherConnection = new(
+            MqttZeroBrokerClientConnection publisherConnection = new(
                 publisherWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -443,11 +435,10 @@ namespace MqttZero.Tests.Broker
                 await broker.StartAsync(
                     TestContext.Current.CancellationToken);
                 TrackingPipeWriter subscriberWriter = new();
-                await using MqttZeroClientConnection subscriberConnection = new(
+                await using MqttZeroBrokerClientConnection subscriberConnection = new(
                     subscriberWriter,
                     new IPEndPoint(IPAddress.Loopback, 0),
-                    false,
-                    false,
+                    MqttZeroTransportKind.Tcp,
                     0,
                     32,
                     1024 * 1024,
@@ -517,11 +508,10 @@ namespace MqttZero.Tests.Broker
                 TimeProvider.System);
             await broker.StartAsync(TestContext.Current.CancellationToken);
             BlockingPipeWriter subscriberWriter = new();
-            await using MqttZeroClientConnection subscriberConnection = new(
+            await using MqttZeroBrokerClientConnection subscriberConnection = new(
                 subscriberWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 1,
                 1024 * 1024,
@@ -539,11 +529,10 @@ namespace MqttZero.Tests.Broker
             AddSession(broker, receiver);
             RebuildRoutes(broker);
             TrackingPipeWriter publisherWriter = new();
-            await using MqttZeroClientConnection publisherConnection = new(
+            await using MqttZeroBrokerClientConnection publisherConnection = new(
                 publisherWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -627,11 +616,10 @@ namespace MqttZero.Tests.Broker
                 await using MqttZeroBroker broker = CreateBroker(options, store);
                 await broker.StartAsync(TestContext.Current.CancellationToken);
                 TrackingPipeWriter subscriberWriter = new();
-                await using MqttZeroClientConnection subscriberConnection = new(
+                await using MqttZeroBrokerClientConnection subscriberConnection = new(
                     subscriberWriter,
                     new IPEndPoint(IPAddress.Loopback, 0),
-                    false,
-                    false,
+                    MqttZeroTransportKind.Tcp,
                     0,
                     32,
                     1024 * 1024,
@@ -649,11 +637,10 @@ namespace MqttZero.Tests.Broker
                 AddSession(broker, receiver);
                 RebuildRoutes(broker);
                 TrackingPipeWriter publisherWriter = new();
-                await using MqttZeroClientConnection publisherConnection = new(
+                await using MqttZeroBrokerClientConnection publisherConnection = new(
                     publisherWriter,
                     new IPEndPoint(IPAddress.Loopback, 0),
-                    false,
-                    false,
+                    MqttZeroTransportKind.Tcp,
                     0,
                     32,
                     1024 * 1024,
@@ -731,11 +718,10 @@ namespace MqttZero.Tests.Broker
             await using MqttZeroBroker broker = CreateBroker(options, store);
             await broker.StartAsync(TestContext.Current.CancellationToken);
             TrackingPipeWriter subscriberWriter = new();
-            await using MqttZeroClientConnection subscriberConnection = new(
+            await using MqttZeroBrokerClientConnection subscriberConnection = new(
                 subscriberWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -752,11 +738,10 @@ namespace MqttZero.Tests.Broker
             receiver.Connection = subscriberConnection;
             AddSession(broker, receiver);
             RebuildRoutes(broker);
-            await using MqttZeroClientConnection publisherConnection = new(
+            await using MqttZeroBrokerClientConnection publisherConnection = new(
                 new TrackingPipeWriter(),
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -827,11 +812,10 @@ namespace MqttZero.Tests.Broker
             {
                 CompletionWrittenBytes = messageCount * 1024
             };
-            MqttZeroClientConnection subscriberConnection = new(
+            MqttZeroBrokerClientConnection subscriberConnection = new(
                 subscriberWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -849,11 +833,10 @@ namespace MqttZero.Tests.Broker
             AddSession(broker, receiver);
             RebuildRoutes(broker);
             TrackingPipeWriter publisherWriter = new();
-            MqttZeroClientConnection publisherConnection = new(
+            MqttZeroBrokerClientConnection publisherConnection = new(
                 publisherWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -935,11 +918,10 @@ namespace MqttZero.Tests.Broker
                 CompletionWrittenBytes = 1,
                 FlushCompleted = true
             };
-            MqttZeroClientConnection subscriberConnection = new(
+            MqttZeroBrokerClientConnection subscriberConnection = new(
                 subscriberWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -961,11 +943,10 @@ namespace MqttZero.Tests.Broker
                 receiver,
                 subscriberConnection,
                 pumpLifetime.Token);
-            MqttZeroClientConnection publisherConnection = new(
+            MqttZeroBrokerClientConnection publisherConnection = new(
                 new TrackingPipeWriter(),
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -1031,11 +1012,10 @@ namespace MqttZero.Tests.Broker
                 TimeProvider.System);
             await broker.StartAsync(TestContext.Current.CancellationToken);
             BlockingPipeWriter subscriberWriter = new();
-            MqttZeroClientConnection subscriberConnection = new(
+            MqttZeroBrokerClientConnection subscriberConnection = new(
                 subscriberWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -1053,11 +1033,10 @@ namespace MqttZero.Tests.Broker
             AddSession(broker, receiver);
             RebuildRoutes(broker);
             TrackingPipeWriter publisherWriter = new();
-            MqttZeroClientConnection publisherConnection = new(
+            MqttZeroBrokerClientConnection publisherConnection = new(
                 publisherWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -1183,11 +1162,10 @@ namespace MqttZero.Tests.Broker
             {
                 CompletionWrittenBytes = messageCount * payloadSize
             };
-            MqttZeroClientConnection subscriberConnection = new(
+            MqttZeroBrokerClientConnection subscriberConnection = new(
                 subscriberWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 2 * 1024 * 1024,
@@ -1205,11 +1183,10 @@ namespace MqttZero.Tests.Broker
             AddSession(broker, receiver);
             RebuildRoutes(broker);
             TrackingPipeWriter publisherWriter = new();
-            MqttZeroClientConnection publisherConnection = new(
+            MqttZeroBrokerClientConnection publisherConnection = new(
                 publisherWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 2 * 1024 * 1024,
@@ -1323,11 +1300,10 @@ namespace MqttZero.Tests.Broker
         public async Task ConcurrentControlPacketRegistersPriorityWaiter()
         {
             BlockingPipeWriter writer = new();
-            MqttZeroClientConnection connection = new(
+            MqttZeroBrokerClientConnection connection = new(
                 writer,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -1388,11 +1364,10 @@ namespace MqttZero.Tests.Broker
                 shard,
                 diagnostics: null);
             TrackingPipeWriter writer = new();
-            MqttZeroClientConnection connection = new(
+            MqttZeroBrokerClientConnection connection = new(
                 writer,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -1478,11 +1453,10 @@ namespace MqttZero.Tests.Broker
                 null));
             AddSession(broker, receiver);
             RebuildRoutes(broker);
-            MqttZeroClientConnection publisherConnection = new(
+            MqttZeroBrokerClientConnection publisherConnection = new(
                 new TrackingPipeWriter(),
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -1536,11 +1510,10 @@ namespace MqttZero.Tests.Broker
                 null));
             AddSession(broker, receiver);
             RebuildRoutes(broker);
-            MqttZeroClientConnection publisherConnection = new(
+            MqttZeroBrokerClientConnection publisherConnection = new(
                 new TrackingPipeWriter(),
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -1620,20 +1593,18 @@ namespace MqttZero.Tests.Broker
                 false,
                 false,
                 null));
-            MqttZeroClientConnection firstConnection = new(
+            MqttZeroBrokerClientConnection firstConnection = new(
                 new TrackingPipeWriter(),
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 2 * payloadSize,
                 TimeProvider.System, MqttProtocolVersion.V500);
-            MqttZeroClientConnection secondConnection = new(
+            MqttZeroBrokerClientConnection secondConnection = new(
                 new TrackingPipeWriter(),
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 2 * payloadSize,
@@ -1641,11 +1612,10 @@ namespace MqttZero.Tests.Broker
             receiver.Connection = firstConnection;
             AddSession(broker, receiver);
             RebuildRoutes(broker);
-            MqttZeroClientConnection publisherConnection = new(
+            MqttZeroBrokerClientConnection publisherConnection = new(
                 new TrackingPipeWriter(),
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 2 * payloadSize,
@@ -1787,11 +1757,10 @@ namespace MqttZero.Tests.Broker
             {
                 CompletionWrittenBytes = messageCount * payloadSize
             };
-            MqttZeroClientConnection subscriberConnection = new(
+            MqttZeroBrokerClientConnection subscriberConnection = new(
                 subscriberWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -1809,11 +1778,10 @@ namespace MqttZero.Tests.Broker
             AddSession(broker, receiver);
             RebuildRoutes(broker);
             TrackingPipeWriter publisherWriter = new();
-            MqttZeroClientConnection publisherConnection = new(
+            MqttZeroBrokerClientConnection publisherConnection = new(
                 publisherWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -1864,11 +1832,10 @@ namespace MqttZero.Tests.Broker
             {
                 CompletionWrittenBytes = payloadSizes.Sum()
             };
-            MqttZeroClientConnection subscriberConnection = new(
+            MqttZeroBrokerClientConnection subscriberConnection = new(
                 subscriberWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 2 * 1024 * 1024,
@@ -1886,11 +1853,10 @@ namespace MqttZero.Tests.Broker
             AddSession(broker, receiver);
             RebuildRoutes(broker);
             TrackingPipeWriter publisherWriter = new();
-            MqttZeroClientConnection publisherConnection = new(
+            MqttZeroBrokerClientConnection publisherConnection = new(
                 publisherWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 2 * 1024 * 1024,
@@ -1945,7 +1911,7 @@ namespace MqttZero.Tests.Broker
         private static async Task QueueQosZeroMessagesAsync(
             MqttZeroBroker broker,
             MqttZeroSessionState publisher,
-            MqttZeroClientConnection publisherConnection,
+            MqttZeroBrokerClientConnection publisherConnection,
             int messageCount,
             int payloadSize,
             CancellationToken cancellationToken)

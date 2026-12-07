@@ -10,7 +10,7 @@ public sealed class MqttZeroConnectedClient
 {
     private readonly MqttZeroBroker _broker;
     private readonly MqttZeroSessionState _session;
-    private readonly MqttZeroClientConnection _connection;
+    private readonly MqttZeroBrokerClientConnection _connection;
 
     /// <summary>
     /// 初始化 MqttZeroConnectedClient 的新实例。
@@ -21,7 +21,7 @@ public sealed class MqttZeroConnectedClient
     internal MqttZeroConnectedClient(
         MqttZeroBroker broker,
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection)
+        MqttZeroBrokerClientConnection connection)
     {
         _broker = broker;
         _session = session;
@@ -56,7 +56,7 @@ public sealed class MqttZeroConnectedClient
     }
 
     /// <summary>获取当前连接统计。</summary>
-    public MqttZeroClientStatistics Statistics
+    public MqttZeroClientConnectionStatistics Statistics
     {
         get
         {
@@ -65,7 +65,7 @@ public sealed class MqttZeroConnectedClient
     }
 
     /// <summary>让该客户端订阅请求的主题过滤器。</summary>
-    public ValueTask<IReadOnlyList<MqttZeroSubscribeResult>> SubscribeAsync(
+    public ValueTask<IReadOnlyList<MqttZeroSubscriptionResult>> SubscribeAsync(
         IReadOnlyList<MqttSubscriptionRequest> subscriptions,
         uint? subscriptionIdentifier = null,
         CancellationToken cancellationToken = default)
@@ -79,7 +79,7 @@ public sealed class MqttZeroConnectedClient
     }
 
     /// <summary>让该客户端退订指定的主题过滤器。</summary>
-    public ValueTask<IReadOnlyList<MqttZeroUnsubscribeResult>> UnsubscribeAsync(
+    public ValueTask<IReadOnlyList<MqttZeroUnsubscriptionResult>> UnsubscribeAsync(
         IReadOnlyList<MqttZeroTopicFilter> topicFilters,
         CancellationToken cancellationToken = default)
     {

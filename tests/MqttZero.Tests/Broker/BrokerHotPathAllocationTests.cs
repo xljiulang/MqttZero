@@ -50,11 +50,10 @@ namespace MqttZero.Tests.Broker
             await broker.ResetRouteEpochFromSessionsAsync();
 
             AllocationPipeWriter senderWriter = new(16 * 1024);
-            MqttZeroClientConnection senderConnection = new(
+            MqttZeroBrokerClientConnection senderConnection = new(
                 senderWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -148,11 +147,10 @@ namespace MqttZero.Tests.Broker
         public async Task ClientConnectionPublishSendDoesNotAllocateAfterWarmup()
         {
             AllocationPipeWriter receiverWriter = new(16 * 1024);
-            MqttZeroClientConnection connection = new(
+            MqttZeroBrokerClientConnection connection = new(
                 receiverWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -200,11 +198,10 @@ namespace MqttZero.Tests.Broker
         public async Task ClientConnectionControlPacketsDoNotAllocateAfterWarmup()
         {
             AllocationPipeWriter writer = new(1024);
-            MqttZeroClientConnection connection = new(
+            MqttZeroBrokerClientConnection connection = new(
                 writer,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -272,11 +269,10 @@ namespace MqttZero.Tests.Broker
                 false,
                 null));
             AllocationPipeWriter receiverWriter = new(16 * 1024);
-            MqttZeroClientConnection receiverConnection = new(
+            MqttZeroBrokerClientConnection receiverConnection = new(
                 receiverWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -482,11 +478,10 @@ namespace MqttZero.Tests.Broker
                 false,
                 null));
             AllocationPipeWriter receiverWriter = new(16 * 1024);
-            MqttZeroClientConnection receiverConnection = new(
+            MqttZeroBrokerClientConnection receiverConnection = new(
                 receiverWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -547,7 +542,7 @@ namespace MqttZero.Tests.Broker
             MqttZeroBroker broker,
             MqttZeroSessionState sender,
             MqttZeroSessionState receiver,
-            MqttZeroClientConnection receiverConnection,
+            MqttZeroBrokerClientConnection receiverConnection,
             ReadOnlySequence<byte> encodedPublish,
             CancellationToken cancellationToken)
         {

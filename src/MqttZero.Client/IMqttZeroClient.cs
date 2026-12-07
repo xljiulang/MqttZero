@@ -31,7 +31,7 @@ public interface IMqttZeroClient : IAsyncDisposable
     /// <summary>
     /// 获取当前使用的传输类型。
     /// </summary>
-    MqttZeroClientTransportKind TransportKind { get; }
+    MqttZeroTransportKind TransportKind { get; }
 
     /// <summary>
     /// 获取客户端接受的最大报文字节数。
@@ -72,8 +72,8 @@ public interface IMqttZeroClient : IAsyncDisposable
     /// <param name="subscriptions">订阅请求。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>订阅确认结果。</returns>
-    ValueTask<MqttZeroClientSubscribeResult> SubscribeAsync(
-        IReadOnlyList<MqttZeroClientSubscription> subscriptions,
+    ValueTask<IReadOnlyList<MqttZeroSubscriptionResult>> SubscribeAsync(
+        IReadOnlyList<MqttZeroClientSubscriptionOptions> subscriptions,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -82,7 +82,7 @@ public interface IMqttZeroClient : IAsyncDisposable
     /// <param name="topicFilters">主题过滤器。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>按输入顺序排列的逐项退订结果。</returns>
-    ValueTask<IReadOnlyList<MqttZeroClientUnsubscribeResult>> UnsubscribeAsync(
+    ValueTask<IReadOnlyList<MqttZeroUnsubscriptionResult>> UnsubscribeAsync(
         IReadOnlyList<MqttZeroTopicFilter> topicFilters,
         CancellationToken cancellationToken = default);
 

@@ -71,7 +71,8 @@ namespace MqttZero.Tests.Broker
                 cancellationToken);
 
             MqttZeroClientSnapshot snapshot = Assert.Single(broker.GetClientSnapshots());
-            IPEndPoint remoteEndPoint = Assert.IsType<IPEndPoint>(snapshot.RemoteEndPoint);
+            IPEndPoint remoteEndPoint = Assert.IsType<IPEndPoint>(
+                snapshot.ClientInfo.RemoteEndPoint);
             Assert.True(IPAddress.IsLoopback(remoteEndPoint.Address));
             Assert.True(remoteEndPoint.Port > 0);
 
@@ -131,7 +132,7 @@ namespace MqttZero.Tests.Broker
             int port = GetFreePort();
             await using WebApplication app = await StartTcpBrokerAsync(
                 port,
-                options => options.MaxPacketSize = 64);
+                options => options.MaximumPacketSize = 64);
             CancellationToken cancellationToken = TestContext.Current.CancellationToken;
             using TcpClient client = new();
             await client.ConnectAsync(IPAddress.Loopback, port, cancellationToken);

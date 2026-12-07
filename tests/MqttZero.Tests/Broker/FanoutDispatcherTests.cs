@@ -755,11 +755,10 @@ public sealed class FanoutDispatcherTests
         MqttZeroSessionState publisher =
             broker.CreateSessionState("publisher");
         PipeWriter writer = PipeWriter.Create(Stream.Null);
-        await using MqttZeroClientConnection publisherConnection = new(
+        await using MqttZeroBrokerClientConnection publisherConnection = new(
             writer,
             new IPEndPoint(IPAddress.Loopback, 0),
-            false,
-            false,
+            MqttZeroTransportKind.Tcp,
             0,
             32,
             1024 * 1024,
@@ -867,11 +866,10 @@ public sealed class FanoutDispatcherTests
             TimeProvider.System);
         await broker.StartAsync(TestContext.Current.CancellationToken);
         PipeWriter writer = PipeWriter.Create(Stream.Null);
-        await using MqttZeroClientConnection connection = new(
+        await using MqttZeroBrokerClientConnection connection = new(
             writer,
             new IPEndPoint(IPAddress.Loopback, 0),
-            false,
-            false,
+            MqttZeroTransportKind.Tcp,
             0,
             32,
             1024 * 1024,
@@ -952,11 +950,10 @@ public sealed class FanoutDispatcherTests
         MqttZeroSessionState sender =
             broker.CreateSessionState("allocation-sender");
         PipeWriter writer = PipeWriter.Create(Stream.Null);
-        await using MqttZeroClientConnection senderConnection = new(
+        await using MqttZeroBrokerClientConnection senderConnection = new(
             writer,
             new IPEndPoint(IPAddress.Loopback, 0),
-            false,
-            false,
+            MqttZeroTransportKind.Tcp,
             0,
             32,
             1024 * 1024,
@@ -1063,20 +1060,18 @@ public sealed class FanoutDispatcherTests
         Assert.NotNull(second);
         PipeWriter firstWriter = PipeWriter.Create(Stream.Null);
         PipeWriter secondWriter = PipeWriter.Create(Stream.Null);
-        await using MqttZeroClientConnection firstConnection = new(
+        await using MqttZeroBrokerClientConnection firstConnection = new(
             firstWriter,
             new IPEndPoint(IPAddress.Loopback, 0),
-            false,
-            false,
+            MqttZeroTransportKind.Tcp,
             0,
             32,
             1024 * 1024,
             TimeProvider.System, MqttProtocolVersion.V500);
-        await using MqttZeroClientConnection secondConnection = new(
+        await using MqttZeroBrokerClientConnection secondConnection = new(
             secondWriter,
             new IPEndPoint(IPAddress.Loopback, 0),
-            false,
-            false,
+            MqttZeroTransportKind.Tcp,
             0,
             32,
             1024 * 1024,
@@ -1196,7 +1191,7 @@ public sealed class FanoutDispatcherTests
     private static async ValueTask RouteQosZeroAsync(
         MqttZeroBroker broker,
         MqttZeroSessionState publisher,
-        MqttZeroClientConnection publisherConnection,
+        MqttZeroBrokerClientConnection publisherConnection,
         string topic)
     {
         MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
@@ -1273,7 +1268,7 @@ public sealed class FanoutDispatcherTests
     private static async ValueTask RouteAndReleaseReceiverMessageAsync(
         MqttZeroBroker broker,
         MqttZeroSessionState sender,
-        MqttZeroClientConnection senderConnection,
+        MqttZeroBrokerClientConnection senderConnection,
         MqttZeroSessionState receiver,
         MqttZeroMessageLease lease,
         CancellationToken cancellationToken)

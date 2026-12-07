@@ -175,7 +175,7 @@ internal sealed partial class MqttZeroBroker
     {
         foreach (MqttZeroSessionState session in _sessions.Values)
         {
-            MqttZeroClientConnection? connection = session.Connection;
+            MqttZeroBrokerClientConnection? connection = session.Connection;
             MqttZeroSessionEgress? pump = session.TakeEgress();
             if (pump != null)
             {

@@ -36,8 +36,9 @@ public sealed class ConnectionApiSurfaceTests
         inputProperty.SetValue(transport, input);
         outputProperty.SetValue(transport, output);
         transportType.GetProperty("RemoteEndPoint")!.SetValue(transport, remoteEndPoint);
-        transportType.GetProperty("IsSecure")!.SetValue(transport, true);
-        transportType.GetProperty("IsWebSocket")!.SetValue(transport, true);
+        transportType.GetProperty("TransportKind")!.SetValue(
+            transport,
+            MqttZeroTransportKind.WebSocketTls);
         transportType.GetProperty("ClientCertificate")!.SetValue(
             transport,
             certificate);
@@ -51,8 +52,9 @@ public sealed class ConnectionApiSurfaceTests
         Assert.Same(
             remoteEndPoint,
             transportType.GetProperty("RemoteEndPoint")!.GetValue(transport));
-        Assert.True((bool)transportType.GetProperty("IsSecure")!.GetValue(transport)!);
-        Assert.True((bool)transportType.GetProperty("IsWebSocket")!.GetValue(transport)!);
+        Assert.Equal(
+            MqttZeroTransportKind.WebSocketTls,
+            transportType.GetProperty("TransportKind")!.GetValue(transport));
         Assert.Same(
             certificate,
             transportType.GetProperty("ClientCertificate")!.GetValue(transport));

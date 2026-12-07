@@ -67,11 +67,10 @@ namespace MqttZero.Tests.Broker
         public async Task AcknowledgementSendersRejectZeroPacketIdentifier()
         {
             await using MemoryStream output = new();
-            await using MqttZeroClientConnection connection = new(
+            await using MqttZeroBrokerClientConnection connection = new(
                 PipeWriter.Create(output),
                 new IPEndPoint(IPAddress.Loopback, 0),
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,

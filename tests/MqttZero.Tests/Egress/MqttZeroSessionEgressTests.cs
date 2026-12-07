@@ -24,11 +24,10 @@ public sealed class MqttZeroSessionEgressTests
             shard,
             diagnostics);
         Pipe output = new();
-        await using MqttZeroClientConnection connection = new(
+        await using MqttZeroBrokerClientConnection connection = new(
             output.Writer,
             new IPEndPoint(IPAddress.Loopback, 0),
-            false,
-            false,
+            MqttZeroTransportKind.Tcp,
             0,
             32,
             1024 * 1024,

@@ -137,11 +137,10 @@ public sealed class SessionSnapshotConcurrencyTests
             TimeProvider.System);
         await broker.StartAsync(cancellationToken);
         Pipe pipe = new();
-        await using MqttZeroClientConnection connection = new(
+        await using MqttZeroBrokerClientConnection connection = new(
             pipe.Writer,
             null,
-            false,
-            false,
+            MqttZeroTransportKind.Tcp,
             0,
             32,
             1024 * 1024,
@@ -194,20 +193,18 @@ public sealed class SessionSnapshotConcurrencyTests
         await broker.StartAsync(cancellationToken);
         Pipe firstPipe = new();
         Pipe secondPipe = new();
-        await using MqttZeroClientConnection firstConnection = new(
+        await using MqttZeroBrokerClientConnection firstConnection = new(
             firstPipe.Writer,
             null,
-            false,
-            false,
+            MqttZeroTransportKind.Tcp,
             0,
             32,
             1024 * 1024,
             TimeProvider.System, MqttProtocolVersion.V500);
-        await using MqttZeroClientConnection secondConnection = new(
+        await using MqttZeroBrokerClientConnection secondConnection = new(
             secondPipe.Writer,
             null,
-            false,
-            false,
+            MqttZeroTransportKind.Tcp,
             0,
             32,
             1024 * 1024,
@@ -237,7 +234,7 @@ public sealed class SessionSnapshotConcurrencyTests
             {
                 for (int index = 0; index < 1_000; index++)
                 {
-                    MqttZeroClientConnection connection =
+                    MqttZeroBrokerClientConnection connection =
                         (index & 1) == 0
                             ? firstConnection
                             : secondConnection;
@@ -266,7 +263,7 @@ public sealed class SessionSnapshotConcurrencyTests
             IReadOnlyList<MqttZeroClientSnapshot> clients =
                 broker.GetClientSnapshots();
             if (clients.Count != 1 ||
-                clients[0].ClientId != "takeover")
+                clients[0].ClientInfo.ClientId != "takeover")
             {
                 invalidReads++;
             }
@@ -289,11 +286,10 @@ public sealed class SessionSnapshotConcurrencyTests
             TimeProvider.System);
         await broker.StartAsync(cancellationToken);
         Pipe pipe = new();
-        MqttZeroClientConnection connection = new(
+        MqttZeroBrokerClientConnection connection = new(
             pipe.Writer,
             null,
-            false,
-            false,
+            MqttZeroTransportKind.Tcp,
             0,
             32,
             1024 * 1024,
@@ -327,11 +323,10 @@ public sealed class SessionSnapshotConcurrencyTests
             TimeProvider.System);
         await broker.StartAsync(cancellationToken);
         Pipe pipe = new();
-        await using MqttZeroClientConnection connection = new(
+        await using MqttZeroBrokerClientConnection connection = new(
             pipe.Writer,
             null,
-            false,
-            false,
+            MqttZeroTransportKind.Tcp,
             0,
             32,
             1024 * 1024,

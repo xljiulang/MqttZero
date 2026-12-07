@@ -73,7 +73,7 @@ public sealed class MqttZeroClientOptions
     /// <summary>
     /// 获取或设置出站 QoS 1/2 发布的并发窗口上限。
     /// </summary>
-    public int MaxInflightPublishes { get; set; } = 32;
+    public int MaxInflight { get; set; } = 32;
 
     /// <summary>
     /// 获取或设置遗嘱消息。

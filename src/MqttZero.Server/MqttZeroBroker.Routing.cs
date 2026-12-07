@@ -33,7 +33,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>异步操作的结果。</returns>
     private async ValueTask<bool> AcceptInboundQos2Async(
         MqttZeroSessionState session,
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttZeroMessageLease lease,
         ushort packetIdentifier,
         bool releaseSourceLease,
@@ -238,7 +238,7 @@ internal sealed partial class MqttZeroBroker
 
         if (sender != null && packet.SubscriptionIdentifiers.Count > 0)
         {
-            MqttZeroClientConnection? invalidConnection =
+            MqttZeroBrokerClientConnection? invalidConnection =
                 sender.Connection;
 
             if (invalidConnection != null)
@@ -304,7 +304,7 @@ internal sealed partial class MqttZeroBroker
                         propertyLength,
                         (int)context.Payload.Length,
                         context.QualityOfServiceLevel,
-                        MqttProtocolVersion.V500) > _options.MaxPacketSize)
+                        MqttProtocolVersion.V500) > _options.MaximumPacketSize)
                 {
                     throw new InvalidOperationException(
                         "The outbound MQTT packet exceeds the broker maximum packet size.");
@@ -348,7 +348,7 @@ internal sealed partial class MqttZeroBroker
                 if (sender != null &&
                     lease.QualityOfServiceLevel == MqttQualityOfServiceLevel.AtLeastOnce)
                 {
-                    MqttZeroClientConnection? senderConnection =
+                    MqttZeroBrokerClientConnection? senderConnection =
                         sender.Connection;
 
                     if (senderConnection != null)
@@ -378,7 +378,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="view">对应的 view。</param>
     /// <returns>对应的结果。</returns>
     internal MqttZeroMessageLease CreateMessageLease(
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttZeroPublishView view)
     {
         if (TryCreateMessageLease(
@@ -403,7 +403,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="reasonCode">原因代码。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     internal bool TryCreateMessageLease(
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttZeroPublishView view,
         [NotNullWhen(true)] out MqttZeroMessageLease? lease,
         out MqttReasonCode reasonCode)
@@ -507,7 +507,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>表示异步操作的任务。</returns>
     internal ValueTask RoutePublishLeaseAsync(
         MqttZeroSessionState sender,
-        MqttZeroClientConnection senderConnection,
+        MqttZeroBrokerClientConnection senderConnection,
         MqttZeroMessageLease lease,
         CancellationToken cancellationToken,
         bool suppressPublisherAck = false)
@@ -543,7 +543,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>表示异步操作的任务。</returns>
     private ValueTask RoutePublishLeaseCurrentShardAsync(
         MqttZeroSessionState sender,
-        MqttZeroClientConnection senderConnection,
+        MqttZeroBrokerClientConnection senderConnection,
         MqttZeroMessageLease lease,
         bool suppressPublisherAck,
         CancellationToken cancellationToken)
@@ -586,7 +586,7 @@ internal sealed partial class MqttZeroBroker
     private async ValueTask RoutePublishLeaseOnShardAsync(
         MqttZeroEventLoop shard,
         MqttZeroSessionState sender,
-        MqttZeroClientConnection senderConnection,
+        MqttZeroBrokerClientConnection senderConnection,
         MqttZeroMessageLease lease,
         bool suppressPublisherAck,
         CancellationToken cancellationToken)
@@ -615,7 +615,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>异步操作的结果。</returns>
     internal async ValueTask<MqttZeroPreparedPublish> PreparePublishForDispatchAsync(
         MqttZeroSessionState sender,
-        MqttZeroClientConnection senderConnection,
+        MqttZeroBrokerClientConnection senderConnection,
         MqttZeroMessageLease lease,
         CancellationToken cancellationToken)
     {
@@ -712,7 +712,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>表示异步操作的任务。</returns>
     internal async ValueTask RoutePreparedLeaseAsync(
         MqttZeroSessionState sender,
-        MqttZeroClientConnection? senderConnection,
+        MqttZeroBrokerClientConnection? senderConnection,
         MqttZeroMessageLease lease,
         CancellationToken cancellationToken)
     {
@@ -751,7 +751,7 @@ internal sealed partial class MqttZeroBroker
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask RoutePublishLeaseCoreAsync(
         MqttZeroSessionState sender,
-        MqttZeroClientConnection senderConnection,
+        MqttZeroBrokerClientConnection senderConnection,
         MqttZeroMessageLease lease,
         MqttReasonCode[]? resultHolder,
         CancellationToken cancellationToken)
@@ -898,7 +898,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="connection">连接。</param>
     /// <param name="packet">报文。</param>
     private void ResolveTopicAlias(
-        MqttZeroClientConnection connection,
+        MqttZeroBrokerClientConnection connection,
         MqttPublishPacket packet)
     {
         if (!packet.TopicAlias.HasValue)

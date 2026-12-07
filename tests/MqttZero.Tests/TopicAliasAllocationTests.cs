@@ -15,11 +15,10 @@ namespace MqttZero.Tests
         [Fact]
         public void ReplacingTopicAliasReusesBufferWithoutAllocation()
         {
-            MqttZeroClientConnection connection = new(
+            MqttZeroBrokerClientConnection connection = new(
                 new NullPipeWriter(),
                 null,
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,

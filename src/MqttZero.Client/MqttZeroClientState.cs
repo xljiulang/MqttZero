@@ -6,7 +6,7 @@ namespace MqttZero.Client;
 public enum MqttZeroClientState
 {
     /// <summary>未连接且不会自动连接。</summary>
-    Stopped = 0,
+    Disconnected = 0,
 
     /// <summary>正在建立连接。</summary>
     Connecting = 1,

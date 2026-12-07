@@ -191,7 +191,7 @@ public sealed class MqttZeroClientStabilityContractTests
 
         AssertGenericTaskOf(
             method.ReturnType,
-            typeof(IReadOnlyList<MqttZeroClientUnsubscribeResult>));
+            typeof(IReadOnlyList<MqttZeroUnsubscriptionResult>));
     }
 
     private static void AssertGenericTaskOf(Type actual, Type expected)

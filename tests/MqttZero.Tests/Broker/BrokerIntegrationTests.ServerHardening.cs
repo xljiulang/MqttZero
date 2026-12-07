@@ -198,7 +198,7 @@ namespace MqttZero.Tests.Broker
                     TestContext.Current.CancellationToken));
             ServerHardeningConnectionRecorder recorder =
                 app.Services.GetRequiredService<ServerHardeningConnectionRecorder>();
-            MqttZeroClientDisconnectedContext disconnected =
+            MqttZeroBrokerClientDisconnectedContext disconnected =
                 await recorder.Disconnected.Task.WaitAsync(
                     TimeSpan.FromSeconds(5),
                     TestContext.Current.CancellationToken);
@@ -739,7 +739,7 @@ namespace MqttZero.Tests.Broker
 
         private sealed class ServerHardeningConnectionRecorder
         {
-            public TaskCompletionSource<MqttZeroClientDisconnectedContext>
+            public TaskCompletionSource<MqttZeroBrokerClientDisconnectedContext>
                 Disconnected
             { get; } = new(
                     TaskCreationOptions.RunContinuationsAsynchronously);
@@ -791,7 +791,7 @@ namespace MqttZero.Tests.Broker
             }
 
             public ValueTask OnConnectedAsync(
-                MqttZeroClientConnectedContext context,
+                MqttZeroBrokerClientConnectedContext context,
                 CancellationToken cancellationToken)
             {
                 _recorder.ConnectedTokenCanBeCanceled =
@@ -800,7 +800,7 @@ namespace MqttZero.Tests.Broker
             }
 
             public ValueTask OnDisconnectedAsync(
-                MqttZeroClientDisconnectedContext context,
+                MqttZeroBrokerClientDisconnectedContext context,
                 CancellationToken cancellationToken)
             {
                 _recorder.DisconnectedTokenCanBeCanceled =
@@ -833,14 +833,14 @@ namespace MqttZero.Tests.Broker
             }
 
             public ValueTask OnConnectedAsync(
-                MqttZeroClientConnectedContext context,
+                MqttZeroBrokerClientConnectedContext context,
                 CancellationToken cancellationToken)
             {
                 return ValueTask.CompletedTask;
             }
 
             public async ValueTask OnDisconnectedAsync(
-                MqttZeroClientDisconnectedContext context,
+                MqttZeroBrokerClientDisconnectedContext context,
                 CancellationToken cancellationToken)
             {
                 DisconnectedStarted.TrySetResult();
@@ -866,14 +866,14 @@ namespace MqttZero.Tests.Broker
             }
 
             public ValueTask OnConnectedAsync(
-                MqttZeroClientConnectedContext context,
+                MqttZeroBrokerClientConnectedContext context,
                 CancellationToken cancellationToken)
             {
                 return ValueTask.CompletedTask;
             }
 
             public ValueTask OnDisconnectedAsync(
-                MqttZeroClientDisconnectedContext context,
+                MqttZeroBrokerClientDisconnectedContext context,
                 CancellationToken cancellationToken)
             {
                 _recorder.Disconnected.TrySetResult(context);

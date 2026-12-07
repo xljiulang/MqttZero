@@ -39,7 +39,7 @@ public sealed class MqttZeroClientLifecycleConcurrencyTests
             () => publishing.WaitAsync(
                 TimeSpan.FromSeconds(2),
                 cancellationToken));
-        Assert.Equal(MqttZeroClientState.Stopped, client.State);
+        Assert.Equal(MqttZeroClientState.Disconnected, client.State);
     }
 
     [Fact(Timeout = 10_000)]
@@ -89,7 +89,7 @@ public sealed class MqttZeroClientLifecycleConcurrencyTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => disconnecting);
-        Assert.Equal(MqttZeroClientState.Stopped, client.State);
+        Assert.Equal(MqttZeroClientState.Disconnected, client.State);
     }
 
     [Fact(Timeout = 10_000)]
@@ -121,7 +121,7 @@ public sealed class MqttZeroClientLifecycleConcurrencyTests
         transport.AbortInput();
         await WaitForStateAsync(
             client,
-            MqttZeroClientState.Stopped,
+            MqttZeroClientState.Disconnected,
             cancellationToken).WaitAsync(
                 TimeSpan.FromSeconds(1),
                 cancellationToken);
@@ -197,7 +197,7 @@ public sealed class MqttZeroClientLifecycleConcurrencyTests
             await connecting;
         });
 
-        Assert.Equal(MqttZeroClientState.Stopped, client.State);
+        Assert.Equal(MqttZeroClientState.Disconnected, client.State);
         Assert.Empty(connectedEvents);
 
         Task retrying = client.ConnectAsync(cancellationToken).AsTask();

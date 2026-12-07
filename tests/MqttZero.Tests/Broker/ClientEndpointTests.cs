@@ -21,11 +21,14 @@ namespace MqttZero.Tests.Broker
 
             MqttZeroClientSnapshot snapshot = new()
             {
-                ClientId = "typed-client",
-                RemoteEndPoint = remoteEndPoint
+                ClientInfo = new MqttZeroClientConnectionInfo
+                {
+                    ClientId = "typed-client",
+                    RemoteEndPoint = remoteEndPoint
+                }
             };
 
-            Assert.Same(remoteEndPoint, snapshot.RemoteEndPoint);
+            Assert.Same(remoteEndPoint, snapshot.ClientInfo.RemoteEndPoint);
         }
 
         [Fact]
@@ -35,22 +38,24 @@ namespace MqttZero.Tests.Broker
 
             MqttZeroClientSnapshot snapshot = new()
             {
-                ClientId = "unix-client",
-                RemoteEndPoint = remoteEndPoint
+                ClientInfo = new MqttZeroClientConnectionInfo
+                {
+                    ClientId = "unix-client",
+                    RemoteEndPoint = remoteEndPoint
+                }
             };
 
-            Assert.Same(remoteEndPoint, snapshot.RemoteEndPoint);
+            Assert.Same(remoteEndPoint, snapshot.ClientInfo.RemoteEndPoint);
         }
 
         [Fact]
         public async Task ClientConnectionPreservesTypedRemoteEndPoint()
         {
             IPEndPoint remoteEndPoint = new(IPAddress.Loopback, 1883);
-            await using MqttZeroClientConnection connection = new(
+            await using MqttZeroBrokerClientConnection connection = new(
                 new AllocationPipeWriter(1024),
                 remoteEndPoint,
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024 * 1024,
@@ -63,11 +68,10 @@ namespace MqttZero.Tests.Broker
         public async Task PubAckWithReasonEncodesPropertyLength()
         {
             CapturingPipeWriter writer = new(16);
-            await using MqttZeroClientConnection connection = new(
+            await using MqttZeroBrokerClientConnection connection = new(
                 writer,
                 null,
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024,
@@ -87,11 +91,10 @@ namespace MqttZero.Tests.Broker
         public async Task ConnectionStatisticsIncludePublishAndControlPackets()
         {
             CapturingPipeWriter writer = new(256);
-            await using MqttZeroClientConnection connection = new(
+            await using MqttZeroBrokerClientConnection connection = new(
                 writer,
                 null,
-                false,
-                false,
+                MqttZeroTransportKind.Tcp,
                 0,
                 32,
                 1024,
@@ -119,7 +122,7 @@ namespace MqttZero.Tests.Broker
                 MqttReasonCode.NotAuthorized,
                 TestContext.Current.CancellationToken);
 
-            MqttZeroClientStatistics statistics = connection.GetStatistics();
+            MqttZeroClientConnectionStatistics statistics = connection.GetStatistics();
             Assert.Equal(3, statistics.PacketsSent);
             Assert.Equal(1, statistics.MessagesSent);
             Assert.Equal(writer.WrittenBytes.Length, statistics.BytesSent);

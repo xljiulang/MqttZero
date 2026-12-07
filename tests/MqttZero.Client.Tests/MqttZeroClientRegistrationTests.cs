@@ -21,8 +21,8 @@ public sealed class MqttZeroClientRegistrationTests
         Assert.NotSame(first, second);
         Assert.Equal("edge", first.Name);
         Assert.Equal("edge", second.Name);
-        Assert.Equal(MqttZeroClientState.Stopped, first.State);
-        Assert.Equal(MqttZeroClientState.Stopped, second.State);
+        Assert.Equal(MqttZeroClientState.Disconnected, first.State);
+        Assert.Equal(MqttZeroClientState.Disconnected, second.State);
     }
 
     [Fact]

@@ -61,7 +61,7 @@ internal sealed class MqttZeroInboundWork
     /// <summary>
     /// Sender连接。
     /// </summary>
-    public MqttZeroClientConnection? SenderConnection { get; private set; }
+    public MqttZeroBrokerClientConnection? SenderConnection { get; private set; }
 
     /// <summary>
     /// 消息Id。
@@ -91,7 +91,7 @@ internal sealed class MqttZeroInboundWork
     public static MqttZeroInboundWork Rent(
         MqttZeroMessageLease lease,
         MqttZeroSessionState sender,
-        MqttZeroClientConnection? senderConnection,
+        MqttZeroBrokerClientConnection? senderConnection,
         long messageId = 0,
         Action<TaskCompletionSource>? completed = null,
         TaskCompletionSource? completion = null)

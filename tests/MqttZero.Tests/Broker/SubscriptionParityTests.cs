@@ -43,7 +43,7 @@ namespace MqttZero.Tests.Broker
                 MqttClientSubscribeResultCode.GrantedQoS1,
                 Assert.Single(networkItems).ResultCode);
 
-            IReadOnlyList<MqttZeroSubscribeResult> managedSubscribe =
+            IReadOnlyList<MqttZeroSubscriptionResult> managedSubscribe =
                 await managed.SubscribeAsync(
                     [
                         new MqttSubscriptionRequest
@@ -76,14 +76,14 @@ namespace MqttZero.Tests.Broker
                 2,
                 GetSubscriptionCount(broker, "parity-client"));
 
-            IReadOnlyList<MqttZeroUnsubscribeResult> managedUnsubscribe =
+            IReadOnlyList<MqttZeroUnsubscriptionResult> managedUnsubscribe =
                 await managed.UnsubscribeAsync(
                     ["parity/net/#"],
                     TestContext.Current.CancellationToken);
             Assert.Equal(
                 MqttReasonCode.Success,
                 Assert.Single(managedUnsubscribe).ReasonCode);
-            IReadOnlyList<MqttZeroUnsubscribeResult> repeatedUnsubscribe =
+            IReadOnlyList<MqttZeroUnsubscriptionResult> repeatedUnsubscribe =
                 await managed.UnsubscribeAsync(
                     ["parity/net/#"],
                     TestContext.Current.CancellationToken);
@@ -138,7 +138,7 @@ namespace MqttZero.Tests.Broker
                 throw new InvalidOperationException("The connected client handle was not available.");
             }
 
-            IReadOnlyList<MqttZeroSubscribeResult> results = await managed.SubscribeAsync(
+            IReadOnlyList<MqttZeroSubscriptionResult> results = await managed.SubscribeAsync(
                 [
                     new MqttSubscriptionRequest
                     {

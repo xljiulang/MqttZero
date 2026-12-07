@@ -58,7 +58,7 @@ public sealed class MqttZeroClientPingTests
                 cancellationToken));
 
         await Assert.ThrowsAsync<TimeoutException>(() => pinging);
-        while (client.State != MqttZeroClientState.Stopped)
+        while (client.State != MqttZeroClientState.Disconnected)
         {
             await Task.Delay(10, cancellationToken);
         }
