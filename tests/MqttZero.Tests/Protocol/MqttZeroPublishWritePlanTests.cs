@@ -60,6 +60,99 @@ public sealed class MqttZeroPublishWritePlanTests
         Assert.Equal(1, actual.AdvanceCount);
     }
 
+    [Theory]
+    [InlineData(MqttProtocolVersion.V311, MqttQualityOfServiceLevel.AtMostOnce, 0)]
+    [InlineData(MqttProtocolVersion.V311, MqttQualityOfServiceLevel.AtLeastOnce, 8192)]
+    [InlineData(MqttProtocolVersion.V500, MqttQualityOfServiceLevel.AtMostOnce, 0)]
+    [InlineData(MqttProtocolVersion.V500, MqttQualityOfServiceLevel.ExactlyOnce, 4096)]
+    public void PlanLengthsStayConsistent(
+        MqttProtocolVersion version,
+        MqttQualityOfServiceLevel qualityOfServiceLevel,
+        int payloadSize)
+    {
+        MqttZeroPublishView view = CreateView(
+            qualityOfServiceLevel,
+            payloadSize);
+
+        MqttZeroPublishWritePlan plan =
+            MqttPublishPacketCodec.CreateWritePlan(view, version);
+        int remainingLengthSize =
+            MqttZeroWireFormat.GetVariableByteIntegerSize(
+                (uint)plan.RemainingLength);
+        int bodyHeaderLength = plan.RemainingLength - payloadSize;
+
+        Assert.Equal(
+            MqttPublishPacketCodec.GetEncodedLength(view, version),
+            plan.EncodedLength);
+        Assert.Equal(
+            payloadSize,
+            plan.EncodedLength - plan.HeaderLength);
+        Assert.Equal(
+            plan.HeaderLength + payloadSize,
+            plan.EncodedLength);
+        Assert.Equal(
+            1 + remainingLengthSize + bodyHeaderLength,
+            plan.HeaderLength);
+    }
+
+    [Fact]
+    public void ExplicitPropertyLengthPlanMatchesTheViewPlan()
+    {
+        MqttZeroPublishView view = new(
+            new ReadOnlySequence<byte>("plans/properties"u8.ToArray()),
+            ReadOnlySequence<byte>.Empty,
+            new ReadOnlySequence<byte>(new byte[256]),
+            MqttQualityOfServiceLevel.AtLeastOnce,
+            11,
+            false,
+            false,
+            messageExpiryInterval: 30,
+            subscriptionIdentifier: null,
+            topicAlias: null);
+
+        MqttZeroPublishWritePlan viewPlan =
+            MqttPublishPacketCodec.CreateWritePlan(
+                view,
+                MqttProtocolVersion.V500);
+        MqttZeroPublishWritePlan explicitPlan =
+            MqttPublishPacketCodec.CreateWritePlan(
+                view,
+                MqttProtocolVersion.V500,
+                viewPlan.PropertyLength);
+
+        Assert.Equal(viewPlan, explicitPlan);
+
+        MqttZeroPublishWritePlan v311 = MqttPublishPacketCodec.CreateWritePlan(
+            view,
+            MqttProtocolVersion.V311,
+            propertyLength: 99);
+        Assert.Equal(0, v311.PropertyLength);
+        Assert.Equal(
+            MqttPublishPacketCodec.CreateWritePlan(
+                view,
+                MqttProtocolVersion.V311),
+            v311);
+    }
+
+    private static MqttZeroPublishView CreateView(
+        MqttQualityOfServiceLevel qualityOfServiceLevel,
+        int payloadSize)
+    {
+        return new MqttZeroPublishView(
+            new ReadOnlySequence<byte>("plans/invariants"u8.ToArray()),
+            ReadOnlySequence<byte>.Empty,
+            new ReadOnlySequence<byte>(new byte[payloadSize]),
+            qualityOfServiceLevel,
+            qualityOfServiceLevel == MqttQualityOfServiceLevel.AtMostOnce
+                ? (ushort)0
+                : (ushort)9,
+            duplicate: false,
+            retain: false,
+            messageExpiryInterval: null,
+            subscriptionIdentifier: null,
+            topicAlias: null);
+    }
+
     [Fact]
     public void WholePacketPlanEncodingDoesNotAllocateAfterWarmup()
     {

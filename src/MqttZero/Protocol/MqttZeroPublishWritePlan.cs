@@ -6,4 +6,5 @@ namespace MqttZero.Protocol;
 internal readonly record struct MqttZeroPublishWritePlan(
     int EncodedLength,
     int HeaderLength,
-    int PropertyLength);
+    int PropertyLength,
+    int RemainingLength);

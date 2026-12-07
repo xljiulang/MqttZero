@@ -145,7 +145,12 @@ internal static class MqttPublishPacketCodec
     {
         ThrowIfUnknown(version);
         bool supportsProperties = version.SupportsProperties();
-        int bodyLength = GetBodyLength(view, propertyLength, supportsProperties);
+        int bodyLength = ComputeBodyLength(
+            (int)view.Topic.Length,
+            view.QualityOfServiceLevel,
+            propertyLength,
+            supportsProperties,
+            (int)view.Payload.Length);
         Span<byte> fixedHeader = writer.GetSpan(5);
         fixedHeader[0] = MqttPacketHeader.GetPublishFirstByte(
             view.Duplicate,
@@ -198,31 +203,44 @@ internal static class MqttPublishPacketCodec
     {
         ThrowIfUnknown(version);
         bool supportsProperties = version.SupportsProperties();
-        int propertyLength = supportsProperties
-            ? GetPropertyLength(view)
-            : 0;
-        int bodyHeaderLength =
-            2 +
-            (int)view.Topic.Length +
-            (view.QualityOfServiceLevel ==
-                MqttQualityOfServiceLevel.AtMostOnce
-                ? 0
-                : 2) +
-            (supportsProperties
-                ? MqttZeroWireFormat.GetVariableByteIntegerSize(
-                      (uint)propertyLength) +
-                  propertyLength
-                : 0);
-        uint remainingLength = (uint)bodyHeaderLength +
-            (uint)view.Payload.Length;
+        return CreateWritePlan(
+            view,
+            version,
+            supportsProperties ? GetPropertyLength(view) : 0);
+    }
+
+    /// <summary>
+    /// 按已计算好的属性长度创建 PUBLISH 编码计划。
+    /// </summary>
+    /// <param name="view">PUBLISH 视图。</param>
+    /// <param name="version">协议版本。</param>
+    /// <param name="propertyLength">已计算好的属性段编码长度；协议不支持属性时按 0 处理。</param>
+    /// <returns>编码计划。</returns>
+    public static MqttZeroPublishWritePlan CreateWritePlan(
+        in MqttZeroPublishView view,
+        MqttProtocolVersion version,
+        int propertyLength)
+    {
+        ThrowIfUnknown(version);
+        bool supportsProperties = version.SupportsProperties();
+        propertyLength = supportsProperties ? propertyLength : 0;
+        int payloadLength = (int)view.Payload.Length;
+        int remainingLength = ComputeBodyLength(
+            (int)view.Topic.Length,
+            view.QualityOfServiceLevel,
+            propertyLength,
+            supportsProperties,
+            payloadLength);
+        int bodyHeaderLength = remainingLength - payloadLength;
         int remainingLengthSize =
             MqttZeroWireFormat.GetVariableByteIntegerSize(
-                remainingLength);
+                (uint)remainingLength);
         int headerLength = 1 + remainingLengthSize + bodyHeaderLength;
         return new MqttZeroPublishWritePlan(
-            headerLength + (int)view.Payload.Length,
+            headerLength + payloadLength,
             headerLength,
-            propertyLength);
+            propertyLength,
+            remainingLength);
     }
 
     /// <summary>
@@ -241,20 +259,7 @@ internal static class MqttPublishPacketCodec
     {
         ThrowIfUnknown(version);
         bool supportsProperties = version.SupportsProperties();
-        int bodyHeaderLength =
-            2 +
-            (int)view.Topic.Length +
-            (view.QualityOfServiceLevel ==
-                MqttQualityOfServiceLevel.AtMostOnce
-                ? 0
-                : 2) +
-            (supportsProperties
-                ? MqttZeroWireFormat.GetVariableByteIntegerSize(
-                      (uint)plan.PropertyLength) +
-                  plan.PropertyLength
-                : 0);
-        uint remainingLength = (uint)bodyHeaderLength +
-            (uint)view.Payload.Length;
+        int remainingLength = plan.RemainingLength;
         writer.Reset();
         Span<byte> destination = writer.GetSpan(plan.HeaderLength);
         int offset = 0;
@@ -264,7 +269,7 @@ internal static class MqttPublishPacketCodec
             view.Retain);
         offset += MqttZeroWireFormat.WriteVariableByteInteger(
             destination[offset..],
-            (int)remainingLength);
+            remainingLength);
         BinaryPrimitives.WriteUInt16BigEndian(
             destination[offset..],
             (ushort)view.Topic.Length);
@@ -377,12 +382,7 @@ internal static class MqttPublishPacketCodec
         in MqttZeroPublishView view,
         MqttProtocolVersion version)
     {
-        ThrowIfUnknown(version);
-        bool supportsProperties = version.SupportsProperties();
-        return GetEncodedLength(
-            view,
-            version,
-            supportsProperties ? GetPropertyLength(view) : 0);
+        return CreateWritePlan(view, version).EncodedLength;
     }
 
     /// <summary>
@@ -397,10 +397,7 @@ internal static class MqttPublishPacketCodec
         MqttProtocolVersion version,
         int propertyLength)
     {
-        ThrowIfUnknown(version);
-        bool supportsProperties = version.SupportsProperties();
-        int bodyLength = GetBodyLength(view, propertyLength, supportsProperties);
-        return 1 + MqttZeroWireFormat.GetVariableByteIntegerSize((uint)bodyLength) + bodyLength;
+        return CreateWritePlan(view, version, propertyLength).EncodedLength;
     }
 
     /// <summary>
@@ -421,16 +418,12 @@ internal static class MqttPublishPacketCodec
     {
         ThrowIfUnknown(version);
         bool supportsProperties = version.SupportsProperties();
-        int bodyLength =
-            2 +
-            topicLength +
-            (qualityOfServiceLevel == MqttQualityOfServiceLevel.AtMostOnce ? 0 : 2) +
-            (supportsProperties
-                ? MqttZeroWireFormat.GetVariableByteIntegerSize(
-                      (uint)propertyLength) +
-                  propertyLength
-                : 0) +
-            payloadLength;
+        int bodyLength = ComputeBodyLength(
+            topicLength,
+            qualityOfServiceLevel,
+            propertyLength,
+            supportsProperties,
+            payloadLength);
         return 1 +
             MqttZeroWireFormat.GetVariableByteIntegerSize((uint)bodyLength) +
             bodyLength;
@@ -648,27 +641,31 @@ internal static class MqttPublishPacketCodec
     }
 
     /// <summary>
-    /// 按指定协议版本获取正文长度。
+    /// 计算 PUBLISH 正文长度，属性段按协议版本决定是否计入。
     /// </summary>
-    /// <param name="view">PUBLISH 视图。</param>
+    /// <param name="topicLength">主题编码长度。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="propertyLength">属性段编码长度。</param>
     /// <param name="supportsProperties">协议版本是否支持属性。</param>
-    /// <returns>计算得到的数值。</returns>
-    private static int GetBodyLength(
-        in MqttZeroPublishView view,
+    /// <param name="payloadLength">负载长度。</param>
+    /// <returns>正文长度。</returns>
+    private static int ComputeBodyLength(
+        int topicLength,
+        MqttQualityOfServiceLevel qualityOfServiceLevel,
         int propertyLength,
-        bool supportsProperties)
+        bool supportsProperties,
+        int payloadLength)
     {
         return
             2 +
-            (int)view.Topic.Length +
-            (view.QualityOfServiceLevel == MqttQualityOfServiceLevel.AtMostOnce ? 0 : 2) +
+            topicLength +
+            (qualityOfServiceLevel == MqttQualityOfServiceLevel.AtMostOnce ? 0 : 2) +
             (supportsProperties
                 ? MqttZeroWireFormat.GetVariableByteIntegerSize(
                       (uint)propertyLength) +
                   propertyLength
                 : 0) +
-            (int)view.Payload.Length;
+            payloadLength;
     }
 
     /// <summary>
