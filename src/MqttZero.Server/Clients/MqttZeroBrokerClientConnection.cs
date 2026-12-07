@@ -30,7 +30,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     private readonly SemaphoreSlim _writeGate = new(1, 1);
     private readonly DateTimeOffset _connectedAt;
     private MqttZeroSessionEgress? _egress;
-    private MqttZeroTopicAliasTable? _inboundTopicAliases;
+    private MqttZeroTopicAliasMap<MqttZeroPooledTopicAlias>? _inboundTopicAliases;
     private readonly TimeProvider _timeProvider;
     private int _disposed;
     private int _pendingControlWrites;
@@ -335,8 +335,18 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// <param name="topic">主题。</param>
     public void SetInboundTopicAlias(ushort alias, ReadOnlySequence<byte> topic)
     {
-        (_inboundTopicAliases ??= new MqttZeroTopicAliasTable())
-            .Set(alias, topic);
+        MqttZeroTopicAliasMap<MqttZeroPooledTopicAlias> aliases =
+            _inboundTopicAliases ??= new();
+        int length = checked((int)topic.Length);
+        MqttZeroPooledTopicAlias entry = aliases.TryGet(
+            alias,
+            out MqttZeroPooledTopicAlias? existing) &&
+            existing.Buffer.Length >= length
+            ? existing
+            : new MqttZeroPooledTopicAlias(new byte[length], length);
+        topic.CopyTo(entry.Buffer);
+        entry.Length = length;
+        aliases.Set(alias, entry);
     }
 
     /// <summary>
@@ -347,9 +357,13 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     public bool TryGetInboundTopicAlias(ushort alias, out ReadOnlyMemory<byte> topic)
     {
-        if (_inboundTopicAliases != null)
+        if (_inboundTopicAliases != null &&
+            _inboundTopicAliases.TryGet(
+                alias,
+                out MqttZeroPooledTopicAlias? entry))
         {
-            return _inboundTopicAliases.TryGet(alias, out topic);
+            topic = entry.Buffer.AsMemory(0, entry.Length);
+            return true;
         }
 
         topic = ReadOnlyMemory<byte>.Empty;
@@ -2004,7 +2018,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
         _closed.Cancel();
         _closed.Dispose();
         _controlFrames.Dispose();
-        _inboundTopicAliases?.Dispose();
+        _inboundTopicAliases?.Clear();
         _inboundTopicAliases = null;
         bool gateAcquired = await TryEnterWriteGateAsync().ConfigureAwait(false);
         try

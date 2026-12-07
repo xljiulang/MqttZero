@@ -41,7 +41,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     private readonly TaskCompletionSource<MqttConnAckPacket> _connAck = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Task _readLoop;
-    private readonly Dictionary<ushort, string> _inboundTopicAliases = [];
+    private readonly MqttZeroTopicAliasMap<string> _inboundTopicAliases = new();
     private readonly Task _ackTimeoutLoop;
     private Task? _keepAliveLoop;
     private SemaphoreSlim? _publishWindow;
@@ -1512,11 +1512,11 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         if (!publish.TopicName.IsEmpty)
         {
             topic = Encoding.UTF8.GetString(publish.TopicName);
-            _inboundTopicAliases[alias] = topic;
+            _inboundTopicAliases.Set(alias, topic);
             return true;
         }
 
-        if (_inboundTopicAliases.TryGetValue(alias, out string? resolved))
+        if (_inboundTopicAliases.TryGet(alias, out string? resolved))
         {
             topic = resolved;
             return true;
