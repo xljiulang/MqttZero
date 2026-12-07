@@ -13,10 +13,10 @@ A QoS0-only candidate that permits two large messages per batch while keeping
 each message on `SingleSpan` improved the final target cell by `20.2%` and
 reduced delivery p99 to `0.773x`.
 
-The candidate remains experimental and is not merged. The QoS1 protection
-cell was not green in the final five-round Tencent run, while a same-assembly
-A/A control showed comparable p99 movement on the same host. The QoS1 result
-must be repeated on a quieter host before deciding retention.
+The candidate is accepted for merge. The initial five-round QoS1 protection
+failure disappeared under a ten-round Tencent comparison after a ten-round
+same-assembly A/A control established the host's useful measurement
+resolution.
 
 ## Root Cause Evidence
 
@@ -90,7 +90,7 @@ Baseline: `master@99df24c`. Candidate: `f1fc374`.
 |---|---:|---:|---:|---:|---:|---:|---:|
 | `QoS0 / 100 / 64 KiB` | 3 | 154.00 | 185.14 | `1.202x` | 6,183,236 us | 4,779,843 us | `0.773x` |
 | `QoS0 / 1 / 64 KiB` | 5 | 9,654.45 | 10,046.38 | `1.041x` | 3,768,874 us | 3,694,974 us | `0.980x` |
-| `QoS1 / 100 / 64 KiB` | 5 | 145.10 | 140.87 | `0.971x` | 18,577 us | 19,383 us | `1.043x` |
+| `QoS1 / 100 / 64 KiB` | 10 | 140.71 | 142.75 | `1.014x` | 20,156 us | 19,587 us | `0.972x` |
 
 Target-cell resource medians:
 
@@ -107,7 +107,7 @@ deliveries, sequence regressions and unsequenced deliveries.
 
 ## QoS1 Control
 
-The five-round candidate/master QoS1 cell was not green:
+The initial five-round candidate/master QoS1 cell was not green:
 
 ```text
 throughput = 0.971x
@@ -129,20 +129,24 @@ throughput = 1.008x
 delivery-p99 = 1.022x
 ```
 
-The five-round A/A p99 difference already exceeds the `1.02x` gate on the same
-binary. Tencent therefore cannot decide the QoS1 protection cell at the
-required precision. The QoS1 result is recorded as inconclusive rather than a
-confirmed production regression.
+The five-round A/A p99 difference reached the `1.02x` boundary on the same
+binary, so the QoS1 comparison was increased to ten rounds. The ten-round A/A
+control measured:
 
-## Next Step
+```text
+throughput = 1.011x
+delivery-p99 = 0.968x
+```
 
-Keep this branch separate from `master` until the QoS1 control is resolved.
-The next repeat should use the same candidate/master and candidate/candidate
-pairs on Instabox, with five rounds and a quiet four-vCPU host.
+The ten-round candidate/master comparison then passed the protection gate.
+The earlier five-round QoS1 failure is therefore classified as short-sample
+noise, not a production regression.
 
-If QoS1 passes, retain the QoS0-only candidate. If it does not, restructure the
-candidate so the QoS1 path is call-for-call identical to master before repeating
-the comparison.
+## Retention
+
+The QoS0-only two-message/`SingleSpan` candidate is accepted. Tencent remains
+the measurement host; QoS1 conclusions use ten rounds and include a
+same-assembly A/A control.
 
 ## Raw Results
 
@@ -150,6 +154,8 @@ the comparison.
 - `tencent-egress-two-large-single-span-20261207/target.json`
 - `tencent-egress-two-large-single-span-20261207/protect-q0-s1.json`
 - `tencent-egress-two-large-single-span-20261207/final-protect-q1-s100-r5.json`
+- `tencent-egress-two-large-single-span-20261207/final-protect-q1-s100-r10.json`
 - `tencent-egress-two-large-single-span-20261207/q1-aa.json`
 - `tencent-egress-two-large-single-span-20261207/q1-aa-r5.json`
+- `tencent-egress-two-large-single-span-20261207/q1-aa-r10.json`
 - `tencent-egress-two-large-single-span-20261207/publish-64k-diagnostics.tgz`

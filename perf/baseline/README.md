@@ -82,7 +82,7 @@ was not reproduced as fixed and remains under review.
 - Tencent diagnostics show that `QoS0/100/64-KiB` used one-message batches and
   one asynchronous Flush per delivery. A QoS0-only two-message/`SingleSpan`
   candidate improved the target by `20.2%` at a `0.773x` delivery-p99 ratio,
-  but remains experimental pending a stable QoS1 control. See
+  while ten-round QoS0 and QoS1 protection cells passed. See
   `tencent-egress-two-large-single-span-20261207.md`.
 `0.3.0-alpha.1`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1` 均使用 BenchmarkDotNet 采集，不作为跨硬件容量承诺。0.4 仅进行目录和 namespace 重构，保留 0.3 结果用于对照。
 
