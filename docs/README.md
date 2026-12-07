@@ -6,7 +6,7 @@
 
 - [`architecture/client.md`](architecture/client.md)：客户端传输缝、消息分发、QoS 与重连语义。
 - [`architecture/runtime.md`](architecture/runtime.md)：运行时结构、内存所有权、已否决方案与当前状态。
-- [`architecture/publish-writer.md`](architecture/publish-writer.md)：PUBLISH Writer 的低扇出与高扇出布局边界。
+- [`architecture/publish-writer.md`](architecture/publish-writer.md)：PUBLISH Writer 的单一写策略与四种写入模式。
 - [`architecture/egress-batching-theory.md`](architecture/egress-batching-theory.md)：Egress 组批的目标模型、低开销算法、策略门禁与实现契约。
 - [`architecture/sharded-actor-plan.md`](architecture/sharded-actor-plan.md)：Shard 所有权重构的完整阶段记录与验收目标。
 
