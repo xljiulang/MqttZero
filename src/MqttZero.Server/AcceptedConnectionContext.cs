@@ -49,7 +49,6 @@ internal sealed class AcceptedConnectionContext : IDisposable
         IsSecure = transport.IsSecure;
         IsWebSocket = transport.IsWebSocket;
         ClientCertificate = transport.ClientCertificate;
-        AllowPacketFragmentation = transport.AllowPacketFragmentation;
         AcceptedConnectionId = _broker.NextAcceptedConnectionId();
         AcceptedTimestampTicks = transport.AcceptedTimestampTicks;
         AcceptedCancellation =
@@ -106,11 +105,6 @@ internal sealed class AcceptedConnectionContext : IDisposable
     /// 客户端Certificate。
     /// </summary>
     public X509Certificate2? ClientCertificate { get; }
-
-    /// <summary>
-    /// Allow报文Fragmentation。
-    /// </summary>
-    public bool AllowPacketFragmentation { get; }
 
     /// <summary>
     /// Accepted连接Id。
@@ -389,7 +383,6 @@ internal sealed class AcceptedConnectionContext : IDisposable
             IsSecure,
             IsWebSocket,
             ClientCertificate,
-            AllowPacketFragmentation,
             ConnectClientId,
             AssignedClientIdentifier,
             SessionShardId,

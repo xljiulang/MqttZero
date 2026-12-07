@@ -878,7 +878,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
                     services.Diagnostics.RecordEncodedPublishes(
                         batch.Count);
                     bool flushPending = false;
-                    if (connection.AllowPacketFragmentation)
+                    if (!connection.IsWebSocket)
                     {
                         long flushStarted = diagnosticsEnabled
                             ? Stopwatch.GetTimestamp()

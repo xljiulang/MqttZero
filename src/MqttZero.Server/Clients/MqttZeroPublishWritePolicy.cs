@@ -28,20 +28,20 @@ internal static class MqttZeroPublishWritePolicy
     /// <summary>
     /// 解析一次 PUBLISH 的写入模式。
     /// </summary>
-    /// <param name="allowPacketFragmentation">是否允许报文分片。</param>
+    /// <param name="isWebSocket">是否为 WebSocket 传输。</param>
     /// <param name="activeConnectionCount">当前活动连接数。</param>
     /// <param name="messageCount">本批消息数量。</param>
     /// <param name="payloadLength">负载字节数。</param>
     /// <param name="propertiesIsEmpty">属性是否为空。</param>
     /// <returns>写入模式。</returns>
     internal static MqttZeroPublishWriteMode Resolve(
-        bool allowPacketFragmentation,
+        bool isWebSocket,
         int activeConnectionCount,
         int messageCount,
         int payloadLength,
         bool propertiesIsEmpty)
     {
-        if (!allowPacketFragmentation)
+        if (isWebSocket)
         {
             return MqttZeroPublishWriteMode.PooledPacket;
         }
@@ -69,13 +69,13 @@ internal static class MqttZeroPublishWritePolicy
     /// <summary>
     /// 解析单条发布（不经过批次）的写入模式。
     /// </summary>
-    /// <param name="allowPacketFragmentation">是否允许报文分片。</param>
+    /// <param name="isWebSocket">是否为 WebSocket 传输。</param>
     /// <returns>写入模式。</returns>
     internal static MqttZeroPublishWriteMode ResolveSingle(
-        bool allowPacketFragmentation)
+        bool isWebSocket)
     {
-        return allowPacketFragmentation
-            ? MqttZeroPublishWriteMode.FullEncode
-            : MqttZeroPublishWriteMode.PooledPacket;
+        return isWebSocket
+            ? MqttZeroPublishWriteMode.PooledPacket
+            : MqttZeroPublishWriteMode.FullEncode;
     }
 }

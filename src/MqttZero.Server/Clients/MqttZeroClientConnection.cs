@@ -58,7 +58,6 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// <param name="timeProvider">时间Provider。</param>
     /// <param name="protocolVersion">协议版本。</param>
     /// <param name="bufferPool">缓冲区池。</param>
-    /// <param name="allowPacketFragmentation">allow报文Fragmentation。</param>
     /// <param name="requestProblemInformation">对应的 requestProblemInformation。</param>
     /// <param name="requestResponseInformation">对应的 requestResponseInformation。</param>
     /// <param name="shardId">分片Id。</param>
@@ -73,7 +72,6 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         TimeProvider timeProvider,
         MqttProtocolVersion protocolVersion,
         MqttZeroBufferPool? bufferPool = null,
-        bool allowPacketFragmentation = true,
         bool requestProblemInformation = true,
         bool requestResponseInformation = false,
         int shardId = 0)
@@ -114,7 +112,6 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         KeepAliveSeconds = keepAliveSeconds;
         ReceiveMaximum = receiveMaximum;
         MaximumPacketSize = maximumPacketSize;
-        AllowPacketFragmentation = allowPacketFragmentation;
         RequestProblemInformation = requestProblemInformation;
         RequestResponseInformation = requestResponseInformation;
         ProtocolVersion = protocolVersion;
@@ -189,11 +186,6 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// 最大报文大小。
     /// </summary>
     public uint MaximumPacketSize { get; }
-
-    /// <summary>
-    /// Allow报文Fragmentation。
-    /// </summary>
-    public bool AllowPacketFragmentation { get; }
 
     /// <summary>
     /// RequestProblemInformation 的值。
@@ -536,12 +528,12 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         CancellationToken cancellationToken)
     {
         if (messages.Count == 0 ||
-            (!flush && !AllowPacketFragmentation))
+            (!flush && IsWebSocket))
         {
             return 0;
         }
 
-        if (!AllowPacketFragmentation)
+        if (IsWebSocket)
         {
             for (int index = 0; index < messages.Count; index++)
             {
@@ -607,7 +599,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 message.SubscriptionIdentifiers,
                 null);
             MqttZeroPublishWriteMode mode = MqttZeroPublishWritePolicy.Resolve(
-                allowPacketFragmentation: true,
+                isWebSocket: false,
                 activeConnectionCount,
                 messages.Count,
                 (int)message.Lease.Payload.Length,
@@ -1406,7 +1398,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     {
         uint? remainingExpiry = GetRemainingMessageExpiry(expiresAt);
         MqttZeroPublishWriteMode mode =
-            MqttZeroPublishWritePolicy.ResolveSingle(AllowPacketFragmentation);
+            MqttZeroPublishWritePolicy.ResolveSingle(IsWebSocket);
         MqttZeroPublishWritePlan plan;
         {
             MqttZeroPublishView measureView = new(

@@ -52,12 +52,6 @@ internal sealed class MqttZeroConnectionHandler : ConnectionHandler
         ITlsConnectionFeature? tlsFeature = connection.Features.Get<ITlsConnectionFeature>();
         bool isWebSocket = httpContext?.WebSockets.IsWebSocketRequest == true;
         bool isSecure = httpContext?.Request.IsHttps == true || tlsFeature != null;
-        MqttZeroTransportInfo transportInfo = new()
-        {
-            RemoteEndPoint = connection.RemoteEndPoint,
-            IsSecure = isSecure,
-            IsWebSocket = isWebSocket
-        };
         MqttZeroEndpointOptions endpointOptions =
             connection.Items.TryGetValue(EndpointOptionsKey, out object? value) &&
             value is MqttZeroEndpointOptions configuredOptions
@@ -70,11 +64,6 @@ internal sealed class MqttZeroConnectionHandler : ConnectionHandler
             endpointOptions.AcceptedSockets.Apply(socket, connection.RemoteEndPoint);
         }
 
-        MqttZeroWebSocketOptions? webSocketOptions =
-            httpContext?.GetEndpoint()?.Metadata.GetMetadata<MqttZeroWebSocketOptions>();
-        bool allowPacketFragmentation = webSocketOptions != null
-            ? webSocketOptions.ResolveAllowPacketFragmentation(transportInfo)
-            : endpointOptions.ResolveAllowPacketFragmentation(transportInfo);
         X509Certificate2? clientCertificate = tlsFeature?.ClientCertificate;
 
         MqttZeroTransportConnection transport = new()
@@ -90,8 +79,7 @@ internal sealed class MqttZeroConnectionHandler : ConnectionHandler
             RemoteEndPoint = connection.RemoteEndPoint,
             IsSecure = isSecure,
             IsWebSocket = isWebSocket,
-            ClientCertificate = clientCertificate,
-            AllowPacketFragmentation = allowPacketFragmentation
+            ClientCertificate = clientCertificate
         };
 
         await _broker.AcceptConnectionAsync(

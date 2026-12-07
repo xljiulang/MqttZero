@@ -1455,7 +1455,6 @@ internal sealed partial class MqttZeroBroker
     /// <param name="isSecure">对应的 isSecure。</param>
     /// <param name="isWebSocket">对应的 isWebSocket。</param>
     /// <param name="clientCertificate">客户端Certificate。</param>
-    /// <param name="allowPacketFragmentation">allow报文Fragmentation。</param>
     /// <param name="clientId">客户端Id。</param>
     /// <param name="assignedClientIdentifier">assigned客户端标识符。</param>
     /// <param name="sessionShardId">会话分片Id。</param>
@@ -1468,7 +1467,6 @@ internal sealed partial class MqttZeroBroker
         bool isSecure,
         bool isWebSocket,
         X509Certificate2? clientCertificate,
-        bool allowPacketFragmentation,
         string clientId,
         bool assignedClientIdentifier,
         int sessionShardId,
@@ -1486,7 +1484,6 @@ internal sealed partial class MqttZeroBroker
             isSecure,
             isWebSocket,
             clientCertificate,
-            allowPacketFragmentation,
             clientId,
             assignedClientIdentifier,
             sessionShardId);

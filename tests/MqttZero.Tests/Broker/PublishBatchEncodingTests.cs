@@ -312,7 +312,7 @@ public sealed class PublishBatchEncodingTests
             await using MqttZeroClientConnection connection =
                 CreateConnection(
                     writer,
-                    allowPacketFragmentation: false);
+                    isWebSocket: true);
 
             await connection.SendPublishBatchAsync(
                 messages,
@@ -341,7 +341,7 @@ public sealed class PublishBatchEncodingTests
             await using MqttZeroClientConnection connection =
                 CreateConnection(
                     writer,
-                    allowPacketFragmentation: false);
+                    isWebSocket: true);
 
             int encodedBytes = await connection.EncodePublishBatchAsync(
                 messages,
@@ -425,19 +425,18 @@ public sealed class PublishBatchEncodingTests
 
     private static MqttZeroClientConnection CreateConnection(
         PipeWriter writer,
-        bool allowPacketFragmentation = true,
+        bool isWebSocket = false,
         MqttProtocolVersion version = MqttProtocolVersion.V500)
     {
         return new MqttZeroClientConnection(
             writer,
             remoteEndPoint: null,
             isSecure: false,
-            isWebSocket: false,
+            isWebSocket: isWebSocket,
             keepAliveSeconds: 0,
             receiveMaximum: 32,
             maximumPacketSize: 1024 * 1024,
-            timeProvider: TimeProvider.System, version,
-            allowPacketFragmentation: allowPacketFragmentation);
+            timeProvider: TimeProvider.System, version);
     }
 
     private static List<byte[]> ReadPayloads(

@@ -43,9 +43,4 @@ public sealed class MqttZeroTransportConnection
     /// 获取传输层提供的可选客户端证书。
     /// </summary>
     public X509Certificate2? ClientCertificate { get; init; }
-
-    /// <summary>
-    /// 获取出站 PUBLISH 是否允许跨多次写入。
-    /// </summary>
-    public bool AllowPacketFragmentation { get; init; } = true;
 }

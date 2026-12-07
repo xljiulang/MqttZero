@@ -176,8 +176,8 @@ namespace MqttZero.Tests.Broker
                 keepAliveSeconds: 0,
                 receiveMaximum: 32,
                 maximumPacketSize: 1024 * 1024,
-                timeProvider: TimeProvider.System, MqttProtocolVersion.V500,
-                allowPacketFragmentation: true);
+                timeProvider: TimeProvider.System,
+                MqttProtocolVersion.V500);
         }
 
         private static List<MqttZeroQueuedMessage> CreateMessages()

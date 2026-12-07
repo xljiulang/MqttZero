@@ -56,8 +56,7 @@ public sealed class ConnectionApiSurfaceTests
         Assert.Same(
             certificate,
             transportType.GetProperty("ClientCertificate")!.GetValue(transport));
-        Assert.True((bool)transportType.GetProperty(
-            "AllowPacketFragmentation")!.GetValue(transport)!);
+        Assert.Null(transportType.GetProperty("AllowPacketFragmentation"));
     }
 
     [Fact]

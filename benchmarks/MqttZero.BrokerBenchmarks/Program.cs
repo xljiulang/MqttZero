@@ -183,10 +183,6 @@ static async Task ServeAsync(Dictionary<string, string> arguments)
     string broker = GetValue(arguments, "broker", "mqttzero");
     int port = GetInt(arguments, "port", 1883);
     int maxInflight = GetInt(arguments, "max-inflight", 0);
-    bool allowPacketFragmentation = GetBool(
-        arguments,
-        "fragmentation",
-        true);
     bool useKestrelMemoryPool = GetBool(
         arguments,
         "kestrel-memory-pool",
@@ -232,11 +228,7 @@ static async Task ServeAsync(Dictionary<string, string> arguments)
             kestrel.Listen(
                 IPAddress.Loopback,
                 port,
-                listen => listen.UseMqttZero(options =>
-                {
-                    options.AllowPacketFragmentationSelector =
-                        _ => allowPacketFragmentation;
-                }));
+                listen => listen.UseMqttZero());
         });
         builder.Services.AddMqttZero(options =>
             {
@@ -403,10 +395,6 @@ static async Task CompareAsync(
         BenchmarkTopologyOptions.Parse(arguments);
     BenchmarkEgressOptions egressOptions =
         BenchmarkEgressOptions.Parse(arguments);
-    bool allowPacketFragmentation = GetBool(
-        arguments,
-        "fragmentation",
-        true);
     bool enforceRankingComparison = GetBool(
         arguments,
         "comparison-gate",
@@ -438,7 +426,6 @@ static async Task CompareAsync(
             assemblyPath,
             broker,
             runPort,
-            allowPacketFragmentation,
             runtimeConfiguration,
             topologyOptions,
             egressOptions);
@@ -723,10 +710,6 @@ static async Task RunAbAsync(
         arguments,
         "delivery-p99-absolute-us",
         0);
-    bool allowPacketFragmentation = GetBool(
-        arguments,
-        "fragmentation",
-        true);
     if (payloadSize < BenchmarkDeliveryEnvelope.HeaderLength)
     {
         throw new ArgumentException(
@@ -786,7 +769,6 @@ static async Task RunAbAsync(
                 variant.AssemblyPath,
                 "mqttzero",
                 port,
-                allowPacketFragmentation,
                 runtimeConfiguration,
                 variant.Topology!,
                 variant.Egress!,
@@ -1536,7 +1518,6 @@ static async Task RunExternalMemoryAsync(
         assemblyPath,
         "mqttzero",
         port,
-        true,
         brokerRuntime,
         topologyOptions,
         egressOptions,
@@ -2304,7 +2285,6 @@ static Process StartServerProcess(
     string assemblyPath,
     string broker,
     int port,
-    bool allowPacketFragmentation,
     BenchmarkRuntimeConfiguration runtimeConfiguration,
     BenchmarkTopologyOptions topologyOptions,
     BenchmarkEgressOptions egressOptions,
@@ -2340,9 +2320,6 @@ static Process StartServerProcess(
     startInfo.ArgumentList.Add(broker);
     startInfo.ArgumentList.Add("--port");
     startInfo.ArgumentList.Add(port.ToString(CultureInfo.InvariantCulture));
-    startInfo.ArgumentList.Add("--fragmentation");
-    startInfo.ArgumentList.Add(
-        allowPacketFragmentation ? "true" : "false");
     startInfo.ArgumentList.Add("--event-loop-shards");
     startInfo.ArgumentList.Add(
         topologyOptions.EventLoopShardCount.ToString(

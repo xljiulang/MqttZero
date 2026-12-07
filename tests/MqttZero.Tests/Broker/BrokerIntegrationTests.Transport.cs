@@ -4,6 +4,7 @@ using MqttZero.Memory;
 using MqttZero.Protocol;
 using MqttZero.Server.Routing;
 using MqttZero.Server.Sessions;
+using MqttZero.Server.Observers;
 using MqttQualityOfServiceLevel = MqttZero.Protocol.MqttQualityOfServiceLevel;
 using System.Buffers;
 using System.Globalization;
@@ -78,8 +79,6 @@ namespace MqttZero.Tests.Broker
         {
             int port = GetFreePort();
             using X509Certificate2 certificate = CreateServerCertificate();
-            TaskCompletionSource<MqttZeroTransportInfo> selected = new(
-                TaskCreationOptions.RunContinuationsAsynchronously);
             WebApplicationBuilder builder = WebApplication.CreateBuilder();
             builder.Logging.ClearProviders();
             builder.WebHost.ConfigureKestrel(kestrel =>
@@ -93,17 +92,11 @@ namespace MqttZero.Tests.Broker
                             ServerCertificate = certificate,
                             SslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13
                         })
-                        .UseMqttZero(options =>
-                        {
-                            options.AllowPacketFragmentationSelector =
-                                transport =>
-                                {
-                                    selected.TrySetResult(transport);
-                                    return true;
-                                };
-                        }));
+                        .UseMqttZero());
             });
+            TransportInfoObserver observer = new();
             builder.Services.AddMqttZero();
+            builder.Services.AddSingleton<IMqttZeroConnectionObserver>(observer);
 
             await using WebApplication app = builder.Build();
             CancellationToken cancellationToken = TestContext.Current.CancellationToken;
@@ -126,8 +119,8 @@ namespace MqttZero.Tests.Broker
             await publisher.ConnectAsync(
                 CreateTlsClientOptions(port, "tls-options-publisher"),
                 cancellationToken);
-            MqttZeroTransportInfo transportInfo =
-                await selected.Task.WaitAsync(
+            MqttZero.Server.Clients.MqttZeroClientConnectionInfo transportInfo =
+                await observer.Selected.Task.WaitAsync(
                     TimeSpan.FromSeconds(5),
                     cancellationToken);
             Assert.True(transportInfo.IsSecure);
@@ -150,46 +143,6 @@ namespace MqttZero.Tests.Broker
 
             await publisher.DisconnectAsync(cancellationToken: cancellationToken);
             await subscriber.DisconnectAsync(cancellationToken: cancellationToken);
-            await app.StopAsync(cancellationToken);
-        }
-
-        [Fact(Timeout = 30_000)]
-        public async Task AppliesWebSocketFragmentationSelectorFromEndpointMetadata()
-        {
-            int port = GetFreePort();
-            TaskCompletionSource<MqttZeroTransportInfo> selected = new(
-                TaskCreationOptions.RunContinuationsAsynchronously);
-            WebApplicationBuilder builder = WebApplication.CreateBuilder();
-            builder.Logging.ClearProviders();
-            builder.WebHost.UseUrls($"http://127.0.0.1:{port}");
-            builder.Services.AddMqttZero();
-
-            await using WebApplication app = builder.Build();
-            app.UseWebSockets();
-            app.MapMqttZero("/mqtt", options =>
-            {
-                options.AllowPacketFragmentationSelector = transport =>
-                {
-                    selected.TrySetResult(transport);
-                    return false;
-                };
-            });
-            CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-            await app.StartAsync(cancellationToken);
-
-            MqttClientFactory factory = new();
-            using IMqttClient client = factory.CreateMqttClient();
-            await client.ConnectAsync(
-                CreateWebSocketClientOptions(port, "ws-fragmentation"),
-                cancellationToken);
-
-            MqttZeroTransportInfo transport = await selected.Task.WaitAsync(
-                TimeSpan.FromSeconds(5),
-                cancellationToken);
-            Assert.True(transport.IsWebSocket);
-            Assert.False(transport.IsSecure);
-
-            await client.DisconnectAsync(cancellationToken: cancellationToken);
             await app.StopAsync(cancellationToken);
         }
 
@@ -395,6 +348,30 @@ namespace MqttZero.Tests.Broker
 
             Assert.Equal(0, read);
             await app.StopAsync(cancellationToken);
+        }
+
+        private sealed class TransportInfoObserver
+            : IMqttZeroConnectionObserver
+        {
+            public TaskCompletionSource<
+                MqttZero.Server.Clients.MqttZeroClientConnectionInfo>
+                Selected { get; } = new(
+                    TaskCreationOptions.RunContinuationsAsynchronously);
+
+            public ValueTask OnConnectedAsync(
+                MqttZeroClientConnectedContext context,
+                CancellationToken cancellationToken)
+            {
+                Selected.TrySetResult(context.ConnectedClient.ClientInfo);
+                return ValueTask.CompletedTask;
+            }
+
+            public ValueTask OnDisconnectedAsync(
+                MqttZeroClientDisconnectedContext context,
+                CancellationToken cancellationToken)
+            {
+                return ValueTask.CompletedTask;
+            }
         }
     }
 }

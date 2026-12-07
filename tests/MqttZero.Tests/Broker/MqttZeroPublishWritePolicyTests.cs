@@ -19,31 +19,31 @@ public sealed class MqttZeroPublishWritePolicyTests
     }
 
     [Theory]
-    [InlineData(true, 3)]
-    [InlineData(false, 0)]
+    [InlineData(true, 0)]
+    [InlineData(false, 3)]
     public void SinglePublishUsesTheFullEncoderOrThePooledPacket(
-        bool allowPacketFragmentation,
+        bool isWebSocket,
         int expectedMode)
     {
         Assert.Equal(
             (MqttZeroPublishWriteMode)expectedMode,
             MqttZeroPublishWritePolicy.ResolveSingle(
-                allowPacketFragmentation));
+                isWebSocket));
     }
 
     [Theory]
-    [InlineData(false, 1, 1, 32, true, 0)]
-    [InlineData(false, 100, 1, 65536, false, 0)]
-    [InlineData(true, 1, 5, 65536, false, 1)]
-    [InlineData(true, 2, 5, 32, false, 1)]
-    [InlineData(true, 0, 2, 65536, false, 3)]
-    [InlineData(true, 100, 1, 65536, false, 1)]
-    [InlineData(true, 100, 1, 65535, true, 2)]
-    [InlineData(true, 100, 1, 65535, false, 3)]
-    [InlineData(true, 100, 2, 32, true, 2)]
-    [InlineData(true, 100, 2, 65536, true, 3)]
+    [InlineData(true, 1, 1, 32, true, 0)]
+    [InlineData(true, 100, 1, 65536, false, 0)]
+    [InlineData(false, 1, 1, 32, true, 1)]
+    [InlineData(false, 2, 5, 32, false, 1)]
+    [InlineData(false, 0, 2, 65536, false, 3)]
+    [InlineData(false, 100, 1, 65536, false, 1)]
+    [InlineData(false, 100, 1, 65535, true, 2)]
+    [InlineData(false, 100, 1, 65535, false, 3)]
+    [InlineData(false, 100, 2, 32, true, 2)]
+    [InlineData(false, 100, 2, 65536, true, 3)]
     public void ResolveFollowsTheWriteModeTable(
-        bool allowPacketFragmentation,
+        bool isWebSocket,
         int activeConnectionCount,
         int messageCount,
         int payloadLength,
@@ -53,7 +53,7 @@ public sealed class MqttZeroPublishWritePolicyTests
         Assert.Equal(
             (MqttZeroPublishWriteMode)expectedMode,
             MqttZeroPublishWritePolicy.Resolve(
-                allowPacketFragmentation,
+                isWebSocket,
                 activeConnectionCount,
                 messageCount,
                 payloadLength,

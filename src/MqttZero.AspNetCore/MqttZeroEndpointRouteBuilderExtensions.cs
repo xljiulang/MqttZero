@@ -16,26 +16,20 @@ public static class MqttZeroEndpointRouteBuilderExtensions
     /// </summary>
     /// <param name="endpoints">The endpoint route builder.</param>
     /// <param name="pattern">The endpoint route pattern.</param>
-    /// <param name="configure">An optional WebSocket endpoint configuration callback.</param>
     /// <returns>The mapped connection endpoint.</returns>
     public static IEndpointConventionBuilder MapMqttZero(
         this IEndpointRouteBuilder endpoints,
-        string pattern,
-        Action<MqttZeroWebSocketOptions>? configure = null)
+        string pattern)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
         ArgumentException.ThrowIfNullOrWhiteSpace(pattern);
 
-        MqttZeroWebSocketOptions webSocketOptions = new();
-        configure?.Invoke(webSocketOptions);
-        IEndpointConventionBuilder builder = endpoints.MapConnectionHandler<MqttZeroConnectionHandler>(
+        return endpoints.MapConnectionHandler<MqttZeroConnectionHandler>(
             pattern,
             static options =>
             {
                 options.WebSockets.SubProtocolSelector = SelectMqttSubProtocol;
             });
-        builder.WithMetadata(webSocketOptions);
-        return builder;
     }
 
     /// <summary>
