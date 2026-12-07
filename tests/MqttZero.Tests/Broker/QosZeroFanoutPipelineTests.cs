@@ -17,7 +17,10 @@ public sealed class QosZeroFanoutPipelineTests
     [Fact(Timeout = 30_000)]
     public async Task QosZeroPublishesPipelineWithoutReorderingTargetShard()
     {
-        await using MqttZeroShardSet shards = new(2, 16);
+        await using MqttZeroShardSet shards = new(
+            2,
+            16,
+            ArrayPool<byte>.Shared);
         MqttZeroRouteEpoch epoch = MqttZeroRouteEpoch.Empty.Add(
             new MqttZeroSessionState("receiver", 100, 1),
             new MqttZeroSubscription(

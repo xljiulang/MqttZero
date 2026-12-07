@@ -1,4 +1,3 @@
-using MqttZero.Memory;
 using System.Collections.Concurrent;
 
 using MqttZero.Server.Memory;
@@ -12,21 +11,10 @@ internal sealed class MqttZeroEgressControlFramePool : IDisposable
 {
     private const int MaximumRetainedFrameCount = 64;
 
-    private readonly MqttZeroMemoryPool _bufferPool;
     private readonly ConcurrentQueue<MqttZeroEgressControlFrame> _frames = new();
     private int _activeReturns;
     private int _disposed;
     private int _retainedCount;
-
-    /// <summary>
-    /// 初始化 MqttZeroEgressControlFramePool 的新实例。
-    /// </summary>
-    /// <param name="bufferPool">缓冲区池。</param>
-    public MqttZeroEgressControlFramePool(MqttZeroMemoryPool bufferPool)
-    {
-        _bufferPool = bufferPool ??
-            throw new ArgumentNullException(nameof(bufferPool));
-    }
 
     /// <summary>
     /// RetainedCount 的值。
@@ -62,7 +50,6 @@ internal sealed class MqttZeroEgressControlFramePool : IDisposable
 
         return new MqttZeroEgressControlFrame(
             this,
-            _bufferPool,
             minimumLength);
     }
 

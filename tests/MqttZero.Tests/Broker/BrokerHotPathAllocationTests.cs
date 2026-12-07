@@ -24,18 +24,15 @@ namespace MqttZero.Tests.Broker
         [Fact]
         public async Task OfflineQueuePromotesBorrowedLeaseAndReleasesOwnedCopy()
         {
-            MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
+            TrackingArrayPool pool = new();
             MqttZeroBroker broker = MqttZeroBroker.Create(
                 new MqttZeroOptions
                 {
                     MaxMessageQueueLength = 1
                 },
-                TimeProvider.System);
+                TimeProvider.System,
+                arrayPool: pool);
             await broker.StartAsync(TestContext.Current.CancellationToken);
-            FieldInfo bufferPoolField = typeof(MqttZeroBroker).GetField(
-                "_bufferPool",
-                BindingFlags.Instance | BindingFlags.NonPublic)!;
-            bufferPoolField.SetValue(broker, pool);
 
             MqttZeroSessionState receiver = new("offline");
             receiver.Subscriptions.Add(new MqttZeroSubscription(
@@ -61,8 +58,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System, MqttProtocolVersion.V500,
-                pool);
+                TimeProvider.System, MqttProtocolVersion.V500);
             MqttZeroSessionState sender = new("sender");
             MqttZeroMessageLease borrowed = MqttZeroMessageLease.BorrowFrom(
                 new ReadOnlySequence<byte>("hot/topic"u8.ToArray()),
@@ -89,9 +85,9 @@ namespace MqttZero.Tests.Broker
 
             WaitForPendingMessage(receiver);
             Assert.Equal(1, receiver.PendingMessages.Count);
-            Assert.True(pool.RentedBytes > 0);
+            Assert.True(pool.OutstandingBytes > 0);
             await broker.DisposeAsync();
-            Assert.Equal(0, pool.RentedBytes);
+            Assert.Equal(0, pool.OutstandingBytes);
         }
         [Fact]
         public async Task BrokerPublishWithoutInterceptorDoesNotAllocateAfterWarmup()
@@ -256,12 +252,14 @@ namespace MqttZero.Tests.Broker
         [Fact]
         public async Task BrokerQosOneQueueEnqueueDoesNotAllocateAfterWarmup()
         {
+            using TrackingArrayPool bufferPool = new();
             MqttZeroBroker broker = MqttZeroBroker.Create(
                 new MqttZeroOptions
                 {
                     EventLoopShardCount = 2
                 },
-                TimeProvider.System);
+                TimeProvider.System,
+                arrayPool: bufferPool);
             await broker.StartAsync(TestContext.Current.CancellationToken);
             MqttZeroSessionState receiver = new(
                 "qos-receiver",
@@ -274,7 +272,6 @@ namespace MqttZero.Tests.Broker
                 false,
                 null));
             AllocationPipeWriter receiverWriter = new(16 * 1024);
-            using MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
             MqttZeroClientConnection receiverConnection = new(
                 receiverWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
@@ -284,7 +281,6 @@ namespace MqttZero.Tests.Broker
                 32,
                 1024 * 1024,
                 TimeProvider.System, MqttProtocolVersion.V500,
-                bufferPool,
                 shardId: 1);
             receiver.Connection = receiverConnection;
             FieldInfo sessionsField = typeof(MqttZeroBroker).GetField(
@@ -410,11 +406,11 @@ namespace MqttZero.Tests.Broker
         }
 
         private static void WaitForPoolIdle(
-            MqttZeroMemoryPool bufferPool)
+            TrackingArrayPool bufferPool)
         {
             long deadline = Stopwatch.GetTimestamp() +
                 (Stopwatch.Frequency * 5);
-            while (bufferPool.RentedBytes != 0)
+            while (bufferPool.OutstandingBytes != 0)
             {
                 if (Stopwatch.GetTimestamp() >= deadline)
                 {

@@ -18,9 +18,8 @@ public sealed class ControlPostWorkPoolTests
         await using MqttZeroEgressScheduler scheduler = new(
             shard,
             diagnostics: null);
-        using MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
         using MqttZeroEgressControlFramePool framePool =
-            new(bufferPool);
+            new();
         await using MqttZeroSessionEgress egress = CreateEgress(scheduler);
         MqttZeroEgressControlFrame frame = framePool.Rent(4);
         frame.MarkForActorRelease();
@@ -45,9 +44,8 @@ public sealed class ControlPostWorkPoolTests
         await using MqttZeroEgressScheduler scheduler = new(
             shard,
             diagnostics: null);
-        using MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
         using MqttZeroEgressControlFramePool framePool =
-            new(bufferPool);
+            new();
         await using MqttZeroSessionEgress egress = CreateEgress(scheduler);
 
         for (int iteration = 0; iteration < 1_000; iteration++)

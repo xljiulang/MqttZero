@@ -116,15 +116,13 @@ public sealed class BrokerBenchmarkJsonContractTests
                 "baseline.dll",
                 "1111111",
                 new BenchmarkTopologyOptions(1, 1),
-                new BenchmarkEgressOptions(1, 1, 1),
-                null),
+                new BenchmarkEgressOptions(1, 1, 1)),
             Candidate: new BrokerAbVariantInfo(
                 "candidate",
                 "candidate.dll",
                 "2222222",
                 new BenchmarkTopologyOptions(1, 1),
-                new BenchmarkEgressOptions(1, 1, 1),
-                null),
+                new BenchmarkEgressOptions(1, 1, 1)),
             Qos: 1,
             Subscribers: 100,
             PayloadSize: 16 * 1024,
@@ -221,9 +219,6 @@ public sealed class BrokerBenchmarkJsonContractTests
                         Gen0CollectionCount: 0,
                         Gen1CollectionCount: 0,
                         Gen2CollectionCount: 0,
-                        BufferRentedBytes: 1,
-                        BufferCachedBytes: 1,
-                        BufferCommittedBytes: 2,
                         RoutePlanAvailableCount: 1,
                         RoutePlanInUseCount: 0,
                         RoutePlanRetainedBytes: 1,
@@ -251,16 +246,8 @@ public sealed class BrokerBenchmarkJsonContractTests
                 Subscribers: 100,
                 PayloadSize: 65536,
                 MessagesPerWave: 100,
-                PeakBufferCommittedBytes: 0,
                 PeakManagedHeapBytes: 0,
-                PeakWorkingSetBytes: 0,
-                KestrelMemoryPool: new BenchmarkKestrelMemoryPoolInfo(
-                    Enabled: true,
-                    MaxBufferSizeBytes: 128 * 1024,
-                    PartitionCount: 8,
-                    BlocksPerPartition: 32,
-                    BucketCount: 8,
-                    MaxOwnedCapacityBytes: 66_846_720L)));
+                PeakWorkingSetBytes: 0));
 
         string json = JsonSerializer.Serialize(
             result,
@@ -269,41 +256,11 @@ public sealed class BrokerBenchmarkJsonContractTests
         JsonElement root = document.RootElement;
         JsonElement wave = root.GetProperty("Waves")[0];
         JsonElement snapshot = wave.GetProperty("Snapshot");
-        JsonElement kestrelMemoryPool = root
-            .GetProperty("Run")
-            .GetProperty("KestrelMemoryPool");
 
-        Assert.True(snapshot.TryGetProperty("BufferCommittedBytes", out _));
         Assert.True(snapshot.TryGetProperty("RoutePlanRetainedBytes", out _));
         Assert.True(snapshot.TryGetProperty("ManagedHeapBytes", out _));
         Assert.True(snapshot.TryGetProperty("PrivateMemoryBytes", out _));
         Assert.True(snapshot.TryGetProperty("ObjectPools", out _));
-        Assert.True(kestrelMemoryPool.GetProperty("Enabled").GetBoolean());
-        Assert.Equal(
-            128 * 1024,
-            kestrelMemoryPool
-                .GetProperty("MaxBufferSizeBytes")
-                .GetInt32());
-        Assert.Equal(
-            8,
-            kestrelMemoryPool
-                .GetProperty("PartitionCount")
-                .GetInt32());
-        Assert.Equal(
-            32,
-            kestrelMemoryPool
-                .GetProperty("BlocksPerPartition")
-                .GetInt32());
-        Assert.Equal(
-            8,
-            kestrelMemoryPool
-                .GetProperty("BucketCount")
-                .GetInt32());
-        Assert.Equal(
-            66_846_720L,
-            kestrelMemoryPool
-                .GetProperty("MaxOwnedCapacityBytes")
-                .GetInt64());
     }
 
     [Fact]

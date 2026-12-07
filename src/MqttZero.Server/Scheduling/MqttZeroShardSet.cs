@@ -1,3 +1,4 @@
+using System.Buffers;
 using MqttZero.Server.Egress;
 
 namespace MqttZero.Server.Scheduling;
@@ -20,6 +21,7 @@ internal sealed class MqttZeroShardSet : IAsyncDisposable
     /// </summary>
     /// <param name="shardCount">分片数量。</param>
     /// <param name="queueCapacity">队列容量。</param>
+    /// <param name="arrayPool">数组池。</param>
     /// <param name="fanoutDiagnostics">fanout诊断。</param>
     /// <param name="timeProvider">时间Provider。</param>
     /// <param name="timerTickInterval">定时器Tick间隔。</param>
@@ -27,6 +29,7 @@ internal sealed class MqttZeroShardSet : IAsyncDisposable
     public MqttZeroShardSet(
         int shardCount,
         int queueCapacity,
+        ArrayPool<byte> arrayPool,
         MqttZeroFanoutDiagnostics? fanoutDiagnostics = null,
         TimeProvider? timeProvider = null,
         TimeSpan? timerTickInterval = null,
@@ -37,7 +40,9 @@ internal sealed class MqttZeroShardSet : IAsyncDisposable
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(shardCount);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(queueCapacity);
-        _sessionShardMap = new MqttZeroSessionShardMap(shardCount);
+        _sessionShardMap = new MqttZeroSessionShardMap(
+            shardCount,
+            arrayPool);
         _shards = new MqttZeroEventLoop[shardCount];
         _egressSchedulers =
             new MqttZeroEgressScheduler[shardCount];

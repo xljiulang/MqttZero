@@ -10,15 +10,21 @@ internal sealed class MqttZeroSessionShardMap
 {
     private const uint FnvOffsetBasis = 2166136261;
     private const uint FnvPrime = 16777619;
+    private readonly ArrayPool<byte> _arrayPool;
     private readonly int _shardCount;
 
     /// <summary>
     /// 初始化 MqttZeroSessionShardMap 的新实例。
     /// </summary>
     /// <param name="shardCount">分片数量。</param>
-    public MqttZeroSessionShardMap(int shardCount)
+    /// <param name="arrayPool">数组池。</param>
+    public MqttZeroSessionShardMap(
+        int shardCount,
+        ArrayPool<byte> arrayPool)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(shardCount);
+        _arrayPool = arrayPool ??
+            throw new ArgumentNullException(nameof(arrayPool));
         _shardCount = shardCount;
     }
 
@@ -67,8 +73,7 @@ internal sealed class MqttZeroSessionShardMap
         string clientId,
         int maximumByteCount)
     {
-        byte[] rentedBuffer = ArrayPool<byte>.Shared.Rent(
-            maximumByteCount);
+        byte[] rentedBuffer = _arrayPool.Rent(maximumByteCount);
 
         try
         {
@@ -79,7 +84,7 @@ internal sealed class MqttZeroSessionShardMap
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(rentedBuffer);
+            _arrayPool.Return(rentedBuffer);
         }
     }
 

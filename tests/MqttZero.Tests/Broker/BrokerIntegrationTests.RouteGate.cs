@@ -5,6 +5,7 @@ using MQTTnet.Protocol;
 using MqttZero.Server;
 using MqttZero.Server.Scheduling;
 using MqttZero.Server.Storage;
+using System.Buffers;
 
 namespace MqttZero.Tests.Broker
 {
@@ -151,7 +152,9 @@ namespace MqttZero.Tests.Broker
         private static (string First, string Second)
             FindDifferentShardClientIds(int shardCount)
         {
-            MqttZeroSessionShardMap map = new(shardCount);
+            MqttZeroSessionShardMap map = new(
+                shardCount,
+                ArrayPool<byte>.Shared);
             string first = "route-gate-a";
             int firstShard = map.GetShardId(first);
             for (int index = 0; index < 512; index++)

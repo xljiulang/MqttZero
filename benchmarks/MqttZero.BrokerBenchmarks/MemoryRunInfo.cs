@@ -12,8 +12,6 @@ internal sealed record MemoryRunInfo(
     int Subscribers,
     int PayloadSize,
     int MessagesPerWave,
-    long PeakBufferCommittedBytes,
     long PeakManagedHeapBytes,
     long PeakWorkingSetBytes,
-    BenchmarkMemorySnapshot? IdleSnapshot = null,
-    BenchmarkKestrelMemoryPoolInfo? KestrelMemoryPool = null);
+    BenchmarkMemorySnapshot? IdleSnapshot = null);

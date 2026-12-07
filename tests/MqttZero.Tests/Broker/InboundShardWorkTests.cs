@@ -3,6 +3,7 @@ using MqttZero.Protocol;
 using MqttZero.Server;
 using MqttZero.Server.Scheduling;
 using MqttZero.Server.Sessions;
+using MqttZero.Tests.Support;
 using System.Buffers;
 
 using MqttZero.Server.Memory;
@@ -14,7 +15,10 @@ public sealed class InboundShardWorkTests
     [Fact(Timeout = 5_000)]
     public async Task WorkFromOneConnectionRunsInOrderAndReleasesLeases()
     {
-        await using MqttZeroShardSet shards = new(2, 8);
+        await using MqttZeroShardSet shards = new(
+            2,
+            8,
+            ArrayPool<byte>.Shared);
         MqttZeroEventLoop shard = shards[0];
         List<int> order = [];
         TaskCompletionSource completed = new(
@@ -53,7 +57,10 @@ public sealed class InboundShardWorkTests
     [Fact(Timeout = 5_000)]
     public async Task FailureInvokesCallbackAndReleasesWork()
     {
-        await using MqttZeroShardSet shards = new(1, 8);
+        await using MqttZeroShardSet shards = new(
+            1,
+            8,
+            ArrayPool<byte>.Shared);
         MqttZeroEventLoop shard = shards[0];
         InvalidOperationException expected = new("failed");
         TaskCompletionSource<Exception> faulted = new(
@@ -78,7 +85,7 @@ public sealed class InboundShardWorkTests
     [Fact]
     public void InboundWorkOwnsIndependentLeaseReference()
     {
-        MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
+        TrackingArrayPool pool = new();
         MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
             new ReadOnlySequence<byte>("lease/topic"u8.ToArray()),
             ReadOnlySequence<byte>.Empty,
@@ -95,9 +102,9 @@ public sealed class InboundShardWorkTests
 
         work.Release();
 
-        Assert.True(pool.RentedBytes > 0);
+        Assert.True(pool.OutstandingBytes > 0);
         lease.Release();
-        Assert.Equal(0, pool.RentedBytes);
+        Assert.Equal(0, pool.OutstandingBytes);
     }
 
     private static MqttZeroInboundWork CreateWork(int packetIdentifier)

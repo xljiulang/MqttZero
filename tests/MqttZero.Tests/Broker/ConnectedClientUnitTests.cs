@@ -316,7 +316,8 @@ namespace MqttZero.Tests.Broker
                 [],
                 new MqttZeroNoopSessionStore(),
                 new MqttZeroNoopMessageStore(),
-                new MqttZeroNoopRetainedMessageStore());
+                new MqttZeroNoopRetainedMessageStore(),
+                new MqttZero.Memory.MqttZeroDefaultArrayPoolFactory());
         }
 
         private static (

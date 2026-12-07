@@ -7,7 +7,6 @@ using MqttZero.Server.Storage;
 using MqttZero.Tests.Support;
 using MqttZero.Memory;
 using System.Buffers;
-using System.Reflection;
 
 using MqttZero.Server.Memory;
 
@@ -128,8 +127,9 @@ namespace MqttZero.Tests.Storage
                 options.MaxRetainedMessages = 1;
             });
             await using ServiceProvider provider = services.BuildServiceProvider();
-            MqttZeroBroker broker = CreateIsolatedBroker(provider);
-            MqttZeroMemoryPool bufferPool = GetBufferPool(broker);
+            MqttZeroBroker broker = CreateIsolatedBroker(
+                provider,
+                out TrackingArrayPool bufferPool);
 
             await broker.StartAsync(TestContext.Current.CancellationToken);
 
@@ -137,10 +137,10 @@ namespace MqttZero.Tests.Storage
             Assert.Equal(1, session.InflightMessageCount);
             Assert.Single(broker.GetRetainedMessageSnapshots());
             Assert.Single(messageStore.DeletedMessageIds);
-            Assert.True(bufferPool.RentedBytes > 0);
+            Assert.True(bufferPool.OutstandingBytes > 0);
 
             await broker.DisposeAsync();
-            Assert.Equal(0, bufferPool.RentedBytes);
+            Assert.Equal(0, bufferPool.OutstandingBytes);
         }
 
         [Fact]
@@ -222,8 +222,9 @@ namespace MqttZero.Tests.Storage
             services.AddSingleton<IMqttZeroRetainedMessageStore, TestRetainedStore>();
             services.AddMqttZero();
             await using ServiceProvider provider = services.BuildServiceProvider();
-            MqttZeroBroker broker = CreateIsolatedBroker(provider);
-            MqttZeroMemoryPool bufferPool = GetBufferPool(broker);
+            MqttZeroBroker broker = CreateIsolatedBroker(
+                provider,
+                out TrackingArrayPool bufferPool);
 
             await Assert.ThrowsAsync<InvalidOperationException>(
                 async () => await broker.StartAsync(
@@ -231,7 +232,7 @@ namespace MqttZero.Tests.Storage
 
             Assert.Empty(broker.GetSessionSnapshots());
             Assert.Empty(broker.GetRetainedMessageSnapshots());
-            Assert.Equal(0, bufferPool.RentedBytes);
+            Assert.Equal(0, bufferPool.OutstandingBytes);
         }
 
         [Fact]
@@ -363,14 +364,6 @@ namespace MqttZero.Tests.Storage
             };
         }
 
-        private static MqttZeroMemoryPool GetBufferPool(MqttZeroBroker broker)
-        {
-            FieldInfo field = typeof(MqttZeroBroker).GetField(
-                "_bufferPool",
-                BindingFlags.Instance | BindingFlags.NonPublic)!;
-            return (MqttZeroMemoryPool)field.GetValue(broker)!;
-        }
-
         private sealed class TestSessionStore : IMqttZeroSessionStore
         {
             public bool IsEnabled
@@ -464,11 +457,17 @@ namespace MqttZero.Tests.Storage
         private static MqttZeroBroker CreateIsolatedBroker(
             ServiceProvider provider)
         {
+            return CreateIsolatedBroker(provider, out _);
+        }
+
+        private static MqttZeroBroker CreateIsolatedBroker(
+            ServiceProvider provider,
+            out TrackingArrayPool arrayPool)
+        {
+            arrayPool = new TrackingArrayPool();
             MqttZeroBroker broker =
                 provider.GetRequiredService<MqttZeroBroker>();
-            broker.UseMemoryPool(
-                new MqttZero.Memory.MqttZeroMemoryPool(
-                    MqttZero.Memory.MqttZeroMemoryPoolLayout.Default));
+            broker.UseArrayPool(arrayPool);
             return broker;
         }
     }

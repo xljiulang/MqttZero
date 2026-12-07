@@ -1,30 +1,23 @@
-using MqttZero.Memory;
 using System.Buffers;
-
-using MqttZero.Server.Memory;
 
 namespace MqttZero.Server.Memory;
 
 /// <summary>
-/// 从缓冲池租用内存的 IBufferWriter 实现。
+/// 连接自持内存的 IBufferWriter 实现。
 /// </summary>
-internal sealed class MqttZeroPooledBufferWriter : IBufferWriter<byte>, IDisposable
+internal sealed class MqttZeroFrameBufferWriter : IBufferWriter<byte>, IDisposable
 {
-    private readonly MqttZeroMemoryPool _bufferPool;
     private byte[] _buffer;
     private int _written;
 
     /// <summary>
-    /// 初始化 MqttZeroPooledBufferWriter 的新实例。
+    /// 初始化 MqttZeroFrameBufferWriter 的新实例。
     /// </summary>
-    /// <param name="bufferPool">缓冲区池。</param>
     /// <param name="minimumLength">最小长度。</param>
-    public MqttZeroPooledBufferWriter(MqttZeroMemoryPool bufferPool, int minimumLength)
+    public MqttZeroFrameBufferWriter(int minimumLength)
     {
-        ArgumentNullException.ThrowIfNull(bufferPool);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(minimumLength);
-        _bufferPool = bufferPool;
-        _buffer = bufferPool.RentArray(minimumLength);
+        _buffer = new byte[minimumLength];
     }
 
     /// <summary>
@@ -91,12 +84,6 @@ internal sealed class MqttZeroPooledBufferWriter : IBufferWriter<byte>, IDisposa
     /// </summary>
     public void Dispose()
     {
-        if (_buffer.Length == 0)
-        {
-            return;
-        }
-
-        _bufferPool.Return(_buffer);
         _buffer = [];
     }
 
@@ -109,9 +96,7 @@ internal sealed class MqttZeroPooledBufferWriter : IBufferWriter<byte>, IDisposa
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(minimumLength);
         if (_buffer.Length < minimumLength)
         {
-            byte[] previous = _buffer;
-            _buffer = _bufferPool.RentArray(minimumLength);
-            _bufferPool.Return(previous);
+            _buffer = new byte[minimumLength];
         }
 
         _written = 0;
@@ -126,8 +111,12 @@ internal sealed class MqttZeroPooledBufferWriter : IBufferWriter<byte>, IDisposa
         int required = Math.Max(sizeHint, 1);
         if (required > _buffer.Length - _written)
         {
-            throw new InvalidOperationException(
-                "The encoded MQTT packet exceeded its precomputed length.");
+            int newLength = Math.Max(
+                _buffer.Length * 2,
+                _written + required);
+            byte[] replacement = new byte[newLength];
+            _buffer.AsSpan(0, _written).CopyTo(replacement);
+            _buffer = replacement;
         }
     }
 }

@@ -2,6 +2,7 @@ using MqttZero.Client.Registration;
 using MqttZero.Protocol;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using System.Buffers;
 using System.IO.Pipelines;
 using System.Runtime.ExceptionServices;
 
@@ -24,6 +25,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     private readonly MqttZeroClientSubscriptionRegistry _subscriptions;
     private readonly ILogger _logger;
     private readonly TimeProvider _timeProvider;
+    private readonly ArrayPool<byte> _arrayPool;
     private readonly MqttZeroClientDiagnostics _diagnostics = new();
     private readonly MqttZeroClientSession _session = new();
     private readonly SemaphoreSlim _lifecycleLock = new(1, 1);
@@ -42,6 +44,16 @@ internal sealed class MqttZeroClient : IMqttZeroClient
     /// <summary>
     /// 初始化客户端的内部构造函数。
     /// </summary>
+    /// <param name="name">客户端名称。</param>
+    /// <param name="options">客户端配置。</param>
+    /// <param name="transport">传输。</param>
+    /// <param name="dependencyScope">依赖作用域。</param>
+    /// <param name="scopeFactory">作用域工厂。</param>
+    /// <param name="handlers">消息处理器。</param>
+    /// <param name="connectionObservers">连接观察者。</param>
+    /// <param name="logger">日志。</param>
+    /// <param name="timeProvider">时间提供者。</param>
+    /// <param name="arrayPool">数组池。</param>
     internal MqttZeroClient(
         string name,
         MqttZeroClientOptions options,
@@ -51,11 +63,13 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         IReadOnlyList<MqttZeroClientMessageHandlerRegistration> handlers,
         IReadOnlyList<IMqttZeroClientConnectionObserver> connectionObservers,
         ILogger<MqttZeroClient> logger,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        ArrayPool<byte> arrayPool)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(transport);
         ArgumentNullException.ThrowIfNull(scopeFactory);
+        ArgumentNullException.ThrowIfNull(arrayPool);
         MqttZeroClientOptionsValidator.Validate(options);
         _name = name;
         _options = options;
@@ -71,7 +85,30 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         _subscriptions = new MqttZeroClientSubscriptionRegistry(handlers);
         _logger = logger;
         _timeProvider = timeProvider;
+        _arrayPool = arrayPool;
         _clientId = options.ClientId ?? $"mqttzero-{Guid.NewGuid():N}";
+    }
+
+    /// <summary>
+    /// 获取客户端使用的数组池。
+    /// </summary>
+    internal ArrayPool<byte> ArrayPool
+    {
+        get
+        {
+            return _arrayPool;
+        }
+    }
+
+    /// <summary>
+    /// 获取客户端配置。
+    /// </summary>
+    internal MqttZeroClientOptions Options
+    {
+        get
+        {
+            return _options;
+        }
     }
 
     /// <inheritdoc />
@@ -581,7 +618,8 @@ internal sealed class MqttZeroClient : IMqttZeroClient
             _handlers,
             _logger,
             _diagnostics,
-            _timeProvider);
+            _timeProvider,
+            _arrayPool);
     }
 
     /// <summary>

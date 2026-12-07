@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using MqttZero.Memory;
 
 namespace MqttZero.Client.Registration;
 
@@ -13,6 +14,7 @@ internal sealed class MqttZeroClientFactory : IMqttZeroClientFactory
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILoggerFactory _loggerFactory;
     private readonly TimeProvider _timeProvider;
+    private readonly IMqttZeroArrayPoolFactory _arrayPoolFactory;
 
     /// <summary>
     /// 初始化客户端工厂。
@@ -21,20 +23,24 @@ internal sealed class MqttZeroClientFactory : IMqttZeroClientFactory
     /// <param name="scopeFactory">客户端依赖 scope 工厂。</param>
     /// <param name="loggerFactory">日志工厂。</param>
     /// <param name="timeProvider">时间提供者。</param>
-    internal MqttZeroClientFactory(
+    /// <param name="arrayPoolFactory">数组池工厂。</param>
+    public MqttZeroClientFactory(
         IOptionsMonitor<MqttZeroClientOptions> options,
         IServiceScopeFactory scopeFactory,
         ILoggerFactory loggerFactory,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        IMqttZeroArrayPoolFactory arrayPoolFactory)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(scopeFactory);
         ArgumentNullException.ThrowIfNull(loggerFactory);
         ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(arrayPoolFactory);
         _options = options;
         _scopeFactory = scopeFactory;
         _loggerFactory = loggerFactory;
         _timeProvider = timeProvider;
+        _arrayPoolFactory = arrayPoolFactory;
     }
 
     /// <inheritdoc />
@@ -70,7 +76,10 @@ internal sealed class MqttZeroClientFactory : IMqttZeroClientFactory
                 options.HandlerRegistrations,
                 connectionObservers,
                 _loggerFactory.CreateLogger<MqttZeroClient>(),
-                _timeProvider);
+                _timeProvider,
+                _arrayPoolFactory.Create() ??
+                    throw new InvalidOperationException(
+                        "The array pool factory returned null."));
         }
         catch
         {

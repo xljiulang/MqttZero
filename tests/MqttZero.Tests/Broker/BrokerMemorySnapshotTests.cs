@@ -12,21 +12,12 @@ public sealed class BrokerMemorySnapshotTests
         MqttZeroOptions options = new();
         await using MqttZeroBroker broker = MqttZeroBroker.Create(
             options,
-            TimeProvider.System,
-            bufferPool: new MqttZero.Memory.MqttZeroMemoryPool(
-                MqttZero.Memory.MqttZeroMemoryPoolLayout.Default));
+            TimeProvider.System);
         await broker.StartAsync(TestContext.Current.CancellationToken);
 
         MqttZeroBrokerMemorySnapshot snapshot =
             broker.GetMemorySnapshotForTest();
 
-        Assert.True(snapshot.BufferRentedBytes >= 0);
-        Assert.True(snapshot.BufferCachedBytes >= 0);
-        Assert.True(snapshot.BufferCommittedBytes >= 0);
-        Assert.Equal(
-            snapshot.BufferRentedBytes +
-                snapshot.BufferCachedBytes,
-            snapshot.BufferCommittedBytes);
         Assert.Equal(0, snapshot.SharedCursorCount);
         Assert.Equal(0, snapshot.RoutePlanRetainedBytes);
         Assert.InRange(

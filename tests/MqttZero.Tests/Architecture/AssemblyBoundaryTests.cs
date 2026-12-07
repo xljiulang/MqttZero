@@ -1,4 +1,3 @@
-using MqttZero.Memory;
 using MqttZero.Server;
 namespace MqttZero.Tests.Architecture
 {
@@ -18,9 +17,6 @@ namespace MqttZero.Tests.Architecture
             AssertAssembly(
                 "MqttZero.Server.Memory.MqttZeroMessageLease, MqttZero.Server",
                 "MqttZero.Server");
-            AssertAssembly(
-                "MqttZero.Memory.MqttZeroMemoryPool, MqttZero",
-                "MqttZero");
         }
 
         [Fact]

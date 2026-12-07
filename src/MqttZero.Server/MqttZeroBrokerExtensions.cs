@@ -61,10 +61,12 @@ public static class MqttZeroBrokerExtensions
     {
         ArgumentNullException.ThrowIfNull(broker);
         ArgumentNullException.ThrowIfNull(payloadFactory);
+        ArrayPool<byte> arrayPool = ResolveArrayPool(broker);
 
         await using MqttZeroPayloadOwner owner =
             await MqttZeroPayloadOwnerFactory.CreateMultiSegmentAsync(
                 WritePayloadAsync,
+                arrayPool,
                 cancellationToken).ConfigureAwait(false);
 
         await broker.PublishAsync(
@@ -106,6 +108,7 @@ public static class MqttZeroBrokerExtensions
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(payload);
+        ArrayPool<byte> arrayPool = ResolveArrayPool(broker);
         return broker.PublishAsync(
             topic,
             WritePayloadAsync,
@@ -118,8 +121,22 @@ public static class MqttZeroBrokerExtensions
             await MqttZeroStreamCopy.CopyToPipeAsync(
                 payload,
                 writer,
+                arrayPool,
                 cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// 解析 Broker 使用的数组池。
+    /// </summary>
+    /// <param name="broker">Broker。</param>
+    /// <returns>数组池。</returns>
+    private static ArrayPool<byte> ResolveArrayPool(
+        IMqttZeroBroker broker)
+    {
+        return broker is MqttZeroBroker concrete
+            ? concrete.ArrayPool
+            : ArrayPool<byte>.Shared;
     }
 }
 

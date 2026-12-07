@@ -6,7 +6,6 @@ namespace MqttZero.BrokerBenchmarks;
 [JsonSerializable(typeof(BenchmarkReport))]
 [JsonSerializable(typeof(BrokerAbReport))]
 [JsonSerializable(typeof(BrokerBenchmarkResult))]
-[JsonSerializable(typeof(KestrelPoolBenchmarkResult))]
 [JsonSerializable(typeof(MemoryBenchmarkResult))]
 [JsonSerializable(typeof(
     MqttZero.Server.MqttZeroObjectPoolSnapshot))]

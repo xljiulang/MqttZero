@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using MQTTnet;
 using MQTTnet.Protocol;
 using MqttZero.Server.Scheduling;
+using System.Buffers;
 
 namespace MqttZero.Tests.Broker
 {
@@ -95,7 +96,9 @@ namespace MqttZero.Tests.Broker
                 string firstPrefix,
                 string secondPrefix)
         {
-            MqttZeroSessionShardMap map = new(shardCount);
+            MqttZeroSessionShardMap map = new(
+                shardCount,
+                ArrayPool<byte>.Shared);
             string first = firstPrefix;
             int firstShard = map.GetShardId(first);
             for (int index = 0; index < 512; index++)

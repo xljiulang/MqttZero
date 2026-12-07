@@ -33,6 +33,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     private readonly MqttZeroClientDiagnostics _diagnostics;
     private readonly TimeProvider _timeProvider;
     private readonly MqttZeroClientSession _session;
+    private readonly ArrayPool<byte> _arrayPool;
     private readonly SemaphoreSlim _writeLock = new(1, 1);
     private readonly SemaphoreSlim _pingLock = new(1, 1);
     private readonly CancellationTokenSource _lifetime = new();
@@ -70,7 +71,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         IReadOnlyList<MqttZeroClientMessageHandlerRegistration> handlers,
         ILogger logger,
         MqttZeroClientDiagnostics diagnostics,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        ArrayPool<byte> arrayPool)
     {
         _client = client;
         _clientName = clientName;
@@ -125,6 +127,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         _logger = logger;
         _diagnostics = diagnostics;
         _timeProvider = timeProvider;
+        _arrayPool = arrayPool ??
+            throw new ArgumentNullException(nameof(arrayPool));
         _lastWriteTimestamp = Stopwatch.GetTimestamp();
         _readLoop = Task.Run(RunReadLoopAsync);
         _ackTimeoutLoop = Task.Run(RunAckTimeoutLoopAsync);
@@ -1094,7 +1098,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                     message.Properties,
                     Array.Empty<uint>(),
                     null);
-                propertiesBuffer = MqttZeroMemoryPool.Shared.RentArray(
+                propertiesBuffer = _arrayPool.Rent(
                     Math.Max(propertiesLength, 1));
                 _ = MqttPublishPropertiesCodec.WriteMessageProperties(
                     message.Properties,
@@ -1165,10 +1169,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         {
             if (propertiesBuffer != null)
             {
-                MqttZeroMemoryPool.Shared.Return(propertiesBuffer);
+                _arrayPool.Return(propertiesBuffer);
             }
 
-            MqttZeroMemoryPool.Shared.Return(topicBuffer);
+            _arrayPool.Return(topicBuffer);
         }
     }
 
@@ -1199,12 +1203,12 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// <summary>
     /// 把主题编码到池化缓冲。
     /// </summary>
-    private static byte[] RentTopic(
+    private byte[] RentTopic(
         string topic,
         out ReadOnlySequence<byte> topicSequence)
     {
         int count = Encoding.UTF8.GetByteCount(topic);
-        byte[] buffer = MqttZeroMemoryPool.Shared.RentArray(Math.Max(count, 1));
+        byte[] buffer = _arrayPool.Rent(Math.Max(count, 1));
         int written = Encoding.UTF8.GetBytes(topic, buffer);
         topicSequence = new ReadOnlySequence<byte>(buffer.AsMemory(0, written));
         return buffer;

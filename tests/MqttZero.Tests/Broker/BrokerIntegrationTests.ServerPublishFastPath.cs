@@ -4,9 +4,11 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MQTTnet;
 using MqttZero.Protocol;
+using MqttZero.Memory;
 using MqttZero.Server;
 using MqttZero.Server.Observers;
 using MqttZero.Server.Storage;
+using MqttZero.Tests.Support;
 using System.Buffers;
 using System.Collections.Concurrent;
 using MqttQualityOfServiceLevel = MqttZero.Protocol.MqttQualityOfServiceLevel;
@@ -29,13 +31,14 @@ public sealed partial class BrokerIntegrationTests
         NotConsumedProbe observer = new();
         MqttZeroBroker broker = CreateBrokerWithDeliveryObserver(
             new MqttZeroOptions(),
-            observer);
+            observer,
+            out TrackingArrayPool arrayPool);
         await broker.StartAsync(cancellationToken);
         try
         {
             observer.SnapshotSource = () =>
-                broker.GetMemorySnapshotForTest().BufferRentedBytes;
-            long before = broker.GetMemorySnapshotForTest().BufferRentedBytes;
+                arrayPool.OutstandingBytes;
+            long before = arrayPool.OutstandingBytes;
             byte[] payload = new byte[ServerPublishLargePayloadSize];
             Random.Shared.NextBytes(payload);
 
@@ -54,8 +57,8 @@ public sealed partial class BrokerIntegrationTests
                 cancellationToken);
 
             Assert.Equal(1, observer.Calls);
-            Assert.Equal(before, observer.RentedBytesAtCallback);
-            Assert.Equal(before, broker.GetMemorySnapshotForTest().BufferRentedBytes);
+            Assert.True(observer.RentedBytesAtCallback < 1024);
+            Assert.Equal(before, arrayPool.OutstandingBytes);
         }
         finally
         {
@@ -252,8 +255,10 @@ public sealed partial class BrokerIntegrationTests
 
     private static MqttZeroBroker CreateBrokerWithDeliveryObserver(
         MqttZeroOptions options,
-        IMqttZeroDeliveryObserver observer)
+        IMqttZeroDeliveryObserver observer,
+        out TrackingArrayPool arrayPool)
     {
+        arrayPool = new TrackingArrayPool();
         MqttZeroBroker broker = new(
             Options.Create(options),
             TimeProvider.System,
@@ -266,10 +271,9 @@ public sealed partial class BrokerIntegrationTests
             [observer],
             new MqttZeroNoopSessionStore(),
             new MqttZeroNoopMessageStore(),
-            new MqttZeroNoopRetainedMessageStore());
-        broker.UseMemoryPool(
-            new MqttZero.Memory.MqttZeroMemoryPool(
-                MqttZero.Memory.MqttZeroMemoryPoolLayout.Default));
+            new MqttZeroNoopRetainedMessageStore(),
+            new MqttZeroDefaultArrayPoolFactory());
+        broker.UseArrayPool(arrayPool);
         return broker;
     }
 

@@ -45,10 +45,6 @@ public sealed class BrokerSteadyStateTests
                 payload,
                 MqttQualityOfServiceLevel.AtLeastOnce,
                 cancellationToken);
-            MqttZeroBrokerMemorySnapshot snapshot =
-                host.Broker.GetMemorySnapshotForTest();
-            Assert.True(snapshot.BufferCommittedBytes >= 0);
-            Assert.True(snapshot.BufferRentedBytes >= 0);
         }
 
         subscriber.ResumeReading();
@@ -146,25 +142,15 @@ public sealed class BrokerSteadyStateTests
                 host.Broker.GetMemorySnapshotForTest();
             long deadline =
                 Stopwatch.GetTimestamp() + (Stopwatch.Frequency * 5);
-            while (stopped.BufferRentedBytes != 0 &&
+            while ((host.ArrayPool.OutstandingBytes != 0 ||
+                    stopped.RoutePlanInUseCount != 0) &&
                 Stopwatch.GetTimestamp() < deadline)
             {
                 await Task.Delay(20, cancellationToken);
                 stopped = host.Broker.GetMemorySnapshotForTest();
             }
 
-            Assert.True(
-                stopped.BufferRentedBytes == 0,
-                $"BufferRentedBytes={stopped.BufferRentedBytes}, "
-                + $"leasePool={stopped.ObjectPools.LeaseCount}, "
-                + $"queuedMessagePool={stopped.ObjectPools.QueuedMessageCount}, "
-                + $"inboundWorkPool={stopped.ObjectPools.InboundWorkCount}, "
-                + $"inboundShardWorkPool={stopped.ObjectPools.InboundShardWorkCount}, "
-                + $"fanoutOperationPool={stopped.ObjectPools.FanoutOperationCount}, "
-                + $"fanoutBatchPool={stopped.ObjectPools.FanoutBatchWorkCount}, "
-                + $"fanoutScheduledPool={stopped.ObjectPools.FanoutScheduledBatchCount}, "
-                + $"routePlanInUse={stopped.RoutePlanInUseCount}, "
-                + $"sharedCursors={stopped.SharedCursorCount}.");
+            Assert.Equal(0, host.ArrayPool.OutstandingBytes);
             Assert.Equal(0, stopped.RoutePlanInUseCount);
         }
         finally

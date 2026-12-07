@@ -7,12 +7,9 @@ internal static class MqttZeroMemoryStabilityEvaluator
 
     public static bool IsStable(
         IReadOnlyList<MemoryWaveResult> waves,
-        long maximumBufferCommittedBytes,
         out string? failure)
     {
         ArgumentNullException.ThrowIfNull(waves);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
-            maximumBufferCommittedBytes);
         if (waves.Count < 3)
         {
             failure = "At least three memory waves are required.";
@@ -28,13 +25,6 @@ internal static class MqttZeroMemoryStabilityEvaluator
                 return false;
             }
 
-            if (wave.Snapshot.BufferCommittedBytes >
-                maximumBufferCommittedBytes)
-            {
-                failure =
-                    $"Wave {wave.Wave} exceeded the committed buffer budget.";
-                return false;
-            }
         }
 
         int baselineIndex = Math.Min(2, waves.Count - 1);

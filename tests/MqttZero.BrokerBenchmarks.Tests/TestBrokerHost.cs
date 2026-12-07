@@ -6,8 +6,11 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using MqttZero.AspNetCore;
 using MqttZero.BrokerBenchmarks;
+using MqttZero.Memory;
 using MqttZero.Protocol;
 using MqttZero.Server;
+using MqttZero.Tests.Support;
+using System.Buffers;
 using System.Net;
 using System.Net.Sockets;
 
@@ -20,16 +23,20 @@ internal sealed class TestBrokerHost : IAsyncDisposable
     private TestBrokerHost(
         WebApplication application,
         int port,
-        MqttZeroBroker broker)
+        MqttZeroBroker broker,
+        TrackingArrayPool arrayPool)
     {
         _application = application;
         Port = port;
         Broker = broker;
+        ArrayPool = arrayPool;
     }
 
     public int Port { get; }
 
     public MqttZeroBroker Broker { get; }
+
+    public TrackingArrayPool ArrayPool { get; }
 
     public static async Task<TestBrokerHost> StartAsync(
         Action<MqttZeroOptions>? configure = null)
@@ -44,6 +51,9 @@ internal sealed class TestBrokerHost : IAsyncDisposable
                 port,
                 listen => listen.UseMqttZero());
         });
+        TrackingArrayPool arrayPool = new();
+        builder.Services.AddSingleton<IMqttZeroArrayPoolFactory>(
+            new FixedArrayPoolFactory(arrayPool));
         builder.Services.AddMqttZero(configure);
         builder.Services.Configure<HostOptions>(
             options => options.ShutdownTimeout =
@@ -51,14 +61,12 @@ internal sealed class TestBrokerHost : IAsyncDisposable
         WebApplication application = builder.Build();
         MqttZeroBroker broker =
             application.Services.GetRequiredService<MqttZeroBroker>();
-        broker.UseMemoryPool(
-            new MqttZero.Memory.MqttZeroMemoryPool(
-                MqttZero.Memory.MqttZeroMemoryPoolLayout.Default));
         await application.StartAsync(TestContext.Current.CancellationToken);
         return new TestBrokerHost(
             application,
             port,
-            broker);
+            broker,
+            arrayPool);
     }
 
     public RawMqttClient CreateRawClient(
@@ -110,5 +118,14 @@ internal sealed class TestBrokerHost : IAsyncDisposable
             ProtocolType.Tcp);
         socket.Bind(new IPEndPoint(IPAddress.Loopback, 0));
         return ((IPEndPoint)socket.LocalEndPoint!).Port;
+    }
+
+    private sealed class FixedArrayPoolFactory(
+        ArrayPool<byte> pool) : IMqttZeroArrayPoolFactory
+    {
+        public ArrayPool<byte> Create()
+        {
+            return pool;
+        }
     }
 }

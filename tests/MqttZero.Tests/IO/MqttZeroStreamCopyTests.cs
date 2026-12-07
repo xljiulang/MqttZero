@@ -17,6 +17,7 @@ public sealed class MqttZeroStreamCopyTests
         await MqttZeroStreamCopy.CopyToPipeAsync(
             source,
             pipe.Writer,
+            ArrayPool<byte>.Shared,
             TestContext.Current.CancellationToken);
         await pipe.Writer.CompleteAsync();
         ReadResult result = await pipe.Reader.ReadAsync(
@@ -38,6 +39,7 @@ public sealed class MqttZeroStreamCopyTests
         ValueTask copying = MqttZeroStreamCopy.CopyToPipeAsync(
             source,
             pipe.Writer,
+            ArrayPool<byte>.Shared,
             cancellation.Token);
         await source.ReadStarted.Task.WaitAsync(
             TimeSpan.FromSeconds(5),

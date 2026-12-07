@@ -15,16 +15,19 @@ internal static class MqttZeroStreamCopy
     /// </summary>
     /// <param name="source">源流。</param>
     /// <param name="destination">目标管道写入器。</param>
+    /// <param name="arrayPool">数组池。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步复制的任务。</returns>
     public static async ValueTask CopyToPipeAsync(
         Stream source,
         PipeWriter destination,
+        ArrayPool<byte> arrayPool,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(destination);
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
+        ArgumentNullException.ThrowIfNull(arrayPool);
+        byte[] buffer = arrayPool.Rent(BufferSize);
         try
         {
             while (true)
@@ -46,7 +49,7 @@ internal static class MqttZeroStreamCopy
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(buffer);
+            arrayPool.Return(buffer);
         }
     }
 }

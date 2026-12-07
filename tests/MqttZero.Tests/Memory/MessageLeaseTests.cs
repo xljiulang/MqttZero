@@ -1,5 +1,6 @@
 using MqttZero.Memory;
 using MqttZero.Protocol;
+using MqttZero.Tests.Support;
 using System.Buffers;
 
 using MqttZero.Server.Memory;
@@ -112,13 +113,13 @@ namespace MqttZero.Tests.Memory
         [Fact]
         public void InvalidPropertiesDoNotLeakTheSlab()
         {
-            using MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
+            using TrackingArrayPool pool = new();
             MqttPublishProperties properties = new()
             {
                 ContentType = "application/json",
                 ResponseTopic = "invalid/+"
             };
-            long before = pool.GetSnapshot().RentedBytes;
+            long before = pool.OutstandingBytes;
 
             Assert.Throws<ArgumentException>(() => MqttZeroMessageLease.CopyFrom(
                 new ReadOnlySequence<byte>("lease/topic"u8.ToArray()),
@@ -130,7 +131,7 @@ namespace MqttZero.Tests.Memory
                 subscriptionIdentifier: null,
                 pool));
 
-            Assert.Equal(before, pool.GetSnapshot().RentedBytes);
+            Assert.Equal(before, pool.OutstandingBytes);
         }
 
         private static MqttPublishProperties CreateProperties(

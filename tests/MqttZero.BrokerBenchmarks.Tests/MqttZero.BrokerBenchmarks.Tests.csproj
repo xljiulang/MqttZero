@@ -18,6 +18,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\TrackingArrayPool.cs"
+             Link="Support\TrackingArrayPool.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\benchmarks\MqttZero.BrokerBenchmarks\MqttZero.BrokerBenchmarks.csproj" />
   </ItemGroup>
 </Project>

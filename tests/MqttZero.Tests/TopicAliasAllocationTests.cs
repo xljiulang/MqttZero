@@ -1,23 +1,20 @@
 using MqttZero.Server;
 using MqttZero.Server.Clients;
 using MqttZero.Server.Interceptors;
-using MqttZero.Memory;
 using MqttZero.Protocol;
 using MqttZero.Server.Routing;
 using MqttZero.Server.Sessions;
 using System.Buffers;
 using System.IO.Pipelines;
 
-using MqttZero.Server.Memory;
 
 namespace MqttZero.Tests
 {
     public sealed class TopicAliasAllocationTests
     {
         [Fact]
-        public void ReplacingTopicAliasReusesPooledBufferWithoutAllocation()
+        public void ReplacingTopicAliasReusesBufferWithoutAllocation()
         {
-            using MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
             MqttZeroClientConnection connection = new(
                 new NullPipeWriter(),
                 null,
@@ -26,8 +23,7 @@ namespace MqttZero.Tests
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System, MqttProtocolVersion.V500,
-                bufferPool);
+                TimeProvider.System, MqttProtocolVersion.V500);
             ReadOnlySequence<byte> topic = new("alias/hot/topic"u8.ToArray());
             connection.SetInboundTopicAlias(1, topic);
             for (int index = 0; index < 10; index++)

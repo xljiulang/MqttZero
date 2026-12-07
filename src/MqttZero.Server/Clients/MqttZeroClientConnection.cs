@@ -22,7 +22,6 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     private static readonly TimeSpan WriteGateTimeout = TimeSpan.FromSeconds(2);
 
     private readonly MqttZeroScratchWriter _bufferWriter = new();
-    private readonly MqttZeroMemoryPool _bufferPool;
     private readonly CancellationTokenSource _closed = new();
     private readonly MqttZeroEgressControlFramePool _controlFrames;
     private readonly PipeWriter _writer;
@@ -57,7 +56,6 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// <param name="maximumPacketSize">最大报文大小。</param>
     /// <param name="timeProvider">时间Provider。</param>
     /// <param name="protocolVersion">协议版本。</param>
-    /// <param name="bufferPool">缓冲区池。</param>
     /// <param name="requestProblemInformation">对应的 requestProblemInformation。</param>
     /// <param name="requestResponseInformation">对应的 requestResponseInformation。</param>
     /// <param name="shardId">分片Id。</param>
@@ -71,7 +69,6 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         uint maximumPacketSize,
         TimeProvider timeProvider,
         MqttProtocolVersion protocolVersion,
-        MqttZeroMemoryPool? bufferPool = null,
         bool requestProblemInformation = true,
         bool requestResponseInformation = false,
         int shardId = 0)
@@ -85,8 +82,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 "The MQTT protocol version must be known for a client connection.");
         }
 
-        _bufferPool = bufferPool ?? MqttZeroMemoryPool.Shared;
-        _controlFrames = new MqttZeroEgressControlFramePool(_bufferPool);
+        _controlFrames = new MqttZeroEgressControlFramePool();
         ConnectionId = Interlocked.Increment(ref NextConnectionId);
         ShardId = shardId;
         if (AppContext.TryGetSwitch(
@@ -334,8 +330,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// <param name="topic">主题。</param>
     public void SetInboundTopicAlias(ushort alias, ReadOnlySequence<byte> topic)
     {
-        (_inboundTopicAliases ??= new MqttZeroTopicAliasTable(
-            _bufferPool)).Set(alias, topic);
+        (_inboundTopicAliases ??= new MqttZeroTopicAliasTable())
+            .Set(alias, topic);
     }
 
     /// <summary>

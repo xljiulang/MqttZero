@@ -1,4 +1,5 @@
 using MqttZero.Server.Scheduling;
+using System.Buffers;
 
 namespace MqttZero.Tests.Scheduling;
 
@@ -10,7 +11,9 @@ public sealed class MqttZeroSessionShardMapTests
     [InlineData(16)]
     public void SameClientIdAlwaysMapsToSameShard(int shardCount)
     {
-        MqttZeroSessionShardMap map = new(shardCount);
+        MqttZeroSessionShardMap map = new(
+            shardCount,
+            ArrayPool<byte>.Shared);
 
         int first = map.GetShardId("device/客户端-01");
         int second = map.GetShardId("device/客户端-01");
@@ -22,7 +25,9 @@ public sealed class MqttZeroSessionShardMapTests
     [Fact]
     public void DifferentClientIdsUseMultipleShards()
     {
-        MqttZeroSessionShardMap map = new(8);
+        MqttZeroSessionShardMap map = new(
+            8,
+            ArrayPool<byte>.Shared);
         HashSet<int> observed = [];
 
         for (int index = 0; index < 100; index++)
@@ -36,7 +41,9 @@ public sealed class MqttZeroSessionShardMapTests
     [Fact]
     public void LongClientIdUsesStablePooledUtf8Path()
     {
-        MqttZeroSessionShardMap map = new(8);
+        MqttZeroSessionShardMap map = new(
+            8,
+            ArrayPool<byte>.Shared);
         string clientId = new(
             '客',
             200);
@@ -52,6 +59,8 @@ public sealed class MqttZeroSessionShardMapTests
     public void RejectsInvalidShardCount()
     {
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => new MqttZeroSessionShardMap(0));
+            () => new MqttZeroSessionShardMap(
+                0,
+                ArrayPool<byte>.Shared));
     }
 }

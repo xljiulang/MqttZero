@@ -162,8 +162,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024 * 1024,
-                TimeProvider.System, MqttProtocolVersion.V500,
-                new MqttZeroMemoryPool(MqttZeroMemoryPoolLayout.Default));
+                TimeProvider.System, MqttProtocolVersion.V500);
         }
 
         private static ValueTask SendAcknowledgementAsync(

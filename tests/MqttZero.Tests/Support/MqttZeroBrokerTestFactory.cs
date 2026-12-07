@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using MqttZero.Memory;
 using MqttZero.Server;
 using MqttZero.Server.Interceptors;
 using MqttZero.Server.Storage;
@@ -24,6 +25,7 @@ internal static class MqttZeroBrokerTestFactory
             [],
             new MqttZeroNoopSessionStore(),
             new MqttZeroNoopMessageStore(),
-            new MqttZeroNoopRetainedMessageStore());
+            new MqttZeroNoopRetainedMessageStore(),
+            new MqttZeroDefaultArrayPoolFactory());
     }
 }

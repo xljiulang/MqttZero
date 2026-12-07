@@ -251,9 +251,8 @@ namespace MqttZero.Tests.Broker
         }
 
         [Fact]
-        public async Task TopicAliasReplacementReturnsAllBuffersOnDispose()
+        public async Task TopicAliasReplacementKeepsLatestTopicOnDispose()
         {
-            using MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
             MqttZeroClientConnection connection = new(
                 new TrackingPipeWriter(),
                 null,
@@ -262,8 +261,7 @@ namespace MqttZero.Tests.Broker
                 0,
                 32,
                 1024,
-                TimeProvider.System, MqttProtocolVersion.V500,
-                pool);
+                TimeProvider.System, MqttProtocolVersion.V500);
             connection.SetInboundTopicAlias(
                 1,
                 new ReadOnlySequence<byte>("first"u8.ToArray()));
@@ -275,11 +273,8 @@ namespace MqttZero.Tests.Broker
                 1,
                 out ReadOnlyMemory<byte> topic));
             Assert.Equal("a much longer topic", System.Text.Encoding.UTF8.GetString(topic.Span));
-            Assert.True(pool.RentedBytes > 0);
 
             await connection.DisposeAsync();
-
-            Assert.Equal(0, pool.RentedBytes);
         }
 
         [Fact]

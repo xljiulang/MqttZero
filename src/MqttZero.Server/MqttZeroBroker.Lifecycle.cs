@@ -43,7 +43,9 @@ internal sealed partial class MqttZeroBroker
 
             int shardCount = MqttZeroShardCountResolver.Resolve(
                 _options.EventLoopShardCount);
-            _sessionShardMap = new MqttZeroSessionShardMap(shardCount);
+            _sessionShardMap = new MqttZeroSessionShardMap(
+                shardCount,
+                _arrayPool);
             _routeEpochs.ResetToEmpty();
             _sharedGroupCursors.PruneTo([]);
             int shardQueueCapacity = Math.Max(
@@ -52,6 +54,7 @@ internal sealed partial class MqttZeroBroker
             MqttZeroShardSet shardSet = new(
                 shardCount,
                 shardQueueCapacity,
+                _arrayPool,
                 _fanoutDiagnostics,
                 _timeProvider,
                 _options.KeepAliveCheckInterval,

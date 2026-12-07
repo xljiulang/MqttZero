@@ -185,7 +185,7 @@ internal sealed partial class MqttZeroBroker
         int scratchLength = topicLength + propertyLength;
         byte[] scratch = scratchLength == 0
             ? Array.Empty<byte>()
-            : ArrayPool<byte>.Shared.Rent(scratchLength);
+            : _arrayPool.Rent(scratchLength);
         try
         {
             _ = Encoding.UTF8.GetBytes(
@@ -210,7 +210,7 @@ internal sealed partial class MqttZeroBroker
                 message.Retain,
                 message.Properties.MessageExpiryInterval,
                 null,
-                _bufferPool);
+                _arrayPool);
             lease.SetExpiresAt(
                 CalculateMessageExpiresAt(message.Properties.MessageExpiryInterval));
             try
@@ -244,7 +244,7 @@ internal sealed partial class MqttZeroBroker
         {
             if (scratch.Length > 0)
             {
-                ArrayPool<byte>.Shared.Return(scratch);
+                _arrayPool.Return(scratch);
             }
         }
     }

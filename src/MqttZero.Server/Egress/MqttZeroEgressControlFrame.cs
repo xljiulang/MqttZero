@@ -1,4 +1,3 @@
-using MqttZero.Memory;
 using System.Threading.Tasks.Sources;
 
 using MqttZero.Server.Memory;
@@ -11,7 +10,7 @@ namespace MqttZero.Server.Egress;
 internal sealed class MqttZeroEgressControlFrame : IValueTaskSource, IDisposable
 {
     private readonly MqttZeroEgressControlFramePool _owner;
-    private readonly MqttZeroPooledBufferWriter _writer;
+    private readonly MqttZeroFrameBufferWriter _writer;
     private ManualResetValueTaskSourceCore<bool> _completion = new()
     {
         RunContinuationsAsynchronously = true
@@ -27,24 +26,20 @@ internal sealed class MqttZeroEgressControlFrame : IValueTaskSource, IDisposable
     /// 初始化 MqttZeroEgressControlFrame 的新实例。
     /// </summary>
     /// <param name="owner">持有者。</param>
-    /// <param name="bufferPool">缓冲区池。</param>
     /// <param name="encodedLength">encoded长度。</param>
     internal MqttZeroEgressControlFrame(
         MqttZeroEgressControlFramePool owner,
-        MqttZeroMemoryPool bufferPool,
         int encodedLength)
     {
         _owner = owner ??
             throw new ArgumentNullException(nameof(owner));
-        _writer = new MqttZeroPooledBufferWriter(
-            bufferPool,
-            encodedLength);
+        _writer = new MqttZeroFrameBufferWriter(encodedLength);
     }
 
     /// <summary>
     /// Writer 的值。
     /// </summary>
-    public MqttZeroPooledBufferWriter Writer
+    public MqttZeroFrameBufferWriter Writer
     {
         get
         {

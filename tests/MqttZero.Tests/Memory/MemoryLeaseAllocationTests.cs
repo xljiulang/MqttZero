@@ -48,7 +48,7 @@ namespace MqttZero.Tests.Memory
         [Fact]
         public void BorrowedLeasePromotesIntoOneSlab()
         {
-            using MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
+            using TrackingArrayPool pool = new();
             SequenceSegment first = new("pay"u8.ToArray());
             SequenceSegment second = new("load"u8.ToArray());
             first.SetNext(second);
@@ -88,7 +88,7 @@ namespace MqttZero.Tests.Memory
         [Fact]
         public void PooledMessageLeaseDoesNotAllocateAfterWarmup()
         {
-            using MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
+            using TrackingArrayPool pool = new();
             ReadOnlySequence<byte> topic = new("hot/topic"u8.ToArray());
             ReadOnlySequence<byte> payload = new(new byte[8192]);
             ReadOnlySequence<byte> properties = ReadOnlySequence<byte>.Empty;
@@ -161,7 +161,7 @@ namespace MqttZero.Tests.Memory
         [Fact]
         public void MessageLeaseReturnsBuffersToInjectedPoolAfterLastReference()
         {
-            using MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
+            using TrackingArrayPool pool = new();
             MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
                 new ReadOnlySequence<byte>("topic"u8.ToArray()),
                 ReadOnlySequence<byte>.Empty,
@@ -172,15 +172,15 @@ namespace MqttZero.Tests.Memory
                 null,
                 pool);
 
-            Assert.True(pool.RentedBytes > 0);
+            Assert.True(pool.OutstandingBytes > 0);
             lease.Release();
 
-            Assert.Equal(0, pool.RentedBytes);
+            Assert.Equal(0, pool.OutstandingBytes);
         }
         [Fact]
         public void MessageLeaseHandlesConcurrentReferencesAndFinalRelease()
         {
-            using MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
+            using TrackingArrayPool pool = new();
             MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
                 new ReadOnlySequence<byte>("topic"u8.ToArray()),
                 ReadOnlySequence<byte>.Empty,
@@ -193,10 +193,10 @@ namespace MqttZero.Tests.Memory
 
             Parallel.For(0, 1000, _ => lease.Retain());
             Parallel.For(0, 1000, _ => lease.Release());
-            Assert.True(pool.RentedBytes > 0);
+            Assert.True(pool.OutstandingBytes > 0);
 
             lease.Release();
-            Assert.Equal(0, pool.RentedBytes);
+            Assert.Equal(0, pool.OutstandingBytes);
         }
         [Fact]
         public void MessageLeaseRejectsDuplicateRelease()
@@ -217,7 +217,7 @@ namespace MqttZero.Tests.Memory
         [Fact]
         public void BorrowedMessageLeaseDefersCopiesUntilOwnedCopyIsRequested()
         {
-            using MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
+            using TrackingArrayPool pool = new();
             MqttZeroMessageLease borrowed = MqttZeroMessageLease.BorrowFrom(
                 new ReadOnlySequence<byte>("topic"u8.ToArray()),
                 ReadOnlySequence<byte>.Empty,
@@ -229,20 +229,20 @@ namespace MqttZero.Tests.Memory
                 pool);
 
             Assert.True(borrowed.IsBorrowed);
-            Assert.Equal(0, pool.RentedBytes);
+            Assert.Equal(0, pool.OutstandingBytes);
             MqttZeroMessageLease owned = borrowed.CreateOwnedCopy();
             Assert.False(owned.IsBorrowed);
-            Assert.True(pool.RentedBytes > 0);
+            Assert.True(pool.OutstandingBytes > 0);
 
             borrowed.Release();
             owned.Release();
-            Assert.Equal(0, pool.RentedBytes);
+            Assert.Equal(0, pool.OutstandingBytes);
         }
 
         [Fact]
         public void BorrowedMessageLeasePromotesOnceAndKeepsSharedReferences()
         {
-            using MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
+            using TrackingArrayPool pool = new();
             MqttZeroMessageLease lease = MqttZeroMessageLease.BorrowFrom(
                 new System.Buffers.ReadOnlySequence<byte>("topic"u8.ToArray()),
                 System.Buffers.ReadOnlySequence<byte>.Empty,
@@ -253,21 +253,21 @@ namespace MqttZero.Tests.Memory
                 null,
                 pool);
             lease.EnsureOwned();
-            long rented = pool.RentedBytes;
+            long rented = pool.OutstandingBytes;
             lease.Retain();
             lease.EnsureOwned();
 
             Assert.False(lease.IsBorrowed);
-            Assert.Equal(rented, pool.RentedBytes);
+            Assert.Equal(rented, pool.OutstandingBytes);
             lease.Release();
             lease.Release();
-            Assert.Equal(0, pool.RentedBytes);
+            Assert.Equal(0, pool.OutstandingBytes);
         }
 
         [Fact]
         public void MultipleQueuedMessagesShareOneOwnedLease()
         {
-            using MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
+            using TrackingArrayPool pool = new();
             MqttZeroMessageLease lease = MqttZeroMessageLease.BorrowFrom(
                 new System.Buffers.ReadOnlySequence<byte>("topic"u8.ToArray()),
                 System.Buffers.ReadOnlySequence<byte>.Empty,
@@ -283,7 +283,7 @@ namespace MqttZero.Tests.Memory
                 false,
                 null,
                 null);
-            long rented = pool.RentedBytes;
+            long rented = pool.OutstandingBytes;
             MqttZeroQueuedMessage second = MqttZeroQueuedMessage.Rent(
                 lease,
                 MqttQualityOfServiceLevel.AtLeastOnce,
@@ -292,11 +292,11 @@ namespace MqttZero.Tests.Memory
                 null);
 
             Assert.Same(first.Lease, second.Lease);
-            Assert.Equal(rented, pool.RentedBytes);
+            Assert.Equal(rented, pool.OutstandingBytes);
             first.Release();
             second.Release();
             lease.Release();
-            Assert.Equal(0, pool.RentedBytes);
+            Assert.Equal(0, pool.OutstandingBytes);
         }
         [Fact]
         public void QueuedMessageRejectsDuplicateRelease()

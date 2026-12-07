@@ -38,11 +38,6 @@ internal sealed class BenchmarkMemoryProbeCollector
         {
             _latest = snapshot;
             _peak = new MemoryWavePeak(
-                Math.Max(_peak.BufferRentedBytes, snapshot.BufferRentedBytes),
-                Math.Max(_peak.BufferCachedBytes, snapshot.BufferCachedBytes),
-                Math.Max(
-                    _peak.BufferCommittedBytes,
-                    snapshot.BufferCommittedBytes),
                 Math.Max(
                     _peak.RoutePlanInUseCount,
                     snapshot.RoutePlanInUseCount),
@@ -69,7 +64,7 @@ internal sealed class BenchmarkMemoryProbeCollector
     {
         get
         {
-            return new MemoryWavePeak(0, 0, 0, 0, 0, 0, 0, 0);
+            return new MemoryWavePeak(0, 0, 0, 0, 0);
         }
     }
 }

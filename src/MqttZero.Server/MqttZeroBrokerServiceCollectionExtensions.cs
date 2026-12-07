@@ -1,3 +1,4 @@
+using MqttZero.Memory;
 using MqttZero.Server.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -29,6 +30,9 @@ public static class MqttZeroBrokerServiceCollectionExtensions
         }
 
         services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<
+            IMqttZeroArrayPoolFactory,
+            MqttZeroDefaultArrayPoolFactory>();
         services.TryAddSingleton<
             IMqttZeroSessionStore,
             MqttZeroNoopSessionStore>();

@@ -57,7 +57,7 @@ internal sealed class AcceptedConnectionContext : IDisposable
             AcceptedCancellation.Token);
         ConnectTimeout = CancellationTokenSource.CreateLinkedTokenSource(
             ConnectionLifetime.Token);
-        ConnectTimeout.CancelAfter(_broker.BrokerOptions.ConnectTimeout);
+        ConnectTimeout.CancelAfter(_broker.Options.ConnectTimeout);
         CachedConnectInvocation = InvokeConnectAsync;
         CachedPacketInvocation = InvokePacketOnShardAsync;
         CachedOwnedPublishInvocation =

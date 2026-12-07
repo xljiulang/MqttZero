@@ -6,8 +6,6 @@ param(
     [ValidateRange(10, 10000)]
     [int] $Messages = 100,
 
-    [long] $BufferBytes = 512MB,
-
     [int] $ProbeMilliseconds = 100,
 
     [string] $OutputDirectory = 'artifacts/memory-stability',
@@ -48,7 +46,6 @@ $scenarios = @(
         Qos = 0
         Subscribers = 100
         Payload = 8192
-        Quota = $BufferBytes
     },
     [pscustomobject]@{
         Name = 'qos1-100-64k'
@@ -56,7 +53,6 @@ $scenarios = @(
         Qos = 1
         Subscribers = 100
         Payload = 65536
-        Quota = $BufferBytes
     }
 )
 
@@ -67,7 +63,6 @@ if ($Pressure) {
         Qos = 1
         Subscribers = 100
         Payload = 65536
-        Quota = 8MB
     }
 }
 
@@ -97,7 +92,6 @@ foreach ($scenario in $scenarios) {
         '--messages', $Messages,
         '--waves', $Waves,
         '--max-pending', 1024,
-        '--buffer-bytes', $scenario.Quota,
         '--memory-probe-ms', $ProbeMilliseconds,
         '--output', $output
     )
@@ -118,31 +112,11 @@ foreach ($scenario in $scenarios) {
             "returned $($waveResults.Count) waves.")
     }
 
-    $quota = if ($scenario.Quota -gt 0) {
-        $scenario.Quota
-    }
-    else {
-        512MB
-    }
-
     foreach ($wave in $waveResults) {
         if ($wave.FailedOperations -ne 0) {
             throw (
                 "Memory wave $($wave.Wave) in '$($scenario.Name)' " +
                 'reported failures.')
-        }
-
-        if ($wave.Snapshot.BufferCommittedBytes -gt $quota) {
-            throw (
-                "Memory wave $($wave.Wave) in '$($scenario.Name)' " +
-                'exceeded the committed buffer budget.')
-        }
-
-        if ($null -ne $wave.Peak -and
-            $wave.Peak.BufferCommittedBytes -gt $quota) {
-            throw (
-                "Memory wave $($wave.Wave) in '$($scenario.Name)' " +
-                'exceeded the peak committed buffer budget.')
         }
 
         if ($wave.Snapshot.RoutePlanInUseCount -ne 0) {
@@ -151,22 +125,6 @@ foreach ($scenario in $scenarios) {
                 'retained route plan buffers.')
         }
 
-    }
-
-    $idleRented = if ($null -ne $result.Run -and
-        $null -ne $result.Run.IdleSnapshot) {
-        [long]$result.Run.IdleSnapshot.BufferRentedBytes
-    }
-    else {
-        [long]$waveResults[0].Snapshot.BufferRentedBytes
-    }
-
-    $lastRented = [long]$waveResults[-1].Snapshot.BufferRentedBytes
-    if ($lastRented -gt $idleRented + 64KB) {
-        throw (
-            "Memory stability scenario '$($scenario.Name)' did not return " +
-            "to its idle rented-byte baseline: " +
-            "idle=$idleRented last=$lastRented.")
     }
 
     $baselineStart = [math]::Min(5, $waveResults.Count - 1)

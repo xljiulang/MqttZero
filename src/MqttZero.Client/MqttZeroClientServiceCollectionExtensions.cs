@@ -1,3 +1,4 @@
+using MqttZero.Memory;
 using MqttZero.Client.Registration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -41,13 +42,12 @@ public static class MqttZeroClientServiceCollectionExtensions
         services.AddOptions();
         services.AddLogging();
         services.TryAddSingleton(TimeProvider.System);
-        services.TryAddSingleton<IMqttZeroClientFactory>(
-            static provider => new MqttZeroClientFactory(
-                provider.GetRequiredService<
-                    IOptionsMonitor<MqttZeroClientOptions>>(),
-                provider.GetRequiredService<IServiceScopeFactory>(),
-                provider.GetRequiredService<ILoggerFactory>(),
-                provider.GetRequiredService<TimeProvider>()));
+        services.TryAddSingleton<
+            IMqttZeroArrayPoolFactory,
+            MqttZeroDefaultArrayPoolFactory>();
+        services.TryAddSingleton<
+            IMqttZeroClientFactory,
+            MqttZeroClientFactory>();
         services.AddOptions<MqttZeroClientOptions>(name);
         if (configure != null)
         {

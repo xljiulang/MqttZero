@@ -31,7 +31,7 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     // are leaves. Every write to one PipeWriter must run through the owning
     // connection's write gate or on its session shard.
     private readonly object _sessionGate = new();
-    private MqttZeroMemoryPool _bufferPool;
+    private ArrayPool<byte> _arrayPool;
     private readonly IMqttZeroPublishInterceptor[] _publishInterceptors;
     private readonly IMqttZeroConnectionInterceptor[] _connectionInterceptors;
     private readonly IMqttZeroSubscribeInterceptor[] _subscribeInterceptors;
@@ -96,7 +96,7 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     /// <summary>
     /// 获取 Broker 配置。
     /// </summary>
-    internal MqttZeroOptions BrokerOptions
+    internal MqttZeroOptions Options
     {
         get
         {
@@ -118,11 +118,11 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     /// <summary>
     /// 获取 Broker 使用的缓冲区池。
     /// </summary>
-    internal MqttZeroMemoryPool BufferPool
+    internal ArrayPool<byte> ArrayPool
     {
         get
         {
-            return _bufferPool;
+            return _arrayPool;
         }
     }
 
@@ -195,6 +195,7 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     /// <param name="sessionStore">The session persistence store.</param>
     /// <param name="messageStore">The message persistence store.</param>
     /// <param name="retainedMessageStore">The retained-message persistence store.</param>
+    /// <param name="arrayPoolFactory">数组池工厂。</param>
     public MqttZeroBroker(
         IOptions<MqttZeroOptions> options,
         TimeProvider timeProvider,
@@ -207,15 +208,19 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
         IEnumerable<IMqttZeroDeliveryObserver> deliveryObservers,
         IMqttZeroSessionStore sessionStore,
         IMqttZeroMessageStore messageStore,
-        IMqttZeroRetainedMessageStore retainedMessageStore)
+        IMqttZeroRetainedMessageStore retainedMessageStore,
+        IMqttZeroArrayPoolFactory arrayPoolFactory)
     {
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(arrayPoolFactory);
         _options = options.Value ?? throw new ArgumentNullException(nameof(options));
         MqttZeroOptionsValidator.Validate(_options);
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         ArgumentNullException.ThrowIfNull(publishInterceptors);
-        _bufferPool = MqttZeroMemoryPool.Shared;
+        _arrayPool = arrayPoolFactory.Create() ??
+            throw new InvalidOperationException(
+                "The array pool factory returned null.");
         _publishInterceptors = publishInterceptors.ToArray();
         _connectionInterceptors = connectionInterceptors.ToArray();
         _subscribeInterceptors = subscribeInterceptors.ToArray();
@@ -237,7 +242,7 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     /// <param name="publishInterceptors">发布Interceptors。</param>
     /// <param name="diagnostics">可选的诊断计数器；测试可注入启用实例。</param>
     /// <param name="deliveryObservers">可选的投递观察者；测试可注入。</param>
-    /// <param name="bufferPool">可选的内存池；为空时使用共享实例。</param>
+    /// <param name="arrayPool">可选的数组池；为空时使用共享实例。</param>
     /// <returns>对应的结果。</returns>
     internal static MqttZeroBroker Create(
         MqttZeroOptions options,
@@ -245,10 +250,10 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
         IEnumerable<IMqttZeroPublishInterceptor>? publishInterceptors = null,
         MqttZeroFanoutDiagnostics? diagnostics = null,
         IEnumerable<IMqttZeroDeliveryObserver>? deliveryObservers = null,
-        MqttZeroMemoryPool? bufferPool = null)
+        ArrayPool<byte>? arrayPool = null)
     {
         MqttZeroBroker broker = new(
-            Options.Create(options),
+            Microsoft.Extensions.Options.Options.Create(options),
             timeProvider,
             NullLogger<MqttZeroBroker>.Instance,
             publishInterceptors ?? [],
@@ -259,8 +264,10 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
             deliveryObservers ?? [],
             new MqttZeroNoopSessionStore(),
             new MqttZeroNoopMessageStore(),
-            new MqttZeroNoopRetainedMessageStore());
-        broker._bufferPool = bufferPool ?? MqttZeroMemoryPool.Shared;
+            new MqttZeroNoopRetainedMessageStore(),
+            new MqttZeroDefaultArrayPoolFactory());
+        broker._arrayPool = arrayPool ??
+            MqttZeroDefaultArrayPoolFactory.DefaultPool;
 
         if (diagnostics != null)
         {
@@ -271,13 +278,13 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     }
 
     /// <summary>
-    /// 替换 Broker 使用的内存池；仅用于测试在启动前注入独立实例。
+    /// 替换 Broker 使用的数组池；仅用于测试在启动前注入独立实例。
     /// </summary>
-    /// <param name="pool">内存池。</param>
-    internal void UseMemoryPool(MqttZeroMemoryPool pool)
+    /// <param name="pool">数组池。</param>
+    internal void UseArrayPool(ArrayPool<byte> pool)
     {
         ArgumentNullException.ThrowIfNull(pool);
-        _bufferPool = pool;
+        _arrayPool = pool;
     }
 
     /// <summary>
@@ -391,7 +398,6 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     /// <returns>对应的结果。</returns>
     internal MqttZeroBrokerMemorySnapshot GetMemorySnapshotForTest()
     {
-        MqttZeroMemoryPoolSnapshot buffers = _bufferPool.GetSnapshot();
         MqttZeroRoutePlanBufferPoolSnapshot routePlans =
             _fanoutPlanBuffers?.GetSnapshot() ??
             new MqttZeroRoutePlanBufferPoolSnapshot(0, 0, 0);
@@ -408,9 +414,6 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
             MqttZeroAcknowledgementShardWork.PoolCountForTest,
             MqttZero.Server.Egress.MqttZeroControlPostWork.PoolCountForTest);
         return new MqttZeroBrokerMemorySnapshot(
-            buffers.RentedBytes,
-            buffers.CachedBytes,
-            buffers.CommittedBytes,
             routePlans.AvailableCount,
             routePlans.InUseCount,
             routePlans.RetainedBytes,

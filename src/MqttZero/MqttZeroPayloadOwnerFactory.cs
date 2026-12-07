@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.IO.Pipelines;
+using MqttZero.Memory;
 
 namespace MqttZero;
 
@@ -20,8 +21,27 @@ public static class MqttZeroPayloadOwnerFactory
         int payloadSize,
         Action<Memory<byte>> payloadFactory)
     {
+        return CreateSingleSegment(
+            payloadSize,
+            payloadFactory,
+            ArrayPool<byte>.Shared);
+    }
+
+    /// <summary>
+    /// 使用指定数组池创建单段负载。
+    /// </summary>
+    /// <param name="payloadSize">The number of bytes made available to the callback.</param>
+    /// <param name="payloadFactory">A callback that writes the payload.</param>
+    /// <param name="arrayPool">数组池。</param>
+    /// <returns>A payload owner that must be disposed after use.</returns>
+    public static MqttZeroPayloadOwner CreateSingleSegment(
+        int payloadSize,
+        Action<Memory<byte>> payloadFactory,
+        ArrayPool<byte> arrayPool)
+    {
         ArgumentOutOfRangeException.ThrowIfNegative(payloadSize);
         ArgumentNullException.ThrowIfNull(payloadFactory);
+        ArgumentNullException.ThrowIfNull(arrayPool);
 
         if (payloadSize == 0)
         {
@@ -29,17 +49,20 @@ public static class MqttZeroPayloadOwnerFactory
             return EmptyPayloadOwner.Instance;
         }
 
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(payloadSize);
+        byte[] buffer = arrayPool.Rent(payloadSize);
         Memory<byte> payload = buffer.AsMemory(0, payloadSize);
 
         try
         {
             payloadFactory(payload);
-            return new SingleSegmentPayloadOwner(buffer, payload);
+            return new SingleSegmentPayloadOwner(
+                arrayPool,
+                buffer,
+                payload);
         }
         catch
         {
-            ArrayPool<byte>.Shared.Return(buffer);
+            arrayPool.Return(buffer);
             throw;
         }
     }
@@ -55,10 +78,29 @@ public static class MqttZeroPayloadOwnerFactory
         Func<PipeWriter, ValueTask> payloadFactory,
         CancellationToken cancellationToken = default)
     {
+        return await CreateMultiSegmentAsync(
+            payloadFactory,
+            ArrayPool<byte>.Shared,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 用指定数组池创建可能为多段的负载。
+    /// </summary>
+    /// <param name="payloadFactory">A callback that writes to the payload pipe.</param>
+    /// <param name="arrayPool">数组池。</param>
+    /// <param name="cancellationToken">A token that can cancel payload construction.</param>
+    /// <returns>A task that produces a payload owner.</returns>
+    public static async ValueTask<MqttZeroPayloadOwner> CreateMultiSegmentAsync(
+        Func<PipeWriter, ValueTask> payloadFactory,
+        ArrayPool<byte> arrayPool,
+        CancellationToken cancellationToken = default)
+    {
         ArgumentNullException.ThrowIfNull(payloadFactory);
+        ArgumentNullException.ThrowIfNull(arrayPool);
 
         Pipe pipe = new(new PipeOptions(
-            pool: MemoryPool<byte>.Shared,
+            pool: new MqttZeroArrayPoolMemoryPool(arrayPool),
             useSynchronizationContext: false,
             pauseWriterThreshold: -1,
             resumeWriterThreshold: -1));
@@ -112,15 +154,21 @@ public static class MqttZeroPayloadOwnerFactory
     /// </summary>
     private sealed class SingleSegmentPayloadOwner : MqttZeroPayloadOwner
     {
+        private readonly ArrayPool<byte> _arrayPool;
         private readonly byte[] _buffer;
 
         /// <summary>
         /// 初始化 SingleSegmentPayloadOwner 的新实例。
         /// </summary>
+        /// <param name="arrayPool">数组池。</param>
         /// <param name="buffer">缓冲区。</param>
         /// <param name="payload">负载。</param>
-        public SingleSegmentPayloadOwner(byte[] buffer, Memory<byte> payload)
+        public SingleSegmentPayloadOwner(
+            ArrayPool<byte> arrayPool,
+            byte[] buffer,
+            Memory<byte> payload)
         {
+            _arrayPool = arrayPool;
             _buffer = buffer;
             Payload = new ReadOnlySequence<byte>(payload);
         }
@@ -136,7 +184,7 @@ public static class MqttZeroPayloadOwnerFactory
         /// <returns>表示异步操作的任务。</returns>
         protected override ValueTask DisposeAsyncCore()
         {
-            ArrayPool<byte>.Shared.Return(_buffer);
+            _arrayPool.Return(_buffer);
             return base.DisposeAsyncCore();
         }
     }

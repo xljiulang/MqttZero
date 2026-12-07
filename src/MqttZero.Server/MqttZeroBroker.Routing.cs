@@ -319,7 +319,7 @@ internal sealed partial class MqttZeroBroker
                 context.Retain,
                 context.Properties.MessageExpiryInterval,
                 null,
-                _bufferPool,
+                _arrayPool,
                 propertyLength);
             lease.SetExpiresAt(CalculateMessageExpiresAt(context.Properties.MessageExpiryInterval));
             lease.PacketIdentifier = packetIdentifier;
@@ -476,7 +476,7 @@ internal sealed partial class MqttZeroBroker
                 view.Retain,
                 view.MessageExpiryInterval,
                 null,
-                _bufferPool);
+                _arrayPool);
         }
         else
         {
@@ -488,7 +488,7 @@ internal sealed partial class MqttZeroBroker
                 view.Retain,
                 view.MessageExpiryInterval,
                 null,
-                _bufferPool);
+                _arrayPool);
         }
 
         lease.SetExpiresAt(CalculateMessageExpiresAt(view.MessageExpiryInterval));
@@ -682,7 +682,7 @@ internal sealed partial class MqttZeroBroker
                 context.Retain,
                 context.Properties.MessageExpiryInterval,
                 lease.SubscriptionIdentifier,
-                _bufferPool);
+                _arrayPool);
             effectiveLease.SetExpiresAt(
                 context.Properties.MessageExpiryInterval ==
                     lease.MessageExpiryInterval
@@ -830,7 +830,7 @@ internal sealed partial class MqttZeroBroker
                     context.Retain,
                     context.Properties.MessageExpiryInterval,
                     lease.SubscriptionIdentifier,
-                    _bufferPool);
+                    _arrayPool);
                 effectiveLease.SetExpiresAt(
                     context.Properties.MessageExpiryInterval ==
                         lease.MessageExpiryInterval

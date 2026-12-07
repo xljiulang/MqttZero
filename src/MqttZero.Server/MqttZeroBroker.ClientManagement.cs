@@ -376,7 +376,7 @@ internal sealed partial class MqttZeroBroker
             message.Retain,
             properties.MessageExpiryInterval,
             null,
-            _bufferPool);
+            _arrayPool);
         lease.SetExpiresAt(CalculateMessageExpiresAt(properties.MessageExpiryInterval));
         try
         {

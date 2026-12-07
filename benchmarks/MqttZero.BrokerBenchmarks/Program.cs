@@ -1,4 +1,3 @@
-using MqttZero.Memory;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
@@ -12,7 +11,6 @@ using MQTTnet.Protocol;
 using MQTTnet.Server;
 using MqttZero;
 using MqttZero.AspNetCore;
-using MqttZero.AspNetCore.Transport;
 using MqttZero.BrokerBenchmarks;
 using MqttZero.Server;
 using MqttProtocolVersion = MqttZero.Protocol.MqttProtocolVersion;
@@ -126,24 +124,6 @@ else if (mode == "memory")
 {
     await RunMemoryAsync(arguments);
 }
-else if (mode == "pool")
-{
-    KestrelPoolBenchmarkResult result = KestrelPoolBenchmarkRunner.Run(
-        GetInt(arguments, "payload", 8192),
-        GetInt(arguments, "iterations", 1_000_000),
-        GetInt(arguments, "warmup", 100_000),
-        GetInt(arguments, "threads", 1),
-        GetInt(arguments, "rounds", 3));
-    await BenchmarkOutputWriter.WriteAsync(
-        GetNullableValue(arguments, "output"),
-        result,
-        BrokerBenchmarkJsonContext.Default.KestrelPoolBenchmarkResult,
-        CancellationToken.None);
-    if (!result.Passed)
-    {
-        Environment.ExitCode = 1;
-    }
-}
 else if (mode == "ab")
 {
     await RunAbAsync(
@@ -184,15 +164,6 @@ static async Task ServeAsync(Dictionary<string, string> arguments)
     string broker = GetValue(arguments, "broker", "mqttzero");
     int port = GetInt(arguments, "port", 1883);
     int maxInflight = GetInt(arguments, "max-inflight", 0);
-    bool useKestrelMemoryPool = GetBool(
-        arguments,
-        "kestrel-memory-pool",
-        false);
-    AppContext.SetSwitch(
-        MqttZero.AspNetCore.Transport
-            .MqttZeroKestrelMemoryPoolFactory
-            .AppContextSwitchName,
-        useKestrelMemoryPool);
     BenchmarkTopologyOptions topologyOptions =
         BenchmarkTopologyOptions.Parse(arguments);
     BenchmarkEgressOptions egressOptions =
@@ -656,28 +627,18 @@ static async Task RunAbAsync(
         BenchmarkVariantArguments.Build(arguments, "baseline");
     Dictionary<string, string> candidateArguments =
         BenchmarkVariantArguments.Build(arguments, "candidate");
-    bool baselineKestrelMemoryPool = GetBool(
-        baselineArguments,
-        "kestrel-memory-pool",
-        false);
-    bool candidateKestrelMemoryPool = GetBool(
-        candidateArguments,
-        "kestrel-memory-pool",
-        false);
     BrokerAbVariantInfo baseline = new(
         "baseline",
         Path.GetFullPath(baselineAssembly),
         GetNullableValue(arguments, "baseline-commit"),
         BenchmarkTopologyOptions.Parse(baselineArguments),
-        BenchmarkEgressOptions.Parse(baselineArguments),
-        CreateKestrelMemoryPoolInfo(baselineKestrelMemoryPool));
+        BenchmarkEgressOptions.Parse(baselineArguments));
     BrokerAbVariantInfo candidate = new(
         "candidate",
         Path.GetFullPath(candidateAssembly),
         GetNullableValue(arguments, "candidate-commit"),
         BenchmarkTopologyOptions.Parse(candidateArguments),
-        BenchmarkEgressOptions.Parse(candidateArguments),
-        CreateKestrelMemoryPoolInfo(candidateKestrelMemoryPool));
+        BenchmarkEgressOptions.Parse(candidateArguments));
     int qos = GetInt(arguments, "qos", 1);
     int subscribers = GetInt(arguments, "subscribers", 100);
     int payloadSize = GetInt(arguments, "payload", 64 * 1024);
@@ -769,9 +730,6 @@ static async Task RunAbAsync(
                 variant.Egress!,
                 controlProbeMilliseconds: controlProbeMilliseconds,
                 diagnostics: diagnostics,
-                kestrelMemoryPool: variant.Name == "baseline"
-                    ? baselineKestrelMemoryPool
-                    : candidateKestrelMemoryPool,
                 cpuAffinity: cpuAffinity);
             long started = Stopwatch.GetTimestamp();
             try
@@ -1427,7 +1385,7 @@ static async Task RunInProcessMemoryAsync(
         waves.Add(result);
         Console.Error.WriteLine(
             FormattableString.Invariant(
-                $"memory-wave={wave} published={result.PublishedMessages} received={result.ReceivedMessages}/{expected} buffer-committed={result.Snapshot.BufferCommittedBytes} route-retained={result.Snapshot.RoutePlanRetainedBytes} shared-cursors={result.Snapshot.SharedCursorCount}"));
+                $"memory-wave={wave} published={result.PublishedMessages} received={result.ReceivedMessages}/{expected} route-retained={result.Snapshot.RoutePlanRetainedBytes} shared-cursors={result.Snapshot.SharedCursorCount} heap={result.Snapshot.ManagedHeapBytes}"));
     }
 
     MemoryBenchmarkResult benchmark = new(
@@ -1441,9 +1399,6 @@ static async Task RunInProcessMemoryAsync(
             subscriberCount,
             payloadSize,
             messagesPerWave,
-            waves.Count > 0
-                ? waves.Max(static wave => wave.Snapshot.BufferCommittedBytes)
-                : 0,
             waves.Count > 0
                 ? waves.Max(static wave => wave.Snapshot.ManagedHeapBytes)
                 : 0,
@@ -1482,10 +1437,6 @@ static async Task RunExternalMemoryAsync(
     int probeMilliseconds = Math.Max(
         10,
         GetInt(arguments, "memory-probe-ms", 100));
-    bool useKestrelMemoryPool = GetBool(
-        arguments,
-        "kestrel-memory-pool",
-        false);
     string? brokerCommit = GetNullableValue(arguments, "broker-commit");
     BenchmarkTopologyOptions topologyOptions =
         BenchmarkTopologyOptions.Parse(arguments);
@@ -1509,8 +1460,7 @@ static async Task RunExternalMemoryAsync(
         brokerRuntime,
         topologyOptions,
         egressOptions,
-        probeMilliseconds,
-        kestrelMemoryPool: useKestrelMemoryPool);
+        probeMilliseconds);
     BenchmarkMemoryProbeCollector collector = new();
     using CancellationTokenSource probeLifetime = new();
     Task probeTask = ReadProbeLinesAsync(
@@ -1617,7 +1567,7 @@ static async Task RunExternalMemoryAsync(
             waves.Add(result);
             Console.Error.WriteLine(
                 FormattableString.Invariant(
-                    $"memory-wave={wave} published={result.PublishedMessages} received={result.ReceivedMessages}/{expected} committed-peak={result.Peak!.BufferCommittedBytes} route-in-use={result.Snapshot.RoutePlanInUseCount} heap={result.Snapshot.ManagedHeapBytes}"));
+                    $"memory-wave={wave} published={result.PublishedMessages} received={result.ReceivedMessages}/{expected} route-in-use={result.Snapshot.RoutePlanInUseCount} heap={result.Snapshot.ManagedHeapBytes}"));
         }
 
         MemoryBenchmarkResult benchmark = new(
@@ -1632,13 +1582,10 @@ static async Task RunExternalMemoryAsync(
                 payloadSize,
                 messagesPerWave,
                 waves.Max(static wave =>
-                    wave.Peak?.BufferCommittedBytes ?? 0),
-                waves.Max(static wave =>
                     wave.Peak?.ManagedHeapBytes ?? 0),
                 waves.Max(static wave =>
                     wave.Peak?.WorkingSetBytes ?? 0),
-                idleSnapshot,
-                CreateKestrelMemoryPoolInfo(useKestrelMemoryPool)));
+                idleSnapshot));
         await BenchmarkOutputWriter.WriteAsync(
             GetNullableValue(arguments, "output"),
             benchmark,
@@ -1979,9 +1926,6 @@ static async Task RunMemoryProbeAsync(
         using Process process = Process.GetCurrentProcess();
         BrokerMemoryProbeSnapshot probe = new(
             Stopwatch.GetTimestamp(),
-            snapshot.BufferRentedBytes,
-            snapshot.BufferCachedBytes,
-            snapshot.BufferCommittedBytes,
             snapshot.RoutePlanAvailableCount,
             snapshot.RoutePlanInUseCount,
             snapshot.RoutePlanRetainedBytes,
@@ -2278,7 +2222,6 @@ static Process StartServerProcess(
     int memoryProbeMilliseconds = 0,
     int controlProbeMilliseconds = 0,
     bool diagnostics = false,
-    bool kestrelMemoryPool = false,
     BenchmarkCpuAffinity? cpuAffinity = null)
 {
     string[] brokerPrefix =
@@ -2344,9 +2287,6 @@ static Process StartServerProcess(
 
     startInfo.ArgumentList.Add("--diagnostics");
     startInfo.ArgumentList.Add(diagnostics ? "true" : "false");
-    startInfo.ArgumentList.Add("--kestrel-memory-pool");
-    startInfo.ArgumentList.Add(
-        kestrelMemoryPool ? "true" : "false");
     foreach (KeyValuePair<string, string> variable in
         runtimeConfiguration.CreateBrokerEnvironmentVariables())
     {
@@ -2413,23 +2353,6 @@ static MqttClientOptions CreateClientOptions(int port, string clientId)
         .WithClientId(clientId)
         .WithCleanStart()
         .Build();
-}
-
-static BenchmarkKestrelMemoryPoolInfo CreateKestrelMemoryPoolInfo(
-    bool enabled)
-{
-    if (!enabled)
-    {
-        return new(false, 0, 0, 0, 0, 0);
-    }
-
-    return new(
-        true,
-        MqttZeroMemoryPoolLayout.Default.MaximumBufferSize,
-        MqttZeroMemoryPoolLayout.Default.PartitionCount,
-        MqttZeroMemoryPoolLayout.Default.BlocksPerPartition,
-        MqttZeroMemoryPoolLayout.Default.BucketSizes.Length,
-        MqttZeroMemoryPoolLayout.Default.MaximumCachedCapacityBytes);
 }
 
 static double PercentileMicroseconds(long[] samples, int count, double percentile)

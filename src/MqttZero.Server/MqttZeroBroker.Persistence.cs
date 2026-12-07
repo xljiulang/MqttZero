@@ -311,7 +311,7 @@ internal sealed partial class MqttZeroBroker
             persisted.Retain,
             null,
             null,
-            _bufferPool);
+            _arrayPool);
         lease.SetExpiresAt(persisted.ExpiresAt);
         lease.PacketIdentifier = persisted.PacketIdentifier;
         try
@@ -344,7 +344,7 @@ internal sealed partial class MqttZeroBroker
             persisted.Retain,
             null,
             null,
-            _bufferPool);
+            _arrayPool);
         dispatchLease.SetExpiresAt(persisted.ExpiresAt);
         dispatchLease.PacketIdentifier = persisted.PacketIdentifier;
         inboundDispatches.Add((session, dispatchLease, persisted.MessageId));
@@ -380,7 +380,7 @@ internal sealed partial class MqttZeroBroker
             persisted.Retain,
             null,
             null,
-            _bufferPool);
+            _arrayPool);
         MqttZeroQueuedMessage message;
         try
         {
@@ -483,7 +483,7 @@ internal sealed partial class MqttZeroBroker
                 true,
                 null,
                 null,
-                _bufferPool);
+                _arrayPool);
             MqttZeroRetainedMessage? retainedMessage = null;
             try
             {

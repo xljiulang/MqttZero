@@ -1,8 +1,5 @@
-using MqttZero.Memory;
 using MqttZero.Server.Egress;
 using System.Collections.Concurrent;
-
-using MqttZero.Server.Memory;
 
 namespace MqttZero.Tests.Egress;
 
@@ -11,8 +8,7 @@ public sealed class MqttZeroEgressControlFramePoolTests
     [Fact]
     public void FramePoolCapsRetainedFrames()
     {
-        using MqttZeroMemoryPool buffers = new(MqttZeroMemoryPoolLayout.Default);
-        using MqttZeroEgressControlFramePool pool = new(buffers);
+        using MqttZeroEgressControlFramePool pool = new();
         MqttZeroEgressControlFrame[] frames =
             Enumerable.Range(0, 65)
                 .Select(_ => pool.Rent(1))
@@ -29,8 +25,7 @@ public sealed class MqttZeroEgressControlFramePoolTests
     [Fact]
     public void ReusedFrameClearsQos1PubAckTiming()
     {
-        using MqttZeroMemoryPool buffers = new(MqttZeroMemoryPoolLayout.Default);
-        using MqttZeroEgressControlFramePool pool = new(buffers);
+        using MqttZeroEgressControlFramePool pool = new();
         MqttZeroEgressControlFrame frame = pool.Rent(4);
         frame.SetQos1PubAckTiming(10, 20);
         frame.MarkQos1PubAckSubmitted(30);
@@ -47,8 +42,7 @@ public sealed class MqttZeroEgressControlFramePoolTests
     public void ConcurrentReleaseAndDisposeLeaveNoRetainedFrames()
     {
         const int frameCount = 64;
-        using MqttZeroMemoryPool buffers = new(MqttZeroMemoryPoolLayout.Default);
-        MqttZeroEgressControlFramePool pool = new(buffers);
+        MqttZeroEgressControlFramePool pool = new();
         MqttZeroEgressControlFrame[] frames =
             Enumerable.Range(0, frameCount)
                 .Select(_ => pool.Rent(1))
@@ -99,6 +93,5 @@ public sealed class MqttZeroEgressControlFramePoolTests
         disposing.Join();
         Assert.Empty(failures);
         Assert.Equal(0, pool.RetainedCount);
-        Assert.Equal(0, buffers.RentedBytes);
     }
 }

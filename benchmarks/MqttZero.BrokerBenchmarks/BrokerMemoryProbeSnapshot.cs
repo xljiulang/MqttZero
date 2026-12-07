@@ -5,9 +5,6 @@ namespace MqttZero.BrokerBenchmarks;
 /// </summary>
 internal sealed record BrokerMemoryProbeSnapshot(
     long TimestampTicks,
-    long BufferRentedBytes,
-    long BufferCachedBytes,
-    long BufferCommittedBytes,
     int RoutePlanAvailableCount,
     int RoutePlanInUseCount,
     long RoutePlanRetainedBytes,

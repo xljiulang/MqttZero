@@ -98,6 +98,7 @@ public static class MqttZeroClientExtensions
             ? implementation.MaximumOutboundPacketSize
             : uint.MaxValue;
         int maximumPacketSize = (int)Math.Min(outboundMaximum, int.MaxValue);
+        ArrayPool<byte> arrayPool = ResolveArrayPool(client);
         await using MqttZeroPayloadOwner owner =
             await MqttZeroPayloadOwnerFactory.CreateMultiSegmentAsync(
                 async writer =>
@@ -110,6 +111,7 @@ public static class MqttZeroClientExtensions
                         .FlushAsync(cancellationToken)
                         .ConfigureAwait(false);
                 },
+                arrayPool,
                 cancellationToken).ConfigureAwait(false);
         return await client.PublishAsync(
             new MqttZeroPublishMessage
@@ -141,14 +143,29 @@ public static class MqttZeroClientExtensions
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(payload);
+        ArrayPool<byte> arrayPool = ResolveArrayPool(client);
         return client.PublishAsync(
             topic,
             writer => MqttZeroStreamCopy.CopyToPipeAsync(
                 payload,
                 writer,
+                arrayPool,
                 cancellationToken),
             qualityOfService,
             retain,
             cancellationToken);
+    }
+
+    /// <summary>
+    /// 解析客户端使用的数组池。
+    /// </summary>
+    /// <param name="client">客户端。</param>
+    /// <returns>数组池。</returns>
+    private static ArrayPool<byte> ResolveArrayPool(
+        IMqttZeroClient client)
+    {
+        return client is MqttZeroClient concrete
+            ? concrete.ArrayPool
+            : ArrayPool<byte>.Shared;
     }
 }

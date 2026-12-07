@@ -64,7 +64,6 @@ internal sealed class ConnectTransaction
             connectPacket.MaximumPacketSize,
             broker.BrokerTimeProvider,
             connectPacket.ProtocolVersion,
-            broker.BufferPool,
             connectPacket.RequestProblemInformation,
             connectPacket.RequestResponseInformation,
             sessionShardId);
