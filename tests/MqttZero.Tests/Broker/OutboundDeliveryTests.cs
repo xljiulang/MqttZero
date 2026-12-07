@@ -1146,6 +1146,22 @@ namespace MqttZero.Tests.Broker
         }
 
         [Fact(Timeout = 5_000)]
+        public async Task VeryLargeMessageBacklogUsesNextBatchBucket()
+        {
+            MqttZeroOptions options = new()
+            {
+                MaxMessageQueueLength = 10
+            };
+
+            await AssertQosZeroBatchFlushCountAsync(
+                options,
+                messageCount: 4,
+                payloadSize: 128 * 1024,
+                expectedFlushCount: 2,
+                TestContext.Current.CancellationToken);
+        }
+
+        [Fact(Timeout = 5_000)]
         public async Task LargeMessageBacklogHonorsEncodedByteLimit()
         {
             const int messageCount = 8;

@@ -27,7 +27,22 @@ public sealed class MqttZeroEgressBatchPolicyTests
         256 * 1024,
         2)]
     [InlineData(
+        131090,
+        MqttQualityOfServiceLevel.AtMostOnce,
+        512 * 1024,
+        2)]
+    [InlineData(
+        300000,
+        MqttQualityOfServiceLevel.AtMostOnce,
+        512 * 1024,
+        2)]
+    [InlineData(
         65554,
+        MqttQualityOfServiceLevel.AtLeastOnce,
+        128 * 1024,
+        2)]
+    [InlineData(
+        131090,
         MqttQualityOfServiceLevel.AtLeastOnce,
         128 * 1024,
         2)]
