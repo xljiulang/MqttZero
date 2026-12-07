@@ -38,6 +38,41 @@ benchmark 项目），其发布并发固定为 1，保持单连接发布顺序�
 `-DryRun` 只打印参数；`-SkipPublish` 复用已有的
 `artifacts/publish-linux`。
 
+## 后台 campaign：Background / Status / Fetch / Summarize
+
+长时间矩阵（例如 18 格 × 3 轮 ≈ 55 分钟）用后台模式跑，SSH 断开不影响：
+
+```powershell
+pwsh -NoProfile -File ./eng/benchmark/run-raw-matrix.ps1 -Mode Background `
+    -SshConfigPath 'D:\ssh\my-tencent\linux-dev.json' `
+    -Qos 0,1,2 -Subscribers 1,100 -Payload 32,8192,65536 `
+    -Publishers 1 -Repetitions 3 -Warmup 5 -Seconds 20 `
+    -MaxPendingBytes 67108864 -StartPort 23100 `
+    -BrokerCpuSet 0 -ClientCpuSet 1 `
+    -Campaign tencent-full-20261207
+
+pwsh -NoProfile -File ./eng/benchmark/run-raw-matrix.ps1 -Mode Status `
+    -SshConfigPath 'D:\ssh\my-tencent\linux-dev.json' -Campaign tencent-full-20261207
+
+pwsh -NoProfile -File ./eng/benchmark/run-raw-matrix.ps1 -Mode Fetch `
+    -SshConfigPath 'D:\ssh\my-tencent\linux-dev.json' -Campaign tencent-full-20261207
+```
+
+- `-Mode Run`（默认）保持原来的前台逐格执行，行为不变。
+- `-Mode Background` 要求工作树干净，上传 `run-raw-campaign.sh` + `cells.txt` +
+  `campaign.env` + `campaign.json`，用 `setsid nohup` 启动后立即返回，并打印
+  Status/Fetch 命令；远端在 `status.json` 写入 `state`、`cells_done`、`cells_failed`。
+- 驱动逐格调用 `run-raw-matrix.sh`：已完成的格（`load.json` 数等于
+  `Repetitions × Brokers`）直接跳过，失败格在结尾重跑一次，单格由
+  `-CellTimeoutSeconds`（默认 900）兜底；`campaign.lock` 防止同一 campaign 并行。
+- `-Mode Status` 打印进度与按已完成格均值推算的 ETA，并附带 `campaign.log` 尾部。
+- `-Mode Fetch` 拉回 `results.tgz` 与状态文件，调用原有汇总逻辑生成
+  `summary.json` / `summary.md`；campaign 未完成时需加 `-Force`。
+- `-Mode Summarize` 纯本地重算汇总（无需 SSH），适合把
+  `artifacts/raw-matrix/<campaign>/` 复制到另一台机器后再出表。
+- 所有模式都支持 `-DryRun`：打印 18 个格、端口序列、`campaign.env` 关键键与
+  `sshTarget`，用于脚本契约检查（`eng/benchmark/tests/test-raw-campaign-contract.ps1`）。
+
 `-MaxPendingBytes` 控制负载端的「未投递字节预算」（默认 `4194304`，即 4 MiB）。
 它只约束本机发布者跑得多靠前，不改变 broker 配置：预算过小时每发一条都要等到
 本轮扇出收完，`64 KiB × 100 订阅`这类格会被钳成固定值（4 MiB 预算下两个 broker

@@ -27,6 +27,8 @@ param(
     [int]$IoQueueCount = 0,
     [switch]$EnableClientTiming,
     [switch]$EnableBrokerDiagnostics,
+    [string]$BrokerCpuSet = '',
+    [string]$ClientCpuSet = '',
     [ValidateRange(100, 60000)]
     [int]$FanoutProbeMilliseconds = 500,
     [switch]$EnableCpuTrace,
@@ -34,6 +36,11 @@ param(
     [int]$CpuTraceSeconds = 30,
     [string]$CpuTraceProfile = 'dotnet-sampled-thread-time',
     [string]$Campaign = (Get-Date -Format 'yyyyMMdd-HHmmss'),
+    [ValidateSet('Run', 'Background', 'Status', 'Fetch', 'Summarize')]
+    [string]$Mode = 'Run',
+    [ValidateRange(60, 7200)]
+    [int]$CellTimeoutSeconds = 900,
+    [switch]$Force,
     [switch]$SkipPublish,
     [switch]$DryRun
 )
@@ -44,6 +51,7 @@ $localCampaign = Join-Path $repoRoot "artifacts/raw-matrix/$Campaign"
 $publishDirectory = Join-Path $repoRoot 'artifacts/publish-linux'
 $benchmarkProject = Join-Path $repoRoot 'benchmarks/MqttZero.BrokerBenchmarks/MqttZero.BrokerBenchmarks.csproj'
 $remoteScript = Join-Path $PSScriptRoot 'run-raw-matrix.sh'
+$remoteCampaignScript = Join-Path $PSScriptRoot 'run-raw-campaign.sh'
 $sampleScript = Join-Path $repoRoot 'eng/emqtt-bench/sample-process.py'
 $qosValues = @($Qos.Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $brokerValues = @(
@@ -87,99 +95,173 @@ foreach ($value in $payloadValues) {
     }
 }
 
-if ($DryRun) {
-    "campaign=$Campaign"
-    "sshConfig=$SshConfigPath"
-    "qos=$($qosValues -join ',')"
-    "subscribers=$($subscriberValues -join ',')"
-    "payload=$($payloadValues -join ',')"
-    "repetitions=$Repetitions"
-    "warmup=$Warmup"
-    "seconds=$Seconds"
-    "publishers=$Publishers"
-    "startPort=$StartPort"
-    "maxPending=$MaxPending"
-    "maxPendingBytes=$MaxPendingBytes"
-    "eventLoopShards=$EventLoopShards"
-    "ioQueueCount=$IoQueueCount"
-    "enableClientTiming=$($EnableClientTiming.IsPresent)"
-    "enableBrokerDiagnostics=$($EnableBrokerDiagnostics.IsPresent)"
-    "fanoutProbeMilliseconds=$FanoutProbeMilliseconds"
-    "enableCpuTrace=$($EnableCpuTrace.IsPresent)"
-    "cpuTraceSeconds=$CpuTraceSeconds"
-    "cpuTraceProfile=$CpuTraceProfile"
-    "publish=$publishDirectory"
-    "results=$localCampaign"
-    exit 0
-}
-
-if (-not $SshConfigPath) {
-    throw '请用 -SshConfigPath 或环境变量 MQTTZERO_SSH_CONFIG 指定 SSH 目标配置（格式见 eng/benchmark/README.md）。'
-}
-
-if (-not (Test-Path -LiteralPath $SshConfigPath -PathType Leaf)) {
-    throw "SSH 配置不存在：$SshConfigPath"
-}
-
-$config = Get-Content -LiteralPath $SshConfigPath -Raw |
-    ConvertFrom-Json
-$remoteWorkdir = [string]$config.remote.workdir
-$remoteCampaign = "$remoteWorkdir/raw-matrix/$Campaign"
-$dotnetRoot = [string]$config.remote.dotnetRoot
-$remotePrefix = if ($dotnetRoot) {
-    "export DOTNET_ROOT='$dotnetRoot'; export PATH='$dotnetRoot':" + '$PATH' + '; '
+$gitCommit = & git -C $repoRoot rev-parse HEAD 2>$null
+if ($LASTEXITCODE -ne 0 -or -not $gitCommit) {
+    $gitCommit = 'unknown'
 }
 else {
-    ''
+    $gitCommit = ([string]$gitCommit).Trim()
 }
-$configHost = [string]$config.ssh.configHost
-if ($configHost) {
-    # 通过 ssh_config 别名连接（例如 instabox 的本机代理），不需要 host/port/key。
-    $configPath = [string]$config.ssh.configPath
-    if ($configPath -and
-        -not (Test-Path -LiteralPath $configPath -PathType Leaf)) {
-        throw "ssh_config 不存在：$configPath"
+
+$gitDirty = $false
+$gitStatus = & git -C $repoRoot status --porcelain 2>$null
+if ($LASTEXITCODE -eq 0 -and $gitStatus) {
+    # -r linux-x64 的 publish 会重写 packages.lock.json 的 RID 段，不视为脏改动。
+    $unexpected = @(
+        $gitStatus | Where-Object { $_ -notmatch 'packages\.lock\.json' })
+    if ($unexpected.Count -gt 0) {
+        $gitDirty = $true
+    }
+}
+
+$cells = @()
+$cellIndex = 0
+foreach ($qosValue in $qosValues) {
+    foreach ($subscriberValue in $subscriberValues) {
+        foreach ($payloadValue in $payloadValues) {
+            $cells += [pscustomobject]@{
+                Index = $cellIndex
+                Qos = $qosValue
+                Subscribers = $subscriberValue
+                Payload = $payloadValue
+                Name = "qos$qosValue-subs$subscriberValue-payload$payloadValue"
+                Port = $StartPort + ($cellIndex * 100)
+            }
+            $cellIndex++
+        }
+    }
+}
+
+function Get-SshTarget {
+    param(
+        [Parameter(Mandatory)]
+        [string]$ConfigPath
+    )
+
+    if (-not (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) {
+        throw "SSH 配置不存在：$ConfigPath"
     }
 
-    $target = $configHost
-    $sshArguments = @()
-    $scpArguments = @('-q', '-O')
-    if ($configPath) {
-        $sshArguments += @('-F', $configPath)
-        $scpArguments += @('-F', $configPath)
+    $config = Get-Content -LiteralPath $ConfigPath -Raw |
+        ConvertFrom-Json
+    $remoteWorkdir = [string]$config.remote.workdir
+    if (-not $remoteWorkdir) {
+        throw 'SSH 配置缺少 remote.workdir。'
     }
 
-    $sshArguments += @(
-        '-o', 'BatchMode=yes',
-        '-o', 'ServerAliveInterval=5',
-        '-o', 'ServerAliveCountMax=3'
-    )
-    $scpArguments += @('-o', 'BatchMode=yes')
-}
-else {
-    $hostName = [string]$config.ssh.host
-    $port = [int]$config.ssh.port
-    $user = [string]$config.ssh.user
-    $identityFile = [string]$config.ssh.authentication.identityFile
-    $target = "$user@$hostName"
-    $sshArguments = @(
-        '-o', 'BatchMode=yes',
-        '-o', 'StrictHostKeyChecking=yes',
-        '-o', 'ServerAliveInterval=5',
-        '-o', 'ServerAliveCountMax=3',
-        '-i', $identityFile,
-        '-p', $port.ToString()
-    )
-    $scpArguments = @(
-        '-q',
-        '-o', 'BatchMode=yes',
-        '-o', 'StrictHostKeyChecking=yes',
-        '-i', $identityFile,
-        '-P', $port.ToString()
-    )
+    $dotnetRoot = [string]$config.remote.dotnetRoot
+    $remotePrefix = if ($dotnetRoot) {
+        "export DOTNET_ROOT='$dotnetRoot'; export PATH='$dotnetRoot':" + '$PATH' + '; '
+    }
+    else {
+        ''
+    }
+
+    $configHost = [string]$config.ssh.configHost
+    if ($configHost) {
+        # 通过 ssh_config 别名连接（例如 instabox 的本机代理），不需要 host/port/key。
+        $sshConfigPath = [string]$config.ssh.configPath
+        if ($sshConfigPath -and
+            -not (Test-Path -LiteralPath $sshConfigPath -PathType Leaf)) {
+            throw "ssh_config 不存在：$sshConfigPath"
+        }
+
+        $target = $configHost
+        $sshArguments = @()
+        $scpArguments = @('-q', '-O')
+        if ($sshConfigPath) {
+            $sshArguments += @('-F', $sshConfigPath)
+            $scpArguments += @('-F', $sshConfigPath)
+        }
+
+        $sshArguments += @(
+            '-o', 'BatchMode=yes',
+            '-o', 'ServerAliveInterval=5',
+            '-o', 'ServerAliveCountMax=3'
+        )
+        $scpArguments += @('-o', 'BatchMode=yes')
+    }
+    else {
+        $hostName = [string]$config.ssh.host
+        $port = [int]$config.ssh.port
+        $user = [string]$config.ssh.user
+        $identityFile = [string]$config.ssh.authentication.identityFile
+        $target = "$user@$hostName"
+        $sshArguments = @(
+            '-o', 'BatchMode=yes',
+            '-o', 'StrictHostKeyChecking=yes',
+            '-o', 'ServerAliveInterval=5',
+            '-o', 'ServerAliveCountMax=3',
+            '-i', $identityFile,
+            '-p', $port.ToString()
+        )
+        $scpArguments = @(
+            '-q',
+            '-o', 'BatchMode=yes',
+            '-o', 'StrictHostKeyChecking=yes',
+            '-i', $identityFile,
+            '-P', $port.ToString()
+        )
+    }
+
+    return [pscustomobject]@{
+        Target = $target
+        SshArguments = $sshArguments
+        ScpArguments = $scpArguments
+        RemoteWorkdir = $remoteWorkdir
+        RemotePrefix = $remotePrefix
+    }
 }
 
-if (-not $SkipPublish) {
+function Get-CampaignRemotePath {
+    param(
+        [Parameter(Mandatory)]
+        $Ssh
+    )
+
+    return "$($Ssh.RemoteWorkdir)/raw-matrix/$Campaign"
+}
+
+function Invoke-RemoteCommand {
+    param(
+        [Parameter(Mandatory)]
+        $Ssh,
+
+        [Parameter(Mandatory)]
+        [string]$Command
+    )
+
+    $sshArguments = @($Ssh.SshArguments)
+    & ssh @sshArguments $Ssh.Target $Command
+    if ($LASTEXITCODE -ne 0) {
+        throw "远程命令执行失败（exit=$LASTEXITCODE）：$Command"
+    }
+}
+
+function Send-RemoteFile {
+    param(
+        [Parameter(Mandatory)]
+        $Ssh,
+
+        [Parameter(Mandatory)]
+        [string]$LocalPath,
+
+        [Parameter(Mandatory)]
+        [string]$RemotePath
+    )
+
+    $scpArguments = @($Ssh.ScpArguments)
+    & scp @scpArguments $LocalPath "$($Ssh.Target):$RemotePath"
+    if ($LASTEXITCODE -ne 0) {
+        throw "上传失败：$LocalPath -> $RemotePath"
+    }
+}
+
+function Invoke-PublishBenchmark {
+    if ($SkipPublish) {
+        return
+    }
+
     dotnet publish $benchmarkProject `
         -c Release `
         -r linux-x64 `
@@ -191,87 +273,359 @@ if (-not $SkipPublish) {
     }
 }
 
-New-Item -ItemType Directory -Path $localCampaign -Force | Out-Null
+function Write-CampaignFiles {
+    param(
+        [Parameter(Mandatory)]
+        [string]$Directory,
 
-$publishArchive = Join-Path $localCampaign 'publish.tgz'
-& tar -czf $publishArchive -C $publishDirectory .
-if ($LASTEXITCODE -ne 0) {
-    throw "压缩 publish 失败。"
+        [Parameter(Mandatory)]
+        [string]$RemoteCampaign
+    )
+
+    New-Item -ItemType Directory -Path $Directory -Force | Out-Null
+
+    $cellText = (@(
+        $cells | ForEach-Object {
+            "$($_.Qos) $($_.Subscribers) $($_.Payload)"
+        }
+    ) -join "`n") + "`n"
+    [System.IO.File]::WriteAllText(
+        (Join-Path $Directory 'cells.txt'),
+        $cellText)
+
+    $envText = ((Get-CampaignEnvLines -RemoteCampaign $RemoteCampaign) -join "`n") + "`n"
+    [System.IO.File]::WriteAllText(
+        (Join-Path $Directory 'campaign.env'),
+        $envText)
+
+    $metadata = [ordered]@{
+        campaign = $Campaign
+        gitCommit = $gitCommit
+        gitDirty = $gitDirty
+        generatedAtUtc = [datetimeoffset]::UtcNow.ToString('o')
+        qos = @($qosValues)
+        subscribers = @($subscriberValues)
+        payload = @($payloadValues)
+        publishers = $Publishers
+        repetitions = $Repetitions
+        warmupSeconds = $Warmup
+        measurementSeconds = $Seconds
+        brokers = @($brokerValues)
+        mqttVersion = $MqttVersion
+        maxPending = $MaxPending
+        maxPendingBytes = $MaxPendingBytes
+        startPort = $StartPort
+        portStride = 100
+        cellTimeoutSeconds = $CellTimeoutSeconds
+        eventLoopShards = $EventLoopShards
+        ioQueueCount = $IoQueueCount
+        brokerCpuSet = $BrokerCpuSet
+        clientCpuSet = $ClientCpuSet
+        cells = @($cells | ForEach-Object {
+                [ordered]@{
+                    index = $_.Index
+                    name = $_.Name
+                    qos = $_.Qos
+                    subscribers = $_.Subscribers
+                    payload = $_.Payload
+                    port = $_.Port
+                }
+            })
+    }
+    [System.IO.File]::WriteAllText(
+        (Join-Path $Directory 'campaign.json'),
+        ($metadata | ConvertTo-Json -Depth 6))
 }
 
-& ssh @sshArguments $target "mkdir -p '$remoteCampaign' '$remoteCampaign/publish'"
-if ($LASTEXITCODE -ne 0) {
-    throw "创建远程目录失败。"
-}
-& scp @scpArguments $publishArchive "${target}:$remoteCampaign/publish.tgz"
-if ($LASTEXITCODE -ne 0) {
-    throw "上传 publish 失败。"
-}
-& ssh @sshArguments $target "tar -xzf '$remoteCampaign/publish.tgz' -C '$remoteCampaign/publish'"
-if ($LASTEXITCODE -ne 0) {
-    throw "解压远程 publish 失败。"
-}
-& scp @scpArguments $remoteScript "${target}:$remoteCampaign/run-raw-matrix.sh"
-if ($LASTEXITCODE -ne 0) {
-    throw "上传矩阵脚本失败。"
-}
-& scp @scpArguments $sampleScript "${target}:$remoteCampaign/sample-process.py"
-if ($LASTEXITCODE -ne 0) {
-    throw "上传采样脚本失败。"
+function Get-CampaignEnvLines {
+    param(
+        [Parameter(Mandatory)]
+        [string]$RemoteCampaign
+    )
+
+    return @(
+        "CAMPAIGN=$Campaign"
+        "GIT_COMMIT=$gitCommit"
+        "REMOTE_CAMPAIGN=$RemoteCampaign"
+        "PUBLISH_DIR=$RemoteCampaign/publish"
+        "SAMPLE_SCRIPT=$RemoteCampaign/sample-process.py"
+        "REPETITIONS=$Repetitions"
+        "WARMUP=$Warmup"
+        "SECONDS=$Seconds"
+        "PUBLISHERS=$Publishers"
+        "MAX_PENDING=$MaxPending"
+        "MAX_PENDING_BYTES=$MaxPendingBytes"
+        "MQTT_VERSION=$MqttVersion"
+        "BROKERS=$($brokerValues -join ',')"
+        "START_PORT=$StartPort"
+        "PORT_STRIDE=100"
+        "CELL_TIMEOUT=$CellTimeoutSeconds"
+        "EVENT_LOOP_SHARDS=$EventLoopShards"
+        "IO_QUEUE_COUNT=$IoQueueCount"
+        "ENABLE_CPU_TRACE=$(if ($EnableCpuTrace) { 1 } else { 0 })"
+        "TRACE_SECONDS=$CpuTraceSeconds"
+        "TRACE_PROFILE=$CpuTraceProfile"
+        "ENABLE_CLIENT_TIMING=$(if ($EnableClientTiming) { 1 } else { 0 })"
+        "ENABLE_BROKER_DIAGNOSTICS=$(if ($EnableBrokerDiagnostics) { 1 } else { 0 })"
+        "FANOUT_PROBE_MS=$FanoutProbeMilliseconds"
+        "BROKER_CPU_SET=$BrokerCpuSet"
+        "CLIENT_CPU_SET=$ClientCpuSet"
+    )
 }
 
-foreach ($qosValue in $qosValues) {
-    foreach ($subscriberValue in $subscriberValues) {
-        foreach ($payloadValue in $payloadValues) {
-            $resultsDirectory = "$remoteCampaign/results/qos$qosValue"
-            $remoteCommand = @(
-                "bash '$remoteCampaign/run-raw-matrix.sh'",
-                "'$remoteCampaign/publish'",
-                "'$resultsDirectory'",
-                $qosValue,
-                $subscriberValue,
-                $payloadValue,
-                $Repetitions,
-                $Warmup,
-                $Seconds,
-                $StartPort,
-                $Publishers,
-                $MaxPending,
-                $EventLoopShards,
-                $IoQueueCount,
-                $(if ($EnableCpuTrace) { 1 } else { 0 }),
-                $CpuTraceSeconds,
-                "'$CpuTraceProfile'",
-                $(if ($EnableClientTiming) { 1 } else { 0 }),
-                $(if ($EnableBrokerDiagnostics) { 1 } else { 0 }),
-                $FanoutProbeMilliseconds,
-                "'$remoteCampaign/sample-process.py'",
-                "'$MqttVersion'",
-                "'$($brokerValues -join ',')'",
-                $MaxPendingBytes
-            ) -join ' '
-            & ssh @sshArguments $target ($remotePrefix + $remoteCommand)
-            if ($LASTEXITCODE -ne 0) {
-                throw "raw 矩阵执行失败：QoS $qosValue, Subscribers $subscriberValue, Payload $payloadValue"
-            }
+function Get-CellRemoteCommand {
+    param(
+        [Parameter(Mandatory)]
+        $Ssh,
 
-            $StartPort += 100
+        [Parameter(Mandatory)]
+        $Cell
+    )
+
+    $remoteCampaign = Get-CampaignRemotePath -Ssh $Ssh
+    $resultsDirectory = "$remoteCampaign/results/qos$($Cell.Qos)"
+    return (@(
+        "bash '$remoteCampaign/run-raw-matrix.sh'",
+        "'$remoteCampaign/publish'",
+        "'$resultsDirectory'",
+        $Cell.Qos,
+        $Cell.Subscribers,
+        $Cell.Payload,
+        $Repetitions,
+        $Warmup,
+        $Seconds,
+        $Cell.Port,
+        $Publishers,
+        $MaxPending,
+        $EventLoopShards,
+        $IoQueueCount,
+        $(if ($EnableCpuTrace) { 1 } else { 0 }),
+        $CpuTraceSeconds,
+        "'$CpuTraceProfile'",
+        $(if ($EnableClientTiming) { 1 } else { 0 }),
+        $(if ($EnableBrokerDiagnostics) { 1 } else { 0 }),
+        $FanoutProbeMilliseconds,
+        "'$remoteCampaign/sample-process.py'",
+        "'$MqttVersion'",
+        "'$($brokerValues -join ',')'",
+        $MaxPendingBytes
+    ) -join ' ')
+}
+
+function Send-CampaignPayload {
+    param(
+        [Parameter(Mandatory)]
+        $Ssh
+    )
+
+    $remoteCampaign = Get-CampaignRemotePath -Ssh $Ssh
+    Invoke-RemoteCommand -Ssh $Ssh -Command (
+        "mkdir -p '$remoteCampaign' '$remoteCampaign/publish' " +
+        "'$remoteCampaign/logs'")
+
+    $publishArchive = Join-Path $localCampaign 'publish.tgz'
+    if (-not (Test-Path -LiteralPath $publishArchive)) {
+        & tar -czf $publishArchive -C $publishDirectory .
+        if ($LASTEXITCODE -ne 0) {
+            throw "压缩 publish 失败。"
         }
     }
+
+    Send-RemoteFile -Ssh $Ssh -LocalPath $publishArchive `
+        -RemotePath "$remoteCampaign/publish.tgz"
+    Invoke-RemoteCommand -Ssh $Ssh -Command (
+        "tar -xzf '$remoteCampaign/publish.tgz' -C '$remoteCampaign/publish'")
+    Send-RemoteFile -Ssh $Ssh -LocalPath $remoteScript `
+        -RemotePath "$remoteCampaign/run-raw-matrix.sh"
+    Send-RemoteFile -Ssh $Ssh -LocalPath $remoteCampaignScript `
+        -RemotePath "$remoteCampaign/run-raw-campaign.sh"
+    Send-RemoteFile -Ssh $Ssh -LocalPath $sampleScript `
+        -RemotePath "$remoteCampaign/sample-process.py"
+    Send-RemoteFile -Ssh $Ssh -LocalPath (Join-Path $localCampaign 'cells.txt') `
+        -RemotePath "$remoteCampaign/cells.txt"
+    Send-RemoteFile -Ssh $Ssh -LocalPath (Join-Path $localCampaign 'campaign.env') `
+        -RemotePath "$remoteCampaign/campaign.env"
+    Send-RemoteFile -Ssh $Ssh -LocalPath (Join-Path $localCampaign 'campaign.json') `
+        -RemotePath "$remoteCampaign/campaign.json"
 }
 
-& ssh @sshArguments $target "tar -C '$remoteCampaign' -czf '$remoteCampaign/results.tgz' results"
-if ($LASTEXITCODE -ne 0) {
-    throw "压缩远程结果失败。"
+function Read-RemoteStatus {
+    param(
+        [Parameter(Mandatory)]
+        $Ssh
+    )
+
+    $remoteCampaign = Get-CampaignRemotePath -Ssh $Ssh
+    $sshArguments = @($Ssh.SshArguments)
+    $text = & ssh @sshArguments $Ssh.Target `
+        "cat '$remoteCampaign/status.json' 2>/dev/null"
+    if ($LASTEXITCODE -ne 0 -or -not $text) {
+        return $null
+    }
+
+    $json = (@($text) -join "`n").Trim()
+    if (-not $json) {
+        return $null
+    }
+
+    return $json | ConvertFrom-Json
 }
-& scp @scpArguments "${target}:$remoteCampaign/results.tgz" "$localCampaign/results.tgz"
-if ($LASTEXITCODE -ne 0) {
-    throw "拉回结果失败。"
+
+function Invoke-RawMatrixFetchCore {
+    param(
+        [Parameter(Mandatory)]
+        $Ssh
+    )
+
+    $remoteCampaign = Get-CampaignRemotePath -Ssh $Ssh
+    New-Item -ItemType Directory -Path $localCampaign -Force | Out-Null
+    Invoke-RemoteCommand -Ssh $Ssh -Command (
+        "test -f '$remoteCampaign/results.tgz' || " +
+        "tar -C '$remoteCampaign' -czf '$remoteCampaign/results.tgz' results")
+
+    $scpArguments = @($Ssh.ScpArguments)
+    & scp @scpArguments `
+        "$($Ssh.Target):$remoteCampaign/results.tgz" `
+        "$localCampaign/results.tgz"
+    if ($LASTEXITCODE -ne 0) {
+        throw "拉回结果失败。"
+    }
+    & tar -xzf "$localCampaign/results.tgz" -C $localCampaign
+    if ($LASTEXITCODE -ne 0) {
+        throw "解压结果失败。"
+    }
+
+    foreach ($name in @('status.json', 'status.jsonl', 'campaign.json', 'campaign.log')) {
+        & scp @scpArguments `
+            "$($Ssh.Target):$remoteCampaign/$name" `
+            "$localCampaign/$name" 2>$null
+    }
+
+    Write-RawMatrixSummary -CampaignDirectory $localCampaign
 }
-& tar -xzf "$localCampaign/results.tgz" -C $localCampaign
-if ($LASTEXITCODE -ne 0) {
-    throw "解压结果失败。"
+
+function Invoke-RawMatrixRun {
+    param(
+        [Parameter(Mandatory)]
+        $Ssh
+    )
+
+    Invoke-PublishBenchmark
+    New-Item -ItemType Directory -Path $localCampaign -Force | Out-Null
+    Write-CampaignFiles -Directory $localCampaign `
+        -RemoteCampaign (Get-CampaignRemotePath -Ssh $Ssh)
+    Send-CampaignPayload -Ssh $Ssh
+
+    foreach ($cell in $cells) {
+        $remoteCommand = Get-CellRemoteCommand -Ssh $Ssh -Cell $cell
+        Invoke-RemoteCommand -Ssh $Ssh -Command ($Ssh.RemotePrefix + $remoteCommand)
+    }
+
+    Invoke-RawMatrixFetchCore -Ssh $Ssh
 }
+
+function Invoke-RawMatrixBackground {
+    param(
+        [Parameter(Mandatory)]
+        $Ssh
+    )
+
+    if ($gitDirty) {
+        throw '工作树不干净：后台 campaign 只接受已提交的代码，请先提交或清理工作区。'
+    }
+
+    Invoke-PublishBenchmark
+    New-Item -ItemType Directory -Path $localCampaign -Force | Out-Null
+    $remoteCampaign = Get-CampaignRemotePath -Ssh $Ssh
+    Write-CampaignFiles -Directory $localCampaign `
+        -RemoteCampaign $remoteCampaign
+    Send-CampaignPayload -Ssh $Ssh
+
+    Invoke-RemoteCommand -Ssh $Ssh -Command (
+        "cd '$remoteCampaign' && " +
+        "setsid nohup bash './run-raw-campaign.sh' './' " +
+        "> './campaign.log' 2>&1 < /dev/null & echo launched")
+
+    for ($attempt = 0; $attempt -lt 20; $attempt++) {
+        Start-Sleep -Seconds 1
+        $status = Read-RemoteStatus -Ssh $Ssh
+        if ($null -ne $status) {
+            "backgroundStarted=true"
+            "state=$($status.state)"
+            "cells=$($status.cells_done)/$($status.cells_total)"
+            "remoteCampaign=$remoteCampaign"
+            "statusCommand=pwsh -NoProfile -File eng/benchmark/run-raw-matrix.ps1 -Mode Status -SshConfigPath '$SshConfigPath' -Campaign $Campaign"
+            "fetchCommand=pwsh -NoProfile -File eng/benchmark/run-raw-matrix.ps1 -Mode Fetch -SshConfigPath '$SshConfigPath' -Campaign $Campaign"
+            return
+        }
+    }
+
+    $sshArguments = @($Ssh.SshArguments)
+    $logTail = & ssh @sshArguments $Ssh.Target `
+        "tail -n 20 '$remoteCampaign/campaign.log' 2>/dev/null"
+    throw ("后台 campaign 启动后 20 秒内没有写出 status.json；" +
+        "campaign.log 尾部：`n" + (@($logTail) -join "`n"))
+}
+
+function Invoke-RawMatrixStatus {
+    param(
+        [Parameter(Mandatory)]
+        $Ssh
+    )
+
+    $remoteCampaign = Get-CampaignRemotePath -Ssh $Ssh
+    $status = Read-RemoteStatus -Ssh $Ssh
+    if ($null -eq $status) {
+        "status=unknown"
+        "hint=campaign 可能尚未启动，或 status.json 尚未写出"
+    }
+    else {
+        "campaign=$Campaign"
+        "state=$($status.state)"
+        "cells=$($status.cells_done)/$($status.cells_total)"
+        "failed=$($status.cells_failed) skipped=$($status.cells_skipped)"
+        "current=$($status.current_cell)"
+        "startedAt=$($status.started_at)"
+        "updatedAt=$($status.updated_at)"
+        if ([double]$status.cells_done -gt 0 -and $status.started_at) {
+            $started = [datetimeoffset]::Parse(
+                [string]$status.started_at,
+                [System.Globalization.CultureInfo]::InvariantCulture)
+            $elapsedMinutes = ([datetimeoffset]::UtcNow - $started).TotalMinutes
+            $perCellMinutes = $elapsedMinutes / [double]$status.cells_done
+            $remainingMinutes =
+                ([double]$status.cells_total - [double]$status.cells_done) *
+                $perCellMinutes
+            "perCellMinutes={0:N1}" -f $perCellMinutes
+            "etaMinutes={0:N1}" -f $remainingMinutes
+        }
+    }
+
+    "--- campaign.log tail"
+    $sshArguments = @($Ssh.SshArguments)
+    & ssh @sshArguments $Ssh.Target `
+        "tail -n 15 '$remoteCampaign/campaign.log' 2>/dev/null"
+}
+
+function Invoke-RawMatrixFetch {
+    param(
+        [Parameter(Mandatory)]
+        $Ssh
+    )
+
+    $status = Read-RemoteStatus -Ssh $Ssh
+    if ($null -eq $status) {
+        throw '远程没有 status.json：请确认 campaign 已启动。'
+    }
+    if ($status.state -ne 'completed' -and -not $Force) {
+        throw ("campaign 尚未完成（state={0}，done={1}/{2}）；" +
+            '确需拉取部分结果请加 -Force。') -f `
+            $status.state, $status.cells_done, $status.cells_total
+    }
+
+    Invoke-RawMatrixFetchCore -Ssh $Ssh
+}
+
 
 function Write-RawMatrixSummary {
     param(
@@ -622,4 +976,86 @@ function Get-Median {
     return ($sorted[$count / 2 - 1] + $sorted[$count / 2]) / 2
 }
 
-Write-RawMatrixSummary -CampaignDirectory $localCampaign
+if ($DryRun) {
+    "mode=$Mode"
+    "campaign=$Campaign"
+    "sshConfig=$SshConfigPath"
+    "qos=$($qosValues -join ',')"
+    "subscribers=$($subscriberValues -join ',')"
+    "payload=$($payloadValues -join ',')"
+    "repetitions=$Repetitions"
+    "warmup=$Warmup"
+    "seconds=$Seconds"
+    "publishers=$Publishers"
+    "startPort=$StartPort"
+    "maxPending=$MaxPending"
+    "maxPendingBytes=$MaxPendingBytes"
+    "eventLoopShards=$EventLoopShards"
+    "ioQueueCount=$IoQueueCount"
+    "enableClientTiming=$($EnableClientTiming.IsPresent)"
+    "enableBrokerDiagnostics=$($EnableBrokerDiagnostics.IsPresent)"
+    "fanoutProbeMilliseconds=$FanoutProbeMilliseconds"
+    "enableCpuTrace=$($EnableCpuTrace.IsPresent)"
+    "cpuTraceSeconds=$CpuTraceSeconds"
+    "cpuTraceProfile=$CpuTraceProfile"
+    "brokerCpuSet=$BrokerCpuSet"
+    "clientCpuSet=$ClientCpuSet"
+    "gitCommit=$gitCommit"
+    "gitDirty=$gitDirty"
+    "publish=$publishDirectory"
+    "results=$localCampaign"
+    "cellTimeoutSeconds=$CellTimeoutSeconds"
+    "cells=$($cells.Count)"
+    foreach ($cell in $cells) {
+        "cell=index:$($cell.Index) name:$($cell.Name) port:$($cell.Port)"
+    }
+    $placeholderSsh = [pscustomobject]@{
+        RemoteWorkdir = '<remote-workdir>'
+    }
+    "command=$(Get-CellRemoteCommand -Ssh $placeholderSsh -Cell $cells[0])"
+    foreach ($line in Get-CampaignEnvLines -RemoteCampaign (
+        '<remote-workdir>/raw-matrix/' + $Campaign)) {
+        "env=$line"
+    }
+    if ($SshConfigPath -and (Test-Path -LiteralPath $SshConfigPath -PathType Leaf)) {
+        $dryRunSsh = Get-SshTarget -ConfigPath $SshConfigPath
+        "sshTarget=$($dryRunSsh.Target)"
+        "remoteCampaign=$($dryRunSsh.RemoteWorkdir)/raw-matrix/$Campaign"
+        "sshArgumentCount=$(@($dryRunSsh.SshArguments).Count)"
+    }
+    else {
+        "sshTarget=<not-configured>"
+        "remoteCampaign=<not-configured>"
+    }
+    exit 0
+}
+
+if ($Mode -eq 'Summarize') {
+    if (-not (Test-Path -LiteralPath (Join-Path $localCampaign 'results'))) {
+        throw "本地 campaign 目录缺少 results：$localCampaign"
+    }
+
+    Write-RawMatrixSummary -CampaignDirectory $localCampaign
+    exit 0
+}
+
+if (-not $SshConfigPath) {
+    throw '请用 -SshConfigPath 或环境变量 MQTTZERO_SSH_CONFIG 指定 SSH 目标配置（格式见 eng/benchmark/README.md）。'
+}
+
+$ssh = Get-SshTarget -ConfigPath $SshConfigPath
+
+switch ($Mode) {
+    'Run' {
+        Invoke-RawMatrixRun -Ssh $ssh
+    }
+    'Background' {
+        Invoke-RawMatrixBackground -Ssh $ssh
+    }
+    'Status' {
+        Invoke-RawMatrixStatus -Ssh $ssh
+    }
+    'Fetch' {
+        Invoke-RawMatrixFetch -Ssh $ssh
+    }
+}
