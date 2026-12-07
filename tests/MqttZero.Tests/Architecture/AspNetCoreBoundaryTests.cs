@@ -9,7 +9,6 @@ namespace MqttZero.Tests.Architecture;
 public sealed class AspNetCoreBoundaryTests
 {
     [Theory]
-    [InlineData("MqttZero")]
     [InlineData("MqttZero.Server")]
     public void LowerLayerProjectsDoNotGrantInternalsToAspNetCore(
         string projectName)

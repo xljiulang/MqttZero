@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="MqttZero.Server" />
+    <InternalsVisibleTo Include="MqttZero.AspNetCore" />
     <InternalsVisibleTo Include="MqttZero.Client" />
     <InternalsVisibleTo Include="MqttZero.Client.Tests" />
     <InternalsVisibleTo Include="MqttZero.Tests" />

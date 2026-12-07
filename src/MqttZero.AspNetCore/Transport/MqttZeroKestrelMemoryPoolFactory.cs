@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Connections;
+using MqttZero.Memory;
 using System.Buffers;
 
 namespace MqttZero.AspNetCore.Transport;
@@ -21,6 +22,6 @@ internal sealed class MqttZeroKestrelMemoryPoolFactory :
     /// <returns>Kestrel MemoryPool 静态实例。</returns>
     public MemoryPool<byte> Create(MemoryPoolOptions? options = null)
     {
-        return MqttZeroKestrelBlockMemoryPool.Shared;
+        return MqttZeroMemoryPool.Shared;
     }
 }

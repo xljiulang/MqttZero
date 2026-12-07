@@ -1,21 +1,26 @@
 using System.Buffers;
 using System.Runtime.CompilerServices;
 
-namespace MqttZero.AspNetCore.Transport;
+namespace MqttZero.Memory;
 
 /// <summary>
-/// 拥有静态 Kestrel 缓冲区的 24 字节不可复用 Owner。
+/// 拥有内存池缓冲区的轻量 Owner。
 /// </summary>
-internal sealed class MqttZeroKestrelBlockOwner : IMemoryOwner<byte>
+internal sealed class MqttZeroMemoryPoolOwner : IMemoryOwner<byte>
 {
     private byte[]? _buffer;
+    private MqttZeroMemoryPool? _pool;
 
     /// <summary>
-    /// 初始化 bucket Owner。
+    /// 初始化内存池 Owner。
     /// </summary>
+    /// <param name="pool">所属内存池。</param>
     /// <param name="buffer">底层缓冲区。</param>
-    internal MqttZeroKestrelBlockOwner(byte[] buffer)
+    internal MqttZeroMemoryPoolOwner(
+        MqttZeroMemoryPool pool,
+        byte[] buffer)
     {
+        _pool = pool;
         _buffer = buffer;
     }
 
@@ -35,10 +40,12 @@ internal sealed class MqttZeroKestrelBlockOwner : IMemoryOwner<byte>
     public void Dispose()
     {
         byte[]? buffer = _buffer;
-        if (buffer != null)
+        MqttZeroMemoryPool? pool = _pool;
+        if (buffer != null && pool != null)
         {
             _buffer = null;
-            MqttZeroKestrelBlockBufferPool.Shared.Return(buffer);
+            _pool = null;
+            pool.Return(buffer);
         }
     }
 }

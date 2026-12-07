@@ -1,3 +1,4 @@
+using MqttZero.Memory;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
@@ -2444,11 +2445,11 @@ static BenchmarkKestrelMemoryPoolInfo CreateKestrelMemoryPoolInfo(
 
     return new(
         true,
-        MqttZeroKestrelBlockSizeMap.MaximumBufferSize,
-        MqttZeroKestrelPoolLayout.PartitionCount,
-        MqttZeroKestrelPoolLayout.BlocksPerPartition,
-        MqttZeroKestrelBlockSizeMap.BucketSizes.Length,
-        MqttZeroKestrelPoolLayout.MaximumCachedCapacityBytes);
+        MqttZeroMemoryPoolLayout.Default.MaximumBufferSize,
+        MqttZeroMemoryPoolLayout.Default.PartitionCount,
+        MqttZeroMemoryPoolLayout.Default.BlocksPerPartition,
+        MqttZeroMemoryPoolLayout.Default.BucketSizes.Length,
+        MqttZeroMemoryPoolLayout.Default.MaximumCachedCapacityBytes);
 }
 
 static double PercentileMicroseconds(long[] samples, int count, double percentile)

@@ -1,3 +1,4 @@
+using MqttZero.Memory;
 using BenchmarkDotNet.Attributes;
 using BenchmarkDotNet.Configs;
 using BenchmarkDotNet.Diagnosers;
@@ -14,8 +15,8 @@ namespace MqttZero.Benchmarks;
 [Config(typeof(Config))]
 public class KestrelMemoryPoolFallbackBenchmarks
 {
-    private const int FallbackSize =
-        MqttZeroKestrelBlockSizeMap.MaximumBufferSize + 1;
+    private static readonly int FallbackSize =
+        MqttZeroMemoryPoolLayout.Default.MaximumBufferSize + 1;
     private readonly MemoryPool<byte> _sharedPool =
         MemoryPool<byte>.Shared;
     private MemoryPool<byte> _customPool = null!;

@@ -1,13 +1,13 @@
 using System.Threading;
 
-namespace MqttZero.AspNetCore.Transport;
+namespace MqttZero.Memory;
 
 /// <summary>
-/// 拥有一个 2 的幂尺寸桶及其 CPU Partition。
+/// 拥有一个 2 的幂尺寸桶及其 CPU 分区。
 /// </summary>
-internal sealed class MqttZeroKestrelBlockBufferBucket
+internal sealed class MqttZeroMemoryPoolBucket
 {
-    private readonly MqttZeroKestrelBlockPartition[] _partitions;
+    private readonly MqttZeroMemoryPoolPartition[] _partitions;
     private readonly int _capacity;
     private int _owned;
 
@@ -15,24 +15,25 @@ internal sealed class MqttZeroKestrelBlockBufferBucket
     /// 初始化一个尺寸桶。
     /// </summary>
     /// <param name="blockSize">精确的缓冲区大小。</param>
-    /// <param name="partitionCount">CPU Partition 数量。</param>
-    internal MqttZeroKestrelBlockBufferBucket(
+    /// <param name="partitionCount">CPU 分区数量。</param>
+    /// <param name="blocksPerPartition">每个分区缓存的块数。</param>
+    internal MqttZeroMemoryPoolBucket(
         int blockSize,
-        int partitionCount)
+        int partitionCount,
+        int blocksPerPartition)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(blockSize);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(partitionCount);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(blocksPerPartition);
         BlockSize = blockSize;
-        _partitions = new MqttZeroKestrelBlockPartition[partitionCount];
+        _partitions = new MqttZeroMemoryPoolPartition[partitionCount];
         for (int index = 0; index < _partitions.Length; index++)
         {
-            _partitions[index] = new MqttZeroKestrelBlockPartition(
-                MqttZeroKestrelPoolLayout.BlocksPerPartition);
+            _partitions[index] = new MqttZeroMemoryPoolPartition(
+                blocksPerPartition);
         }
 
-        _capacity = checked(
-            partitionCount *
-            MqttZeroKestrelPoolLayout.BlocksPerPartition);
+        _capacity = checked(partitionCount * blocksPerPartition);
     }
 
     /// <summary>
@@ -46,27 +47,44 @@ internal sealed class MqttZeroKestrelBlockBufferBucket
     internal int Capacity => _capacity;
 
     /// <summary>
-    /// 获取当前拥有的自建缓冲区数量。
+    /// 获取当前拥有的缓冲区数量。
     /// </summary>
     internal int OwnedCount => Volatile.Read(ref _owned);
 
     /// <summary>
-    /// 获取 CPU Partition 数量。
+    /// 获取当前缓存的缓冲区数量。
+    /// </summary>
+    internal int CachedCount
+    {
+        get
+        {
+            int total = 0;
+            for (int index = 0; index < _partitions.Length; index++)
+            {
+                total += _partitions[index].Count;
+            }
+
+            return total;
+        }
+    }
+
+    /// <summary>
+    /// 获取 CPU 分区数量。
     /// </summary>
     internal int PartitionCount => _partitions.Length;
 
     /// <summary>
-    /// 获取一个用于测试的 Partition。
+    /// 获取一个用于测试的分区。
     /// </summary>
-    /// <param name="index">Partition 索引。</param>
-    /// <returns>对应的 Partition。</returns>
-    internal MqttZeroKestrelBlockPartition GetPartitionForTest(int index)
+    /// <param name="index">分区索引。</param>
+    /// <returns>对应的分区。</returns>
+    internal MqttZeroMemoryPoolPartition GetPartitionForTest(int index)
     {
         return _partitions[index];
     }
 
     /// <summary>
-    /// 尝试从当前 CPU Partition 租用一个缓存缓冲区。
+    /// 尝试从当前 CPU 分区租用一个缓存缓冲区。
     /// </summary>
     /// <param name="processorId">当前处理器标识。</param>
     /// <param name="buffer">租用的缓冲区。</param>
@@ -99,7 +117,7 @@ internal sealed class MqttZeroKestrelBlockBufferBucket
     }
 
     /// <summary>
-    /// 尝试将归还的缓冲区缓存到 CPU Partition。
+    /// 尝试将归还的缓冲区缓存到 CPU 分区。
     /// </summary>
     /// <param name="processorId">当前处理器标识。</param>
     /// <param name="buffer">归还的缓冲区。</param>
@@ -152,6 +170,14 @@ internal sealed class MqttZeroKestrelBlockBufferBucket
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// 在超过缓存容量时继续预留所有权槽位。
+    /// </summary>
+    internal void ReserveOwnedUnbounded()
+    {
+        Interlocked.Increment(ref _owned);
     }
 
     /// <summary>

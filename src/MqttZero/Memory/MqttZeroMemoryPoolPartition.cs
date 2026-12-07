@@ -1,22 +1,22 @@
 using System.Diagnostics;
 using System.Threading;
 
-namespace MqttZero.AspNetCore.Transport;
+namespace MqttZero.Memory;
 
 /// <summary>
-/// 为一个 CPU Partition 缓存固定数量的缓冲区。
+/// 为一个 CPU 分区缓存固定数量的缓冲区。
 /// </summary>
-internal sealed class MqttZeroKestrelBlockPartition
+internal sealed class MqttZeroMemoryPoolPartition
 {
     private readonly byte[]?[] _buffers;
     private SpinLock _lock = new(Debugger.IsAttached);
     private int _count;
 
     /// <summary>
-    /// 初始化一个 CPU Partition。
+    /// 初始化一个 CPU 分区。
     /// </summary>
     /// <param name="capacity">最大缓存缓冲区数量。</param>
-    internal MqttZeroKestrelBlockPartition(int capacity)
+    internal MqttZeroMemoryPoolPartition(int capacity)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
         _buffers = new byte[capacity][];
@@ -26,6 +26,11 @@ internal sealed class MqttZeroKestrelBlockPartition
     /// 获取最大缓存缓冲区数量。
     /// </summary>
     internal int Capacity => _buffers.Length;
+
+    /// <summary>
+    /// 获取当前缓存的缓冲区数量。
+    /// </summary>
+    internal int Count => Volatile.Read(ref _count);
 
     /// <summary>
     /// 尝试租用一个缓存缓冲区。

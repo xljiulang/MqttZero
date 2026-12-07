@@ -1,3 +1,4 @@
+using MqttZero.Memory;
 using MqttZero.AspNetCore.Transport;
 using System.Buffers;
 using System.Diagnostics;
@@ -31,8 +32,8 @@ internal static class KestrelPoolBenchmarkRunner
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(threads);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(rounds);
 
-        MqttZeroKestrelBlockBufferPool pool =
-            MqttZeroKestrelBlockBufferPool.Shared;
+        MqttZeroMemoryPool pool =
+            MqttZeroMemoryPool.Shared;
         double[] custom = new double[rounds];
         double[] shared = new double[rounds];
         long customAllocated = 0;
@@ -107,7 +108,7 @@ internal static class KestrelPoolBenchmarkRunner
     }
 
     private static WorkMeasurement MeasureCustom(
-        MqttZeroKestrelBlockBufferPool pool,
+        MqttZeroMemoryPool pool,
         int payloadSize,
         int iterations,
         int warmupIterations,
@@ -140,7 +141,7 @@ internal static class KestrelPoolBenchmarkRunner
     }
 
     private static void WarmCustom(
-        MqttZeroKestrelBlockBufferPool pool,
+        MqttZeroMemoryPool pool,
         int payloadSize,
         int iterations)
     {
@@ -159,7 +160,7 @@ internal static class KestrelPoolBenchmarkRunner
     }
 
     private static WorkMeasurement MeasureCustomThread(
-        MqttZeroKestrelBlockBufferPool pool,
+        MqttZeroMemoryPool pool,
         int payloadSize,
         int iterations)
     {
