@@ -84,6 +84,11 @@ was not reproduced as fixed and remains under review.
   candidate improved the target by `20.2%` at a `0.773x` delivery-p99 ratio,
   while ten-round QoS0 and QoS1 protection cells passed. See
   `tencent-egress-two-large-single-span-20261207.md`.
+- The fixed 256-KiB large-message budget was generalized to a length-derived
+  128-512-KiB power-of-two bucket. At `QoS0/100/128-KiB` it improved
+  throughput by `5.1%`, delivery p99 to `0.942x`, held CPU neutral and reduced
+  peak RSS to `0.805x`. See
+  `tencent-egress-large-batch-bucket-20261207.md`.
 `0.3.0-alpha.1`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1` 均使用 BenchmarkDotNet 采集，不作为跨硬件容量承诺。0.4 仅进行目录和 namespace 重构，保留 0.3 结果用于对照。
 
 ## 环境
