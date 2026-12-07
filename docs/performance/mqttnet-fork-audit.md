@@ -53,11 +53,11 @@
 
 关键实现：
 
-- `src/MqttZero.Server/Protocol/MqttPublishPacketCodec.cs`
+- `src/MqttZero/Protocol/MqttPublishPacketCodec.cs`
 - `src/MqttZero/Protocol/MqttZeroScratchWriter.cs`
-- `src/MqttZero.Server/MqttZeroPayloadOwnerFactory.cs`
+- `src/MqttZero/MqttZeroPayloadOwnerFactory.cs`
 - `src/MqttZero.Server/Memory/MqttZeroMessageLease.cs`
-- `src/MqttZero.Server/MqttZeroClientConnection.cs`
+- `src/MqttZero.Server/Clients/MqttZeroClientConnection.cs`
 - `src/MqttZero.AspNetCore/MqttZeroConnectionHandler.cs`
 
 ## 部分体现

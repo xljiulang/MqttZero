@@ -7,7 +7,7 @@ namespace MqttZero.Server.Egress;
 /// </summary>
 internal static class MqttZeroEgressBatchPolicy
 {
-    private const int ShrinkThreshold = 32 * 1024;
+    private const int BatchShrinkThreshold = 32 * 1024;
     private const int ShrunkBatchBytes = 128 * 1024;
     private const int ShrunkBatchMessages = 2;
 
@@ -18,7 +18,7 @@ internal static class MqttZeroEgressBatchPolicy
     /// <returns>需要收紧时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     internal static bool ExceedsShrinkThreshold(int encodedLength)
     {
-        return encodedLength >= ShrinkThreshold;
+        return encodedLength >= BatchShrinkThreshold;
     }
 
     /// <summary>
