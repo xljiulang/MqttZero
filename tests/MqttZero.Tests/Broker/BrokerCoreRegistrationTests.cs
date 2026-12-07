@@ -1,10 +1,13 @@
 using MqttZero.Server;
+using MqttZero.Memory;
+using MqttZero.Protocol;
 using MqttZero.Server.Storage;
 using MqttZero.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using System.Reflection;
+using System.Buffers;
 
 namespace MqttZero.Tests.Broker;
 
@@ -138,6 +141,33 @@ public sealed class BrokerCoreRegistrationTests
         }
     }
 
+    [Fact]
+    public async Task CustomArrayPoolFactoryIsUsedByBroker()
+    {
+        TrackingArrayPool pool = new();
+        ServiceCollection services = new();
+        services.AddSingleton<IMqttZeroArrayPoolFactory>(
+            new FixedArrayPoolFactory(pool));
+        services.AddMqttZeroBroker();
+        await using ServiceProvider provider = services.BuildServiceProvider();
+        await using MqttZeroBroker broker =
+            provider.GetRequiredService<MqttZeroBroker>();
+        await broker.StartAsync(TestContext.Current.CancellationToken);
+
+        await broker.PublishAsync(
+            new MqttZeroPublishMessage
+            {
+                Topic = "factory/topic",
+                Payload = new ReadOnlySequence<byte>(new byte[128]),
+                QualityOfServiceLevel =
+                    MqttQualityOfServiceLevel.AtMostOnce
+            },
+            TestContext.Current.CancellationToken);
+
+        Assert.True(pool.RentCount > 0);
+        Assert.Equal(0, pool.OutstandingBytes);
+    }
+
     private sealed class TestSessionStore : IMqttZeroSessionStore
     {
         public bool IsEnabled => false;
@@ -161,6 +191,15 @@ public sealed class BrokerCoreRegistrationTests
             CancellationToken cancellationToken)
         {
             return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class FixedArrayPoolFactory(
+        ArrayPool<byte> pool) : IMqttZeroArrayPoolFactory
+    {
+        public ArrayPool<byte> Create()
+        {
+            return pool;
         }
     }
 

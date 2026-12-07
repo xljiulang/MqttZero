@@ -236,6 +236,52 @@ namespace MqttZero.Tests
         }
 
         [Fact]
+        public void MessagePathsDoNotUseSharedPoolsDirectly()
+        {
+            string repositoryRoot = FindRepositoryRoot();
+            string[] roots =
+            [
+                Path.Combine(repositoryRoot, "src", "MqttZero.Server"),
+                Path.Combine(repositoryRoot, "src", "MqttZero.Client"),
+                Path.Combine(repositoryRoot, "src", "MqttZero", "IO"),
+                Path.Combine(repositoryRoot, "src", "MqttZero", "Memory")
+            ];
+            HashSet<string> allowedFiles = new(
+                StringComparer.OrdinalIgnoreCase)
+            {
+                "MqttZeroBrokerExtensions.cs",
+                "MqttZeroClientExtensions.cs",
+                "MqttZeroDefaultArrayPoolFactory.cs",
+                "MqttZeroPayloadOwnerFactory.cs"
+            };
+            string[] offenders = roots
+                .SelectMany(root => Directory.EnumerateFiles(
+                    root,
+                    "*.cs",
+                    SearchOption.AllDirectories))
+                .Where(path => !IsGeneratedPath(path))
+                .Where(path => !allowedFiles.Contains(Path.GetFileName(path)))
+                .Where(path =>
+                {
+                    string text = File.ReadAllText(path);
+                    return text.Contains(
+                            "ArrayPool<byte>.Shared",
+                            StringComparison.Ordinal) ||
+                        text.Contains(
+                            "MemoryPool<byte>.Shared",
+                            StringComparison.Ordinal);
+                })
+                .Select(Path.GetFileName)
+                .Order(StringComparer.Ordinal)
+                .ToArray()!;
+
+            Assert.True(
+                offenders.Length == 0,
+                "Message paths must use the configured array pool: " +
+                string.Join(", ", offenders));
+        }
+
+        [Fact]
         public void CommonProjectRootContainsOnlyApprovedSharedTypes()
         {
             string repositoryRoot = FindRepositoryRoot();

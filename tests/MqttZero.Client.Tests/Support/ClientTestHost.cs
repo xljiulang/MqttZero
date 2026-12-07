@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using MqttZero.Client.Transport;
+using MqttZero.Memory;
 using MqttZero.Protocol;
 
 namespace MqttZero.Client.Tests.Support;
@@ -15,12 +16,18 @@ internal static class ClientTestHost
         bool secureWebSocket = false,
         string? expectedServerThumbprint = null,
         IMqttZeroClientTransport? transport = null,
+        IMqttZeroArrayPoolFactory? arrayPoolFactory = null,
         Action<IMqttZeroClientBuilder>? configure = null,
         Action<MqttZeroClientOptions>? configureOptions = null)
     {
         ServiceCollection services = new();
         services.AddLogging();
         services.AddSingleton<MessageSink>();
+        if (arrayPoolFactory != null)
+        {
+            services.AddSingleton(arrayPoolFactory);
+        }
+
         string scheme = secureWebSocket
             ? "wss"
             : webSocket

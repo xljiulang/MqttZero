@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using MqttZero.Client.Tests.Support;
+using MqttZero.Memory;
 using MqttZero.Protocol;
+using MqttZero.Tests.Support;
 using System.Buffers;
 using System.Globalization;
 using System.Text;
@@ -57,6 +59,45 @@ public sealed class MqttZeroClientIntegrationTests
         }
 
         await client.DisconnectAsync(cancellationToken: cancellationToken);
+    }
+
+    [Fact(Timeout = 30_000)]
+    public async Task CustomArrayPoolFactoryIsUsedByClient()
+    {
+        CancellationToken cancellationToken =
+            TestContext.Current.CancellationToken;
+        TrackingArrayPool pool = new();
+        await using TestBrokerHost broker =
+            await TestBrokerHost.StartTcpAsync();
+        await using ServiceProvider provider = ClientTestHost.Build(
+            broker.Port,
+            MqttProtocolVersion.V500,
+            arrayPoolFactory: new FixedArrayPoolFactory(pool));
+        await using IMqttZeroClient client = provider.CreateClient("edge");
+        await client.ConnectAsync(cancellationToken);
+
+        await client.PublishAsync(
+            new MqttZeroPublishMessage
+            {
+                Topic = "factory/client",
+                Payload = new ReadOnlySequence<byte>(new byte[128]),
+                QualityOfServiceLevel =
+                    MqttQualityOfServiceLevel.AtMostOnce
+            },
+            cancellationToken);
+
+        Assert.True(pool.RentCount > 0);
+        Assert.Equal(0, pool.OutstandingBytes);
+        await client.DisconnectAsync(cancellationToken: cancellationToken);
+    }
+
+    private sealed class FixedArrayPoolFactory(
+        ArrayPool<byte> pool) : IMqttZeroArrayPoolFactory
+    {
+        public ArrayPool<byte> Create()
+        {
+            return pool;
+        }
     }
 
     [Fact(Timeout = 30_000)]
