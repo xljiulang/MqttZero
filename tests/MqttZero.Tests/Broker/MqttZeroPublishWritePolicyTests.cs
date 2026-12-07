@@ -41,7 +41,7 @@ public sealed class MqttZeroPublishWritePolicyTests
     [InlineData(false, 100, 1, 65535, true, 1)]
     [InlineData(false, 100, 1, 65535, false, 2)]
     [InlineData(false, 100, 2, 32, true, 1)]
-    [InlineData(false, 100, 2, 65536, true, 2)]
+    [InlineData(false, 100, 2, 65536, true, 0)]
     public void ResolveFollowsTheWriteModeTable(
         bool isWebSocket,
         int activeConnectionCount,

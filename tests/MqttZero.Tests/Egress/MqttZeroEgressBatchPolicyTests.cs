@@ -8,6 +8,7 @@ public sealed class MqttZeroEgressBatchPolicyTests
     [InlineData(8 * 1024, 512 * 1024, 128)]
     [InlineData(32 * 1024, 128 * 1024, 2)]
     [InlineData(64 * 1024, 128 * 1024, 2)]
+    [InlineData(65554, 256 * 1024, 2)]
     public void ResolveUsesShrunkBatchLimits(
         int encodedLength,
         int expectedBytes,

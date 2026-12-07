@@ -9,6 +9,7 @@ internal static class MqttZeroEgressBatchPolicy
 {
     private const int BatchShrinkThreshold = 32 * 1024;
     private const int ShrunkBatchBytes = 128 * 1024;
+    private const int TwoLargeMessageBatchBytes = 256 * 1024;
     private const int ShrunkBatchMessages = 2;
 
     /// <summary>
@@ -41,8 +42,14 @@ internal static class MqttZeroEgressBatchPolicy
             return (configuredBytes, configuredMessages);
         }
 
+        int twoMessageBytes = encodedLength > (int.MaxValue / 2)
+            ? int.MaxValue
+            : encodedLength * 2;
+        int batchBytes = twoMessageBytes > ShrunkBatchBytes
+            ? TwoLargeMessageBatchBytes
+            : ShrunkBatchBytes;
         return (
-            Math.Min(configuredBytes, ShrunkBatchBytes),
+            Math.Min(configuredBytes, batchBytes),
             Math.Min(configuredMessages, ShrunkBatchMessages));
     }
 }

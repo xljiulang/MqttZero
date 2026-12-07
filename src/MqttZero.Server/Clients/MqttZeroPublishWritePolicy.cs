@@ -46,8 +46,8 @@ internal static class MqttZeroPublishWritePolicy
             return MqttZeroPublishWriteMode.SingleSpan;
         }
 
-        if (messageCount == 1 &&
-            payloadLength >= LargePayloadThreshold)
+        if (payloadLength >= LargePayloadThreshold &&
+            activeConnectionCount > LowFanoutMaxConnections)
         {
             return MqttZeroPublishWriteMode.SingleSpan;
         }
