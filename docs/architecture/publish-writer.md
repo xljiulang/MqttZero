@@ -61,5 +61,25 @@ WS 消息。
 
 ## Client
 
-Client PUBLISH Writer 保持不变：Header scratch 后分别请求 Header 和 Payload
-两个 Span。本轮不把 Server 的写模式扩散到 Client。
+Client 不采用 Server 的写模式：它没有低扇出与批量投递，WebSocket 也不要求
+单帧，因此固定走通用 `Encode` 逐段写入。
+
+两端的长度与属性处理已经同构：
+
+- Client 先写一次属性块，用写出长度与属性对象直接推出 `MqttPublishPropertyLayout`
+  （`MqttPublishPropertiesCodec.GetMessagePropertyLayout`），不再解析编码后的字节；
+- `CreateWritePlan` 只算一次，`MaxPacketSize` 检查与编码共用同一份计划
+  （`MqttPublishPacketCodec.Encode(view, version, writer, in plan)`）；
+- 控制包先编码进连接自持的 `MqttZeroScratchWriter`，编码长度同时用于上限检查与
+  一次 `GetSpan` 拷贝；写出超过 4 KiB 后 `Trim` 回 256 字节，避免长生命周期大缓冲。
+
+## 两端共享的协议部件
+
+- `MqttZeroPublishAcknowledgementStage` 与 `MqttZeroPublishHandshake.InitialStage`：
+  QoS 1/2 握手阶段只在一处定义；两端仍各自保留既有校验规则（客户端看阶段、
+  服务端看 QoS），不合并。
+- `MqttZeroAcknowledgementEncoder`：PUBACK/PUBREC/PUBREL/PUBCOMP 的 4/6 字节
+  形态由两端共用，带 ReasonString 的确认仍走 `MqttPacketCodec`。
+- `MqttZeroPacketMap<T>`：报文标识符映射（`Count` 用 Interlocked 维护，不内置锁）。
+- `MqttZeroTopicAliasMap<T>`：入站 Topic Alias 映射，别名 ≤256 用定长数组，
+  其余用字典。
