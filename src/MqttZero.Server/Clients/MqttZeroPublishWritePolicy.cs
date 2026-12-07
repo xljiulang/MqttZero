@@ -65,4 +65,17 @@ internal static class MqttZeroPublishWritePolicy
 
         return MqttZeroPublishWriteMode.FullEncode;
     }
+
+    /// <summary>
+    /// 解析单条发布（不经过批次）的写入模式。
+    /// </summary>
+    /// <param name="allowPacketFragmentation">是否允许报文分片。</param>
+    /// <returns>写入模式。</returns>
+    internal static MqttZeroPublishWriteMode ResolveSingle(
+        bool allowPacketFragmentation)
+    {
+        return allowPacketFragmentation
+            ? MqttZeroPublishWriteMode.FullEncode
+            : MqttZeroPublishWriteMode.PooledPacket;
+    }
 }

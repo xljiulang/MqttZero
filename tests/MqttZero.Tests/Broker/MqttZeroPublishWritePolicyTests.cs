@@ -19,6 +19,19 @@ public sealed class MqttZeroPublishWritePolicyTests
     }
 
     [Theory]
+    [InlineData(true, 3)]
+    [InlineData(false, 0)]
+    public void SinglePublishUsesTheFullEncoderOrThePooledPacket(
+        bool allowPacketFragmentation,
+        int expectedMode)
+    {
+        Assert.Equal(
+            (MqttZeroPublishWriteMode)expectedMode,
+            MqttZeroPublishWritePolicy.ResolveSingle(
+                allowPacketFragmentation));
+    }
+
+    [Theory]
     [InlineData(false, 1, 1, 32, true, 0)]
     [InlineData(false, 100, 1, 65536, false, 0)]
     [InlineData(true, 1, 5, 65536, false, 1)]

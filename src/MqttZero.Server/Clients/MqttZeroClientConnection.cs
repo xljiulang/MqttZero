@@ -1383,6 +1383,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         CancellationToken cancellationToken)
     {
         uint? remainingExpiry = GetRemainingMessageExpiry(expiresAt);
+        MqttZeroPublishWriteMode mode =
+            MqttZeroPublishWritePolicy.ResolveSingle(AllowPacketFragmentation);
         MqttZeroPublishWritePlan plan;
         {
             MqttZeroPublishView measureView = new(
@@ -1422,7 +1424,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 null,
                 subscriptionIdentifiers,
                 null);
-            if (AllowPacketFragmentation)
+            if (mode == MqttZeroPublishWriteMode.FullEncode)
             {
                 MqttPublishPacketCodec.Encode(
                     view, ProtocolVersion,
