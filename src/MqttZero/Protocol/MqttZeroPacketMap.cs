@@ -1,12 +1,13 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Collections;
+using System.Diagnostics.CodeAnalysis;
 
-namespace MqttZero.Server.Sessions;
+namespace MqttZero.Protocol;
 
 /// <summary>
-/// 会话消息标识到消息的映射。
+/// 报文标识符到会话条目的映射，客户端与服务端共用。
 /// </summary>
-internal sealed class MqttZeroSessionMessageMap<T> :
+/// <typeparam name="T">条目类型。</typeparam>
+internal sealed class MqttZeroPacketMap<T> :
     IEnumerable<KeyValuePair<ushort, T>>
     where T : notnull
 {
@@ -14,7 +15,7 @@ internal sealed class MqttZeroSessionMessageMap<T> :
     private int _count;
 
     /// <summary>
-    /// Count 的值。
+    /// 获取当前条目数量。
     /// </summary>
     public int Count
     {
@@ -25,7 +26,7 @@ internal sealed class MqttZeroSessionMessageMap<T> :
     }
 
     /// <summary>
-    /// Values 的值。
+    /// 获取全部条目值。
     /// </summary>
     public IEnumerable<T> Values
     {
@@ -36,8 +37,10 @@ internal sealed class MqttZeroSessionMessageMap<T> :
     }
 
     /// <summary>
-    /// 按索引获取元素。
+    /// 按报文标识符获取或设置条目。
     /// </summary>
+    /// <param name="key">报文标识符。</param>
+    /// <returns>对应条目。</returns>
     public T this[ushort key]
     {
         get
@@ -58,10 +61,10 @@ internal sealed class MqttZeroSessionMessageMap<T> :
     }
 
     /// <summary>
-    /// 添加。
+    /// 添加条目；键已存在时抛出异常。
     /// </summary>
-    /// <param name="key">键。</param>
-    /// <param name="value">值。</param>
+    /// <param name="key">报文标识符。</param>
+    /// <param name="value">条目。</param>
     public void Add(ushort key, T value)
     {
         _items.Add(key, value);
@@ -69,11 +72,11 @@ internal sealed class MqttZeroSessionMessageMap<T> :
     }
 
     /// <summary>
-    /// 尝试添加：键已存在时不覆盖并返回 <see langword="false"/>。
+    /// 尝试添加条目；键已存在时不覆盖并返回 <see langword="false"/>。
     /// </summary>
-    /// <param name="key">键。</param>
-    /// <param name="value">值。</param>
-    /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
+    /// <param name="key">报文标识符。</param>
+    /// <param name="value">条目。</param>
+    /// <returns>添加成功时为 <see langword="true"/>。</returns>
     public bool TryAdd(ushort key, T value)
     {
         if (!_items.TryAdd(key, value))
@@ -86,31 +89,31 @@ internal sealed class MqttZeroSessionMessageMap<T> :
     }
 
     /// <summary>
-    /// Contains键。
+    /// 判断报文标识符是否存在。
     /// </summary>
-    /// <param name="key">键。</param>
-    /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
+    /// <param name="key">报文标识符。</param>
+    /// <returns>存在时为 <see langword="true"/>。</returns>
     public bool ContainsKey(ushort key)
     {
         return _items.ContainsKey(key);
     }
 
     /// <summary>
-    /// 尝试Get值。
+    /// 尝试获取条目。
     /// </summary>
-    /// <param name="key">键。</param>
-    /// <param name="value">值。</param>
-    /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
+    /// <param name="key">报文标识符。</param>
+    /// <param name="value">对应条目。</param>
+    /// <returns>存在时为 <see langword="true"/>。</returns>
     public bool TryGetValue(ushort key, [MaybeNullWhen(false)] out T value)
     {
         return _items.TryGetValue(key, out value);
     }
 
     /// <summary>
-    /// 移除。
+    /// 移除条目。
     /// </summary>
-    /// <param name="key">键。</param>
-    /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
+    /// <param name="key">报文标识符。</param>
+    /// <returns>移除成功时为 <see langword="true"/>。</returns>
     public bool Remove(ushort key)
     {
         if (!_items.Remove(key))
@@ -123,11 +126,11 @@ internal sealed class MqttZeroSessionMessageMap<T> :
     }
 
     /// <summary>
-    /// 移除。
+    /// 移除条目并返回原值。
     /// </summary>
-    /// <param name="key">键。</param>
-    /// <param name="value">值。</param>
-    /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
+    /// <param name="key">报文标识符。</param>
+    /// <param name="value">被移除的条目。</param>
+    /// <returns>移除成功时为 <see langword="true"/>。</returns>
     public bool Remove(ushort key, [MaybeNullWhen(false)] out T value)
     {
         if (!_items.Remove(key, out value))
@@ -140,7 +143,7 @@ internal sealed class MqttZeroSessionMessageMap<T> :
     }
 
     /// <summary>
-    /// 清空。
+    /// 清空全部条目。
     /// </summary>
     public void Clear()
     {
@@ -149,9 +152,9 @@ internal sealed class MqttZeroSessionMessageMap<T> :
     }
 
     /// <summary>
-    /// 获取Enumerator。
+    /// 获取枚举器。
     /// </summary>
-    /// <returns>对应的结果。</returns>
+    /// <returns>枚举器。</returns>
     public IEnumerator<KeyValuePair<ushort, T>> GetEnumerator()
     {
         return _items.GetEnumerator();

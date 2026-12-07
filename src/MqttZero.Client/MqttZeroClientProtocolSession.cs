@@ -10,7 +10,7 @@ namespace MqttZero.Client;
 internal sealed class MqttZeroClientProtocolSession
 {
     private readonly object _gate = new();
-    private readonly Dictionary<ushort, MqttZeroClientInflightPublishEntry> _inflight = [];
+    private readonly MqttZeroPacketMap<MqttZeroClientInflightPublishEntry> _inflight = new();
     private readonly HashSet<ushort> _inboundQos2 = [];
     private readonly MqttZeroClientPacketIdentifierAllocator _packetIdentifiers = new();
     private readonly MqttZeroBoundedObjectPool<MqttZeroClientAcknowledgementWaiter> _waiterPool = new(2_048);

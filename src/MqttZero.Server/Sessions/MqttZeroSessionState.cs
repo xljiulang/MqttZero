@@ -107,17 +107,17 @@ internal sealed class MqttZeroSessionState
     /// <summary>
     /// 在途消息。
     /// </summary>
-    public MqttZeroSessionMessageMap<MqttZeroQueuedMessage> InflightMessages { get; } = new();
+    public MqttZeroPacketMap<MqttZeroQueuedMessage> InflightMessages { get; } = new();
 
     /// <summary>
     /// 入站Qos2消息。
     /// </summary>
-    public MqttZeroSessionMessageMap<MqttZeroMessageLease> InboundQos2Messages { get; } = new();
+    public MqttZeroPacketMap<MqttZeroMessageLease> InboundQos2Messages { get; } = new();
 
     /// <summary>
     /// Routed入站Qos2消息。
     /// </summary>
-    public MqttZeroSessionMessageMap<MqttReasonCode> RoutedInboundQos2Messages { get; } = new();
+    public MqttZeroPacketMap<MqttReasonCode> RoutedInboundQos2Messages { get; } = new();
 
     /// <summary>
     /// Connection 的值。
