@@ -5,42 +5,10 @@ namespace MqttZero.Tests.Egress;
 public sealed class MqttZeroEgressBatchPolicyTests
 {
     [Theory]
-    [InlineData(0, false)]
-    [InlineData(1, true)]
-    [InlineData(2, true)]
-    [InlineData(3, false)]
-    public void IsLowFanoutUsesTwoActiveConnectionsAsBoundary(
-        int activeConnectionCount,
-        bool expected)
-    {
-        Assert.Equal(
-            expected,
-            MqttZeroEgressTopology.IsLowFanout(activeConnectionCount));
-    }
-
-    [Theory]
-    [InlineData(true, 1, true)]
-    [InlineData(true, 2, true)]
-    [InlineData(true, 0, false)]
-    [InlineData(true, 3, false)]
-    [InlineData(false, 2, false)]
-    public void WholePacketSpanRequiresLowFanoutAndFragmentation(
-        bool allowPacketFragmentation,
-        int activeConnectionCount,
-        bool expected)
-    {
-        Assert.Equal(
-            expected,
-            MqttZeroEgressTopology.ShouldUseWholePacketSpan(
-                allowPacketFragmentation,
-                activeConnectionCount));
-    }
-
-    [Theory]
     [InlineData(8 * 1024, 512 * 1024, 128)]
     [InlineData(32 * 1024, 128 * 1024, 2)]
     [InlineData(64 * 1024, 128 * 1024, 2)]
-    public void ResolveUsesAdaptiveLargeMessageLimits(
+    public void ResolveUsesShrunkBatchLimits(
         int encodedLength,
         int expectedBytes,
         int expectedMessages)

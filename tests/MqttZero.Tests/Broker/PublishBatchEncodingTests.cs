@@ -23,7 +23,7 @@ public sealed class PublishBatchEncodingTests
             int encodedBytes =
                 await encodeConnection.EncodePublishBatchAsync(
                 messages,
-                useWholePacketSpan: false,
+                activeConnectionCount: 100,
                 TestContext.Current.CancellationToken);
             bool encoded = encodedBytes > 0;
             byte[] expected = encodeWriter.WrittenBytes.ToArray();
@@ -33,7 +33,7 @@ public sealed class PublishBatchEncodingTests
                 CreateConnection(sendWriter);
             await sendConnection.SendPublishBatchAsync(
                 messages,
-                useWholePacketSpan: false,
+                activeConnectionCount: 100,
                 TestContext.Current.CancellationToken);
             byte[] actual = sendWriter.WrittenBytes.ToArray();
 
@@ -63,7 +63,7 @@ public sealed class PublishBatchEncodingTests
 
             await connection.SendPublishBatchAsync(
                 messages,
-                useWholePacketSpan: false,
+                activeConnectionCount: 100,
                 TestContext.Current.CancellationToken,
                 duplicate: true);
 
@@ -123,7 +123,7 @@ public sealed class PublishBatchEncodingTests
 
             await connection.SendPublishBatchAsync(
                 [message],
-                useWholePacketSpan: false,
+                activeConnectionCount: 100,
                 TestContext.Current.CancellationToken);
 
             Assert.True(
@@ -157,7 +157,7 @@ public sealed class PublishBatchEncodingTests
 
             await connection.SendPublishBatchAsync(
                 messages,
-                useWholePacketSpan: true,
+                activeConnectionCount: 1,
                 TestContext.Current.CancellationToken);
 
             Assert.Equal(messages.Count, writer.PositiveSpanCount);
@@ -198,7 +198,7 @@ public sealed class PublishBatchEncodingTests
 
             await connection.SendPublishBatchAsync(
                 [message],
-                useWholePacketSpan: false,
+                activeConnectionCount: 100,
                 TestContext.Current.CancellationToken);
 
             Assert.Equal(0, writer.PositiveSpanCount);
@@ -225,7 +225,7 @@ public sealed class PublishBatchEncodingTests
 
             await connection.SendPublishBatchAsync(
                 messages,
-                useWholePacketSpan: true,
+                activeConnectionCount: 1,
                 TestContext.Current.CancellationToken);
 
             Assert.Equal(messages.Count, writer.WriteAsyncCount);

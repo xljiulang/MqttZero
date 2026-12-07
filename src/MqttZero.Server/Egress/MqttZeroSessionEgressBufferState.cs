@@ -115,8 +115,9 @@ internal sealed class MqttZeroSessionEgressBufferState
             }
 
             if (OutboundBatch.Count > 0 &&
-                MqttZeroEgressBatchPolicy.IsLarge(head.EncodedLength) &&
-                !MqttZeroEgressBatchPolicy.IsLarge(
+                MqttZeroEgressBatchPolicy.ExceedsShrinkThreshold(
+                    head.EncodedLength) &&
+                !MqttZeroEgressBatchPolicy.ExceedsShrinkThreshold(
                     OutboundBatch[0].EncodedLength))
             {
                 break;

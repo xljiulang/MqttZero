@@ -481,13 +481,13 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// 发送发布批次。
     /// </summary>
     /// <param name="messages">消息。</param>
-    /// <param name="useWholePacketSpan">是否使用整包单 Span。</param>
+    /// <param name="activeConnectionCount">当前活动连接数。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="duplicate">对应的 duplicate。</param>
     /// <returns>表示异步操作的任务。</returns>
     internal async ValueTask SendPublishBatchAsync(
         IReadOnlyList<MqttZeroQueuedMessage> messages,
-        bool useWholePacketSpan,
+        int activeConnectionCount,
         CancellationToken cancellationToken,
         bool duplicate = false)
     {
@@ -514,7 +514,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         {
             encodedBytes = WritePublishBatch(
                 messages,
-                useWholePacketSpan,
+                activeConnectionCount,
                 duplicate);
             _ = await _writer.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -526,12 +526,12 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// 编码发布批次。
     /// </summary>
     /// <param name="messages">消息。</param>
-    /// <param name="useWholePacketSpan">是否使用整包单 Span。</param>
+    /// <param name="activeConnectionCount">当前活动连接数。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
     internal async ValueTask<int> EncodePublishBatchAsync(
         IReadOnlyList<MqttZeroQueuedMessage> messages,
-        bool useWholePacketSpan,
+        int activeConnectionCount,
         CancellationToken cancellationToken)
     {
         if (!AllowPacketFragmentation || messages.Count == 0)
@@ -544,7 +544,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         {
             encodedBytes = WritePublishBatch(
                 messages,
-                useWholePacketSpan);
+                activeConnectionCount);
         }
 
         MarkPublishBatchSent(messages.Count, encodedBytes);
@@ -555,12 +555,12 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// 写入发布批次。
     /// </summary>
     /// <param name="messages">消息。</param>
-    /// <param name="useWholePacketSpan">是否使用整包单 Span。</param>
+    /// <param name="activeConnectionCount">当前活动连接数。</param>
     /// <param name="duplicate">对应的 duplicate。</param>
     /// <returns>计算得到的数值。</returns>
     private int WritePublishBatch(
         IReadOnlyList<MqttZeroQueuedMessage> messages,
-        bool useWholePacketSpan,
+        int activeConnectionCount,
         bool duplicate = false)
     {
         int encodedBytes = 0;
@@ -585,7 +585,13 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 null,
                 message.SubscriptionIdentifiers,
                 null);
-            if (useWholePacketSpan)
+            MqttZeroPublishWriteMode mode = MqttZeroPublishWritePolicy.Resolve(
+                allowPacketFragmentation: true,
+                activeConnectionCount,
+                messages.Count,
+                (int)message.Lease.Payload.Length,
+                message.Lease.Properties.IsEmpty);
+            if (mode == MqttZeroPublishWriteMode.WholePacketSpan)
             {
                 MqttZeroPublishWritePlan plan =
                     MqttPublishPacketCodec.CreateWritePlan(
@@ -634,34 +640,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                     "The outbound MQTT packet exceeds the client maximum packet size.");
             }
 
-            if (supportsProperties &&
-                messages.Count == 1 &&
-                message.Lease.Payload.Length >= 64 * 1024)
-            {
-                MqttZeroPublishPacketBuffer buffer =
-                    MqttPublishPacketCodec.EncodeHeader(
-                        view,
-                        _bufferWriter);
-                Span<byte> destination =
-                    _writer.GetSpan(encodedLength);
-                buffer.Header.Span.CopyTo(destination);
-                int offset = buffer.Header.Length;
-                foreach (ReadOnlyMemory<byte> segment in buffer.Payload)
-                {
-                    segment.Span.CopyTo(destination[offset..]);
-                    offset += segment.Length;
-                }
-
-                if (offset != encodedLength)
-                {
-                    throw new InvalidOperationException(
-                        "The contiguous PUBLISH encoding length is inconsistent.");
-                }
-
-                _writer.Advance(encodedLength);
-            }
-            else if (message.Lease.Payload.Length < 64 * 1024 &&
-                message.Lease.Properties.IsEmpty)
+            if (mode == MqttZeroPublishWriteMode.HeaderPlusSegments)
             {
                 _ = MqttPublishPacketCodec.EncodeToWriter(
                     view, ProtocolVersion,

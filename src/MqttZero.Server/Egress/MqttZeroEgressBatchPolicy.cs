@@ -1,3 +1,5 @@
+using MqttZero.Server.Clients;
+
 namespace MqttZero.Server.Egress;
 
 /// <summary>
@@ -5,18 +7,18 @@ namespace MqttZero.Server.Egress;
 /// </summary>
 internal static class MqttZeroEgressBatchPolicy
 {
-    private const int LargeMessageThreshold = 32 * 1024;
-    private const int LargeMessageBytes = 128 * 1024;
-    private const int LargeMessageCount = 2;
+    private const int ShrinkThreshold = 32 * 1024;
+    private const int ShrunkBatchBytes = 128 * 1024;
+    private const int ShrunkBatchMessages = 2;
 
     /// <summary>
-    /// 判断编码长度是否属于大消息。
+    /// 判断编码长度是否需要收紧批次。
     /// </summary>
     /// <param name="encodedLength">编码长度。</param>
-    /// <returns>大消息时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
-    internal static bool IsLarge(int encodedLength)
+    /// <returns>需要收紧时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
+    internal static bool ExceedsShrinkThreshold(int encodedLength)
     {
-        return encodedLength >= LargeMessageThreshold;
+        return encodedLength >= ShrinkThreshold;
     }
 
     /// <summary>
@@ -33,14 +35,14 @@ internal static class MqttZeroEgressBatchPolicy
         int configuredBytes,
         int configuredMessages)
     {
-        if (!IsLarge(encodedLength) ||
-            MqttZeroEgressTopology.IsLowFanout(activeConnectionCount))
+        if (!ExceedsShrinkThreshold(encodedLength) ||
+            MqttZeroPublishWritePolicy.IsLowFanout(activeConnectionCount))
         {
             return (configuredBytes, configuredMessages);
         }
 
         return (
-            Math.Min(configuredBytes, LargeMessageBytes),
-            Math.Min(configuredMessages, LargeMessageCount));
+            Math.Min(configuredBytes, ShrunkBatchBytes),
+            Math.Min(configuredMessages, ShrunkBatchMessages));
     }
 }
