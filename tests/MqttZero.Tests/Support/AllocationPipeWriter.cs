@@ -14,8 +14,19 @@ namespace MqttZero.Tests.Support
 
         public int WriteAsyncCount { get; private set; }
 
+        public int GetMemoryCount { get; private set; }
+
+        public int GetSpanCount { get; private set; }
+
+        public int PositiveMemoryHintCount { get; private set; }
+
+        public int AdvanceCount { get; private set; }
+
+        public int FlushCount { get; private set; }
+
         public override void Advance(int bytes)
         {
+            AdvanceCount++;
             _written += bytes;
         }
 
@@ -34,17 +45,30 @@ namespace MqttZero.Tests.Support
 
         public override ValueTask<FlushResult> FlushAsync(CancellationToken cancellationToken = default)
         {
+            FlushCount++;
             Reset();
             return ValueTask.FromResult(new FlushResult(false, false));
         }
 
         public override Memory<byte> GetMemory(int sizeHint = 0)
         {
+            GetMemoryCount++;
+            if (sizeHint > 0)
+            {
+                PositiveMemoryHintCount++;
+            }
+
             return _buffer.AsMemory(_written);
         }
 
         public override Span<byte> GetSpan(int sizeHint = 0)
         {
+            GetSpanCount++;
+            if (sizeHint > 0)
+            {
+                PositiveMemoryHintCount++;
+            }
+
             return _buffer.AsSpan(_written);
         }
 

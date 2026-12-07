@@ -616,12 +616,18 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
 
             if (mode == MqttZeroPublishWriteMode.WholePacketSpan)
             {
-                _ = MqttPublishPacketCodec.EncodeWholePacketToWriter(
-                    view,
-                    ProtocolVersion,
-                    plan,
-                    _bufferWriter,
-                    _writer);
+                if (!MqttPublishPacketCodec.TryEncodeWholePacketToWriter(
+                        view,
+                        ProtocolVersion,
+                        plan,
+                        _bufferWriter,
+                        _writer))
+                {
+                    MqttPublishPacketCodec.Encode(
+                        view, ProtocolVersion,
+                        _writer,
+                        plan.PropertyLength);
+                }
             }
             else if (mode == MqttZeroPublishWriteMode.HeaderPlusSegments)
             {
@@ -1445,18 +1451,18 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                     _writer,
                     plan.PropertyLength);
             }
-            else
+            else if (!MqttPublishPacketCodec.TryEncodeWholePacketToWriter(
+                view,
+                ProtocolVersion,
+                plan,
+                _bufferWriter,
+                _writer))
             {
-                using MqttZeroPooledBufferWriter packetWriter = new(
-                    _bufferPool,
-                    plan.EncodedLength);
+                // 池无法提供连续块时退回分块写，保证报文仍然正确。
                 MqttPublishPacketCodec.Encode(
                     view, ProtocolVersion,
-                    packetWriter,
+                    _writer,
                     plan.PropertyLength);
-                _ = await _writer.WriteAsync(
-                    packetWriter.WrittenMemory,
-                    cancellationToken).ConfigureAwait(false);
             }
 
             _ = await _writer.FlushAsync(cancellationToken).ConfigureAwait(false);

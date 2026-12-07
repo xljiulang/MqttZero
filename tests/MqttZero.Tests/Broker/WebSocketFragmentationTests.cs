@@ -13,7 +13,7 @@ namespace MqttZero.Tests.Broker
     public sealed class WebSocketFragmentationTests
     {
         [Fact]
-        public async Task DisabledFragmentationWritesPublishAsOneTransportWrite()
+        public async Task WebSocketPublishUsesOneContiguousPipeSpan()
         {
             AllocationPipeWriter writer = new(16 * 1024);
             MqttZeroClientConnection connection = new(
@@ -44,7 +44,10 @@ namespace MqttZero.Tests.Broker
                     false,
                     TestContext.Current.CancellationToken);
 
-                Assert.Equal(1, writer.WriteAsyncCount);
+                Assert.Equal(0, writer.WriteAsyncCount);
+                Assert.Equal(1, writer.PositiveMemoryHintCount);
+                Assert.Equal(1, writer.AdvanceCount);
+                Assert.Equal(1, writer.FlushCount);
             }
             finally
             {

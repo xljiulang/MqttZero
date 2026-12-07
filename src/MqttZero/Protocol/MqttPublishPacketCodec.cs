@@ -327,22 +327,51 @@ internal static class MqttPublishPacketCodec
         MqttZeroScratchWriter headerWriter,
         IBufferWriter<byte> writer)
     {
-        ReadOnlyMemory<byte> header = EncodeHeader(
-            view,
-            version,
-            plan,
-            headerWriter);
-        Span<byte> destination = writer.GetSpan(plan.EncodedLength);
-        if (destination.Length < plan.EncodedLength)
+        if (!TryEncodeWholePacketToWriter(
+                view,
+                version,
+                plan,
+                headerWriter,
+                writer))
         {
             throw new InvalidOperationException(
                 "The buffer writer did not provide the planned contiguous span.");
         }
 
+        return plan.EncodedLength;
+    }
+
+    /// <summary>
+    /// 尝试把 Header 和 Payload 写入一次连续的整包 Span。
+    /// </summary>
+    /// <param name="view">PUBLISH 视图。</param>
+    /// <param name="version">协议版本。</param>
+    /// <param name="plan">编码计划。</param>
+    /// <param name="headerWriter">头部写入器。</param>
+    /// <param name="writer">目标写入器。</param>
+    /// <returns>写入成功时为 <see langword="true"/>；目标无法提供连续 Span 时为 <see langword="false"/>。</returns>
+    public static bool TryEncodeWholePacketToWriter(
+        in MqttZeroPublishView view,
+        MqttProtocolVersion version,
+        in MqttZeroPublishWritePlan plan,
+        MqttZeroScratchWriter headerWriter,
+        IBufferWriter<byte> writer)
+    {
+        Span<byte> destination = writer.GetSpan(plan.EncodedLength);
+        if (destination.Length < plan.EncodedLength)
+        {
+            return false;
+        }
+
+        ReadOnlyMemory<byte> header = EncodeHeader(
+            view,
+            version,
+            plan,
+            headerWriter);
         header.Span.CopyTo(destination);
         view.Payload.CopyTo(destination[plan.HeaderLength..]);
         writer.Advance(plan.EncodedLength);
-        return plan.EncodedLength;
+        return true;
     }
 
     /// <summary>

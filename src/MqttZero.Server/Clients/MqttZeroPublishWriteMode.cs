@@ -6,11 +6,6 @@ namespace MqttZero.Server.Clients;
 internal enum MqttZeroPublishWriteMode
 {
     /// <summary>
-    /// 完整报文编码到池化缓冲后一次写出，用于不可分片传输。
-    /// </summary>
-    PooledPacket,
-
-    /// <summary>
     /// Header 与 Payload 写入同一个目标 Span。
     /// </summary>
     WholePacketSpan,

@@ -20,8 +20,8 @@ public sealed class MqttZeroPublishWritePolicyTests
 
     [Theory]
     [InlineData(true, 0)]
-    [InlineData(false, 3)]
-    public void SinglePublishUsesTheFullEncoderOrThePooledPacket(
+    [InlineData(false, 2)]
+    public void SinglePublishUsesTheWholePacketSpanOrTheFullEncoder(
         bool isWebSocket,
         int expectedMode)
     {
@@ -34,14 +34,14 @@ public sealed class MqttZeroPublishWritePolicyTests
     [Theory]
     [InlineData(true, 1, 1, 32, true, 0)]
     [InlineData(true, 100, 1, 65536, false, 0)]
-    [InlineData(false, 1, 1, 32, true, 1)]
-    [InlineData(false, 2, 5, 32, false, 1)]
-    [InlineData(false, 0, 2, 65536, false, 3)]
-    [InlineData(false, 100, 1, 65536, false, 1)]
-    [InlineData(false, 100, 1, 65535, true, 2)]
-    [InlineData(false, 100, 1, 65535, false, 3)]
-    [InlineData(false, 100, 2, 32, true, 2)]
-    [InlineData(false, 100, 2, 65536, true, 3)]
+    [InlineData(false, 1, 1, 32, true, 0)]
+    [InlineData(false, 2, 5, 32, false, 0)]
+    [InlineData(false, 0, 2, 65536, false, 2)]
+    [InlineData(false, 100, 1, 65536, false, 0)]
+    [InlineData(false, 100, 1, 65535, true, 1)]
+    [InlineData(false, 100, 1, 65535, false, 2)]
+    [InlineData(false, 100, 2, 32, true, 1)]
+    [InlineData(false, 100, 2, 65536, true, 2)]
     public void ResolveFollowsTheWriteModeTable(
         bool isWebSocket,
         int activeConnectionCount,

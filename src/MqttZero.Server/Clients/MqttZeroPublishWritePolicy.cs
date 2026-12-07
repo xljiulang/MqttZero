@@ -41,12 +41,7 @@ internal static class MqttZeroPublishWritePolicy
         int payloadLength,
         bool propertiesIsEmpty)
     {
-        if (isWebSocket)
-        {
-            return MqttZeroPublishWriteMode.PooledPacket;
-        }
-
-        if (IsLowFanout(activeConnectionCount))
+        if (isWebSocket || IsLowFanout(activeConnectionCount))
         {
             return MqttZeroPublishWriteMode.WholePacketSpan;
         }
@@ -75,7 +70,7 @@ internal static class MqttZeroPublishWritePolicy
         bool isWebSocket)
     {
         return isWebSocket
-            ? MqttZeroPublishWriteMode.PooledPacket
+            ? MqttZeroPublishWriteMode.WholePacketSpan
             : MqttZeroPublishWriteMode.FullEncode;
     }
 }

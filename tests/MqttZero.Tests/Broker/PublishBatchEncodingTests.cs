@@ -303,7 +303,7 @@ public sealed class PublishBatchEncodingTests
     }
 
     [Fact(Timeout = 5_000)]
-    public async Task NonFragmentableBatchIgnoresWholePacketSpan()
+    public async Task WebSocketBatchWritesOneSpanPerPublish()
     {
         List<MqttZeroQueuedMessage> messages = CreateMessages();
         try
@@ -319,7 +319,9 @@ public sealed class PublishBatchEncodingTests
                 activeConnectionCount: 1,
                 TestContext.Current.CancellationToken);
 
-            Assert.Equal(messages.Count, writer.WriteAsyncCount);
+            Assert.Equal(0, writer.WriteAsyncCount);
+            Assert.Equal(messages.Count, writer.PositiveSpanCount);
+            Assert.Equal(messages.Count, writer.AdvanceCount);
             Assert.Equal(messages.Count, writer.FlushCount);
         }
         finally
