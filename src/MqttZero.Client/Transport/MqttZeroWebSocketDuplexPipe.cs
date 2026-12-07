@@ -1,3 +1,4 @@
+using MqttZero.Memory;
 using System.Buffers;
 using System.IO.Pipelines;
 using System.Net.WebSockets;
@@ -99,7 +100,7 @@ internal sealed class MqttZeroWebSocketDuplexPipe : IDuplexPipe, IAsyncDisposabl
     /// </summary>
     private async Task ReceiveLoopAsync()
     {
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(ReceiveBufferSize);
+        byte[] buffer = MqttZeroMemoryPool.Shared.RentArray(ReceiveBufferSize);
         try
         {
             while (!_lifetime.IsCancellationRequested)
@@ -131,7 +132,7 @@ internal sealed class MqttZeroWebSocketDuplexPipe : IDuplexPipe, IAsyncDisposabl
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(buffer);
+            MqttZeroMemoryPool.Shared.Return(buffer);
             CompleteInbound(null);
         }
     }
