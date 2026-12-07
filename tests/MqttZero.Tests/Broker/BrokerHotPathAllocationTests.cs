@@ -24,7 +24,7 @@ namespace MqttZero.Tests.Broker
         [Fact]
         public async Task OfflineQueuePromotesBorrowedLeaseAndReleasesOwnedCopy()
         {
-            MqttZeroBufferPool pool = new(1024 * 1024);
+            MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
             MqttZeroBroker broker = MqttZeroBroker.Create(
                 new MqttZeroOptions
                 {
@@ -274,7 +274,7 @@ namespace MqttZero.Tests.Broker
                 false,
                 null));
             AllocationPipeWriter receiverWriter = new(16 * 1024);
-            using MqttZeroBufferPool bufferPool = new(16 * 1024 * 1024);
+            using MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
             MqttZeroClientConnection receiverConnection = new(
                 receiverWriter,
                 new IPEndPoint(IPAddress.Loopback, 0),
@@ -410,7 +410,7 @@ namespace MqttZero.Tests.Broker
         }
 
         private static void WaitForPoolIdle(
-            MqttZeroBufferPool bufferPool)
+            MqttZeroMemoryPool bufferPool)
         {
             long deadline = Stopwatch.GetTimestamp() +
                 (Stopwatch.Frequency * 5);

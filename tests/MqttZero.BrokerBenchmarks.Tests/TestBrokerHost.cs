@@ -49,11 +49,16 @@ internal sealed class TestBrokerHost : IAsyncDisposable
             options => options.ShutdownTimeout =
                 TimeSpan.FromSeconds(3));
         WebApplication application = builder.Build();
+        MqttZeroBroker broker =
+            application.Services.GetRequiredService<MqttZeroBroker>();
+        broker.UseMemoryPool(
+            new MqttZero.Memory.MqttZeroMemoryPool(
+                MqttZero.Memory.MqttZeroMemoryPoolLayout.Default));
         await application.StartAsync(TestContext.Current.CancellationToken);
         return new TestBrokerHost(
             application,
             port,
-            application.Services.GetRequiredService<MqttZeroBroker>());
+            broker);
     }
 
     public RawMqttClient CreateRawClient(

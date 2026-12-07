@@ -12,7 +12,7 @@ internal sealed class MqttZeroEgressControlFramePool : IDisposable
 {
     private const int MaximumRetainedFrameCount = 64;
 
-    private readonly MqttZeroBufferPool _bufferPool;
+    private readonly MqttZeroMemoryPool _bufferPool;
     private readonly ConcurrentQueue<MqttZeroEgressControlFrame> _frames = new();
     private int _activeReturns;
     private int _disposed;
@@ -22,7 +22,7 @@ internal sealed class MqttZeroEgressControlFramePool : IDisposable
     /// 初始化 MqttZeroEgressControlFramePool 的新实例。
     /// </summary>
     /// <param name="bufferPool">缓冲区池。</param>
-    public MqttZeroEgressControlFramePool(MqttZeroBufferPool bufferPool)
+    public MqttZeroEgressControlFramePool(MqttZeroMemoryPool bufferPool)
     {
         _bufferPool = bufferPool ??
             throw new ArgumentNullException(nameof(bufferPool));

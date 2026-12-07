@@ -236,7 +236,7 @@ public sealed class MqttZeroEgressFlushTests
             TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource controlWriteStarted = new(
             TaskCreationOptions.RunContinuationsAsynchronously);
-        using MqttZeroBufferPool bufferPool = new(1024 * 1024);
+        using MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
         using MqttZeroEgressControlFramePool framePool =
             new(bufferPool);
         MqttZeroSessionEgress? actorReference = null;
@@ -417,7 +417,7 @@ public sealed class MqttZeroEgressFlushTests
             TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource flushStarted = new(
             TaskCreationOptions.RunContinuationsAsynchronously);
-        using MqttZeroBufferPool bufferPool = new(1024 * 1024);
+        using MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
         using MqttZeroEgressControlFramePool framePool =
             new(bufferPool);
         MqttZeroSessionEgress? actorReference = null;

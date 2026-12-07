@@ -21,19 +21,13 @@ internal sealed class MqttZeroRoutePlanBufferPool : IDisposable
     /// 初始化 MqttZeroRoutePlanBufferPool 的新实例。
     /// </summary>
     /// <param name="shardCount">分片数量。</param>
-    /// <param name="maxBufferedBytes">maxBuffered字节数。</param>
     public MqttZeroRoutePlanBufferPool(
-        int shardCount,
-        long maxBufferedBytes = 512L * 1024 * 1024)
+        int shardCount)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(shardCount);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxBufferedBytes);
         _shardCount = shardCount;
         _maximumBufferCount = Math.Clamp(shardCount * 2, 8, 64);
-        _maximumRetainedBytes = Math.Clamp(
-            maxBufferedBytes / 8,
-            8L * 1024 * 1024,
-            64L * 1024 * 1024);
+        _maximumRetainedBytes = 64L * 1024 * 1024;
         ReturnCallback = Return;
     }
 

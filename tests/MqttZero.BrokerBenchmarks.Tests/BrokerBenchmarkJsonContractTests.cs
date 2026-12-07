@@ -246,7 +246,6 @@ public sealed class BrokerBenchmarkJsonContractTests
                 Mode: "tcp",
                 BrokerAssembly: null,
                 BrokerCommit: null,
-                BufferQuotaBytes: 0,
                 ProbeMilliseconds: 100,
                 Qos: 1,
                 Subscribers: 100,

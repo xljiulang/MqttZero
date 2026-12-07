@@ -17,7 +17,7 @@ namespace MqttZero.Tests
         [Fact]
         public void ReplacingTopicAliasReusesPooledBufferWithoutAllocation()
         {
-            using MqttZeroBufferPool bufferPool = new(1024 * 1024);
+            using MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
             MqttZeroClientConnection connection = new(
                 new NullPipeWriter(),
                 null,

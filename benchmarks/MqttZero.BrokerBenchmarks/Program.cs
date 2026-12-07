@@ -197,10 +197,7 @@ static async Task ServeAsync(Dictionary<string, string> arguments)
         BenchmarkTopologyOptions.Parse(arguments);
     BenchmarkEgressOptions egressOptions =
         BenchmarkEgressOptions.Parse(arguments);
-    long maxBufferedBytes = GetLong(
-        arguments,
-        "max-buffered-bytes",
-        0);
+
     int memoryProbeMilliseconds = GetInt(
         arguments,
         "memory-probe-ms",
@@ -241,10 +238,7 @@ static async Task ServeAsync(Dictionary<string, string> arguments)
 
                 options.EventLoopShardCount =
                     topologyOptions.EventLoopShardCount;
-                if (maxBufferedBytes > 0)
-                {
-                    options.MaxBufferedBytes = maxBufferedBytes;
-                }
+
 
                 egressOptions.ApplyTo(options);
             });
@@ -1300,10 +1294,7 @@ static async Task RunInProcessMemoryAsync(
     int payloadSize = GetInt(arguments, "payload", 8192);
     int messagesPerWave = GetInt(arguments, "messages", 100);
     int waveCount = GetInt(arguments, "waves", 3);
-    long bufferQuota = GetLong(
-        arguments,
-        "buffer-bytes",
-        512L * 1024 * 1024);
+
     int maxPendingMessages = GetInt(
         arguments,
         "max-pending",
@@ -1341,7 +1332,7 @@ static async Task RunInProcessMemoryAsync(
     builder.Services.AddMqttZero(options =>
     {
         options.MaxMessageQueueLength = 100_000;
-        options.MaxBufferedBytes = bufferQuota;
+
         options.EventLoopShardCount =
             topologyOptions.EventLoopShardCount;
         egressOptions.ApplyTo(options);
@@ -1445,7 +1436,6 @@ static async Task RunInProcessMemoryAsync(
             "in-process",
             null,
             null,
-            bufferQuota,
             0,
             qos,
             subscriberCount,
@@ -1488,10 +1478,7 @@ static async Task RunExternalMemoryAsync(
         arguments,
         "max-pending",
         1024);
-    long bufferQuota = GetLong(
-        arguments,
-        "buffer-bytes",
-        512L * 1024 * 1024);
+
     int probeMilliseconds = Math.Max(
         10,
         GetInt(arguments, "memory-probe-ms", 100));
@@ -1522,7 +1509,6 @@ static async Task RunExternalMemoryAsync(
         brokerRuntime,
         topologyOptions,
         egressOptions,
-        bufferQuota,
         probeMilliseconds,
         kestrelMemoryPool: useKestrelMemoryPool);
     BenchmarkMemoryProbeCollector collector = new();
@@ -1640,7 +1626,6 @@ static async Task RunExternalMemoryAsync(
                 "tcp",
                 assemblyPath,
                 brokerCommit,
-                bufferQuota,
                 probeMilliseconds,
                 qos,
                 subscriberCount,
@@ -2289,7 +2274,7 @@ static Process StartServerProcess(
     BenchmarkRuntimeConfiguration runtimeConfiguration,
     BenchmarkTopologyOptions topologyOptions,
     BenchmarkEgressOptions egressOptions,
-    long maxBufferedBytes = 0,
+
     int memoryProbeMilliseconds = 0,
     int controlProbeMilliseconds = 0,
     bool diagnostics = false,
@@ -2341,12 +2326,7 @@ static Process StartServerProcess(
     startInfo.ArgumentList.Add(
         egressOptions.OutboundBatchDurationMicroseconds.ToString(
             CultureInfo.InvariantCulture));
-    if (maxBufferedBytes > 0)
-    {
-        startInfo.ArgumentList.Add("--max-buffered-bytes");
-        startInfo.ArgumentList.Add(
-            maxBufferedBytes.ToString(CultureInfo.InvariantCulture));
-    }
+
 
     if (memoryProbeMilliseconds > 0)
     {

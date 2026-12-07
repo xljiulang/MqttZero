@@ -112,7 +112,7 @@ namespace MqttZero.Tests.Memory
         [Fact]
         public void InvalidPropertiesDoNotLeakTheSlab()
         {
-            using MqttZeroBufferPool pool = new(1024 * 1024, ArrayPool<byte>.Shared);
+            using MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
             MqttPublishProperties properties = new()
             {
                 ContentType = "application/json",

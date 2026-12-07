@@ -7,7 +7,6 @@ internal sealed record MemoryRunInfo(
     string Mode,
     string? BrokerAssembly,
     string? BrokerCommit,
-    long BufferQuotaBytes,
     int ProbeMilliseconds,
     int Qos,
     int Subscribers,

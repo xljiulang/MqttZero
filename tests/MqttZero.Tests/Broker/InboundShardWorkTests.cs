@@ -78,7 +78,7 @@ public sealed class InboundShardWorkTests
     [Fact]
     public void InboundWorkOwnsIndependentLeaseReference()
     {
-        MqttZeroBufferPool pool = new(1024 * 1024);
+        MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
         MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
             new ReadOnlySequence<byte>("lease/topic"u8.ToArray()),
             ReadOnlySequence<byte>.Empty,

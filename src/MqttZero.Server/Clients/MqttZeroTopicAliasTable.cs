@@ -10,7 +10,7 @@ namespace MqttZero.Server.Clients;
 /// </summary>
 internal sealed class MqttZeroTopicAliasTable : IDisposable
 {
-    private readonly MqttZeroBufferPool _bufferPool;
+    private readonly MqttZeroMemoryPool _bufferPool;
     private Dictionary<ushort, MqttZeroPooledTopicAlias>? _largeAliases;
     private MqttZeroPooledTopicAlias?[]? _smallAliases;
 
@@ -18,7 +18,7 @@ internal sealed class MqttZeroTopicAliasTable : IDisposable
     /// 初始化 MqttZeroTopicAliasTable 的新实例。
     /// </summary>
     /// <param name="bufferPool">缓冲区池。</param>
-    public MqttZeroTopicAliasTable(MqttZeroBufferPool bufferPool)
+    public MqttZeroTopicAliasTable(MqttZeroMemoryPool bufferPool)
     {
         _bufferPool = bufferPool ??
             throw new ArgumentNullException(nameof(bufferPool));
@@ -126,7 +126,7 @@ internal sealed class MqttZeroTopicAliasTable : IDisposable
             existing != null && existing.Buffer.Length >= length
                 ? existing
                 : new MqttZeroPooledTopicAlias(
-                    _bufferPool.Rent(length),
+                    _bufferPool.RentArray(length),
                     length);
         if (existing != null &&
             !ReferenceEquals(existing, entry))
@@ -158,7 +158,7 @@ internal sealed class MqttZeroTopicAliasTable : IDisposable
             }
 
             entry = new MqttZeroPooledTopicAlias(
-                _bufferPool.Rent(length),
+                _bufferPool.RentArray(length),
                 length);
         }
 

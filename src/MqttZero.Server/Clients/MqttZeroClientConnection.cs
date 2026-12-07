@@ -22,7 +22,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     private static readonly TimeSpan WriteGateTimeout = TimeSpan.FromSeconds(2);
 
     private readonly MqttZeroScratchWriter _bufferWriter = new();
-    private readonly MqttZeroBufferPool _bufferPool;
+    private readonly MqttZeroMemoryPool _bufferPool;
     private readonly CancellationTokenSource _closed = new();
     private readonly MqttZeroEgressControlFramePool _controlFrames;
     private readonly PipeWriter _writer;
@@ -71,7 +71,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         uint maximumPacketSize,
         TimeProvider timeProvider,
         MqttProtocolVersion protocolVersion,
-        MqttZeroBufferPool? bufferPool = null,
+        MqttZeroMemoryPool? bufferPool = null,
         bool requestProblemInformation = true,
         bool requestResponseInformation = false,
         int shardId = 0)
@@ -85,7 +85,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 "The MQTT protocol version must be known for a client connection.");
         }
 
-        _bufferPool = bufferPool ?? MqttZeroBufferPool.Shared;
+        _bufferPool = bufferPool ?? MqttZeroMemoryPool.Shared;
         _controlFrames = new MqttZeroEgressControlFramePool(_bufferPool);
         ConnectionId = Interlocked.Increment(ref NextConnectionId);
         ShardId = shardId;

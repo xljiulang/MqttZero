@@ -62,8 +62,7 @@ internal sealed partial class MqttZeroBroker
             {
                 routePlannerLanes = new MqttZeroRoutePlannerLanes(shardCount);
                 fanoutPlanBuffers = new MqttZeroRoutePlanBufferPool(
-                    shardCount,
-                    _options.MaxBufferedBytes);
+                    shardCount);
                 MqttZeroFanoutDispatcher fanoutDispatcher = new(
                     shardSet,
                     DeliverPlannedAsync,

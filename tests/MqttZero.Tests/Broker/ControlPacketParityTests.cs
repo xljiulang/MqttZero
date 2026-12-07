@@ -163,7 +163,7 @@ namespace MqttZero.Tests.Broker
                 32,
                 1024 * 1024,
                 TimeProvider.System, MqttProtocolVersion.V500,
-                new MqttZeroBufferPool(1024 * 1024));
+                new MqttZeroMemoryPool(MqttZeroMemoryPoolLayout.Default));
         }
 
         private static ValueTask SendAcknowledgementAsync(

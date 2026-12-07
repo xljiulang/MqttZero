@@ -31,7 +31,7 @@ internal sealed class MqttZeroEgressControlFrame : IValueTaskSource, IDisposable
     /// <param name="encodedLength">encoded长度。</param>
     internal MqttZeroEgressControlFrame(
         MqttZeroEgressControlFramePool owner,
-        MqttZeroBufferPool bufferPool,
+        MqttZeroMemoryPool bufferPool,
         int encodedLength)
     {
         _owner = owner ??
@@ -246,15 +246,7 @@ internal sealed class MqttZeroEgressControlFrame : IValueTaskSource, IDisposable
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     internal bool TryReset(int minimumLength)
     {
-        try
-        {
-            _writer.Reset(minimumLength);
-        }
-        catch (MqttZeroBufferPoolExhaustedException)
-        {
-            return false;
-        }
-
+        _writer.Reset(minimumLength);
         _completion.Reset();
         Volatile.Write(ref _completed, 0);
         Volatile.Write(ref _releaseOnCompletion, 0);

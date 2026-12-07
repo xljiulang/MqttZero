@@ -27,7 +27,7 @@ public sealed class FanoutDispatcherTests
             shard,
             queueCapacity: 60,
             diagnostics: null);
-        using MqttZeroBufferPool bufferPool = new(16 * 1024 * 1024);
+        using MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
         MqttZeroMessageLease lease = CreateLease(bufferPool);
         MqttZeroRouteEpoch epoch = MqttZeroRouteEpoch.Empty.Add(
             new MqttZeroSessionState("receiver", 100, 0),
@@ -108,7 +108,7 @@ public sealed class FanoutDispatcherTests
             shard,
             queueCapacity: 2,
             diagnostics: null);
-        using MqttZeroBufferPool bufferPool = new(16 * 1024 * 1024);
+        using MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
         MqttZeroMessageLease lease = CreateLease(bufferPool);
         MqttZeroRouteEpoch epoch = MqttZeroRouteEpoch.Empty.Add(
             new MqttZeroSessionState("receiver", 100, 0),
@@ -207,7 +207,7 @@ public sealed class FanoutDispatcherTests
         MqttZeroRouteEpoch epoch = CreateFanoutEpoch(
             sessions: 1_000,
             shardCount);
-        using MqttZeroBufferPool bufferPool = new(64 * 1024 * 1024);
+        using MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
         MqttZeroMessageLease lease = CreateLease(bufferPool);
         MqttZeroFanoutDispatcher dispatcher = new(
             shards,
@@ -256,7 +256,7 @@ public sealed class FanoutDispatcherTests
         MqttZeroRouteEpoch epoch = MqttZeroRouteEpoch.Empty.Add(
             new MqttZeroSessionState("receiver", 100, 1),
             CreateSubscription("repeat/#"));
-        using MqttZeroBufferPool bufferPool = new(16 * 1024 * 1024);
+        using MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
         MqttZeroFanoutDispatcher dispatcher = new(
             shards,
             (_, _, _, _) => ValueTask.CompletedTask,
@@ -307,7 +307,7 @@ public sealed class FanoutDispatcherTests
         MqttZeroRouteEpoch epoch = CreateFanoutEpoch(
             1_000,
             shardCount);
-        using MqttZeroBufferPool bufferPool = new(1024 * 1024);
+        using MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
         MqttZeroMessageLease lease = CreateLease(bufferPool);
         int delivered = 0;
         MqttZeroFanoutDispatcher dispatcher = new(
@@ -441,7 +441,7 @@ public sealed class FanoutDispatcherTests
         MqttZeroRouteEpoch epoch = MqttZeroRouteEpoch.Empty.Add(
             new MqttZeroSessionState("receiver", 100, 1),
             CreateSubscription("lease/#"));
-        using MqttZeroBufferPool bufferPool = new(1024 * 1024);
+        using MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
         MqttZeroMessageLease lease = CreateLease(bufferPool);
         TaskCompletionSource deliveryStarted = new(
             TaskCreationOptions.RunContinuationsAsynchronously);
@@ -523,7 +523,7 @@ public sealed class FanoutDispatcherTests
         MqttZeroRouteEpoch epoch = MqttZeroRouteEpoch.Empty.Add(
             new MqttZeroSessionState("receiver", 100, 1),
             CreateSubscription("scheduled/#"));
-        using MqttZeroBufferPool bufferPool = new(1024 * 1024);
+        using MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
         MqttZeroMessageLease lease = CreateLease(bufferPool);
         TaskCompletionSource deliveryStarted = new(
             TaskCreationOptions.RunContinuationsAsynchronously);
@@ -593,7 +593,7 @@ public sealed class FanoutDispatcherTests
         MqttZeroRouteEpoch epoch = MqttZeroRouteEpoch.Empty.Add(
             new MqttZeroSessionState("receiver", 100, 1),
             CreateSubscription("stopped/#"));
-        using MqttZeroBufferPool bufferPool = new(1024 * 1024);
+        using MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
         MqttZeroMessageLease lease = CreateLease(bufferPool);
         MqttZeroFanoutDispatcher dispatcher = new(
             shards,
@@ -653,7 +653,7 @@ public sealed class FanoutDispatcherTests
         MqttZeroRouteEpoch epoch = MqttZeroRouteEpoch.Empty.Add(
             new MqttZeroSessionState("receiver", 100, 1),
             CreateSubscription("lease/#"));
-        using MqttZeroBufferPool bufferPool = new(1024 * 1024);
+        using MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
         MqttZeroMessageLease lease = CreateLease(bufferPool);
         InvalidOperationException expected = new("remote failure");
         MqttZeroFanoutDispatcher dispatcher = new(
@@ -1130,7 +1130,7 @@ public sealed class FanoutDispatcherTests
     }
 
     private static MqttZeroMessageLease CreateLease(
-        MqttZeroBufferPool? bufferPool = null,
+        MqttZeroMemoryPool? bufferPool = null,
         byte[]? payload = null)
     {
         return MqttZeroMessageLease.CopyFrom(

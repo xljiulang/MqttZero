@@ -254,7 +254,7 @@ public sealed partial class BrokerIntegrationTests
         MqttZeroOptions options,
         IMqttZeroDeliveryObserver observer)
     {
-        return new MqttZeroBroker(
+        MqttZeroBroker broker = new(
             Options.Create(options),
             TimeProvider.System,
             NullLogger<MqttZeroBroker>.Instance,
@@ -267,6 +267,10 @@ public sealed partial class BrokerIntegrationTests
             new MqttZeroNoopSessionStore(),
             new MqttZeroNoopMessageStore(),
             new MqttZeroNoopRetainedMessageStore());
+        broker.UseMemoryPool(
+            new MqttZero.Memory.MqttZeroMemoryPool(
+                MqttZero.Memory.MqttZeroMemoryPoolLayout.Default));
+        return broker;
     }
 
     private sealed class NotConsumedProbe : IMqttZeroDeliveryObserver

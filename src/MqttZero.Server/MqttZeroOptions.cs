@@ -41,11 +41,6 @@ public sealed class MqttZeroOptions
     public int MaxPacketSize { get; set; } = 1024 * 1024;
 
     /// <summary>
-    /// 获取或设置 Broker 可用的池化字节上限。
-    /// </summary>
-    public long MaxBufferedBytes { get; set; } = 512L * 1024 * 1024;
-
-    /// <summary>
     /// 获取或设置保留消息数量上限；取 0 表示不限数量。
     /// </summary>
     public int MaxRetainedMessages { get; set; }

@@ -9,7 +9,7 @@ namespace MqttZero.Tests.Memory
         [Fact]
         public void AdvanceTracksWrittenMemoryAndDisposeReturnsBuffer()
         {
-            using MqttZeroBufferPool pool = new(1024 * 1024);
+            using MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
             MqttZeroPooledBufferWriter writer = new(pool, 4);
             Span<byte> span = writer.GetSpan(4);
             "test"u8.CopyTo(span);
@@ -26,17 +26,17 @@ namespace MqttZero.Tests.Memory
         [Fact]
         public void AdvanceOverCapacityThrowsWithoutChangingWrittenMemory()
         {
-            using MqttZeroBufferPool pool = new(1024 * 1024);
+            using MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
             using MqttZeroPooledBufferWriter writer = new(pool, 1);
 
-            Assert.Throws<ArgumentOutOfRangeException>(() => writer.Advance(257));
+            Assert.Throws<ArgumentOutOfRangeException>(() => writer.Advance(1025));
             Assert.Empty(writer.WrittenMemory.ToArray());
         }
 
         [Fact]
         public void DisposeIsIdempotent()
         {
-            using MqttZeroBufferPool pool = new(1024 * 1024);
+            using MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
             MqttZeroPooledBufferWriter writer = new(pool, 1);
 
             writer.Dispose();

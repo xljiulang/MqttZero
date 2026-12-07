@@ -926,8 +926,11 @@ namespace MqttZero.Tests.Broker
                 new MqttZeroNoopSessionStore(),
                 new MqttZeroNoopMessageStore(),
                 new MqttZeroNoopRetainedMessageStore());
+            broker.UseMemoryPool(
+                new MqttZero.Memory.MqttZeroMemoryPool(
+                    MqttZero.Memory.MqttZeroMemoryPoolLayout.Default));
             await broker.StartAsync(TestContext.Current.CancellationToken);
-            MqttZeroBufferPool bufferPool = GetBufferPool(broker);
+            MqttZeroMemoryPool bufferPool = GetBufferPool(broker);
             TrackingPipeWriter subscriberWriter = new()
             {
                 CompletionWrittenBytes = 1,
@@ -1459,11 +1462,12 @@ namespace MqttZero.Tests.Broker
                 MaxMessageQueueLength = 10,
                 StoreQos0InQueue = false
             };
+            MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
             await using MqttZeroBroker broker = MqttZeroBroker.Create(
                 options,
-                TimeProvider.System);
+                TimeProvider.System,
+                bufferPool: bufferPool);
             await broker.StartAsync(TestContext.Current.CancellationToken);
-            MqttZeroBufferPool bufferPool = GetBufferPool(broker);
             MqttZeroSessionState receiver = new(
                 "offline-qos-zero",
                 options.MaxMessageQueueLength);
@@ -1516,11 +1520,12 @@ namespace MqttZero.Tests.Broker
                 MaxMessageQueueLength = 1,
                 StoreQos0InQueue = true
             };
+            MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
             await using MqttZeroBroker broker = MqttZeroBroker.Create(
                 options,
-                TimeProvider.System);
+                TimeProvider.System,
+                bufferPool: bufferPool);
             await broker.StartAsync(TestContext.Current.CancellationToken);
-            MqttZeroBufferPool bufferPool = GetBufferPool(broker);
             MqttZeroSessionState receiver = new(
                 "evicting-qos-zero",
                 options.MaxMessageQueueLength);
@@ -1601,11 +1606,12 @@ namespace MqttZero.Tests.Broker
                 MaxMessageQueueLength = 4,
                 StoreQos0InQueue = true
             };
+            MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
             await using MqttZeroBroker broker = MqttZeroBroker.Create(
                 options,
-                TimeProvider.System);
+                TimeProvider.System,
+                bufferPool: bufferPool);
             await broker.StartAsync(TestContext.Current.CancellationToken);
-            MqttZeroBufferPool bufferPool = GetBufferPool(broker);
             MqttZeroSessionState receiver = new(
                 "swapping-qos-zero",
                 options.MaxMessageQueueLength);
@@ -1718,7 +1724,7 @@ namespace MqttZero.Tests.Broker
             MqttZeroOptions options,
             IMqttZeroMessageStore messageStore)
         {
-            return new MqttZeroBroker(
+            MqttZeroBroker broker = new(
                 Options.Create(options),
                 TimeProvider.System,
                 new RecordingLogger(),
@@ -1731,10 +1737,14 @@ namespace MqttZero.Tests.Broker
                 new MqttZeroNoopSessionStore(),
                 messageStore,
                 new MqttZeroNoopRetainedMessageStore());
+            broker.UseMemoryPool(
+                new MqttZero.Memory.MqttZeroMemoryPool(
+                    MqttZero.Memory.MqttZeroMemoryPoolLayout.Default));
+            return broker;
         }
 
         private static MqttZeroMessageLease CreateQosZeroLease(
-            MqttZeroBufferPool bufferPool,
+            MqttZeroMemoryPool bufferPool,
             string topic,
             int payloadSize)
         {
@@ -1749,12 +1759,12 @@ namespace MqttZero.Tests.Broker
                 bufferPool);
         }
 
-        private static MqttZeroBufferPool GetBufferPool(MqttZeroBroker broker)
+        private static MqttZeroMemoryPool GetBufferPool(MqttZeroBroker broker)
         {
             FieldInfo bufferPoolField = typeof(MqttZeroBroker).GetField(
                 "_bufferPool",
                 BindingFlags.Instance | BindingFlags.NonPublic)!;
-            return (MqttZeroBufferPool)bufferPoolField.GetValue(broker)!;
+            return (MqttZeroMemoryPool)bufferPoolField.GetValue(broker)!;
         }
 
         private static async Task WaitUntilAsync(

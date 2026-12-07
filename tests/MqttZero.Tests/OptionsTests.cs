@@ -21,7 +21,6 @@ namespace MqttZero.Tests
             Assert.Equal(1_000, options.MaxMessageQueueLength);
             Assert.True(options.StoreQos0InQueue);
             Assert.Equal(1024 * 1024, options.MaxPacketSize);
-            Assert.Equal(512L * 1024 * 1024, options.MaxBufferedBytes);
             Assert.Equal(0, options.MaxRetainedMessages);
             Assert.Equal(256L * 1024 * 1024, options.MaxRetainedBytes);
             Assert.Equal(TimeSpan.FromSeconds(15), options.ConnectTimeout);

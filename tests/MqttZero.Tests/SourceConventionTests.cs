@@ -208,7 +208,7 @@ namespace MqttZero.Tests
         }
 
         [Fact]
-        public void KestrelTransportDoesNotUseBrokerBufferPool()
+        public void KestrelTransportDoesNotUseServerTypes()
         {
             string repositoryRoot = FindRepositoryRoot();
             string transportDirectory = Path.Combine(
@@ -223,7 +223,7 @@ namespace MqttZero.Tests
                     SearchOption.AllDirectories)
                 .Where(static path =>
                     File.ReadAllText(path).Contains(
-                        "MqttZeroBufferPool",
+                        "MqttZero.Server",
                         StringComparison.Ordinal))
                 .Select(Path.GetFileName)
                 .Order(StringComparer.Ordinal)
@@ -231,7 +231,7 @@ namespace MqttZero.Tests
 
             Assert.True(
                 offenders.Length == 0,
-                "Kestrel transport must not depend on the Broker buffer pool: " +
+                "Kestrel transport must not depend on the Server assembly: " +
                 string.Join(", ", offenders));
         }
 

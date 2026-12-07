@@ -29,7 +29,6 @@ namespace MqttZero.Tests.Broker
         }
 
         [Theory]
-        [InlineData(nameof(MqttZeroOptions.MaxBufferedBytes))]
         [InlineData(nameof(MqttZeroOptions.MaxRetainedBytes))]
         public void RejectsNonPositiveLongLimits(string propertyName)
         {
@@ -163,42 +162,17 @@ namespace MqttZero.Tests.Broker
         [Theory]
         [InlineData(-1, nameof(MqttZeroOptions.EventLoopShardCount))]
         [InlineData(257, nameof(MqttZeroOptions.EventLoopShardCount))]
-        [InlineData(0, nameof(MqttZeroOptions.MaxBufferedBytes))]
         public void RejectsInvalidDirectLimits(
             int value,
             string propertyName)
         {
             MqttZeroOptions options = new();
-            if (propertyName == nameof(MqttZeroOptions.EventLoopShardCount))
-            {
-                options.EventLoopShardCount = value;
-            }
-            else
-            {
-                options.MaxBufferedBytes = value;
-            }
+            options.EventLoopShardCount = value;
 
             ArgumentOutOfRangeException exception =
                 Assert.Throws<ArgumentOutOfRangeException>(
                     () => MqttZeroOptionsValidator.Validate(options));
             Assert.Equal(propertyName, exception.ParamName);
-        }
-
-        [Fact]
-        public void RejectsOutboundBatchBytesAboveBufferBudget()
-        {
-            MqttZeroOptions options = new()
-            {
-                MaxBufferedBytes = 1024,
-                OutboundBatchBytes = 2048
-            };
-
-            ArgumentOutOfRangeException exception =
-                Assert.Throws<ArgumentOutOfRangeException>(
-                    () => MqttZeroOptionsValidator.Validate(options));
-            Assert.Equal(
-                nameof(MqttZeroOptions.OutboundBatchBytes),
-                exception.ParamName);
         }
     }
 }

@@ -1,13 +1,7 @@
 using MqttZero.Server;
-using MqttZero.Server.Interceptors;
 using MqttZero.Memory;
 using MqttZero.Protocol;
-using MqttZero.Server.Routing;
-using MqttZero.Server.Sessions;
 using System.Buffers;
-using System.Reflection;
-
-using MqttZero.Server.Memory;
 
 namespace MqttZero.Tests
 {
@@ -16,14 +10,12 @@ namespace MqttZero.Tests
         [Fact]
         public async Task ClearingRetainedMessageReleasesPooledLease()
         {
+            using MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
             MqttZeroBroker broker = MqttZeroBroker.Create(
                 new MqttZeroOptions(),
-                TimeProvider.System);
+                TimeProvider.System,
+                bufferPool: bufferPool);
             await broker.StartAsync(TestContext.Current.CancellationToken);
-            MqttZeroBufferPool bufferPool = Assert.IsType<MqttZeroBufferPool>(
-                typeof(MqttZeroBroker).GetField(
-                    "_bufferPool",
-                    BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(broker));
 
             await broker.PublishAsync(
                 "retained/topic",

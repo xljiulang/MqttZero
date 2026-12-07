@@ -13,7 +13,7 @@ internal sealed class MqttZeroMessageLease : IDisposable
 {
     private static readonly MqttZeroBoundedObjectPool<MqttZeroMessageLease> LeasePool = new(MqttZeroBoundedObjectPool<MqttZeroMessageLease>.DefaultCapacity);
 
-    private MqttZeroBufferPool _bufferPool = MqttZeroBufferPool.Shared;
+    private MqttZeroMemoryPool _bufferPool = MqttZeroMemoryPool.Shared;
     private bool _isBorrowed;
     private int _payloadLength;
     private int _payloadOffset;
@@ -164,7 +164,7 @@ internal sealed class MqttZeroMessageLease : IDisposable
         bool retain,
         uint? messageExpiryInterval,
         uint? subscriptionIdentifier,
-        MqttZeroBufferPool? bufferPool = null)
+        MqttZeroMemoryPool? bufferPool = null)
     {
         MqttZeroMessageLease lease = RentLease();
         lease.InitializeOwned(
@@ -175,7 +175,7 @@ internal sealed class MqttZeroMessageLease : IDisposable
             retain,
             messageExpiryInterval,
             subscriptionIdentifier,
-            bufferPool ?? MqttZeroBufferPool.Shared);
+            bufferPool ?? MqttZeroMemoryPool.Shared);
         return lease;
     }
 
@@ -200,7 +200,7 @@ internal sealed class MqttZeroMessageLease : IDisposable
         bool retain,
         uint? messageExpiryInterval,
         uint? subscriptionIdentifier,
-        MqttZeroBufferPool? bufferPool = null,
+        MqttZeroMemoryPool? bufferPool = null,
         int propertyLength = -1)
     {
         ArgumentNullException.ThrowIfNull(properties);
@@ -213,7 +213,7 @@ internal sealed class MqttZeroMessageLease : IDisposable
             retain,
             messageExpiryInterval,
             subscriptionIdentifier,
-            bufferPool ?? MqttZeroBufferPool.Shared,
+            bufferPool ?? MqttZeroMemoryPool.Shared,
             propertyLength);
         return lease;
     }
@@ -238,7 +238,7 @@ internal sealed class MqttZeroMessageLease : IDisposable
         bool retain,
         uint? messageExpiryInterval,
         uint? subscriptionIdentifier,
-        MqttZeroBufferPool? bufferPool = null)
+        MqttZeroMemoryPool? bufferPool = null)
     {
         MqttZeroMessageLease lease = RentLease();
         lease.InitializeBorrowed(
@@ -249,7 +249,7 @@ internal sealed class MqttZeroMessageLease : IDisposable
             retain,
             messageExpiryInterval,
             subscriptionIdentifier,
-            bufferPool ?? MqttZeroBufferPool.Shared);
+            bufferPool ?? MqttZeroMemoryPool.Shared);
         return lease;
     }
 
@@ -416,7 +416,7 @@ internal sealed class MqttZeroMessageLease : IDisposable
         bool retain,
         uint? messageExpiryInterval,
         uint? subscriptionIdentifier,
-        MqttZeroBufferPool bufferPool)
+        MqttZeroMemoryPool bufferPool)
     {
         _bufferPool = bufferPool;
         _isBorrowed = true;
@@ -488,7 +488,7 @@ internal sealed class MqttZeroMessageLease : IDisposable
         bool retain,
         uint? messageExpiryInterval,
         uint? subscriptionIdentifier,
-        MqttZeroBufferPool bufferPool)
+        MqttZeroMemoryPool bufferPool)
     {
         _bufferPool = bufferPool;
         int topicLength = checked((int)topic.Length);
@@ -553,7 +553,7 @@ internal sealed class MqttZeroMessageLease : IDisposable
         bool retain,
         uint? messageExpiryInterval,
         uint? subscriptionIdentifier,
-        MqttZeroBufferPool bufferPool,
+        MqttZeroMemoryPool bufferPool,
         int propertyLength)
     {
         _bufferPool = bufferPool;
@@ -619,7 +619,7 @@ internal sealed class MqttZeroMessageLease : IDisposable
     {
         return length == 0
             ? []
-            : _bufferPool.Rent(length);
+            : _bufferPool.RentArray(length);
     }
 
     /// <summary>

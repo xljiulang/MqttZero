@@ -38,7 +38,7 @@ namespace MqttZero.Tests.Storage
             services.AddSingleton<IMqttZeroRetainedMessageStore, TestRetainedStore>();
             services.AddMqttZero();
             await using ServiceProvider provider = services.BuildServiceProvider();
-            MqttZeroBroker broker = provider.GetRequiredService<MqttZeroBroker>();
+            MqttZeroBroker broker = CreateIsolatedBroker(provider);
 
             await broker.StartAsync(TestContext.Current.CancellationToken);
 
@@ -128,8 +128,8 @@ namespace MqttZero.Tests.Storage
                 options.MaxRetainedMessages = 1;
             });
             await using ServiceProvider provider = services.BuildServiceProvider();
-            MqttZeroBroker broker = provider.GetRequiredService<MqttZeroBroker>();
-            MqttZeroBufferPool bufferPool = GetBufferPool(broker);
+            MqttZeroBroker broker = CreateIsolatedBroker(provider);
+            MqttZeroMemoryPool bufferPool = GetBufferPool(broker);
 
             await broker.StartAsync(TestContext.Current.CancellationToken);
 
@@ -165,7 +165,7 @@ namespace MqttZero.Tests.Storage
                 options.MaxAwaitingPubRel = 1;
             });
             await using ServiceProvider provider = services.BuildServiceProvider();
-            MqttZeroBroker broker = provider.GetRequiredService<MqttZeroBroker>();
+            MqttZeroBroker broker = CreateIsolatedBroker(provider);
 
             await broker.StartAsync(TestContext.Current.CancellationToken);
 
@@ -196,7 +196,7 @@ namespace MqttZero.Tests.Storage
             services.AddSingleton<IMqttZeroRetainedMessageStore>(retainedStore);
             services.AddMqttZero(options => options.MaxRetainedMessages = 0);
             await using ServiceProvider provider = services.BuildServiceProvider();
-            MqttZeroBroker broker = provider.GetRequiredService<MqttZeroBroker>();
+            MqttZeroBroker broker = CreateIsolatedBroker(provider);
 
             await broker.StartAsync(TestContext.Current.CancellationToken);
 
@@ -222,8 +222,8 @@ namespace MqttZero.Tests.Storage
             services.AddSingleton<IMqttZeroRetainedMessageStore, TestRetainedStore>();
             services.AddMqttZero();
             await using ServiceProvider provider = services.BuildServiceProvider();
-            MqttZeroBroker broker = provider.GetRequiredService<MqttZeroBroker>();
-            MqttZeroBufferPool bufferPool = GetBufferPool(broker);
+            MqttZeroBroker broker = CreateIsolatedBroker(provider);
+            MqttZeroMemoryPool bufferPool = GetBufferPool(broker);
 
             await Assert.ThrowsAsync<InvalidOperationException>(
                 async () => await broker.StartAsync(
@@ -247,7 +247,7 @@ namespace MqttZero.Tests.Storage
             services.AddSingleton<IMqttZeroRetainedMessageStore>(retainedStore);
             services.AddMqttZero(options => options.MaxRetainedBytes = 20);
             await using ServiceProvider provider = services.BuildServiceProvider();
-            MqttZeroBroker broker = provider.GetRequiredService<MqttZeroBroker>();
+            MqttZeroBroker broker = CreateIsolatedBroker(provider);
             await broker.StartAsync(TestContext.Current.CancellationToken);
 
             await Assert.ThrowsAsync<InvalidOperationException>(
@@ -291,7 +291,7 @@ namespace MqttZero.Tests.Storage
             services.AddSingleton<IMqttZeroRetainedMessageStore>(retainedStore);
             services.AddMqttZero(options => options.MaxRetainedBytes = 2);
             await using ServiceProvider provider = services.BuildServiceProvider();
-            MqttZeroBroker broker = provider.GetRequiredService<MqttZeroBroker>();
+            MqttZeroBroker broker = CreateIsolatedBroker(provider);
             await broker.StartAsync(TestContext.Current.CancellationToken);
 
             await Assert.ThrowsAsync<InvalidOperationException>(
@@ -363,12 +363,12 @@ namespace MqttZero.Tests.Storage
             };
         }
 
-        private static MqttZeroBufferPool GetBufferPool(MqttZeroBroker broker)
+        private static MqttZeroMemoryPool GetBufferPool(MqttZeroBroker broker)
         {
             FieldInfo field = typeof(MqttZeroBroker).GetField(
                 "_bufferPool",
                 BindingFlags.Instance | BindingFlags.NonPublic)!;
-            return (MqttZeroBufferPool)field.GetValue(broker)!;
+            return (MqttZeroMemoryPool)field.GetValue(broker)!;
         }
 
         private sealed class TestSessionStore : IMqttZeroSessionStore
@@ -459,6 +459,17 @@ namespace MqttZero.Tests.Storage
                 return ValueTask.CompletedTask;
             }
 
+        }
+
+        private static MqttZeroBroker CreateIsolatedBroker(
+            ServiceProvider provider)
+        {
+            MqttZeroBroker broker =
+                provider.GetRequiredService<MqttZeroBroker>();
+            broker.UseMemoryPool(
+                new MqttZero.Memory.MqttZeroMemoryPool(
+                    MqttZero.Memory.MqttZeroMemoryPoolLayout.Default));
+            return broker;
         }
     }
 }

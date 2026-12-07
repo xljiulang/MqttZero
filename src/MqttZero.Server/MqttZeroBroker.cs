@@ -31,7 +31,7 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     // are leaves. Every write to one PipeWriter must run through the owning
     // connection's write gate or on its session shard.
     private readonly object _sessionGate = new();
-    private readonly MqttZeroBufferPool _bufferPool;
+    private MqttZeroMemoryPool _bufferPool;
     private readonly IMqttZeroPublishInterceptor[] _publishInterceptors;
     private readonly IMqttZeroConnectionInterceptor[] _connectionInterceptors;
     private readonly IMqttZeroSubscribeInterceptor[] _subscribeInterceptors;
@@ -118,7 +118,7 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     /// <summary>
     /// 获取 Broker 使用的缓冲区池。
     /// </summary>
-    internal MqttZeroBufferPool BufferPool
+    internal MqttZeroMemoryPool BufferPool
     {
         get
         {
@@ -215,7 +215,7 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         ArgumentNullException.ThrowIfNull(publishInterceptors);
-        _bufferPool = new MqttZeroBufferPool(_options.MaxBufferedBytes);
+        _bufferPool = MqttZeroMemoryPool.Shared;
         _publishInterceptors = publishInterceptors.ToArray();
         _connectionInterceptors = connectionInterceptors.ToArray();
         _subscribeInterceptors = subscribeInterceptors.ToArray();
@@ -236,12 +236,16 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     /// <param name="timeProvider">时间Provider。</param>
     /// <param name="publishInterceptors">发布Interceptors。</param>
     /// <param name="diagnostics">可选的诊断计数器；测试可注入启用实例。</param>
+    /// <param name="deliveryObservers">可选的投递观察者；测试可注入。</param>
+    /// <param name="bufferPool">可选的内存池；为空时使用共享实例。</param>
     /// <returns>对应的结果。</returns>
     internal static MqttZeroBroker Create(
         MqttZeroOptions options,
         TimeProvider timeProvider,
         IEnumerable<IMqttZeroPublishInterceptor>? publishInterceptors = null,
-        MqttZeroFanoutDiagnostics? diagnostics = null)
+        MqttZeroFanoutDiagnostics? diagnostics = null,
+        IEnumerable<IMqttZeroDeliveryObserver>? deliveryObservers = null,
+        MqttZeroMemoryPool? bufferPool = null)
     {
         MqttZeroBroker broker = new(
             Options.Create(options),
@@ -252,16 +256,28 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
             [],
             [],
             [],
-            [],
+            deliveryObservers ?? [],
             new MqttZeroNoopSessionStore(),
             new MqttZeroNoopMessageStore(),
             new MqttZeroNoopRetainedMessageStore());
+        broker._bufferPool = bufferPool ?? MqttZeroMemoryPool.Shared;
+
         if (diagnostics != null)
         {
             broker._fanoutDiagnostics = diagnostics;
         }
 
         return broker;
+    }
+
+    /// <summary>
+    /// 替换 Broker 使用的内存池；仅用于测试在启动前注入独立实例。
+    /// </summary>
+    /// <param name="pool">内存池。</param>
+    internal void UseMemoryPool(MqttZeroMemoryPool pool)
+    {
+        ArgumentNullException.ThrowIfNull(pool);
+        _bufferPool = pool;
     }
 
     /// <summary>
@@ -375,7 +391,7 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     /// <returns>对应的结果。</returns>
     internal MqttZeroBrokerMemorySnapshot GetMemorySnapshotForTest()
     {
-        MqttZeroBufferPoolSnapshot buffers = _bufferPool.GetSnapshot();
+        MqttZeroMemoryPoolSnapshot buffers = _bufferPool.GetSnapshot();
         MqttZeroRoutePlanBufferPoolSnapshot routePlans =
             _fanoutPlanBuffers?.GetSnapshot() ??
             new MqttZeroRoutePlanBufferPoolSnapshot(0, 0, 0);
@@ -437,7 +453,6 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
             _fanoutPlanBuffers?.Dispose();
             _routePlannerLanes?.Dispose();
             _routeMutationGate.Dispose();
-            _bufferPool.Dispose();
         }
         catch
         {

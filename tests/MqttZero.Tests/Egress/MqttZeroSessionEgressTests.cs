@@ -178,7 +178,7 @@ public sealed class MqttZeroSessionEgressTests
             shard,
             diagnostics: null);
         List<string> sequence = [];
-        using MqttZeroBufferPool bufferPool = new(1024 * 1024);
+        using MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
         using MqttZeroEgressControlFramePool framePool =
             new(bufferPool);
         TaskCompletionSource<FlushResult> flushCompletion = new(
@@ -253,7 +253,7 @@ public sealed class MqttZeroSessionEgressTests
             TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource releaseControlWrite = new(
             TaskCreationOptions.RunContinuationsAsynchronously);
-        using MqttZeroBufferPool bufferPool = new(1024 * 1024);
+        using MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
         using MqttZeroEgressControlFramePool framePool =
             new(bufferPool);
         await using MqttZeroSessionEgress actor = CreateActor(
@@ -314,7 +314,7 @@ public sealed class MqttZeroSessionEgressTests
             TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource releaseControlWrite = new(
             TaskCreationOptions.RunContinuationsAsynchronously);
-        using MqttZeroBufferPool bufferPool = new(1024 * 1024);
+        using MqttZeroMemoryPool bufferPool = new(MqttZeroMemoryPoolLayout.Default);
         using MqttZeroEgressControlFramePool framePool =
             new(bufferPool);
         await using MqttZeroSessionEgress actor = CreateActor(

@@ -48,7 +48,7 @@ namespace MqttZero.Tests.Memory
         [Fact]
         public void BorrowedLeasePromotesIntoOneSlab()
         {
-            using MqttZeroBufferPool pool = new(1024 * 1024);
+            using MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
             SequenceSegment first = new("pay"u8.ToArray());
             SequenceSegment second = new("load"u8.ToArray());
             first.SetNext(second);
@@ -88,7 +88,7 @@ namespace MqttZero.Tests.Memory
         [Fact]
         public void PooledMessageLeaseDoesNotAllocateAfterWarmup()
         {
-            using MqttZeroBufferPool pool = new(1024 * 1024);
+            using MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
             ReadOnlySequence<byte> topic = new("hot/topic"u8.ToArray());
             ReadOnlySequence<byte> payload = new(new byte[8192]);
             ReadOnlySequence<byte> properties = ReadOnlySequence<byte>.Empty;
@@ -161,7 +161,7 @@ namespace MqttZero.Tests.Memory
         [Fact]
         public void MessageLeaseReturnsBuffersToInjectedPoolAfterLastReference()
         {
-            using MqttZeroBufferPool pool = new(1024 * 1024);
+            using MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
             MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
                 new ReadOnlySequence<byte>("topic"u8.ToArray()),
                 ReadOnlySequence<byte>.Empty,
@@ -180,7 +180,7 @@ namespace MqttZero.Tests.Memory
         [Fact]
         public void MessageLeaseHandlesConcurrentReferencesAndFinalRelease()
         {
-            using MqttZeroBufferPool pool = new(1024 * 1024);
+            using MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
             MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
                 new ReadOnlySequence<byte>("topic"u8.ToArray()),
                 ReadOnlySequence<byte>.Empty,
@@ -217,7 +217,7 @@ namespace MqttZero.Tests.Memory
         [Fact]
         public void BorrowedMessageLeaseDefersCopiesUntilOwnedCopyIsRequested()
         {
-            using MqttZeroBufferPool pool = new(1024 * 1024);
+            using MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
             MqttZeroMessageLease borrowed = MqttZeroMessageLease.BorrowFrom(
                 new ReadOnlySequence<byte>("topic"u8.ToArray()),
                 ReadOnlySequence<byte>.Empty,
@@ -242,7 +242,7 @@ namespace MqttZero.Tests.Memory
         [Fact]
         public void BorrowedMessageLeasePromotesOnceAndKeepsSharedReferences()
         {
-            using MqttZeroBufferPool pool = new(1024 * 1024);
+            using MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
             MqttZeroMessageLease lease = MqttZeroMessageLease.BorrowFrom(
                 new System.Buffers.ReadOnlySequence<byte>("topic"u8.ToArray()),
                 System.Buffers.ReadOnlySequence<byte>.Empty,
@@ -267,7 +267,7 @@ namespace MqttZero.Tests.Memory
         [Fact]
         public void MultipleQueuedMessagesShareOneOwnedLease()
         {
-            using MqttZeroBufferPool pool = new(1024 * 1024);
+            using MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
             MqttZeroMessageLease lease = MqttZeroMessageLease.BorrowFrom(
                 new System.Buffers.ReadOnlySequence<byte>("topic"u8.ToArray()),
                 System.Buffers.ReadOnlySequence<byte>.Empty,

@@ -40,12 +40,8 @@ internal static class MqttZeroOptionsValidator
         ValidatePositive(
             options.OutboundBatchDuration,
             nameof(options.OutboundBatchDuration));
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(
-            options.MaxBufferedBytes,
-            nameof(options.MaxBufferedBytes));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(
+        ValidatePositive(
             options.OutboundBatchBytes,
-            options.MaxBufferedBytes,
             nameof(options.OutboundBatchBytes));
 
         ValidatePositive(options.MaxAwaitingPubRel, nameof(options.MaxAwaitingPubRel));

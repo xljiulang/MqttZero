@@ -330,7 +330,6 @@ internal sealed partial class MqttZeroBroker
             _timeProvider,
             publishConsumed,
             true);
-        try
         {
             if (!TryCreateMessageLease(
                     connection,
@@ -458,13 +457,6 @@ internal sealed partial class MqttZeroBroker
 
             context.Buffer = context.Buffer.Slice(publishConsumed);
             return MqttZeroInboundBufferAction.Handled;
-        }
-        catch (MqttZeroBufferPoolExhaustedException)
-        {
-            await connection.CloseAsync(
-                MqttReasonCode.QuotaExceeded,
-                context.ConnectionLifetime.Token).ConfigureAwait(false);
-            return MqttZeroInboundBufferAction.Stop;
         }
     }
 
@@ -2409,24 +2401,12 @@ internal sealed partial class MqttZeroBroker
     /// <param name="lease">租约。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
-    private async ValueTask OwnInboundLeaseAsync(
+    private static ValueTask OwnInboundLeaseAsync(
         MqttZeroMessageLease lease,
         CancellationToken cancellationToken)
     {
-        while (true)
-        {
-            try
-            {
-                lease.EnsureOwned();
-                return;
-            }
-            catch (MqttZeroBufferPoolExhaustedException exhaustion)
-            {
-                await _bufferPool.WaitForCapacityAsync(
-                    exhaustion.ReturnGeneration,
-                    cancellationToken).ConfigureAwait(false);
-            }
-        }
+        lease.EnsureOwned();
+        return ValueTask.CompletedTask;
     }
 
 }

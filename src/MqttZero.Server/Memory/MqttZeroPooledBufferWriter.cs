@@ -1,3 +1,4 @@
+using MqttZero.Memory;
 using System.Buffers;
 
 using MqttZero.Server.Memory;
@@ -9,7 +10,7 @@ namespace MqttZero.Server.Memory;
 /// </summary>
 internal sealed class MqttZeroPooledBufferWriter : IBufferWriter<byte>, IDisposable
 {
-    private readonly MqttZeroBufferPool _bufferPool;
+    private readonly MqttZeroMemoryPool _bufferPool;
     private byte[] _buffer;
     private int _written;
 
@@ -18,12 +19,12 @@ internal sealed class MqttZeroPooledBufferWriter : IBufferWriter<byte>, IDisposa
     /// </summary>
     /// <param name="bufferPool">缓冲区池。</param>
     /// <param name="minimumLength">最小长度。</param>
-    public MqttZeroPooledBufferWriter(MqttZeroBufferPool bufferPool, int minimumLength)
+    public MqttZeroPooledBufferWriter(MqttZeroMemoryPool bufferPool, int minimumLength)
     {
         ArgumentNullException.ThrowIfNull(bufferPool);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(minimumLength);
         _bufferPool = bufferPool;
-        _buffer = bufferPool.Rent(minimumLength);
+        _buffer = bufferPool.RentArray(minimumLength);
     }
 
     /// <summary>
@@ -109,7 +110,7 @@ internal sealed class MqttZeroPooledBufferWriter : IBufferWriter<byte>, IDisposa
         if (_buffer.Length < minimumLength)
         {
             byte[] previous = _buffer;
-            _buffer = _bufferPool.Rent(minimumLength);
+            _buffer = _bufferPool.RentArray(minimumLength);
             _bufferPool.Return(previous);
         }
 

@@ -253,7 +253,7 @@ namespace MqttZero.Tests.Broker
         [Fact]
         public async Task TopicAliasReplacementReturnsAllBuffersOnDispose()
         {
-            using MqttZeroBufferPool pool = new(1024 * 1024);
+            using MqttZeroMemoryPool pool = new(MqttZeroMemoryPoolLayout.Default);
             MqttZeroClientConnection connection = new(
                 new TrackingPipeWriter(),
                 null,
