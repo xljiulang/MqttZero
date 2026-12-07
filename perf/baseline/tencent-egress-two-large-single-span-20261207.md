@@ -122,9 +122,17 @@ throughput = 1.035x
 delivery-p99 = 0.948x
 ```
 
-The host therefore has at least several percent of run-to-run p99 movement at
-this QoS1 workload. A five-round A/A control is required before treating the
-QoS1 result as a production regression.
+A same-candidate five-round A/A control measured:
+
+```text
+throughput = 1.008x
+delivery-p99 = 1.022x
+```
+
+The five-round A/A p99 difference already exceeds the `1.02x` gate on the same
+binary. Tencent therefore cannot decide the QoS1 protection cell at the
+required precision. The QoS1 result is recorded as inconclusive rather than a
+confirmed production regression.
 
 ## Next Step
 
@@ -143,4 +151,5 @@ the comparison.
 - `tencent-egress-two-large-single-span-20261207/protect-q0-s1.json`
 - `tencent-egress-two-large-single-span-20261207/final-protect-q1-s100-r5.json`
 - `tencent-egress-two-large-single-span-20261207/q1-aa.json`
+- `tencent-egress-two-large-single-span-20261207/q1-aa-r5.json`
 - `tencent-egress-two-large-single-span-20261207/publish-64k-diagnostics.tgz`
