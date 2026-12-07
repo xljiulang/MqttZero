@@ -7,7 +7,10 @@ writer directly reorders QoS 0 messages. The anomaly remains a real blocker
 because it appeared twice, but it is rare and did not reproduce after adding
 deterministic Payload validation.
 
-Do not merge or dismiss the anomaly solely because the repeat runs passed.
+Merged into `master` on 2026-12-07 on the maintainer's decision while the
+anomaly stays open: the MQTT 5 high-fanout writer is unchanged from `master`
+and the ordinal diagnostics remain available for the next recurrence. This
+document is not proof that the anomaly was explained.
 
 ## Observed Anomalies
 

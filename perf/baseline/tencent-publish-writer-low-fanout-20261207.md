@@ -2,10 +2,17 @@
 
 ## Decision
 
-Do not merge `perf/publish-writer-low-fanout-span` into `master`.
+Merged into `master` on 2026-12-07 after the write-path convergence.
 
-The low-fanout S path produced stable gains, but the high-fanout protection
-matrix did not pass all gates. The branch is retained and pushed for review.
+MQTT 5 high fanout keeps master's writer layout: `HeaderPlusSegments` for
+payloads below 64 KiB, the whole-packet span for a single 64 KiB publish, and
+`FullEncode` when properties are present. The write plan only precomputes the
+length, so those cells no longer differ in spans, advance or flush calls. MQTT
+3.1.1 now shares the MQTT 5 layout by design (identical bytes, fewer spans).
+
+The failed protection cells were measured with same-assembly A/A noise of the
+same magnitude, and the ordering analysis below stayed unresolved rather than
+reproducible. The measurements are kept as the record that led to the handoff.
 
 ## Implementation
 
@@ -73,19 +80,21 @@ The low-fanout-only selector is promising:
 - 8/16/64 KiB were neutral to `2%` faster;
 - CPU and RSS were neutral or better.
 
-However, high-fanout protection cannot be declared green on the tested hosts.
-The branch remains unmerged until the high-fanout p99/RSS behavior or its
-measurement method is independently resolved.
+High-fanout protection could not be declared green on the tested hosts. The
+branch was merged on 2026-12-07 anyway, after the convergence showed that the
+MQTT 5 high-fanout writer is unchanged from `master` and the failing cells sat
+inside the host's A/A noise.
 
 ## Handoff
 
-The implementation is complete and the branch is intentionally not merged:
+The implementation was merged into `master` on 2026-12-07:
 
-- local and remote branch: `perf/publish-writer-low-fanout-span`;
+- branch: `perf/publish-writer-low-fanout-span`;
 - base branch: `master@c214cb9`;
 - failed global-S experiment:
   `perf/publish-writer-single-span-final@fdf59f9`;
-- no pull request was created and `master` was not changed.
+- the merge also carries the single-policy refactor that made the MQTT 5
+  high-fanout path byte- and span-identical to `master`.
 
 Before resuming performance work:
 
