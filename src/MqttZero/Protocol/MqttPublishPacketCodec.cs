@@ -151,6 +151,55 @@ internal static class MqttPublishPacketCodec
             propertyLength,
             supportsProperties,
             (int)view.Payload.Length);
+        int fixedHeaderLength = EncodeHeaderInto(
+            view,
+            bodyLength,
+            writer);
+        EncodeBody(
+            view,
+            supportsProperties,
+            propertyLength,
+            writer);
+        return fixedHeaderLength + bodyLength;
+    }
+
+    /// <summary>
+    /// 按已计算好的编码计划编码发布，不再重算报文长度。
+    /// </summary>
+    /// <param name="view">PUBLISH 视图。</param>
+    /// <param name="version">协议版本。</param>
+    /// <param name="writer">写入器。</param>
+    /// <param name="plan">编码计划。</param>
+    /// <returns>编码后的总字节数。</returns>
+    public static int Encode(
+        in MqttZeroPublishView view,
+        MqttProtocolVersion version,
+        IBufferWriter<byte> writer,
+        in MqttZeroPublishWritePlan plan)
+    {
+        ThrowIfUnknown(version);
+        bool supportsProperties = version.SupportsProperties();
+        _ = EncodeHeaderInto(view, plan.RemainingLength, writer);
+        EncodeBody(
+            view,
+            supportsProperties,
+            supportsProperties ? plan.PropertyLength : 0,
+            writer);
+        return plan.EncodedLength;
+    }
+
+    /// <summary>
+    /// 写入 PUBLISH 固定头。
+    /// </summary>
+    /// <param name="view">PUBLISH 视图。</param>
+    /// <param name="bodyLength">剩余长度字段的取值。</param>
+    /// <param name="writer">写入器。</param>
+    /// <returns>固定头的字节数。</returns>
+    private static int EncodeHeaderInto(
+        in MqttZeroPublishView view,
+        int bodyLength,
+        IBufferWriter<byte> writer)
+    {
         Span<byte> fixedHeader = writer.GetSpan(5);
         fixedHeader[0] = MqttPacketHeader.GetPublishFirstByte(
             view.Duplicate,
@@ -158,6 +207,22 @@ internal static class MqttPublishPacketCodec
             view.Retain);
         int fixedHeaderLength = 1 + MqttZeroWireFormat.WriteVariableByteInteger(fixedHeader[1..], bodyLength);
         writer.Advance(fixedHeaderLength);
+        return fixedHeaderLength;
+    }
+
+    /// <summary>
+    /// 写入 PUBLISH 固定头之后的主题、报文标识符、属性与负载。
+    /// </summary>
+    /// <param name="view">PUBLISH 视图。</param>
+    /// <param name="supportsProperties">协议版本是否支持属性。</param>
+    /// <param name="propertyLength">属性段编码长度。</param>
+    /// <param name="writer">写入器。</param>
+    private static void EncodeBody(
+        in MqttZeroPublishView view,
+        bool supportsProperties,
+        int propertyLength,
+        IBufferWriter<byte> writer)
+    {
         WriteUInt16(writer, (ushort)view.Topic.Length);
         WriteSequence(writer, view.Topic);
         if (view.QualityOfServiceLevel != MqttQualityOfServiceLevel.AtMostOnce)
@@ -188,7 +253,6 @@ internal static class MqttPublishPacketCodec
         }
 
         WriteSequence(writer, view.Payload);
-        return fixedHeaderLength + bodyLength;
     }
 
     /// <summary>

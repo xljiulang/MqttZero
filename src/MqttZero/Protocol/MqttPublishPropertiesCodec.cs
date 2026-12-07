@@ -122,6 +122,27 @@ internal static class MqttPublishPropertiesCodec
     }
 
     /// <summary>
+    /// 由属性对象与其编码长度推出属性块布局，避免再次扫描编码后的字节。
+    /// </summary>
+    /// <param name="properties">属性。</param>
+    /// <param name="messagePropertiesLength">属性块编码长度（含消息过期间隔）。</param>
+    /// <returns>属性块布局。</returns>
+    internal static MqttPublishPropertyLayout GetMessagePropertyLayout(
+        MqttPublishProperties properties,
+        int messagePropertiesLength)
+    {
+        ArgumentNullException.ThrowIfNull(properties);
+        bool hasMessageExpiry = properties.MessageExpiryInterval.HasValue;
+        return new MqttPublishPropertyLayout(
+            isValid: true,
+            hasMessageExpiry,
+            hasSubscriptionIdentifier: false,
+            hasTopicAlias: false,
+            hasMessageExpiry ? messagePropertiesLength - 5 : messagePropertiesLength,
+            payloadFormatIndicator: properties.PayloadFormatIndicator);
+    }
+
+    /// <summary>
     /// 把发布属性编码为一个精确大小的数组（原始属性块，不含变长前缀）。
     /// </summary>
     /// <param name="properties">属性。</param>

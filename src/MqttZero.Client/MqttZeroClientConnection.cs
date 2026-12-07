@@ -815,21 +815,32 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         {
             EnsureOutboundPacketSize(packet);
             MqttPacketCodec.Encode(packet, _protocolVersion, _pipe.Output);
-            FlushResult result = await _pipe.Output
-                .FlushAsync(cancellationToken)
-                .ConfigureAwait(false);
-            if (result.IsCompleted)
-            {
-                throw new MqttZeroClientException(
-                    "The MQTT connection was closed while writing.");
-            }
-
-            Interlocked.Exchange(ref _lastWriteTimestamp, Stopwatch.GetTimestamp());
+            await FlushOutputAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             _writeLock.Release();
         }
+    }
+
+    /// <summary>
+    /// 冲刷输出管道；连接已关闭时抛出异常并刷新写时间戳。
+    /// </summary>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>表示异步操作的任务。</returns>
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+    private async ValueTask FlushOutputAsync(CancellationToken cancellationToken)
+    {
+        FlushResult result = await _pipe.Output
+            .FlushAsync(cancellationToken)
+            .ConfigureAwait(false);
+        if (result.IsCompleted)
+        {
+            throw new MqttZeroClientException(
+                "The MQTT connection was closed while writing.");
+        }
+
+        Interlocked.Exchange(ref _lastWriteTimestamp, Stopwatch.GetTimestamp());
     }
 
     /// <summary>
@@ -860,16 +871,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 reasonCode,
                 _protocolVersion);
             _pipe.Output.Advance(length);
-            FlushResult result = await _pipe.Output
-                .FlushAsync(cancellationToken)
-                .ConfigureAwait(false);
-            if (result.IsCompleted)
-            {
-                throw new MqttZeroClientException(
-                    "The MQTT connection was closed while writing.");
-            }
-
-            Interlocked.Exchange(ref _lastWriteTimestamp, Stopwatch.GetTimestamp());
+            await FlushOutputAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -1104,6 +1106,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         {
             bool supportsProperties = _protocolVersion == MqttProtocolVersion.V500;
             ReadOnlySequence<byte> properties = ReadOnlySequence<byte>.Empty;
+            MqttPublishPropertyLayout propertyLayout =
+                MqttPublishPropertyLayout.Invalid;
             if (supportsProperties &&
                 !ReferenceEquals(message.Properties, MqttPublishProperties.Empty))
             {
@@ -1120,32 +1124,33 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                     propertiesBuffer.AsMemory(0, propertiesLength));
                 properties = new ReadOnlySequence<byte>(
                     propertiesBuffer.AsMemory(0, propertiesLength));
+                propertyLayout = MqttPublishPropertiesCodec.GetMessagePropertyLayout(
+                    message.Properties,
+                    propertiesLength);
             }
 
-            int propertyLength = 0;
-            int encodedLength;
+            int propertyLength = supportsProperties
+                ? (int)properties.Length
+                : 0;
+            MqttZeroPublishWritePlan plan;
             {
                 MqttZeroPublishView measureView = CreatePublishView(
                     topic,
                     properties,
+                    propertyLayout,
                     message,
                     packetIdentifier,
                     duplicate);
-                if (supportsProperties)
-                {
-                    propertyLength = MqttPublishPacketCodec.GetPropertyLength(measureView);
-                }
-
-                encodedLength = MqttPublishPacketCodec.GetEncodedLength(
+                plan = MqttPublishPacketCodec.CreateWritePlan(
                     measureView,
                     _protocolVersion,
                     propertyLength);
             }
 
-            if ((uint)encodedLength > _maximumOutboundPacketSize)
+            if ((uint)plan.EncodedLength > _maximumOutboundPacketSize)
             {
                 throw new MqttZeroClientException(
-                    $"The MQTT packet size {encodedLength} exceeds the broker limit {_maximumOutboundPacketSize}.");
+                    $"The MQTT packet size {plan.EncodedLength} exceeds the broker limit {_maximumOutboundPacketSize}.");
             }
 
             await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -1154,6 +1159,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 MqttZeroPublishView view = CreatePublishView(
                     topic,
                     properties,
+                    propertyLayout,
                     message,
                     packetIdentifier,
                     duplicate);
@@ -1161,17 +1167,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                     view,
                     _protocolVersion,
                     _pipe.Output,
-                    propertyLength);
-                FlushResult result = await _pipe.Output
-                    .FlushAsync(cancellationToken)
-                    .ConfigureAwait(false);
-                if (result.IsCompleted)
-                {
-                    throw new MqttZeroClientException(
-                        "The MQTT connection was closed while writing.");
-                }
-
-                Interlocked.Exchange(ref _lastWriteTimestamp, Stopwatch.GetTimestamp());
+                    plan);
+                await FlushOutputAsync(cancellationToken).ConfigureAwait(false);
             }
             finally
             {
@@ -1195,6 +1192,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     private static MqttZeroPublishView CreatePublishView(
         ReadOnlySequence<byte> topic,
         ReadOnlySequence<byte> properties,
+        MqttPublishPropertyLayout propertyLayout,
         MqttZeroPublishMessage message,
         ushort packetIdentifier,
         bool duplicate)
@@ -1210,7 +1208,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             message.Properties.MessageExpiryInterval,
             null,
             ReadOnlyMemory<uint>.Empty,
-            null);
+            null,
+            propertyLayout);
     }
 
     /// <summary>

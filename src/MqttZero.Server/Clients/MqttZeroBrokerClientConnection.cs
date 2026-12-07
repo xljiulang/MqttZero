@@ -472,9 +472,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
         CancellationToken cancellationToken)
     {
         await WritePublishPacketAsync(
-            message.Lease.TopicSequence,
-            message.Lease.PropertiesSequence,
-            message.Lease.PayloadSequence,
+            message.Lease,
             message.QualityOfServiceLevel,
             message.PacketIdentifier,
             duplicate,
@@ -601,18 +599,13 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
             _orderingDiagnostics?.Observe(
                 MqttZeroOrderingBoundary.WriteGate,
                 diagnosticOrdinal);
-            MqttZeroPublishView view = new(
-                message.Lease.TopicSequence,
-                message.Lease.PropertiesSequence,
-                message.Lease.PayloadSequence,
+            MqttZeroPublishView view = message.Lease.CreatePublishView(
                 message.QualityOfServiceLevel,
                 message.PacketIdentifier,
                 duplicate,
                 message.Retain,
                 GetRemainingMessageExpiry(message.ExpiresAt, now),
-                null,
-                message.SubscriptionIdentifiers,
-                null);
+                message.SubscriptionIdentifiers);
             MqttZeroPublishWriteMode mode = MqttZeroPublishWritePolicy.Resolve(
                 isWebSocket: false,
                 activeConnectionCount,
@@ -792,9 +785,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
         CancellationToken cancellationToken)
     {
         await WritePublishPacketAsync(
-            lease.TopicSequence,
-            lease.PropertiesSequence,
-            lease.PayloadSequence,
+            lease,
             qualityOfServiceLevel,
             packetIdentifier,
             duplicate,
@@ -840,9 +831,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
         ReadOnlyMemory<uint> subscriptionIdentifiers)
     {
         return GetPublishEncodedLength(
-            lease.TopicSequence,
-            lease.PropertiesSequence,
-            lease.PayloadSequence,
+            lease,
             qualityOfServiceLevel,
             0,
             false,
@@ -1394,9 +1383,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// <summary>
     /// 写入发布报文。
     /// </summary>
-    /// <param name="topic">主题。</param>
-    /// <param name="properties">属性。</param>
-    /// <param name="payload">负载。</param>
+    /// <param name="lease">租约。</param>
     /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
     /// <param name="packetIdentifier">报文标识符。</param>
     /// <param name="duplicate">对应的 duplicate。</param>
@@ -1406,9 +1393,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask WritePublishPacketAsync(
-        ReadOnlySequence<byte> topic,
-        ReadOnlySequence<byte> properties,
-        ReadOnlySequence<byte> payload,
+        MqttZeroMessageLease lease,
         MqttQualityOfServiceLevel qualityOfServiceLevel,
         ushort packetIdentifier,
         bool duplicate,
@@ -1423,18 +1408,13 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
                 IsWebSocketTransport);
         MqttZeroPublishWritePlan plan;
         {
-            MqttZeroPublishView measureView = new(
-                topic,
-                properties,
-                payload,
+            MqttZeroPublishView measureView = lease.CreatePublishView(
                 qualityOfServiceLevel,
                 packetIdentifier,
                 duplicate,
                 retain,
                 remainingExpiry,
-                null,
-                subscriptionIdentifiers,
-                null);
+                subscriptionIdentifiers);
             plan = MqttPublishPacketCodec.CreateWritePlan(
                 measureView,
                 ProtocolVersion);
@@ -1448,18 +1428,13 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
 
         using (await EnterWriteAsync(cancellationToken).ConfigureAwait(false))
         {
-            MqttZeroPublishView view = new(
-                topic,
-                properties,
-                payload,
+            MqttZeroPublishView view = lease.CreatePublishView(
                 qualityOfServiceLevel,
                 packetIdentifier,
                 duplicate,
                 retain,
                 remainingExpiry,
-                null,
-                subscriptionIdentifiers,
-                null);
+                subscriptionIdentifiers);
             if (mode == MqttZeroPublishWriteMode.StreamingEncode)
             {
                 MqttPublishPacketCodec.Encode(
@@ -1490,9 +1465,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// <summary>
     /// 获取发布Encoded长度。
     /// </summary>
-    /// <param name="topic">主题。</param>
-    /// <param name="properties">属性。</param>
-    /// <param name="payload">负载。</param>
+    /// <param name="lease">租约。</param>
     /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
     /// <param name="packetIdentifier">报文标识符。</param>
     /// <param name="duplicate">对应的 duplicate。</param>
@@ -1501,9 +1474,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
     /// <returns>计算得到的数值。</returns>
     private int GetPublishEncodedLength(
-        ReadOnlySequence<byte> topic,
-        ReadOnlySequence<byte> properties,
-        ReadOnlySequence<byte> payload,
+        MqttZeroMessageLease lease,
         MqttQualityOfServiceLevel qualityOfServiceLevel,
         ushort packetIdentifier,
         bool duplicate,
@@ -1511,18 +1482,13 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
         uint? remainingExpiry,
         ReadOnlyMemory<uint> subscriptionIdentifiers)
     {
-        MqttZeroPublishView view = new(
-            topic,
-            properties,
-            payload,
+        MqttZeroPublishView view = lease.CreatePublishView(
             qualityOfServiceLevel,
             packetIdentifier,
             duplicate,
             retain,
             remainingExpiry,
-            null,
-            subscriptionIdentifiers,
-            null);
+            subscriptionIdentifiers);
         return MqttPublishPacketCodec.GetEncodedLength(
             view,
             ProtocolVersion);

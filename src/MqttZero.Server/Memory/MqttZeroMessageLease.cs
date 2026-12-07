@@ -73,6 +73,38 @@ internal sealed class MqttZeroMessageLease : IDisposable
     public ReadOnlySequence<byte> PayloadSequence { get; private set; }
 
     /// <summary>
+    /// 构造这条租约用于编码的发布视图。
+    /// </summary>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
+    /// <param name="packetIdentifier">报文标识符。</param>
+    /// <param name="duplicate">是否为重复投递。</param>
+    /// <param name="retain">是否为保留消息。</param>
+    /// <param name="remainingExpiry">剩余消息过期间隔。</param>
+    /// <param name="subscriptionIdentifiers">订阅标识符。</param>
+    /// <returns>发布视图。</returns>
+    public MqttZeroPublishView CreatePublishView(
+        MqttQualityOfServiceLevel qualityOfServiceLevel,
+        ushort packetIdentifier,
+        bool duplicate,
+        bool retain,
+        uint? remainingExpiry,
+        ReadOnlyMemory<uint> subscriptionIdentifiers)
+    {
+        return new MqttZeroPublishView(
+            TopicSequence,
+            PropertiesSequence,
+            PayloadSequence,
+            qualityOfServiceLevel,
+            packetIdentifier,
+            duplicate,
+            retain,
+            remainingExpiry,
+            null,
+            subscriptionIdentifiers,
+            null);
+    }
+
+    /// <summary>
     /// IsBorrowed 的值。
     /// </summary>
     public bool IsBorrowed

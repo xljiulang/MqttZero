@@ -34,6 +34,107 @@ public sealed class MqttPublishPropertiesCodecTests
     }
 
     [Fact]
+    public void DerivedLayoutMatchesTheParsedLayout()
+    {
+        MqttPublishProperties[] cases =
+        [
+            new MqttPublishProperties
+            {
+                PayloadFormatIndicator = MqttPayloadFormatIndicator.Utf8
+            },
+            new MqttPublishProperties
+            {
+                MessageExpiryInterval = 30
+            },
+            new MqttPublishProperties
+            {
+                CorrelationData = "correlation"u8.ToArray()
+            },
+            new MqttPublishProperties
+            {
+                PayloadFormatIndicator = MqttPayloadFormatIndicator.Utf8,
+                MessageExpiryInterval = 30,
+                CorrelationData = "correlation"u8.ToArray(),
+                UserProperties =
+                [
+                    new MqttUserProperty("trace", "first"),
+                    new MqttUserProperty("trace", "second")
+                ]
+            }
+        ];
+
+        foreach (MqttPublishProperties properties in cases)
+        {
+            int propertyLength =
+                MqttPublishPropertiesCodec.GetMessagePropertiesLength(
+                    properties,
+                    Array.Empty<uint>(),
+                    null);
+            ReadOnlySequence<byte> block = new(
+                MqttPublishPropertiesCodec.EncodeToArray(properties));
+            MqttZeroPublishView parsed = CreateView(
+                block,
+                properties,
+                MqttPublishPropertyLayout.Invalid);
+            MqttPublishPropertyLayout derived =
+                MqttPublishPropertiesCodec.GetMessagePropertyLayout(
+                    properties,
+                    propertyLength);
+            MqttZeroPublishView fromObject = CreateView(
+                block,
+                properties,
+                derived);
+
+            Assert.Equal(
+                MqttPublishPacketCodec.GetPropertyLength(parsed),
+                MqttPublishPacketCodec.GetPropertyLength(fromObject));
+            Assert.Equal(
+                propertyLength,
+                MqttPublishPacketCodec.GetPropertyLength(fromObject));
+        }
+    }
+
+    private static MqttZeroPublishView CreateView(
+        ReadOnlySequence<byte> block,
+        MqttPublishProperties properties,
+        MqttPublishPropertyLayout layout)
+    {
+        MqttZeroPublishView view = layout.IsValid
+            ? new MqttZeroPublishView(
+                Topic,
+                block,
+                Payload,
+                MqttQualityOfServiceLevel.AtLeastOnce,
+                7,
+                duplicate: false,
+                retain: false,
+                properties.MessageExpiryInterval,
+                null,
+                ReadOnlyMemory<uint>.Empty,
+                null,
+                layout)
+            : new MqttZeroPublishView(
+                Topic,
+                block,
+                Payload,
+                MqttQualityOfServiceLevel.AtLeastOnce,
+                7,
+                duplicate: false,
+                retain: false,
+                properties.MessageExpiryInterval,
+                null,
+                ReadOnlyMemory<uint>.Empty,
+                null);
+        return view;
+    }
+
+    private static ReadOnlySequence<byte> Topic { get; } =
+        new("properties/topic"u8.ToArray());
+
+    private static ReadOnlySequence<byte> Payload { get; } =
+        new("payload"u8.ToArray());
+
+    [Fact]
     public void RoundTripsCompletePublishProperties()
     {
         MqttPublishPacket packet = new()
