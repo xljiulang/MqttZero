@@ -255,8 +255,8 @@ kestrel.Listen(IPAddress.Any, 8883, listen => listen.UseHttps(
 
 - TLS 完全由 ASP.NET Core 的 `UseHttps` 中间件负责：证书、协议版本、客户端证书与
   热替换都走 Kestrel 自己的配置；需要按 SNI 选择证书时用 `ServerCertificateSelector`。
-- WebSocket 默认禁止 PUBLISH 分片以保持单帧语义（`AllowPacketFragmentationSelector` 可按连接放开），
-  TCP/TLS 默认允许分片。
+- WebSocket 连接上每条 MQTT 报文写入单个 WS 帧（整包 `GetSpan` + 一次 Flush），
+  与 MQTTnet AspNetCore 服务端一致；TCP/TLS 按批次写入。
 - Dashboard 必须显式 `MapMqttZeroDashboard` 并配置读写授权策略，写操作要求 Antiforgery Token；
   日志不得记录密码、认证数据或完整 Payload。
 

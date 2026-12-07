@@ -46,6 +46,21 @@ Options 只保留业务行为、协议契约和资源预算。内部实现调优
 旧 appsettings key 不再绑定。Server、Client 的测试和 Benchmark 通过
 `InternalsVisibleTo` 继续覆盖这些内部参数。
 
+### WebSocket 单帧写入与分片选项移除
+
+WebSocket 连接现在固定把每条 MQTT 报文写入一个 WS 帧（整包 `GetSpan` 加单次
+Flush），与 MQTTnet AspNetCore 服务端一致；TCP 仍按批写入。按连接切换分片的
+公开选项整体移除，改为由连接自身的 `IsWebSocket` 判定：
+
+| 原公开成员 | 迁移方式 |
+|---|---|
+| `MqttZeroWebSocketOptions` | 删除；`MapMqttZero(pattern)` 不再接收配置回调 |
+| `MqttZeroEndpointOptions.AllowPacketFragmentationSelector` | 删除；TCP 始终按批写入 |
+| `MqttZeroTransportInfo` | 删除；需要传输信息时读 `MqttZeroClientConnectionInfo.IsSecure` / `IsWebSocket` |
+| `MqttZeroTransportConnection.AllowPacketFragmentation` | 删除 |
+| `AcceptedConnectionContext.AllowPacketFragmentation` | 删除 |
+| `MqttZeroClientConnection.AllowPacketFragmentation` 与构造参数 | 删除；构造参数 `isWebSocket` 决定写模式 |
+
 ### 客户端改为瞬态工厂与 named options
 
 客户端不再使用 keyed 注册或客户端实例缓存，构造器保持 internal。

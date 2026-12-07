@@ -25,7 +25,7 @@
 | `buffer-reader` | Codec、BufferReader/Writer、Span、ReadOnlyMemory、PayloadOwner、PacketInspector、零分配发送 |
 | `Refactoring` / `asp_net` | Kestrel/AspNetCore 接入、TCP 选项、TLS、WebSocket、服务注册和测试宿主 |
 | `master` | Accepted Socket、IPv4/IPv6 DualMode、RemoteEndPoint、WebSocket MQTT 子协议、分片选项 |
-| `websocket-feature` | `AllowPacketFragmentationSelector` |
+| `websocket-feature` | WebSocket 整包单帧写入（由 `IsWebSocket` 决定） |
 | `sessions-manager` | 入队前复制 Publish Packet 的正确性问题 |
 | `SslProtocol` | SSL 协议默认值和文档 |
 | `Directory.Build` | 分析器、确定性构建和 CI 属性 |
@@ -108,7 +108,9 @@
 
 ### WebSocket Fragmentation
 
-未实现 `AllowPacketFragmentationSelector` 或等价的 WebSocket 分片策略。
+已对齐：WebSocket 连接上每条 MQTT 报文都通过整包 `GetSpan` 加单次 Flush 写入
+一个 WS 帧（与 MQTTnet AspNetCore 服务端的 `WritePacketBuffer` 一致）；TCP 仍按
+批写入。不再提供按连接切换分片的公开选项。
 
 ### 高性能流式发布
 
