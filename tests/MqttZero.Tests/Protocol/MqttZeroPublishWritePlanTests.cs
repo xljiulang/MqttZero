@@ -10,7 +10,7 @@ public sealed class MqttZeroPublishWritePlanTests
     [InlineData(MqttProtocolVersion.V311, 64 * 1024, 4)]
     [InlineData(MqttProtocolVersion.V500, 32, 1)]
     [InlineData(MqttProtocolVersion.V500, 64 * 1024, 4)]
-    public void WholePacketPlanEncodingMatchesFullEncode(
+    public void WholePacketPlanEncodingMatchesStreamingEncode(
         MqttProtocolVersion version,
         int payloadSize,
         int segmentCount)

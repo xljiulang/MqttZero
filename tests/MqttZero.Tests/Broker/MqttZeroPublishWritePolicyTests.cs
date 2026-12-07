@@ -21,7 +21,7 @@ public sealed class MqttZeroPublishWritePolicyTests
     [Theory]
     [InlineData(true, 0)]
     [InlineData(false, 2)]
-    public void SinglePublishUsesTheWholePacketSpanOrTheFullEncoder(
+    public void SinglePublishUsesTheSingleSpanOrTheStreamingEncoder(
         bool isWebSocket,
         int expectedMode)
     {

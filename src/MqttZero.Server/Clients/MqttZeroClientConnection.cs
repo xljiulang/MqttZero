@@ -614,7 +614,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                     "The outbound MQTT packet exceeds the client maximum packet size.");
             }
 
-            if (mode == MqttZeroPublishWriteMode.WholePacketSpan)
+            if (mode == MqttZeroPublishWriteMode.SingleSpan)
             {
                 if (!MqttPublishPacketCodec.TryEncodeWholePacketToWriter(
                         view,
@@ -629,7 +629,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                         plan.PropertyLength);
                 }
             }
-            else if (mode == MqttZeroPublishWriteMode.HeaderPlusSegments)
+            else if (mode == MqttZeroPublishWriteMode.HeaderThenPayload)
             {
                 _ = MqttPublishPacketCodec.EncodeToWriter(
                     view, ProtocolVersion,
@@ -1444,7 +1444,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 null,
                 subscriptionIdentifiers,
                 null);
-            if (mode == MqttZeroPublishWriteMode.FullEncode)
+            if (mode == MqttZeroPublishWriteMode.StreamingEncode)
             {
                 MqttPublishPacketCodec.Encode(
                     view, ProtocolVersion,

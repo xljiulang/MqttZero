@@ -6,17 +6,17 @@ namespace MqttZero.Server.Clients;
 internal enum MqttZeroPublishWriteMode
 {
     /// <summary>
-    /// Header 与 Payload 写入同一个目标 Span。
+    /// 整个报文写入一个连续 Span：一次 GetSpan、一次 Advance。
     /// </summary>
-    WholePacketSpan,
+    SingleSpan,
 
     /// <summary>
-    /// Header 预编码到小缓冲，Payload 按段写入目标。
+    /// Header 预编码到 scratch 后整块写入，Payload 按段写入。
     /// </summary>
-    HeaderPlusSegments,
+    HeaderThenPayload,
 
     /// <summary>
-    /// 使用通用编码器逐段写入。
+    /// 通用编码器逐段写入 fixed header、topic、properties 与 payload。
     /// </summary>
-    FullEncode
+    StreamingEncode
 }

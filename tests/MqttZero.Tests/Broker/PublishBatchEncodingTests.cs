@@ -237,7 +237,7 @@ public sealed class PublishBatchEncodingTests
     }
 
     [Fact(Timeout = 5_000)]
-    public async Task LowFanoutBatchUsesWholePacketSpanForEveryPublish()
+    public async Task LowFanoutBatchUsesSingleSpanForEveryPublish()
     {
         List<MqttZeroQueuedMessage> messages = CreateMessages();
         try

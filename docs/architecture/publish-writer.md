@@ -22,9 +22,9 @@ Header 是否包含属性段。Kestrel MemoryPool、`MaximumPacketSize` 与 Egre
 
 | 模式 | 触发条件 | 写入方式 |
 |---|---|---|
-| `WholePacketSpan` | WebSocket，或 TCP 低扇出，或单条 `>=64 KiB` | Header 预编码到 scratch，`GetSpan(EncodedLength)` 一次，拷 Header 与 Payload，`Advance` 一次 |
-| `HeaderPlusSegments` | TCP，`<64 KiB` 且属性为空 | Header 从 scratch 写入，Payload 按段零提示写入 |
-| `FullEncode` | 其余组合 | 通用编码器逐段写入 |
+| `SingleSpan` | WebSocket，或 TCP 低扇出，或单条 `>=64 KiB` | Header 预编码到 scratch，`GetSpan(EncodedLength)` 一次，拷 Header 与 Payload，`Advance` 一次 |
+| `HeaderThenPayload` | TCP，`<64 KiB` 且属性为空 | Header 从 scratch 写入，Payload 按段零提示写入 |
+| `StreamingEncode` | 其余组合 | 通用编码器逐段写入 |
 
 TCP 路径按批写入，本数据批完成后 Flush 一次。
 
@@ -56,7 +56,7 @@ WS 消息。
 ## 单发路径
 
 托管客户端单发与 WebSocket 批量回退走 `WritePublishPacketAsync`：长度同样
-来自 `CreateWritePlan`；WebSocket 使用 `WholePacketSpan`，TCP 使用通用
+来自 `CreateWritePlan`；WebSocket 使用 `SingleSpan`，TCP 使用通用
 `Encode`。
 
 ## Client

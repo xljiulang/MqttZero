@@ -5,6 +5,7 @@ using MqttZero.Protocol;
 using MqttZero.Server.Routing;
 using MqttZero.Server.Sessions;
 using MqttZero.Server.Observers;
+using MqttZero.Server.Clients;
 using MqttQualityOfServiceLevel = MqttZero.Protocol.MqttQualityOfServiceLevel;
 using System.Buffers;
 using System.Globalization;
@@ -119,7 +120,7 @@ namespace MqttZero.Tests.Broker
             await publisher.ConnectAsync(
                 CreateTlsClientOptions(port, "tls-options-publisher"),
                 cancellationToken);
-            MqttZero.Server.Clients.MqttZeroClientConnectionInfo transportInfo =
+            MqttZeroClientConnectionInfo transportInfo =
                 await observer.Selected.Task.WaitAsync(
                     TimeSpan.FromSeconds(5),
                     cancellationToken);
@@ -353,10 +354,10 @@ namespace MqttZero.Tests.Broker
         private sealed class TransportInfoObserver
             : IMqttZeroConnectionObserver
         {
-            public TaskCompletionSource<
-                MqttZero.Server.Clients.MqttZeroClientConnectionInfo>
-                Selected { get; } = new(
-                    TaskCreationOptions.RunContinuationsAsynchronously);
+            public TaskCompletionSource<MqttZeroClientConnectionInfo> Selected
+            {
+                get;
+            } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
             public ValueTask OnConnectedAsync(
                 MqttZeroClientConnectedContext context,

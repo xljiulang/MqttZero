@@ -43,22 +43,22 @@ internal static class MqttZeroPublishWritePolicy
     {
         if (isWebSocket || IsLowFanout(activeConnectionCount))
         {
-            return MqttZeroPublishWriteMode.WholePacketSpan;
+            return MqttZeroPublishWriteMode.SingleSpan;
         }
 
         if (messageCount == 1 &&
             payloadLength >= LargePayloadThreshold)
         {
-            return MqttZeroPublishWriteMode.WholePacketSpan;
+            return MqttZeroPublishWriteMode.SingleSpan;
         }
 
         if (payloadLength < LargePayloadThreshold &&
             propertiesIsEmpty)
         {
-            return MqttZeroPublishWriteMode.HeaderPlusSegments;
+            return MqttZeroPublishWriteMode.HeaderThenPayload;
         }
 
-        return MqttZeroPublishWriteMode.FullEncode;
+        return MqttZeroPublishWriteMode.StreamingEncode;
     }
 
     /// <summary>
@@ -70,7 +70,7 @@ internal static class MqttZeroPublishWritePolicy
         bool isWebSocket)
     {
         return isWebSocket
-            ? MqttZeroPublishWriteMode.WholePacketSpan
-            : MqttZeroPublishWriteMode.FullEncode;
+            ? MqttZeroPublishWriteMode.SingleSpan
+            : MqttZeroPublishWriteMode.StreamingEncode;
     }
 }
