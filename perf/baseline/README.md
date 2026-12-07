@@ -74,6 +74,11 @@ was not reproduced as fixed and remains under review.
   protection still failed: Tencent `QoS0/100/16-KiB` RSS was `1.078x`, and
   Instabox `QoS0/100/8-KiB` delivery p99 was `1.172x`. The branch remains
   unmerged. See `tencent-publish-writer-low-fanout-20261207.md`.
+- The isolated 64-KiB PUBLISH Writer BenchmarkDotNet matrix records
+  `SingleSpan` as the fastest layout at both 1 and 100 subscribers. At 100
+  subscribers it is about 2%-4% faster than `HeaderThenPayload` and 7%-10%
+  faster than `StreamingEncode`. See
+  `publish-writer-layout-bdn-20261207.md`.
 `0.3.0-alpha.1`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1` 均使用 BenchmarkDotNet 采集，不作为跨硬件容量承诺。0.4 仅进行目录和 namespace 重构，保留 0.3 结果用于对照。
 
 ## 环境
