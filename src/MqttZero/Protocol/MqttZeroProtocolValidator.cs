@@ -162,6 +162,35 @@ internal static class MqttZeroProtocolValidator
     }
 
     /// <summary>
+    /// 校验客户端或服务端发起的发布消息。
+    /// </summary>
+    /// <param name="message">发布消息。</param>
+    /// <param name="parameterName">参数名。</param>
+    /// <param name="protocolVersion">协议版本。</param>
+    public static void ValidatePublishMessage(
+        MqttZeroPublishMessage message,
+        string parameterName,
+        MqttProtocolVersion protocolVersion)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        ValidateTopicName(message.Topic, parameterName);
+        if (protocolVersion != MqttProtocolVersion.V500)
+        {
+            return;
+        }
+
+        ValidatePublishProperties(message.Properties, parameterName);
+        if (message.Properties.PayloadFormatIndicator ==
+                MqttPayloadFormatIndicator.Utf8 &&
+            !IsValidUtf8(message.Payload))
+        {
+            throw new ArgumentException(
+                "The MQTT payload is not valid UTF-8.",
+                parameterName);
+        }
+    }
+
+    /// <summary>
     /// 判断已验证的主题过滤器是否使用共享订阅前缀。
     /// </summary>
     /// <param name="topicFilter">UTF-8 主题过滤器。</param>
@@ -212,6 +241,38 @@ internal static class MqttZeroProtocolValidator
                 "A shared subscription cannot set NoLocal.",
                 parameterName);
         }
+    }
+
+    /// <summary>
+    /// 校验 UTF-8 主题过滤器的强类型化订阅选项。
+    /// </summary>
+    /// <param name="topicFilter">UTF-8 主题过滤器。</param>
+    /// <param name="noLocal">是否禁止本地回送。</param>
+    /// <param name="parameterName">参数名。</param>
+    public static void ValidateSubscriptionOptions(
+        in ReadOnlySequence<byte> topicFilter,
+        bool noLocal,
+        string parameterName)
+    {
+        if (!IsValidSubscriptionOptions(topicFilter, noLocal))
+        {
+            throw new ArgumentException(
+                "A shared subscription cannot set NoLocal.",
+                parameterName);
+        }
+    }
+
+    /// <summary>
+    /// 判断 UTF-8 主题过滤器的订阅选项是否合法。
+    /// </summary>
+    /// <param name="topicFilter">UTF-8 主题过滤器。</param>
+    /// <param name="noLocal">是否禁止本地回送。</param>
+    /// <returns>合法时为 <see langword="true"/>。</returns>
+    public static bool IsValidSubscriptionOptions(
+        in ReadOnlySequence<byte> topicFilter,
+        bool noLocal)
+    {
+        return !noLocal || !IsSharedTopicFilter(topicFilter);
     }
 
     /// <summary>
