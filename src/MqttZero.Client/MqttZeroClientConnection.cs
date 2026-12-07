@@ -19,6 +19,8 @@ namespace MqttZero.Client;
 /// </summary>
 internal sealed class MqttZeroClientConnection : IAsyncDisposable
 {
+    private const int ControlWriteRetentionLimit = 4 * 1024;
+
     private readonly MqttZeroClientOptions _options;
     private readonly MqttProtocolVersion _protocolVersion;
     private readonly IMqttZeroClient _client;
@@ -42,6 +44,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     private readonly TaskCompletionSource _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Task _readLoop;
     private readonly MqttZeroTopicAliasMap<string> _inboundTopicAliases = new();
+    private readonly MqttZeroScratchWriter _controlWriter = new();
     private readonly Task _ackTimeoutLoop;
     private Task? _keepAliveLoop;
     private SemaphoreSlim? _publishWindow;
@@ -813,9 +816,23 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            EnsureOutboundPacketSize(packet);
-            MqttPacketCodec.Encode(packet, _protocolVersion, _pipe.Output);
+            _controlWriter.Reset();
+            MqttPacketCodec.Encode(packet, _protocolVersion, _controlWriter);
+            int encodedLength = _controlWriter.WrittenCount;
+            if ((uint)encodedLength > _maximumOutboundPacketSize)
+            {
+                throw new MqttZeroClientException(
+                    $"The MQTT packet size {encodedLength} exceeds the broker limit {_maximumOutboundPacketSize}.");
+            }
+
+            Span<byte> destination = _pipe.Output.GetSpan(encodedLength);
+            _controlWriter.WrittenMemory.Span.CopyTo(destination);
+            _pipe.Output.Advance(encodedLength);
             await FlushOutputAsync(cancellationToken).ConfigureAwait(false);
+            if (encodedLength > ControlWriteRetentionLimit)
+            {
+                _controlWriter.Trim();
+            }
         }
         finally
         {
@@ -876,26 +893,6 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         finally
         {
             _writeLock.Release();
-        }
-    }
-
-    /// <summary>
-    /// 确保编码后的报文不超过 Broker 公布的上限。
-    /// </summary>
-    private void EnsureOutboundPacketSize(MqttPacket packet)
-    {
-        if (_maximumOutboundPacketSize == uint.MaxValue)
-        {
-            return;
-        }
-
-        int encodedLength = MqttPacketCodec.GetEncodedLength(
-            packet,
-            _protocolVersion);
-        if ((uint)encodedLength > _maximumOutboundPacketSize)
-        {
-            throw new MqttZeroClientException(
-                $"The MQTT packet size {encodedLength} exceeds the broker limit {_maximumOutboundPacketSize}.");
         }
     }
 

@@ -76,6 +76,24 @@ internal sealed class MqttZeroScratchWriter : IBufferWriter<byte>
     }
 
     /// <summary>
+    /// 释放超过保留容量的缓冲区并把写入位置归零。
+    /// </summary>
+    /// <param name="retainedCapacity">保留容量。</param>
+    public void Trim(int retainedCapacity = 256)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(retainedCapacity, 1);
+        if (_buffer.Length <= retainedCapacity)
+        {
+            Reset();
+            return;
+        }
+
+        _buffer = new byte[retainedCapacity];
+        _position = 0;
+        _length = 0;
+    }
+
+    /// <summary>
     /// 获取内存。
     /// </summary>
     /// <param name="sizeHint">大小提示。</param>

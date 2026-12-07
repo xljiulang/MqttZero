@@ -60,5 +60,18 @@ namespace MqttZero.Tests.Protocol
 
             Assert.Equal(42, writer.WrittenMemory.Span[0]);
         }
+
+        [Fact]
+        public void TrimReleasesTheGrownBuffer()
+        {
+            MqttZeroScratchWriter writer = new();
+            writer.GetMemory(16 * 1024);
+            writer.Advance(1);
+
+            writer.Trim(256);
+
+            Assert.Equal(0, writer.WrittenCount);
+            Assert.Equal(256, writer.GetMemory().Length);
+        }
     }
 }
