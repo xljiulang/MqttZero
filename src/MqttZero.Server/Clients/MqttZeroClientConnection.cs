@@ -491,35 +491,12 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         CancellationToken cancellationToken,
         bool duplicate = false)
     {
-        if (messages.Count == 0)
-        {
-            return;
-        }
-
-        if (!AllowPacketFragmentation)
-        {
-            for (int index = 0; index < messages.Count; index++)
-            {
-                await SendPublishAsync(
-                    messages[index],
-                    duplicate,
-                    cancellationToken).ConfigureAwait(false);
-            }
-
-            return;
-        }
-
-        int encodedBytes;
-        using (await EnterWriteAsync(cancellationToken).ConfigureAwait(false))
-        {
-            encodedBytes = WritePublishBatch(
-                messages,
-                activeConnectionCount,
-                duplicate);
-            _ = await _writer.FlushAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        MarkPublishBatchSent(messages.Count, encodedBytes);
+        _ = await WritePublishBatchCoreAsync(
+            messages,
+            activeConnectionCount,
+            duplicate,
+            flush: true,
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -534,8 +511,46 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         int activeConnectionCount,
         CancellationToken cancellationToken)
     {
-        if (!AllowPacketFragmentation || messages.Count == 0)
+        return await WritePublishBatchCoreAsync(
+            messages,
+            activeConnectionCount,
+            duplicate: false,
+            flush: false,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// 写入发布批次的共用核心，按需 Flush。
+    /// </summary>
+    /// <param name="messages">消息。</param>
+    /// <param name="activeConnectionCount">当前活动连接数。</param>
+    /// <param name="duplicate">对应的 duplicate。</param>
+    /// <param name="flush">写入后是否 Flush。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>编码的字节数；不可分片且只编码时返回 0。</returns>
+    private async ValueTask<int> WritePublishBatchCoreAsync(
+        IReadOnlyList<MqttZeroQueuedMessage> messages,
+        int activeConnectionCount,
+        bool duplicate,
+        bool flush,
+        CancellationToken cancellationToken)
+    {
+        if (messages.Count == 0 ||
+            (!flush && !AllowPacketFragmentation))
         {
+            return 0;
+        }
+
+        if (!AllowPacketFragmentation)
+        {
+            for (int index = 0; index < messages.Count; index++)
+            {
+                await SendPublishAsync(
+                    messages[index],
+                    duplicate,
+                    cancellationToken).ConfigureAwait(false);
+            }
+
             return 0;
         }
 
@@ -544,7 +559,14 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         {
             encodedBytes = WritePublishBatch(
                 messages,
-                activeConnectionCount);
+                activeConnectionCount,
+                duplicate);
+            if (flush)
+            {
+                _ = await _writer
+                    .FlushAsync(cancellationToken)
+                    .ConfigureAwait(false);
+            }
         }
 
         MarkPublishBatchSent(messages.Count, encodedBytes);

@@ -331,6 +331,34 @@ public sealed class PublishBatchEncodingTests
         }
     }
 
+    [Fact(Timeout = 5_000)]
+    public async Task NonFragmentableEncodeReturnsZeroWithoutWriting()
+    {
+        List<MqttZeroQueuedMessage> messages = CreateMessages();
+        try
+        {
+            CapturingPipeWriter writer = new();
+            await using MqttZeroClientConnection connection =
+                CreateConnection(
+                    writer,
+                    allowPacketFragmentation: false);
+
+            int encodedBytes = await connection.EncodePublishBatchAsync(
+                messages,
+                activeConnectionCount: 100,
+                TestContext.Current.CancellationToken);
+
+            Assert.Equal(0, encodedBytes);
+            Assert.Equal(0, writer.WriteAsyncCount);
+            Assert.Equal(0, writer.FlushCount);
+            Assert.Equal(0, writer.WrittenBytes.Length);
+        }
+        finally
+        {
+            ReleaseMessages(messages);
+        }
+    }
+
     [Fact]
     public void ExpiringMessageKeepsCachedEncodedLength()
     {
