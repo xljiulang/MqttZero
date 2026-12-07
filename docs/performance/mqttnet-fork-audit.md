@@ -39,7 +39,7 @@
 | `MqttBufferReader` 减少分配、优化多 Segment 读取 | 使用 `SequenceReader<byte>` 和 `ReadOnlySequence<byte>` 零拷贝解码 |
 | `DecodePublishPacket` 减少分配 | `MqttPublishPacketCodec` 直接返回 Topic、Properties、Payload 切片 |
 | `ReadOnlyMemory` / `Span` 替代不必要的 `byte[]` | Codec、Packet、路由和 Writer 广泛使用 `ReadOnlySequence`、`ReadOnlyMemory`、`Span` |
-| `MqttBufferWriter` 使用 `GetSpan` | `MqttZeroPacketWriter` 直接写 Span，整数使用 `BinaryPrimitives` |
+| `MqttBufferWriter` 使用 `GetSpan` | `MqttZeroScratchWriter` 直接写 Span，整数使用 `BinaryPrimitives` |
 | Header/Payload 分离 | reserved-header/backfill，Header 和 Payload Sequence 分离 |
 | `MqttPayloadOwnerFactory` | `MqttZeroPayloadOwnerFactory` 支持 `ArrayPool` 单段 Payload 和 Pooled Pipe 多段 Payload |
 | Payload factory 和 CancellationToken | 已支持 payload callback 和异步取消 |
@@ -54,7 +54,7 @@
 关键实现：
 
 - `src/MqttZero.Server/Protocol/MqttPublishPacketCodec.cs`
-- `src/MqttZero.Server/Protocol/MqttZeroPacketWriter.cs`
+- `src/MqttZero/Protocol/MqttZeroScratchWriter.cs`
 - `src/MqttZero.Server/MqttZeroPayloadOwnerFactory.cs`
 - `src/MqttZero.Server/Memory/MqttZeroMessageLease.cs`
 - `src/MqttZero.Server/MqttZeroClientConnection.cs`
@@ -64,7 +64,7 @@
 
 ### Buffer Writer Pool
 
-- MQTTZero 每条连接复用一个 `MqttZeroPacketWriter`。
+- MQTTZero 每条连接复用一个 `MqttZeroScratchWriter`。
 - 尚未实现 MQTTnet fork 中跨连接的 `MqttBufferWriterPool` 和 Pool Options。
 - 当前状态是“连接内复用”，不是“连接间池化”。
 

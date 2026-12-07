@@ -19,7 +19,7 @@ public sealed class Mqtt5PropertyWriterAllocationTests
                 ]
             }
         };
-        MqttZeroPacketWriter writer = new();
+        MqttZeroScratchWriter writer = new();
         for (int index = 0; index < 32; index++)
         {
             writer.Reset();
@@ -48,7 +48,7 @@ public sealed class Mqtt5PropertyWriterAllocationTests
                 ResponseTopic = "responses/+"
             }
         };
-        MqttZeroPacketWriter writer = new();
+        MqttZeroScratchWriter writer = new();
 
         Assert.Throws<ArgumentException>(
             () => Mqtt5PropertyWriter.WritePublishProperties(

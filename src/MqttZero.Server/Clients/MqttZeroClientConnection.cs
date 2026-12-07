@@ -21,7 +21,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     private static long NextConnectionId;
     private static readonly TimeSpan WriteGateTimeout = TimeSpan.FromSeconds(2);
 
-    private readonly MqttZeroPacketWriter _bufferWriter = new();
+    private readonly MqttZeroScratchWriter _bufferWriter = new();
     private readonly MqttZeroBufferPool _bufferPool;
     private readonly CancellationTokenSource _closed = new();
     private readonly MqttZeroEgressControlFramePool _controlFrames;

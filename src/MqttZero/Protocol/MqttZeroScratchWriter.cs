@@ -6,7 +6,7 @@ namespace MqttZero.Protocol;
 /// <summary>
 /// 可扩容的分段报文写入器。
 /// </summary>
-internal sealed class MqttZeroPacketWriter : IBufferWriter<byte>
+internal sealed class MqttZeroScratchWriter : IBufferWriter<byte>
 {
     private byte[] _buffer = new byte[256];
     private int _length;

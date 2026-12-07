@@ -20,7 +20,7 @@ Kestrel MemoryPool、`MaximumPacketSize` 和 Egress 批次预算保持独立：
 
 路径：
 
-1. Header 编码到连接级 `MqttZeroPacketWriter`；
+1. Header 编码到连接级 `MqttZeroScratchWriter`；
 2. `PipeWriter.GetSpan(EncodedLength)` 一次；
 3. Header 和 Payload 复制到该 Span；
 4. `Advance(EncodedLength)` 一次；

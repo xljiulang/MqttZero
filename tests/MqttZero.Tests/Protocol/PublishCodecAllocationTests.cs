@@ -129,7 +129,7 @@ namespace MqttZero.Tests.Protocol
             System.Buffers.ReadOnlySequence<byte> source = new(sourceWriter.WrittenMemory);
             MqttPublishPacketCodec.TryDecode(source, MqttProtocolVersion.V500, out MqttZeroPublishView view, out _);
 
-            MqttZeroPacketWriter headerWriter = new();
+            MqttZeroScratchWriter headerWriter = new();
             MqttZeroPublishWritePlan plan =
                 MqttPublishPacketCodec.CreateWritePlan(
                     view,
@@ -166,7 +166,7 @@ namespace MqttZero.Tests.Protocol
             MqttPacketCodec.Encode(packet, MqttProtocolVersion.V500, sourceWriter);
             System.Buffers.ReadOnlySequence<byte> source = new(sourceWriter.WrittenMemory);
             MqttPublishPacketCodec.TryDecode(source, MqttProtocolVersion.V500, out MqttZeroPublishView view, out _);
-            MqttZeroPacketWriter writer = new();
+            MqttZeroScratchWriter writer = new();
             MqttZeroPublishWritePlan plan =
                 MqttPublishPacketCodec.CreateWritePlan(
                     view,

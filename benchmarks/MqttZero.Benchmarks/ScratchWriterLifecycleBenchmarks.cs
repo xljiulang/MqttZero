@@ -10,10 +10,10 @@ namespace MqttZero.Benchmarks;
 /// </summary>
 [MemoryDiagnoser]
 [GroupBenchmarksBy(BenchmarkLogicalGroupRule.ByCategory)]
-public class PacketWriterLifecycleBenchmarks
+public class ScratchWriterLifecycleBenchmarks
 {
     private const int Iterations = 10_000;
-    private readonly ConcurrentQueue<MqttZeroPacketWriter> _pool = new();
+    private readonly ConcurrentQueue<MqttZeroScratchWriter> _pool = new();
 
     /// <summary>
     /// Gets or sets the maximum number of concurrent writer users.
@@ -30,7 +30,7 @@ public class PacketWriterLifecycleBenchmarks
         _pool.Clear();
         for (int index = 0; index < Parallelism; index++)
         {
-            _pool.Enqueue(new MqttZeroPacketWriter());
+            _pool.Enqueue(new MqttZeroScratchWriter());
         }
     }
 
@@ -50,7 +50,7 @@ public class PacketWriterLifecycleBenchmarks
             },
             static _ =>
             {
-                MqttZeroPacketWriter writer = new();
+                MqttZeroScratchWriter writer = new();
                 UseWriter(writer);
             });
     }
@@ -71,9 +71,9 @@ public class PacketWriterLifecycleBenchmarks
             },
             _ =>
             {
-                if (!_pool.TryDequeue(out MqttZeroPacketWriter? writer))
+                if (!_pool.TryDequeue(out MqttZeroScratchWriter? writer))
                 {
-                    writer = new MqttZeroPacketWriter();
+                    writer = new MqttZeroScratchWriter();
                 }
 
                 UseWriter(writer);
@@ -81,7 +81,7 @@ public class PacketWriterLifecycleBenchmarks
             });
     }
 
-    private static void UseWriter(MqttZeroPacketWriter writer)
+    private static void UseWriter(MqttZeroScratchWriter writer)
     {
         writer.Clear();
         Span<byte> span = writer.GetSpan(32);

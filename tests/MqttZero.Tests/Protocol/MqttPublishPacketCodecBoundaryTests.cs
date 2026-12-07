@@ -63,7 +63,7 @@ namespace MqttZero.Tests.Protocol
                 null,
                 null);
             ArrayBufferWriter<byte> writer = new();
-            MqttZeroPacketWriter headerWriter = new();
+            MqttZeroScratchWriter headerWriter = new();
 
             int encodedLength = MqttPublishPacketCodec.EncodeToWriter(
                 view, MqttProtocolVersion.V500,
@@ -98,7 +98,7 @@ namespace MqttZero.Tests.Protocol
                 null,
                 null);
             RecordingBufferWriter writer = new(16 * 1024);
-            MqttZeroPacketWriter headerWriter = new();
+            MqttZeroScratchWriter headerWriter = new();
 
             _ = MqttPublishPacketCodec.EncodeToWriter(
                 view, MqttProtocolVersion.V500,

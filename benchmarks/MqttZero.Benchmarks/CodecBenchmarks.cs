@@ -23,7 +23,7 @@ public class CodecBenchmarks
 {
     private readonly MqttBufferWriter _mqttNetWriter = new(70 * 1024, 70 * 1024);
     private readonly PreallocatedBufferWriter _mqttZeroWriter = new(70 * 1024);
-    private readonly MqttZeroPacketWriter _mqttZeroHeaderWriter = new();
+    private readonly MqttZeroScratchWriter _mqttZeroHeaderWriter = new();
 
     private MqttZeroMessageLease _lease = null!;
     private MqttZeroQueuedMessage _queuedMessage = null!;

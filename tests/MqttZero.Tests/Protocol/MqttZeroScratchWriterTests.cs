@@ -3,12 +3,12 @@ using System.Buffers;
 
 namespace MqttZero.Tests.Protocol
 {
-    public sealed class MqttZeroPacketWriterTests
+    public sealed class MqttZeroScratchWriterTests
     {
         [Fact]
         public void WriterSupportsPrimitivesBytesAndReset()
         {
-            MqttZeroPacketWriter writer = new();
+            MqttZeroScratchWriter writer = new();
 
             writer.WriteByte(0x01);
             writer.WriteUInt16(0x0203);
@@ -41,7 +41,7 @@ namespace MqttZero.Tests.Protocol
         [Fact]
         public void SeekAndAdvanceControlLogicalLength()
         {
-            MqttZeroPacketWriter writer = new();
+            MqttZeroScratchWriter writer = new();
             writer.WriteBytes("abcdef"u8);
 
             writer.Seek(2);
@@ -53,7 +53,7 @@ namespace MqttZero.Tests.Protocol
         [Fact]
         public void WriterGrowsForLargeMemoryRequest()
         {
-            MqttZeroPacketWriter writer = new();
+            MqttZeroScratchWriter writer = new();
             Memory<byte> memory = writer.GetMemory(16 * 1024);
             memory.Span[0] = 42;
             writer.Advance(1);

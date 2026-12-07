@@ -51,7 +51,7 @@ public sealed class MqttZeroPublishWritePlanTests
                 view,
                 version,
                 plan,
-                new MqttZeroPacketWriter(),
+                new MqttZeroScratchWriter(),
                 actual);
 
         Assert.Equal(plan.EncodedLength, encodedLength);
@@ -78,7 +78,7 @@ public sealed class MqttZeroPublishWritePlanTests
             null);
         RecordingBufferWriter destination =
             new(payload.Length + 1024);
-        MqttZeroPacketWriter headerWriter = new();
+        MqttZeroScratchWriter headerWriter = new();
 
         for (int index = 0; index < 10; index++)
         {

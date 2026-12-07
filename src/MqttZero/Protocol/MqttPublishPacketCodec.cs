@@ -237,7 +237,7 @@ internal static class MqttPublishPacketCodec
         in MqttZeroPublishView view,
         MqttProtocolVersion version,
         in MqttZeroPublishWritePlan plan,
-        MqttZeroPacketWriter writer)
+        MqttZeroScratchWriter writer)
     {
         ThrowIfUnknown(version);
         bool supportsProperties = version.SupportsProperties();
@@ -319,7 +319,7 @@ internal static class MqttPublishPacketCodec
         in MqttZeroPublishView view,
         MqttProtocolVersion version,
         in MqttZeroPublishWritePlan plan,
-        MqttZeroPacketWriter headerWriter,
+        MqttZeroScratchWriter headerWriter,
         IBufferWriter<byte> writer)
     {
         ReadOnlyMemory<byte> header = EncodeHeader(
@@ -353,7 +353,7 @@ internal static class MqttPublishPacketCodec
         in MqttZeroPublishView view,
         MqttProtocolVersion version,
         in MqttZeroPublishWritePlan plan,
-        MqttZeroPacketWriter headerWriter,
+        MqttZeroScratchWriter headerWriter,
         IBufferWriter<byte> writer)
     {
         ThrowIfUnknown(version);
@@ -702,7 +702,7 @@ internal static class MqttPublishPacketCodec
     /// <param name="writer">写入器。</param>
     /// <param name="value">值。</param>
     private static void WriteSequence(
-        MqttZeroPacketWriter writer,
+        MqttZeroScratchWriter writer,
         ReadOnlySequence<byte> value)
     {
         if (value.IsSingleSegment)
@@ -723,7 +723,7 @@ internal static class MqttPublishPacketCodec
     /// <param name="writer">写入器。</param>
     /// <param name="view">PUBLISH 视图。</param>
     private static void WriteScalarProperties(
-        MqttZeroPacketWriter writer,
+        MqttZeroScratchWriter writer,
         in MqttZeroPublishView view)
     {
         if (view.MessageExpiryInterval.HasValue)
