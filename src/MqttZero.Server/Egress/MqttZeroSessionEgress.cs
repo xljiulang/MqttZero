@@ -696,6 +696,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
                     MqttZeroEgressBatchPolicy.Resolve(
                         encodedLength,
                         activeConnectionCount,
+                        head.QualityOfServiceLevel,
                         maximumBytes,
                         maximumMessages);
             }

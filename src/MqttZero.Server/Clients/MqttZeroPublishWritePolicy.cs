@@ -1,3 +1,5 @@
+using MqttZero.Protocol;
+
 namespace MqttZero.Server.Clients;
 
 /// <summary>
@@ -30,6 +32,7 @@ internal static class MqttZeroPublishWritePolicy
     /// </summary>
     /// <param name="isWebSocket">是否为 WebSocket 传输。</param>
     /// <param name="activeConnectionCount">当前活动连接数。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="messageCount">本批消息数量。</param>
     /// <param name="payloadLength">负载字节数。</param>
     /// <param name="propertiesIsEmpty">属性是否为空。</param>
@@ -37,6 +40,7 @@ internal static class MqttZeroPublishWritePolicy
     internal static MqttZeroPublishWriteMode Resolve(
         bool isWebSocket,
         int activeConnectionCount,
+        MqttQualityOfServiceLevel qualityOfServiceLevel,
         int messageCount,
         int payloadLength,
         bool propertiesIsEmpty)
@@ -47,7 +51,9 @@ internal static class MqttZeroPublishWritePolicy
         }
 
         if (payloadLength >= LargePayloadThreshold &&
-            activeConnectionCount > LowFanoutMaxConnections)
+            activeConnectionCount > LowFanoutMaxConnections &&
+            (messageCount == 1 ||
+                qualityOfServiceLevel == MqttQualityOfServiceLevel.AtMostOnce))
         {
             return MqttZeroPublishWriteMode.SingleSpan;
         }

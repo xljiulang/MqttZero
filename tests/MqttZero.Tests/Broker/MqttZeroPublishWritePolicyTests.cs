@@ -1,4 +1,5 @@
 using MqttZero.Server.Clients;
+using MqttZero.Protocol;
 
 namespace MqttZero.Tests.Broker;
 
@@ -32,19 +33,21 @@ public sealed class MqttZeroPublishWritePolicyTests
     }
 
     [Theory]
-    [InlineData(true, 1, 1, 32, true, 0)]
-    [InlineData(true, 100, 1, 65536, false, 0)]
-    [InlineData(false, 1, 1, 32, true, 0)]
-    [InlineData(false, 2, 5, 32, false, 0)]
-    [InlineData(false, 0, 2, 65536, false, 2)]
-    [InlineData(false, 100, 1, 65536, false, 0)]
-    [InlineData(false, 100, 1, 65535, true, 1)]
-    [InlineData(false, 100, 1, 65535, false, 2)]
-    [InlineData(false, 100, 2, 32, true, 1)]
-    [InlineData(false, 100, 2, 65536, true, 0)]
+    [InlineData(true, 1, MqttQualityOfServiceLevel.AtMostOnce, 1, 32, true, 0)]
+    [InlineData(true, 100, MqttQualityOfServiceLevel.AtMostOnce, 1, 65536, false, 0)]
+    [InlineData(false, 1, MqttQualityOfServiceLevel.AtMostOnce, 1, 32, true, 0)]
+    [InlineData(false, 2, MqttQualityOfServiceLevel.AtLeastOnce, 5, 32, false, 0)]
+    [InlineData(false, 0, MqttQualityOfServiceLevel.AtLeastOnce, 2, 65536, false, 2)]
+    [InlineData(false, 100, MqttQualityOfServiceLevel.AtLeastOnce, 1, 65536, false, 0)]
+    [InlineData(false, 100, MqttQualityOfServiceLevel.AtLeastOnce, 2, 65536, true, 2)]
+    [InlineData(false, 100, MqttQualityOfServiceLevel.AtMostOnce, 2, 65536, true, 0)]
+    [InlineData(false, 100, MqttQualityOfServiceLevel.AtMostOnce, 1, 65535, true, 1)]
+    [InlineData(false, 100, MqttQualityOfServiceLevel.AtMostOnce, 1, 65535, false, 2)]
+    [InlineData(false, 100, MqttQualityOfServiceLevel.AtMostOnce, 2, 32, true, 1)]
     public void ResolveFollowsTheWriteModeTable(
         bool isWebSocket,
         int activeConnectionCount,
+        MqttQualityOfServiceLevel qualityOfServiceLevel,
         int messageCount,
         int payloadLength,
         bool propertiesIsEmpty,
@@ -55,6 +58,7 @@ public sealed class MqttZeroPublishWritePolicyTests
             MqttZeroPublishWritePolicy.Resolve(
                 isWebSocket,
                 activeConnectionCount,
+                qualityOfServiceLevel,
                 messageCount,
                 payloadLength,
                 propertiesIsEmpty));

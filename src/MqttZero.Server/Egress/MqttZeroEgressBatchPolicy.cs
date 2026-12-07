@@ -1,4 +1,5 @@
 using MqttZero.Server.Clients;
+using MqttZero.Protocol;
 
 namespace MqttZero.Server.Egress;
 
@@ -27,12 +28,14 @@ internal static class MqttZeroEgressBatchPolicy
     /// </summary>
     /// <param name="encodedLength">首条消息的编码长度。</param>
     /// <param name="activeConnectionCount">当前活动连接数。</param>
+    /// <param name="qualityOfServiceLevel">首条消息的服务质量等级。</param>
     /// <param name="configuredBytes">调用方配置的字节上限。</param>
     /// <param name="configuredMessages">调用方配置的消息数上限。</param>
     /// <returns>实际使用的字节数和消息数上限。</returns>
     internal static (int Bytes, int Messages) Resolve(
         int encodedLength,
         int activeConnectionCount,
+        MqttQualityOfServiceLevel qualityOfServiceLevel,
         int configuredBytes,
         int configuredMessages)
     {
@@ -45,7 +48,8 @@ internal static class MqttZeroEgressBatchPolicy
         int twoMessageBytes = encodedLength > (int.MaxValue / 2)
             ? int.MaxValue
             : encodedLength * 2;
-        int batchBytes = twoMessageBytes > ShrunkBatchBytes
+        int batchBytes = twoMessageBytes > ShrunkBatchBytes &&
+            qualityOfServiceLevel == MqttQualityOfServiceLevel.AtMostOnce
             ? TwoLargeMessageBatchBytes
             : ShrunkBatchBytes;
         return (
