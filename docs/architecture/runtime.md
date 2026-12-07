@@ -24,6 +24,9 @@ Kestrel 监听（TCP / TLS / WebSocket）
 - 读循环只在所属分片上解码、路由和入队；跨分片投递通过分片调度器执行，不在读线程上同步等待。
 - CONNECT 完成前和最终关闭阶段的少量写入由连接自身完成；附着 Session 后，控制报文与
   PUBLISH 数据都由该 Session 的 `MqttZeroSessionEgress` 串行写入，避免并发写者。
+- CONNECT 在分片上的调用等到工作完成才返回（`InvokeForCompletionAsync`）：停止或断连取消
+  只影响排队，调用方不会在连接已建立后才发现自己的工作被放弃；连接计数与清理因此严格
+  发生在建立结果之后。
 
 ## 项目边界与注册
 

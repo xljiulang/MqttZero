@@ -1216,7 +1216,7 @@ internal sealed partial class MqttZeroBroker
         context.SessionShardId = SessionShardMap.GetShardId(
             context.ConnectClientId);
         MqttZeroConnectionAttachment? attachment = await ShardSet[context.SessionShardId]
-            .InvokeAsync(
+            .InvokeForCompletionAsync(
                 context.CachedConnectInvocation,
                 context.ConnectionLifetime.Token)
             .ConfigureAwait(false);

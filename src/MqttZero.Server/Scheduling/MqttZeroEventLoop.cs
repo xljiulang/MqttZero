@@ -152,6 +152,32 @@ internal sealed class MqttZeroEventLoop :
     }
 
     /// <summary>
+    /// 调用并等待结果；取消只影响排队，不会放弃已经入队的工作。
+    /// </summary>
+    /// <remarks>
+    /// 用于必须与后续清理严格排序的调用（例如连接建立）：调用方取消后仍然
+    /// 等到工作完成，避免“调用方已放弃、工作却在之后完成”的竞态。
+    /// </remarks>
+    /// <param name="operation">分片内执行的操作。</param>
+    /// <param name="cancellationToken">排队使用的取消令牌。</param>
+    /// <returns>异步操作的结果。</returns>
+    public async ValueTask<T> InvokeForCompletionAsync<T>(
+        Func<CancellationToken, ValueTask<T>> operation,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        if (IsCurrent)
+        {
+            return await operation(cancellationToken).ConfigureAwait(false);
+        }
+
+        MqttZeroShardInvocation<T> invocation = new(operation);
+        await EnqueueAsync(invocation, cancellationToken)
+            .ConfigureAwait(false);
+        return await invocation.Task.ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// 调用。
     /// </summary>
     /// <param name="command">对应的 command。</param>

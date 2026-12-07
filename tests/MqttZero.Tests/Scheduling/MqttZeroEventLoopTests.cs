@@ -5,6 +5,37 @@ namespace MqttZero.Tests.Scheduling;
 public sealed class MqttZeroEventLoopTests
 {
     [Fact(Timeout = 5_000)]
+    public async Task InvokeForCompletionIgnoresCallerCancellationAfterEnqueue()
+    {
+        await using MqttZeroEventLoop shard = new(0, 16);
+        TaskCompletionSource started = new(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource release = new(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        int executions = 0;
+        using CancellationTokenSource caller = new();
+
+        ValueTask<int> pending = shard.InvokeForCompletionAsync(
+            async cancellationToken =>
+            {
+                _ = cancellationToken;
+                Interlocked.Increment(ref executions);
+                started.TrySetResult();
+                await release.Task;
+                return 42;
+            },
+            caller.Token);
+
+        await started.Task.WaitAsync(TestContext.Current.CancellationToken);
+        await caller.CancelAsync();
+        release.TrySetResult();
+
+        Assert.Equal(42, await pending);
+        Assert.Equal(1, executions);
+        await shard.StopAsync();
+    }
+
+    [Fact(Timeout = 5_000)]
     public async Task ProcessesWorkInOrderWithSingleActiveDrain()
     {
         await using MqttZeroEventLoop shard = new(3, 128);
