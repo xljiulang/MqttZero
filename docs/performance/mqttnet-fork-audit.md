@@ -25,7 +25,7 @@
 | `buffer-reader` | Codec、BufferReader/Writer、Span、ReadOnlyMemory、PayloadOwner、PacketInspector、零分配发送 |
 | `Refactoring` / `asp_net` | Kestrel/AspNetCore 接入、TCP 选项、TLS、WebSocket、服务注册和测试宿主 |
 | `master` | Accepted Socket、IPv4/IPv6 DualMode、RemoteEndPoint、WebSocket MQTT 子协议、分片选项 |
-| `websocket-feature` | WebSocket 整包单帧写入（由 `IsWebSocket` 决定） |
+| `websocket-feature` | WebSocket 整包单帧写入（由 `TransportKind` 决定） |
 | `sessions-manager` | 入队前复制 Publish Packet 的正确性问题 |
 | `SslProtocol` | SSL 协议默认值和文档 |
 | `Directory.Build` | 分析器、确定性构建和 CI 属性 |
@@ -57,7 +57,7 @@
 - `src/MqttZero/Protocol/MqttZeroScratchWriter.cs`
 - `src/MqttZero/MqttZeroPayloadOwnerFactory.cs`
 - `src/MqttZero.Server/Memory/MqttZeroMessageLease.cs`
-- `src/MqttZero.Server/Clients/MqttZeroClientConnection.cs`
+- `src/MqttZero.Server/Clients/MqttZeroBrokerClientConnection.cs`
 - `src/MqttZero.AspNetCore/MqttZeroConnectionHandler.cs`
 
 ## 部分体现

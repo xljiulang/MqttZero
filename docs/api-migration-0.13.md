@@ -51,16 +51,16 @@ Options 只保留业务行为、协议契约和资源预算。内部实现调优
 
 WebSocket 连接现在固定把每条 MQTT 报文写入一个 WS 帧（整包 `GetSpan` 加单次
 Flush），与 MQTTnet AspNetCore 服务端一致；TCP 仍按批写入。按连接切换分片的
-公开选项整体移除，改为由连接自身的 `IsWebSocket` 判定：
+公开选项整体移除，改为由连接自身的 `TransportKind` 判定：
 
 | 原公开成员 | 迁移方式 |
 |---|---|
 | `MqttZeroWebSocketOptions` | 删除；`MapMqttZero(pattern)` 不再接收配置回调 |
 | `MqttZeroEndpointOptions.AllowPacketFragmentationSelector` | 删除；TCP 始终按批写入 |
-| `MqttZeroTransportInfo` | 删除；需要传输信息时读 `MqttZeroClientConnectionInfo.IsSecure` / `IsWebSocket` |
+| `MqttZeroTransportInfo` | 删除；需要传输信息时读 `MqttZeroClientConnectionInfo.TransportKind` |
 | `MqttZeroTransportConnection.AllowPacketFragmentation` | 删除 |
 | `AcceptedConnectionContext.AllowPacketFragmentation` | 删除 |
-| `MqttZeroClientConnection.AllowPacketFragmentation` 与构造参数 | 删除；构造参数 `isWebSocket` 决定写模式 |
+| `MqttZeroClientConnection.AllowPacketFragmentation` 与构造参数 | 删除；构造参数 `transportKind` 决定写模式 |
 
 ### 客户端改为瞬态工厂与 named options
 
@@ -309,7 +309,7 @@ foreach (MqttZeroPersistedRetainedMessage message
 ```csharp
 services.AddMqttZeroBroker(options =>
 {
-    options.MaxPacketSize = 1024 * 1024;
+    options.MaximumPacketSize = 1024 * 1024;
 });
 ```
 
@@ -359,6 +359,33 @@ WebSocket、Dashboard 和普通 HTTP 端点使用宿主默认池。Broker 与客
 每次 `Create()` 返回独立池。Egress 控制帧、Topic Alias 与 WebSocket 接收缓冲
 由连接自持，不使用消息池。
 
+## 收敛重构改名
+
+以下改名用于统一服务端/客户端与共享类型命名；不提供兼容别名：
+
+| 旧成员 | 新成员 |
+|---|---|
+| `MqttZeroOptions.MaxPacketSize`（`int`） | `MqttZeroOptions.MaximumPacketSize`（`uint`） |
+| `MqttZeroClientOptions.MaxInflightPublishes` | `MqttZeroClientOptions.MaxInflight` |
+| `MqttZeroClientState.Stopped` | `MqttZeroClientState.Disconnected` |
+| `MqttZeroClientSubscription` | `MqttZeroClientSubscriptionOptions` |
+| `MqttZero.Client.Transport.MqttZeroClientTransportKind` | `MqttZeroTransportKind`；`Tls` 改为 `TcpTls` |
+| `MqttZeroTransportConnection.IsSecure` / `IsWebSocket` | `MqttZeroTransportConnection.TransportKind` |
+| `MqttZeroClientConnectionInfo.IsSecure` / `IsWebSocket` | `MqttZeroClientConnectionInfo.TransportKind` |
+| `MqttZeroClientStatistics` | `MqttZeroClientConnectionStatistics` |
+| 服务端 `MqttZeroClientConnectedContext` | `MqttZeroBrokerClientConnectedContext` |
+| 服务端 `MqttZeroClientDisconnectedContext` | `MqttZeroBrokerClientDisconnectedContext` |
+| 服务端 `MqttZeroSubscribeResult` / `MqttZeroUnsubscribeResult` | `MqttZeroSubscriptionResult` / `MqttZeroUnsubscriptionResult` |
+| 客户端 `MqttZeroClientSubscribeResult` / `MqttZeroClientSubscribeReason` / `MqttZeroClientUnsubscribeResult` | 同上 |
+
+`MqttZeroClientSnapshot` 不再重复身份字段，改为 `ClientInfo`、`SubscriptionCount`
+与 `Statistics` 组合。客户端 `SubscribeAsync` / `UnsubscribeAsync` 统一返回
+`IReadOnlyList<MqttZeroSubscriptionResult>` / `IReadOnlyList<MqttZeroUnsubscriptionResult>`。
+
+持久化消息类别改为 `OutboundQueued`、`OutboundInflight`、
+`InboundQos2AwaitingPubRel`、`InboundQos1AwaitingDispatch`；已有 Store 数据需要按
+新名称迁移。`MqttZeroMessageDropReason.OfflineClient` 改为 `OfflineQos0NotQueued`。
+
 ## TLS 交给 Kestrel
 
 `MqttZeroTlsOptions` 与 `MqttZeroEndpointOptions.Tls` 已移除。TLS 由 ASP.NET Core 的
@@ -373,7 +400,7 @@ kestrel.Listen(IPAddress.Any, 8883, listen => listen.UseHttps(
     }).UseMqttZero());
 ```
 
-`MqttZeroTransportInfo.IsSecure` 与客户端证书改从连接上的 `ITlsConnectionFeature`
+`MqttZeroTransportConnection.TransportKind` 与客户端证书改从连接上的 `ITlsConnectionFeature`
 读取，因此自定义 `UseHttps` 的 TCP 监听也能正确上报。
 
 ## 协议版本
@@ -389,6 +416,6 @@ kestrel.Listen(IPAddress.Any, 8883, listen => listen.UseHttps(
 ## 未包含在本轮的改动
 
 `MqttZeroPersistedMessage.Kind` 与 `MqttZeroPersistedDeliveryState` 仍有语义重叠
-（例如 `InboundQos2` 恒为 `Queued`，`Queued` 恒为 `AwaitPubAck`）。合并它们会改变
-落盘格式，留作后续版本单独评估。
+（例如 `InboundQos2AwaitingPubRel` 恒为 `Queued`，`OutboundQueued` 恒为 `AwaitPubAck`）。
+合并它们会改变落盘格式，留作后续版本单独评估。
 

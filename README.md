@@ -171,7 +171,7 @@ bool matches = filter.Matches("devices/a/state");
 | `MaxSubscriptionsPerSession` | `1_000` | 单会话订阅上限 |
 | `MaxInflight` | `32` | 单会话未确认的 QoS 1/2 出站上限 |
 | `MaxMessageQueueLength` | `1_000` | 单会话待发队列上限（`StoreQos0InQueue` 默认 `true`） |
-| `MaxPacketSize` | `1 MiB` | 接受的单个 MQTT 报文上限 |
+| `MaximumPacketSize` | `1 MiB` | 接受的单个 MQTT 报文上限 |
 | `MaxRetainedMessages` / `MaxRetainedBytes` | `0`（不限数量）/ `256 MiB` | Retained 预算 |
 | `ConnectTimeout` / `IncompletePacketTimeout` | `15 s` / `30 s` | CONNECT 与半包等待上限 |
 

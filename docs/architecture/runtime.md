@@ -10,7 +10,7 @@
 
 ```text
 Kestrel 监听（TCP / TLS / WebSocket）
-  └─ MqttZeroClientConnection   每连接一个读循环和一个 PipeWriter
+  └─ MqttZeroBrokerClientConnection   每连接一个读循环和一个 PipeWriter
        └─ Session Shard         Client ID 稳定哈希到分片；会话状态只在该分片内变更
             ├─ Route Epoch      不可变路由快照（Topic Trie + 共享组游标）
             ├─ Route Planner    在发布者分片匹配订阅，按目标分片聚合 fanout

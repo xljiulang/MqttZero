@@ -124,7 +124,7 @@ await client.PublishAsync("devices/a", stream, qos);
 - CONNACK 的 ServerKeepAlive 会覆盖本地 KeepAlive。
 - `PingAsync` 主动发送 PINGREQ；并发 Ping 串行化，PINGRESP 超时会关闭连接。
 - QoS 1 等 PUBACK、QoS 2 完成 PUBREC/PUBREL/PUBCOMP 后返回；出站窗口取
-  `MaxInflightPublishes` 与 Broker ReceiveMaximum 的较小值。入站 QoS 1 先分发再 PUBACK；
+  `MaxInflight` 与 Broker ReceiveMaximum 的较小值。入站 QoS 1 先分发再 PUBACK；
   入站 QoS 2 去重、分发、回 PUBREC，收到 PUBREL 后回 PUBCOMP。
 - 客户端不自动重连。网络断开或显式 Disconnect 时，未完成的 QoS 1/2 发布立即以
   `MqttZeroClientException` 结束，本地 Inflight、入站 QoS2 状态和 packet id 被清空。
