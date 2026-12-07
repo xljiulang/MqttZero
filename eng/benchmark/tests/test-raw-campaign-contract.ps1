@@ -55,6 +55,7 @@ try {
         'cell=index:17 name:qos2-subs100-payload65536 port:24800',
         'cellTimeoutSeconds=900',
         'env=REPETITIONS=3',
+        'env=MEASUREMENT_SECONDS=20',
         'env=MAX_PENDING_BYTES=67108864',
         'env=BROKER_CPU_SET=0',
         'env=CLIENT_CPU_SET=1',
@@ -67,6 +68,9 @@ try {
         if ($background -notcontains $value) {
             throw "缺少 DryRun 输出：$value"
         }
+    }
+    if ($background -contains 'env=SECONDS=20') {
+        throw 'campaign.env 不得使用 bash 内建变量名 SECONDS。'
     }
 
     $fetch = & pwsh -NoProfile -File $script `

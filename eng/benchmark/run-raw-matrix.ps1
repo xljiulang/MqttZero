@@ -351,7 +351,7 @@ function Get-CampaignEnvLines {
         "SAMPLE_SCRIPT=$RemoteCampaign/sample-process.py"
         "REPETITIONS=$Repetitions"
         "WARMUP=$Warmup"
-        "SECONDS=$Seconds"
+        "MEASUREMENT_SECONDS=$Seconds"
         "PUBLISHERS=$Publishers"
         "MAX_PENDING=$MaxPending"
         "MAX_PENDING_BYTES=$MaxPendingBytes"

@@ -47,6 +47,17 @@ source "$env_file"
 : "${START_PORT:=23000}"
 : "${PORT_STRIDE:=100}"
 : "${CELL_TIMEOUT:=900}"
+# SECONDS 是 bash 内建计数器，测量时长必须使用独立名字，避免被赋值后持续自增。
+: "${MEASUREMENT_SECONDS:=20}"
+
+if (( MEASUREMENT_SECONDS < 1 || MEASUREMENT_SECONDS > 600 )); then
+    echo "MEASUREMENT_SECONDS must be between 1 and 600: $MEASUREMENT_SECONDS" >&2
+    exit 2
+fi
+if (( WARMUP < 0 || WARMUP > 600 )); then
+    echo "WARMUP must be between 0 and 600: $WARMUP" >&2
+    exit 2
+fi
 
 if [[ -n "${BROKER_CPU_SET:-}" ]]; then
     export BROKER_CPU_SET
@@ -151,7 +162,7 @@ build_command() {
         "$PUBLISH_DIR" \
         "$campaign_dir/results/qos$qos" \
         "$qos" "$subscribers" "$payload" \
-        "$REPETITIONS" "$WARMUP" "$SECONDS" "$port" \
+        "$REPETITIONS" "$WARMUP" "$MEASUREMENT_SECONDS" "$port" \
         "$PUBLISHERS" "$MAX_PENDING" "$EVENT_LOOP_SHARDS" \
         "$IO_QUEUE_COUNT" "$ENABLE_CPU_TRACE" "$TRACE_SECONDS" \
         "$TRACE_PROFILE" "$ENABLE_CLIENT_TIMING" \
@@ -169,11 +180,12 @@ run_cell() {
     command=$(build_command "$index")
     log_event "cell-start" "$name" "port=$(cell_port "$index")"
     write_status "running" "$name"
-    if timeout "$CELL_TIMEOUT" bash -c "$command" > "$log" 2>&1; then
+    local code=0
+    timeout "$CELL_TIMEOUT" bash -c "$command" > "$log" 2>&1 || code=$?
+    if (( code == 0 )); then
         log_event "cell-done" "$name" "ok"
         return 0
     fi
-    local code=$?
     log_event "cell-failed" "$name" "exit=$code"
     return 1
 }
