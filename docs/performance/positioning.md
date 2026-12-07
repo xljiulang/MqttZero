@@ -389,15 +389,14 @@ Evidence:
 ## Kestrel Shared-style Pool
 
 The custom pool has a fixed layout of `1/2/4/8/16/32/64/128 KiB` buckets.
-There is no public maximum-size option. It uses CPU partitions, 32 slots per
-partition, and one TLS slot per bucket. Requests above 128 KiB, or requests
-that exhaust the custom capacity, use `MemoryPool<byte>.Shared` directly.
+There is no public maximum-size option. It uses CPU partitions and 32 cache
+slots per partition. Requests above 128 KiB, or requests that exhaust the
+cached capacity, use `MemoryPool<byte>.Shared` directly.
 
-The process-wide `MqttZeroKestrelBlockMemoryPool` and its backing pool are
-static and unique. Every factory returns `MqttZeroKestrelBlockMemoryPool.Shared`;
-calling `Dispose()` does not release the process pool. Bucket owners are
-24-byte objects and are never reused; Shared fallback returns the Shared pool's
-own owner.
+The process-wide internal `MqttZeroMemoryPool.Shared` is static and unique.
+Every Kestrel factory returns it, and the Broker and client use the same
+instance. Calling `Dispose()` does not release the process pool. Bucket owners
+are never reused; Shared fallback returns the Shared pool's own owner.
 
 This is a capacity-aligned replacement for Shared below the fixed 128-KiB
 maximum, not a claim of better performance without A/B evidence. The only
@@ -431,7 +430,7 @@ dotnet run -c Release `
   -- --filter '*KestrelMemoryPoolBenchmarks*'
 ```
 
-That benchmark compares the internal `MqttZeroKestrelBlockMemoryPool` instance
+That benchmark compares the internal `MqttZeroMemoryPool.Shared` instance
 with `MemoryPool<byte>.Shared` for 1 KiB, 8 KiB, 64 KiB, and 128 KiB, plus the
 Shared fallback path. It uses `MediumRun` so the result records Mean, Error,
 StdDev, Ratio, allocation, and Gen0. The in-process toolchain is intentional

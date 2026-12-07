@@ -40,6 +40,7 @@ Options 只保留业务行为、协议契约和资源预算。内部实现调优
 | `MqttZeroOptions.MaxAwaitingPubRel` | 改为 internal，默认仍为 `100` |
 | `MqttZeroOptions.KeepAliveCheckInterval` | 改为 internal，默认仍为 `500 ms` |
 | `MqttZeroOptions.TopicAliasMaximum` | 改为 internal，服务端默认仍为 `ushort.MaxValue` |
+| `MqttZeroOptions.MaxBufferedBytes` | 删除；不再有全局字节预算，内存保护由单连接队列、Inflight 与报文大小上限承担 |
 | `MqttZeroOptions.AcceptNewConnections` | 删除；需要停止接收时调用 `IMqttZeroBroker.StopAsync` |
 | `MqttZeroClientOptions.TopicAliasMaximum` | 改为 internal，客户端默认仍为 `0` |
 
@@ -217,12 +218,12 @@ message handler、connection observer 和 transport 注册描述保存在 named 
 
 ### 共享类型下移
 
-以下类型从 `MqttZero` 移到 `MqttZero.Server`：
+以下类型从 `MqttZero` 下移或删除：
 
 | 旧位置 | 新位置 |
 |---|---|
 | `MqttZero.Memory.MqttZeroMessageLease` | `MqttZero.Server.Memory` |
-| `MqttZero.Memory.MqttZeroBufferPool` 及相关快照/异常 | `MqttZero.Server.Memory` |
+| `MqttZero.Memory.MqttZeroBufferPool` 及相关快照/异常 | 删除；由 internal `MqttZero.Memory.MqttZeroMemoryPool` 取代 |
 | `MqttZero.Memory.MqttZeroPooledBufferWriter` | `MqttZero.Server.Memory` |
 | `MqttZero.Memory.MqttZeroNoCacheArrayPool` | `MqttZero.Server.Memory` |
 | `MqttZero.MqttZeroPooledTopicAlias` | `MqttZero.Server.Clients` |
@@ -330,14 +331,15 @@ internal `MqttZeroBroker` 和公开 `IMqttZeroBroker`，并调用 `AddLogging()`
 
 `AddMqttZero` 现在默认替换整个 Host 的 Kestrel Socket
 `IMemoryPoolFactory<byte>`。MQTT、WebSocket、Dashboard 和普通 HTTP 端点共享
-进程级唯一的多级缓冲池。自建池固定维护 `1/2/4/8/16/32/64/128 KiB` 八个桶，
-使用 CPU Partition、每片固定 32 块和 TLS 快槽。128 KiB 以上或自建容量耗尽的请求
-直接使用 `MemoryPool<byte>.Shared`。
+进程级唯一的 internal `MqttZeroMemoryPool.Shared`，Broker 与客户端也使用同一实例。
+自建池固定维护 `1/2/4/8/16/32/64/128 KiB` 八个桶，使用 CPU Partition、每片固定
+32 块。128 KiB 以上或自建容量耗尽的请求直接回退 `MemoryPool<byte>.Shared`，
+不抛自定义异常。
 
 `MqttZeroKestrelMemoryPoolOptions` 和 `ConfigureKestrelMemoryPool(...)` 已删除，
 不提供兼容 shim。最大块大小不再属于公开配置；内部 AppContext 开关
 `MqttZero.KestrelMemoryPool` 只供 Benchmark 在自建池和 Shared 之间切换。该改动
-不改变 MQTT wire、Dashboard 契约或 `MqttZeroOptions`。
+不改变 MQTT wire 或 Dashboard 契约。
 
 ## 成员改名
 
@@ -355,9 +357,9 @@ internal `MqttZeroBroker` 和公开 `IMqttZeroBroker`，并调用 `AddLogging()`
 | `MqttZeroConnectedClient.DisconnectAsync(...)` | `MqttZeroConnectedClient.TryDisconnectAsync(...)` |
 | `MqttZeroPayloadOwnerFactory.CreateMultipleSegmentAsync(...)` | `MqttZeroPayloadOwnerFactory.CreateMultiSegmentAsync(...)` |
 
-同一进程只有一个静态 Kestrel `MqttZeroKestrelBlockMemoryPool` 实例和底层缓冲池。
-所有 Factory 都返回该实例，`Dispose()` 不会释放进程池。Owner 对象永不复用，
-避免旧租约的迟到 `Dispose` 误归还新租约的底层数组。
+同一进程只有一个静态 internal `MqttZeroMemoryPool.Shared` 实例，Kestrel 工厂、
+Broker 与客户端共用它。所有 Factory 都返回该实例，`Dispose()` 不会释放进程池。
+Owner 对象永不复用，避免旧租约的迟到 `Dispose` 误归还新租约的底层数组。
 
 ## TLS 交给 Kestrel
 

@@ -64,9 +64,12 @@
 
 ### Buffer Writer Pool
 
-- MQTTZero 每条连接复用一个 `MqttZeroScratchWriter`。
-- 尚未实现 MQTTnet fork 中跨连接的 `MqttBufferWriterPool` 和 Pool Options。
-- 当前状态是“连接内复用”，不是“连接间池化”。
+- MQTTZero 每条连接仍复用一个 `MqttZeroScratchWriter`。
+- 底层缓冲来自进程级唯一的 internal `MqttZeroMemoryPool.Shared`：Kestrel transport、
+  Broker 与客户端共用 `1/2/4/8/16/32/64/128 KiB` 八个桶，超过 128 KiB 或缓存容量
+  耗尽时回退 `MemoryPool<byte>.Shared`。
+- 不再提供 `MaxBufferedBytes` 全局预算或 Pool Options；内存保护由单连接队列、
+  Inflight 与报文大小上限承担。
 
 ### Unix Domain Socket
 

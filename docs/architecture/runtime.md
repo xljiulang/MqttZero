@@ -60,31 +60,24 @@ Kestrel 监听（TCP / TLS / WebSocket）
 
 ## 内存所有权
 
-- `MqttZeroBufferPool` 只服务 Broker Payload；以 `ArrayPool<byte>` 为底层来源执行
-  `MaxBufferedBytes` 预算，预算耗尽时暂停读取并等待归还。
-- `AddMqttZero` 通过公开 `IMemoryPoolFactory<byte>` 替换整个 Host 的 Kestrel Socket
-  MemoryPool。MQTT、WebSocket、Dashboard 和普通 HTTP 端点共享进程级唯一的
-  `MqttZeroKestrelBlockBufferPool`。
-- 自建池固定维护 `1/2/4/8/16/32/64/128 KiB` 八个尺寸桶，最大自建块固定为
+- 进程级唯一的 internal `MqttZeroMemoryPool.Shared` 同时服务 Kestrel transport、
+  Broker 与客户端。`AddMqttZero` 通过公开 `IMemoryPoolFactory<byte>` 把它交给 Host，
+  因此 MQTT、WebSocket、Dashboard 和普通 HTTP 端点共享同一套桶缓存。
+- 池固定维护 `1/2/4/8/16/32/64/128 KiB` 八个尺寸桶，最大自建块固定为
   `128 KiB`，不提供公开配置。每个尺寸桶按 CPU 数建立 Partition，每个 Partition
-  固定缓存 32 块；每个线程还保留每尺寸一个 TLS 快槽。自建块拥有量达到
-  `CPU 数 × 32` 后，新请求直接使用 `MemoryPool<byte>.Shared`。
-- 热路径的固定尺寸表与 O(1) 桶映射由 `MqttZeroKestrelBlockSizeMap` 单独维护；
-  `MqttZeroKestrelPoolLayout` 只描述 CPU Partition、每片块数和容量，避免尺寸计算
-  依赖拓扑元数据。
-- 每次 `Create()` 都返回进程级唯一的 `MqttZeroKestrelBlockMemoryPool.Shared`。
-  该实例固定引用 `MqttZeroKestrelBlockBufferPool.Shared`，`Dispose()` 不关闭进程池。
-  每次 `Rent` 创建独立的 `IMemoryOwner`，归还时只复用底层数组，不复用 Owner 对象；
-  这避免旧租约残留的 `Dispose` 在 Owner 被重新租出后误归还新租约。自建 bucket
-  owner 固定为 24 字节对象；Shared fallback 直接返回 `MemoryPool<byte>.Shared`
-  的 owner。
+  固定缓存 32 块；缓存容量耗尽后按需新建，不再保留 TLS 快槽。
+- `Rent(size)` 超过 `128 KiB` 或自建缓存容量耗尽时回退
+  `MemoryPool<byte>.Shared`，不抛自定义异常。每次 `Rent` 创建独立的
+  `IMemoryOwner`，归还时只复用底层数组，不复用 Owner 对象；这避免旧租约残留的
+  `Dispose` 在 Owner 被重新租出后误归还新租约。
+- 快照由桶状态计算：`CachedBytes = Σ(分区缓存块数 × 块大小)`、
+  `CommittedBytes = Σ(自建块数 × 块大小)`、`RentedBytes = Committed − Cached`，
+  不维护独立的全局计数器。128 KiB 上限只影响池化缓冲，不限制更大的 MQTT 报文；
+  Writer 可由 Shared fallback 承载大包。
 - Owner 生命周期与系统 Shared 对齐：重复的顺序 `Dispose` 只归还一次；与
   `ArrayMemoryPoolBuffer` 一样，不支持同一 Owner 的并发双重 `Dispose`。
-- 128 KiB 上限只影响 transport 缓冲池，不进入 PUBLISH WritePlan，也不限制更大的
-  MQTT 报文；Writer 可由 Shared fallback 承载大包。相对旧 64 KiB 布局，最大自有
-  缓存容量增加 `131072 × CPU 数 × 32` 字节上限。
-- Kestrel transport 不依赖 Broker 的 `MqttZeroBufferPool`，也不占用
-  `MaxBufferedBytes` 预算。
+- 不再提供全局字节预算；内存保护由单连接 `MaxMessageQueueLength`、
+  `MaxInflight`、`MaxPacketSize` 与桶缓存上限承担，与 MQTTnet/`ArrayPool` 的模型一致。
 - `MqttZeroMessageLease` 是引用计数的消息所有权单元：Topic、Properties、Payload 以
   `ReadOnlySequence<byte>` 暴露，在线投递、离线队列、Inflight 与 Retained 共享同一份内存。
 - `BorrowFrom` 借用的租约指向调用方内存，跨异步步骤保留前必须 `EnsureOwned()`；
