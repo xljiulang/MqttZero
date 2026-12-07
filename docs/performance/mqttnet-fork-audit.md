@@ -65,9 +65,9 @@
 ### Buffer Writer Pool
 
 - MQTTZero 每条连接仍复用一个 `MqttZeroScratchWriter`。
-- 底层缓冲来自进程级唯一的 internal `MqttZeroMemoryPool.Shared`：Kestrel transport、
-  Broker 与客户端共用 `1/2/4/8/16/32/64/128 KiB` 八个桶，超过 128 KiB 或缓存容量
-  耗尽时回退 `MemoryPool<byte>.Shared`。
+- 消息级缓冲通过 `IMqttZeroArrayPoolFactory` 获取 `ArrayPool<byte>`，默认
+  `ArrayPool<byte>.Shared`；Kestrel 使用宿主默认 MemoryPool。
+- 连接级长生命周期缓冲（WebSocket 接收、Topic Alias、Egress 控制帧）由连接自持。
 - 不再提供 `MaxBufferedBytes` 全局预算或 Pool Options；内存保护由单连接队列、
   Inflight 与报文大小上限承担。
 

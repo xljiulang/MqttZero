@@ -81,14 +81,10 @@ pwsh -NoProfile -File ./eng/compare-broker-ab.ps1 `
 A/B 脚本也可以使用 `-PacketSizes 8192,16384` 按完整 MQTT PUBLISH 编码
 长度运行；`-PacketSizes` 与 `-PayloadSizes` 不能同时显式指定。
 
-默认使用 `-MaxPendingBytes 67108864` 和 `-KestrelMemoryPool $true`。Kestrel
-自建池的最大块固定为 `131072` 字节，不再接受大小参数；这些值会同时传给
-Baseline/Candidate Broker 与负载驱动，脚本启动日志和结果解释必须使用该实际配置。
-
-固定 Kestrel 池自身的 A/B 只以系统 `MemoryPool<byte>.Shared` 为基线：同一程序集
-分别以 `--baseline-kestrel-memory-pool false` 和
-`--candidate-kestrel-memory-pool true` 启动。不得混入 `master` 或历史 64 KiB
-池作为该性能比较的基线。
+默认使用 `-MaxPendingBytes 67108864`。Kestrel 使用宿主默认 MemoryPool；
+Broker/Client 消息缓冲默认使用 `ArrayPool<byte>.Shared`。如需比较自定义
+`IMqttZeroArrayPoolFactory`，应在被测程序集中替换 DI 注册，而不是通过
+benchmark 启动参数切换。
 
 每次运行记录：提交、OS、.NET、GC 模式、实际 Shard 数与 Kestrel I/O 队列数、
 Broker 与负载进程各自的 CPU / 工作集 / 分配量、端到端吞吐、发布调用 p99、

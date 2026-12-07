@@ -13,8 +13,8 @@ MQTT PUBLISH Writer 只决定 Header、Payload 如何提交给连接 `PipeWriter
 Header 是否包含属性段。Kestrel MemoryPool、`MaximumPacketSize` 与 Egress
 批次预算保持独立：
 
-- 固定 `128 KiB` 自建池只负责 transport 缓冲块；
-- 超过自建桶上限或容量耗尽时使用 `MemoryPool<byte>.Shared`；
+- Kestrel transport 使用宿主默认 MemoryPool；
+- Broker/Client 消息缓冲通过 `IMqttZeroArrayPoolFactory` 获取，默认 `ArrayPool<byte>.Shared`；
 - `MaximumPacketSize` 在写门前判断 MQTT 报文合法性；
 - Egress `512 KiB / 128 条 / 500 µs` 与 `128 KiB / 2 条` 只决定数据批次。
 

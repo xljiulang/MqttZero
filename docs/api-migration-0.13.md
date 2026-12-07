@@ -223,7 +223,7 @@ message handler、connection observer 和 transport 注册描述保存在 named 
 | 旧位置 | 新位置 |
 |---|---|
 | `MqttZero.Memory.MqttZeroMessageLease` | `MqttZero.Server.Memory` |
-| `MqttZero.Memory.MqttZeroBufferPool` 及相关快照/异常 | 删除；由 internal `MqttZero.Memory.MqttZeroMemoryPool` 取代 |
+| `MqttZero.Memory.MqttZeroBufferPool` 及相关快照/异常 | 删除；消息级缓冲改由 `IMqttZeroArrayPoolFactory` 提供 |
 | `MqttZero.Memory.MqttZeroPooledBufferWriter` | `MqttZero.Server.Memory` |
 | `MqttZero.Memory.MqttZeroNoCacheArrayPool` | `MqttZero.Server.Memory` |
 | `MqttZero.MqttZeroPooledTopicAlias` | `MqttZero.Server.Clients` |
@@ -329,17 +329,15 @@ internal `MqttZeroBroker` 和公开 `IMqttZeroBroker`，并调用 `AddLogging()`
 
 ## Kestrel Socket MemoryPool
 
-`AddMqttZero` 现在默认替换整个 Host 的 Kestrel Socket
-`IMemoryPoolFactory<byte>`。MQTT、WebSocket、Dashboard 和普通 HTTP 端点共享
-进程级唯一的 internal `MqttZeroMemoryPool.Shared`，Broker 与客户端也使用同一实例。
-自建池固定维护 `1/2/4/8/16/32/64/128 KiB` 八个桶，使用 CPU Partition、每片固定
-32 块。128 KiB 以上或自建容量耗尽的请求直接回退 `MemoryPool<byte>.Shared`，
-不抛自定义异常。
+`AddMqttZero` 不再替换 Kestrel Socket 的 `IMemoryPoolFactory<byte>`，MQTT、
+WebSocket、Dashboard 和普通 HTTP 端点使用宿主默认池。Broker 与客户端通过
+`IMqttZeroArrayPoolFactory` 获取消息级 `ArrayPool<byte>`；默认实现返回
+`ArrayPool<byte>.Shared`，可在 DI 中注册或替换。连接级长生命周期缓冲由连接
+自持数组，不进入消息池。
 
 `MqttZeroKestrelMemoryPoolOptions` 和 `ConfigureKestrelMemoryPool(...)` 已删除，
-不提供兼容 shim。最大块大小不再属于公开配置；内部 AppContext 开关
-`MqttZero.KestrelMemoryPool` 只供 Benchmark 在自建池和 Shared 之间切换。该改动
-不改变 MQTT wire 或 Dashboard 契约。
+不提供兼容 shim；内部 AppContext 开关 `MqttZero.KestrelMemoryPool` 也已删除。
+该改动不改变 MQTT wire 或 Dashboard 契约。
 
 ## 成员改名
 
@@ -357,9 +355,9 @@ internal `MqttZeroBroker` 和公开 `IMqttZeroBroker`，并调用 `AddLogging()`
 | `MqttZeroConnectedClient.DisconnectAsync(...)` | `MqttZeroConnectedClient.TryDisconnectAsync(...)` |
 | `MqttZeroPayloadOwnerFactory.CreateMultipleSegmentAsync(...)` | `MqttZeroPayloadOwnerFactory.CreateMultiSegmentAsync(...)` |
 
-同一进程只有一个静态 internal `MqttZeroMemoryPool.Shared` 实例，Kestrel 工厂、
-Broker 与客户端共用它。所有 Factory 都返回该实例，`Dispose()` 不会释放进程池。
-Owner 对象永不复用，避免旧租约的迟到 `Dispose` 误归还新租约的底层数组。
+默认 `IMqttZeroArrayPoolFactory` 返回 `ArrayPool<byte>.Shared`；自定义实现可为
+每次 `Create()` 返回独立池。Egress 控制帧、Topic Alias 与 WebSocket 接收缓冲
+由连接自持，不使用消息池。
 
 ## TLS 交给 Kestrel
 

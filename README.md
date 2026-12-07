@@ -156,8 +156,9 @@ bool matches = filter.Matches("devices/a/state");
 
 设备报文进入 Kestrel 后，由连接读循环在所属分片上解码与路由；会话按 Client ID 稳定映射到
 分片，路由读取不可变快照，出站消息经每连接的 Egress Actor 组批编码后写入 `PipeWriter`。
-消息本体由引用计数的 `MqttZeroMessageLease` 共享，底层字节来自进程级共享的
-`MqttZeroMemoryPool`。完整说明见 [`docs/architecture/runtime.md`](docs/architecture/runtime.md)。
+消息本体由引用计数的 `MqttZeroMessageLease` 共享，底层字节来自
+`IMqttZeroArrayPoolFactory` 创建的数组池（默认 `ArrayPool<byte>.Shared`）。
+完整说明见 [`docs/architecture/runtime.md`](docs/architecture/runtime.md)。
 
 ### 关键配置
 
@@ -178,14 +179,12 @@ Broker 分片数由实现按逻辑处理器数自动解析；Egress 批次预算
 时间轮 Tick、Topic Alias 能力和客户端 Topic Alias 上限不再属于公开配置。
 Kestrel 的 `IOQueueCount` 仍由宿主按 `SocketTransportOptions` 自行配置。
 
-`AddMqttZero` 默认替换整个 Host 的 Kestrel Socket
-`IMemoryPoolFactory<byte>`。该设置同时影响 MQTT、WebSocket、Dashboard 和普通 HTTP
-端点。Kestrel 传输、Broker 与客户端共用进程级唯一的 internal
-`MqttZeroMemoryPool.Shared`：固定维护 `1/2/4/8/16/32/64/128 KiB` 八个桶，
-按 CPU 数建立 Partition、每 Partition 缓存 32 块。最大自建块固定为 `128 KiB`，
-不提供公开配置；更大的请求或自建容量耗尽时直接回退
-`MemoryPool<byte>.Shared`。内存保护由单连接队列、Inflight 与报文大小上限承担，
-不再提供全局字节预算。
+`AddMqttZero` 不再覆盖 Kestrel 的 `IMemoryPoolFactory<byte>`，MQTT、WebSocket、
+Dashboard 与普通 HTTP 端点使用宿主默认池。Broker 和客户端通过
+`IMqttZeroArrayPoolFactory` 获取消息级 `ArrayPool<byte>`：默认实现返回
+`ArrayPool<byte>.Shared`，可在 DI 中注册或替换该工厂。连接级长生命周期缓冲
+（WebSocket 接收、Topic Alias、Egress 控制帧）由连接自持数组，不占用消息池。
+内存保护由单连接队列、Inflight 与报文大小上限承担，不再提供全局字节预算。
 
 `ActiveConnectionCount` 表示已接受、尚未完成清理的 TCP/TLS/WebSocket 连接数（含尚未完成
 CONNECT 的连接）；`ConnectedClientCount` 只表示已完成 CONNECT/CONNACK 的在线客户端数。
@@ -268,7 +267,6 @@ Inflight 共享同一份 Payload：
 ```powershell
 ./perf/verify-allocation.ps1
 dotnet run -c Release --project benchmarks/MqttZero.Benchmarks -- --filter '*' --job short
-dotnet run -c Release --project benchmarks/MqttZero.Benchmarks -- --filter '*KestrelMemoryPoolBenchmarks*'
 ```
 
 零分配口径只覆盖预热后的单线程同步 Broker 核心热路径；Kestrel/TLS/WebSocket、连接建立、
@@ -277,9 +275,8 @@ Client 在 Broker 公布 `MaximumPacketSize` 时使用 core 的纯整数报文�
 不会再为每个出站报文创建临时 `ArrayBufferWriter` 或复制 Payload。
 MQTT UTF-8、Topic、发布属性和 Shared Subscription 规则只在 `MqttZero` 保留一份实现；
 Client/Server 不再维护转发验证器或包装类。
-`KestrelMemoryPoolBenchmarks` 使用 BenchmarkDotNet 精确比较
-`MqttZeroMemoryPool.Shared` 与 `MemoryPool<byte>.Shared` 的 Rent/Dispose；
-快速容量与溢出门禁使用 Broker Benchmark 的 `pool` 模式。
+Broker/Client 的消息级数组池通过 `IMqttZeroArrayPoolFactory` 统一注入；
+测试使用 `TrackingArrayPool` 验证租还平衡。
 端到端对比与门禁口径见 [`docs/performance/positioning.md`](docs/performance/positioning.md)
 与 [`perf/baseline/README.md`](perf/baseline/README.md)。
 
