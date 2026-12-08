@@ -16,7 +16,7 @@ internal static class BenchmarkPacketSizing
     /// 计算使 MQTT PUBLISH 编码长度精确等于目标值的 Payload 长度。
     /// </summary>
     /// <param name="targetPacketSize">目标 MQTT PUBLISH 完整编码长度。</param>
-    /// <param name="qos">QoS；仅支持 0 和 1。</param>
+    /// <param name="qos">QoS；仅支持 0、1、2。</param>
     /// <param name="version">MQTT 协议版本。</param>
     /// <returns>对应的 Payload 长度。</returns>
     internal static int ResolvePayloadSize(
@@ -57,7 +57,7 @@ internal static class BenchmarkPacketSizing
     /// 计算指定 Payload 大小对应的 MQTT PUBLISH 完整编码长度。
     /// </summary>
     /// <param name="payloadSize">Payload 长度。</param>
-    /// <param name="qos">QoS；仅支持 0 和 1。</param>
+    /// <param name="qos">QoS；仅支持 0、1、2。</param>
     /// <param name="version">MQTT 协议版本。</param>
     /// <returns>完整 PUBLISH 编码长度。</returns>
     internal static int GetEncodedLength(
@@ -69,10 +69,11 @@ internal static class BenchmarkPacketSizing
         {
             0 => MqttQualityOfServiceLevel.AtMostOnce,
             1 => MqttQualityOfServiceLevel.AtLeastOnce,
+            2 => MqttQualityOfServiceLevel.ExactlyOnce,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(qos),
                 qos,
-                "The benchmark packet sizing supports QoS 0 and QoS 1.")
+                "The benchmark packet sizing supports QoS 0, 1 and 2.")
         };
         MqttZeroPublishView view = new(
             new ReadOnlySequence<byte>(Topic),
