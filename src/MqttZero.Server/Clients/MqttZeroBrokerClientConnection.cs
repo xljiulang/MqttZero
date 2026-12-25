@@ -486,16 +486,19 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// 发送发布批次。
     /// </summary>
     /// <param name="messages">消息。</param>
+    /// <param name="activeConnectionCount">当前活动连接数。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="duplicate">对应的 duplicate。</param>
     /// <returns>表示异步操作的任务。</returns>
     internal async ValueTask SendPublishBatchAsync(
         IReadOnlyList<MqttZeroQueuedMessage> messages,
+        int activeConnectionCount,
         CancellationToken cancellationToken,
         bool duplicate = false)
     {
         _ = await WritePublishBatchCoreAsync(
             messages,
+            activeConnectionCount,
             duplicate,
             flush: true,
             cancellationToken).ConfigureAwait(false);
@@ -505,14 +508,17 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// 编码发布批次。
     /// </summary>
     /// <param name="messages">消息。</param>
+    /// <param name="activeConnectionCount">当前活动连接数。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
     internal async ValueTask<int> EncodePublishBatchAsync(
         IReadOnlyList<MqttZeroQueuedMessage> messages,
+        int activeConnectionCount,
         CancellationToken cancellationToken)
     {
         return await WritePublishBatchCoreAsync(
             messages,
+            activeConnectionCount,
             duplicate: false,
             flush: false,
             cancellationToken).ConfigureAwait(false);
@@ -522,12 +528,14 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// 写入发布批次的共用核心，按需 Flush。
     /// </summary>
     /// <param name="messages">消息。</param>
+    /// <param name="activeConnectionCount">当前活动连接数。</param>
     /// <param name="duplicate">对应的 duplicate。</param>
     /// <param name="flush">写入后是否 Flush。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>编码的字节数；不可分片且只编码时返回 0。</returns>
     private async ValueTask<int> WritePublishBatchCoreAsync(
         IReadOnlyList<MqttZeroQueuedMessage> messages,
+        int activeConnectionCount,
         bool duplicate,
         bool flush,
         CancellationToken cancellationToken)
@@ -556,6 +564,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
         {
             encodedBytes = WritePublishBatch(
                 messages,
+                activeConnectionCount,
                 duplicate);
             if (flush)
             {
@@ -573,10 +582,12 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// 写入发布批次。
     /// </summary>
     /// <param name="messages">消息。</param>
+    /// <param name="activeConnectionCount">当前活动连接数。</param>
     /// <param name="duplicate">对应的 duplicate。</param>
     /// <returns>计算得到的数值。</returns>
     private int WritePublishBatch(
         IReadOnlyList<MqttZeroQueuedMessage> messages,
+        int activeConnectionCount,
         bool duplicate = false)
     {
         int encodedBytes = 0;
@@ -597,6 +608,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
                 message.SubscriptionIdentifiers);
             MqttZeroPublishWriteMode mode = MqttZeroPublishWritePolicy.Resolve(
                 isWebSocket: false,
+                activeConnectionCount,
                 (int)message.Lease.Payload.Length,
                 message.Lease.Properties.IsEmpty);
             MqttZeroPublishWritePlan plan =

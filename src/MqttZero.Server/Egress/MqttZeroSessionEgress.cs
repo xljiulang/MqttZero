@@ -561,6 +561,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
         MqttZeroBrokerClientConnection connection = _connection ??
             throw new InvalidOperationException(
                 "The session egress owner has no connection.");
+        int activeConnectionCount = services.ActiveConnectionCount;
         if (Volatile.Read(ref _resumePending) == 0 &&
             session.PendingMessages.Count == 0)
         {
@@ -577,6 +578,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
                     session,
                     connection,
                     _stateData.OutboundBatch,
+                    activeConnectionCount,
                     cancellationToken).ConfigureAwait(false);
             }
 
@@ -599,12 +601,14 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     /// <param name="session">会话。</param>
     /// <param name="connection">连接。</param>
     /// <param name="batch">批次。</param>
+    /// <param name="activeConnectionCount">当前活动连接数。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     private static async ValueTask ResumeInflightMessagesAsync(
         MqttZeroSessionState session,
         MqttZeroBrokerClientConnection connection,
         List<MqttZeroQueuedMessage> batch,
+        int activeConnectionCount,
         CancellationToken cancellationToken)
     {
         batch.Clear();
@@ -631,6 +635,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
         {
             await connection.SendPublishBatchAsync(
                 batch,
+                activeConnectionCount,
                 cancellationToken,
                 duplicate: true).ConfigureAwait(false);
         }
@@ -665,6 +670,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
         {
             int maximumBytes = services.Options.OutboundBatchBytes;
             int maximumMessages = services.Options.OutboundBatchMessages;
+            int activeConnectionCount = services.ActiveConnectionCount;
             MqttZeroEgressBatchBudget budget = new(
                 maximumBytes,
                 maximumMessages);
@@ -814,6 +820,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
                     int encodedBytes =
                         await connection.EncodePublishBatchAsync(
                             batch,
+                            activeConnectionCount,
                             cancellationToken).ConfigureAwait(false);
                     bool encoded = encodedBytes > 0;
                     if (diagnosticsEnabled)
@@ -829,6 +836,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
                             : 0;
                         await connection.SendPublishBatchAsync(
                             batch,
+                            activeConnectionCount,
                             cancellationToken).ConfigureAwait(false);
                         if (diagnosticsEnabled)
                         {

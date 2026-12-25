@@ -6,6 +6,7 @@ MQTT PUBLISH Writer 只决定 Header、Payload 如何提交给连接 `PipeWriter
 写模式由 `MqttZeroPublishWritePolicy` 统一决定，只看拓扑与报文事实：
 
 - 是否为 WebSocket 传输（WebSocket 整包单帧）；
+- Broker 活动连接数（低扇出上限 `2`）；
 - Payload 字节数（大包阈值 `64 KiB`）、属性是否为空。
 
 模式选择不读取协议版本：MQTT 3.1.1 与 5.0 使用同一套判定，版本只决定
@@ -22,7 +23,7 @@ Header 是否包含属性段。Kestrel MemoryPool、`MaximumPacketSize` 与 Egre
 
 | 模式 | 触发条件 | 写入方式 |
 |---|---|---|
-| `SingleSpan` | WebSocket，或 `Payload >=64 KiB`（不限 QoS 与批内条数） | Header 预编码到 scratch，`GetSpan(EncodedLength)` 一次，拷 Header 与 Payload，`Advance` 一次 |
+| `SingleSpan` | WebSocket，或 TCP 低扇出，或 `Payload >=64 KiB`（不限 QoS 与批内条数） | Header 预编码到 scratch，`GetSpan(EncodedLength)` 一次，拷 Header 与 Payload，`Advance` 一次 |
 | `HeaderThenPayload` | TCP，`<64 KiB` 且属性为空 | Header 从 scratch 写入，Payload 按段零提示写入 |
 | `StreamingEncode` | 其余组合 | 通用编码器逐段写入 |
 
@@ -61,7 +62,7 @@ WS 消息。
 
 ## Client
 
-Client 不采用 Server 的写模式：它没有批量投递与写入模式选择，WebSocket 也不要求
+Client 不采用 Server 的写模式：它没有低扇出与批量投递，WebSocket 也不要求
 单帧，因此固定走通用 `Encode` 逐段写入。
 
 两端的长度与属性处理已经同构：
