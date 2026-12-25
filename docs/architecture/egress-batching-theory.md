@@ -28,13 +28,8 @@
 | 符号 | 含义 |
 |---|---|
 | `s_i` | 第 `i` 条消息实际编码后的 MQTT PUBLISH 字节数，包含固定头、Topic、属性和 Payload |
-| `B_base` | 内部运行时基线字节预算 |
-| `B_cap` | 当前策略附加的内部字节上限；没有内部限制时等于 `B_base` |
-| `B_eff` | `min(B_base, B_cap)` |
-| `K_base` | 内部运行时基线消息数上限 |
-| `K_cap` | 当前策略附加的内部消息数上限；没有内部限制时等于 `K_base` |
-| `K_eff` | `min(K_base, K_cap)` |
-| `D` | 从批次选择开始计算的内部持续时间预算 |
+| `B_eff` | 每连接批次字节上限（`OutboundBatchBytes`，默认 `512 KiB`） |
+| `K_eff` | 每连接消息数上限（`OutboundBatchMessages`，默认 `128`） |
 | `P` | Session Pending 队列深度 |
 | `k` | 本批实际选入消息数 |
 | `T_data` | 每条消息必须执行的编码、复制、网络和状态更新成本 |
@@ -53,7 +48,6 @@
 k >= 1
 k <= K_eff
 Σ(i=1..k) s_i <= B_eff
-选择第 2..k 条时未超过 D
 没有因控制帧、MessageExpiry 或 QoS Inflight 产生停止条件
 每条消息独立满足 MaximumPacketSize
 ```
@@ -159,11 +153,9 @@ SelectBatch(session, connection, options, time, diagnostics):
 
     (B_eff, K_eff) = ResolveCaps(
         s1,
-        activeConnectionCount,
         runtimeOptions.OutboundBatchBytes,
         runtimeOptions.OutboundBatchMessages)
 
-    deadline = time.GetTimestamp() + runtimeOptions.OutboundBatchDuration
     batch = [head]
     totalBytes = s1
 
@@ -182,8 +174,6 @@ SelectBatch(session, connection, options, time, diagnostics):
             break
         if totalBytes + s_next > B_eff:
             break
-        if time.GetTimestamp() >= deadline:
-            break
 
         remove next from Pending
         add next to batch
@@ -193,8 +183,8 @@ SelectBatch(session, connection, options, time, diagnostics):
 ```
 
 实现顺序允许在不改变语义的前提下提前检查更便宜的停止条件。例如先比较
-`batch.Count >= K_eff`、累计字节和 Inflight，再读取时钟；不能为了检查
-截止时间而先执行更昂贵的消息处理。
+`batch.Count >= K_eff`、累计字节和 Inflight，再检查下一条消息的缓存状态
+与 `MaximumPacketSize`；选批路径不读取时钟。
 
 选择完成后：
 
@@ -213,8 +203,7 @@ SelectBatch(session, connection, options, time, diagnostics):
 3. QoS Inflight 已达上限；
 4. 已选消息数达到 `K_eff`；
 5. 下一条消息的缓存状态和 `MaximumPacketSize`；
-6. 累计编码字节超过 `B_eff`；
-7. 批次持续时间达到 `D`。
+6. 累计编码字节超过 `B_eff`。
 
 任一条件成立都只结束当前批，不能改变 Pending 顺序或把不能加入的消息
 移到队尾。
@@ -228,11 +217,7 @@ SelectBatch(session, connection, options, time, diagnostics):
 | 持续积压且 Flush 固定成本低 | 保持保守批次，优先降低 p99 |
 | 持续积压且 Flush 固定成本高 | 允许提高到字节预算允许的连续前缀 |
 | 单条消息接近或超过 `B_eff` | 单条发送，不为凑批扩大内存 |
-| 活动连接很少 | 优先使用调用方预算，不启用高扇出压缩规则 |
-| 活动连接很多且存在积压 | 才评估高扇出大消息策略 |
-
-活动连接数不是直接性能指标，只能作为是否需要进一步查看 Pending 和
-Flush 成本的筛选条件。
+| 持续积压且待 Flush 字节继续增长 | 由每连接 `B_eff` 约束，不引入全局配额 |
 
 ## 动态控制准入
 
@@ -267,57 +252,57 @@ Flush 成本的筛选条件。
 |---|---:|
 | `OutboundBatchBytes` | `512 KiB` |
 | `OutboundBatchMessages` | `128` |
-| `OutboundBatchDuration` | `500 µs` |
 
-当前高扇出大消息策略：
+当前实现不再有独立的批次策略类，`B_eff` 与 `K_eff` 直接取上述配置：
 
-- 编码长度达到 `32 KiB` 时视为大消息；
-- 活动连接数大于 2 时，内部预算收紧为 `128 KiB / 2 条`；
-- 活动连接数不超过 2 时沿用内部运行时基线；
-- 内部上限只能通过 `min` 缩小配置，不能扩大配置；
-- 当前实现还有“小队首消息之后遇到大消息立即结束当前批”的启发式；
-- 当前 `MqttZeroEgressBatchBudget` 允许第一条消息超过批次字节上限，
-  后续消息必须满足累计字节和截止时间约束。
+- 不读取活动连接数、Payload 大小、QoS 或批次持续时间；
+- 不设全局字节预算，也不设批次时间预算；
+- `MqttZeroEgressBatchBudget` 允许第一条消息超过 `B_eff`，后续消息必须满足
+  累计字节与消息数约束。
 
-上述 `32 KiB / 128 KiB / 2 条`是当前实现快照，不是通用协议常量。
-调整它们必须提供 `C_policy`、理论收益上界和正式 A/B 证据。
+每连接不变量：单连接在途未 Flush 编码字节不超过 `max(B_eff, s_head)`；
+全实例最坏情况为 `N × max(B_eff, s_head)`，随连接数线性增长。
+
+### 为什么不按大小与扇出收紧预算
+
+2026-12-07 到 12-25 的两轮候选验证过两种收紧方式：
+
+- 高扇出 `>= 32 KiB` 收紧到 `128 KiB / 2 条`、按
+  `RoundUpToPowerOfTwo(2 × s_head)` 分桶，在 64/128 KiB 上制造了 36 字节断崖；
+- 统一改为 `min(512 KiB, max(128 KiB, 2 × s_head))` 后，`QoS0 / 1 订阅 / 8 KiB`
+  每批消息数从约 63 降到约 15，本机 delivery p99 从 `61.5 ms` 退化到
+  `171.5 ms`（`2.79x`），Tencent 测量机同格出现 drain 超时
+  （发送 `123,298`、收到 `120,821`）。
+
+失败说明较小批次会增加 Flush 频率并恶化尾延迟；512 KiB 的小消息预算已被证明可用。
+当前实现因此删除所有分档，统一使用配置上限；未来若引入新的收紧规则，必须提供同机
+A/B 证据。
 
 ### 64 KiB Payload
 
-设一条 PUBLISH 编码后为：
+一条 PUBLISH 编码后为 `65,554` 字节时：
 
 ```text
-s = 64 KiB Payload + MQTT 头 + Topic + 属性
+floor(512 KiB / 65,554) = 7
 ```
 
-因此 `s > 64 KiB`。在当前 `B_eff=128 KiB` 下：
-
-```text
-2 * s > 128 KiB = B_eff
-k_fit = 1
-```
-
-即使 `K_eff=2`，实际也只能发送一条。配置消息数为 2 不代表字节上可以
-容纳两条。
+`K_eff=128` 不是绑定条件；一批最多 7 条，第 8 条会超过累计字节上限。
 
 ### 128 KiB 编码报文
 
-若单条消息编码后接近或超过 `128 KiB`，当前 `B_eff=128 KiB` 无法容纳
-第二条。单条消息仍未超过 `MaximumPacketSize` 时，应作为单消息批次发送。
-这不是错误路径；只有超过 `MaximumPacketSize` 才是协议入站限制问题。
+`131,090` 字节时一批最多 3 条（`4 × 131,090 = 524,360` 字节，超过 512 KiB）；
+编码后超过 `256 KiB` 时只能单条。单条消息仍未超过 `MaximumPacketSize` 时
+正常发送，只有超过 `MaximumPacketSize` 才是协议入站限制问题。
+
+### 32 KiB 编码报文
+
+编码后约 `32,800` 字节时，512 KiB 可容纳约 15 条；除 `K_eff=128` 外没有额外阈值。
 
 ### 混合大小消息
 
-以当前内部上限和 `[1 KiB, 64 KiB, 64 KiB]` 为例：
-
-- 规范目标算法按累计字节选择：`[1 KiB, 64 KiB]` 可以放入
-  `128 KiB` 预算，第三条再加入时超限；
-- 当前“小消息后遇大消息截断”规则会形成
-  `[1 KiB]`、`[64 KiB]`、`[64 KiB]` 三个批次。
-
-两者都是合法且顺序正确的实现，但当前规则是待证据验证的现状行为，
-不是理论必然要求。未来若要移除该启发式，必须独立测量它对内存、
-p99 和 Flush 成本的影响。
+`[1 KiB, 64 KiB, 64 KiB]` 总计约 `132 KiB`，可放入同一批；算法按连续前缀的
+累计字节与消息数判断，不再有“小队首之后遇大消息截断”的启发式，批次保持
+Pending 原始顺序。
 
 ## 低计算成本契约
 
@@ -337,7 +322,7 @@ p99 和 Flush 成本的影响。
 - 已缓存且仍有效的 `EncodedLength` 必须直接复用；
 - 未缓存消息的编码长度最多计算一次并缓存；
 - 批次预算解析每批一次，不放进逐消息循环；
-- 先执行便宜的控制帧、数量、Inflight 和字节拒绝，再读取时钟；
+- 先执行便宜的控制帧、数量、Inflight 和字节拒绝；选批路径不读取时钟；
 - 诊断关闭时不调用 `Stopwatch.GetTimestamp()`、不更新直方图；
 - 不使用 LINQ、闭包、委托、装箱、字符串格式化、日志插值或临时集合；
 - 不让动态控制器进行多候选模拟、采样排序或逐消息 EWMA；
@@ -368,7 +353,7 @@ p99 和 Flush 成本的影响。
 
 - 空 Pending、控制帧优先、单消息、刚好放满、混合大小和超预算单条；
 - `MaximumPacketSize`、MessageExpiry、QoS 1/2 Inflight 和 Pending 顺序；
-- 64 KiB Payload、128 KiB 编码报文和 `[1 KiB, 64 KiB, 64 KiB]` 示例；
+- 32 / 64 / 128 KiB Payload、混合大小和 `[1 KiB, 64 KiB, 64 KiB]` 示例；
 - 每条消息编码长度最多计算一次，重试时不重复计算；
 - `B_eff/K_eff` 每批只解析一次；
 - Pending 只扫描到第一个停止消息，不访问后面元素；
