@@ -89,6 +89,13 @@ was not reproduced as fixed and remains under review.
   throughput by `5.1%`, delivery p99 to `0.942x`, held CPU neutral and reduced
   peak RSS to `0.805x`. See
   `tencent-egress-large-batch-bucket-20261207.md`.
+- The uniform egress batch budget passed the complete 20-cell Tencent A/B
+  after ten-round confirmation of the two boundary cells. `QoS0/1/8-KiB`
+  improved by `30.8%` with delivery p99 `0.402x`, and `QoS0/100/32-KiB`
+  improved by `54.8%` with delivery p99 `0.541x`. Diagnostic broker working
+  set increased in several high-fanout large-payload cells and is not an
+  acceptance gate for this round. See
+  `tencent-egress-uniform-batch-budget-20261225.md`.
 `0.3.0-alpha.1`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1` 均使用 BenchmarkDotNet 采集，不作为跨硬件容量承诺。0.4 仅进行目录和 namespace 重构，保留 0.3 结果用于对照。
 
 ## 环境
