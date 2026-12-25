@@ -632,13 +632,21 @@ static async Task RunAbAsync(
         Path.GetFullPath(baselineAssembly),
         GetNullableValue(arguments, "baseline-commit"),
         BenchmarkTopologyOptions.Parse(baselineArguments),
-        BenchmarkEgressOptions.Parse(baselineArguments));
+        BenchmarkEgressOptions.Parse(baselineArguments),
+        GetInt(
+            baselineArguments,
+            "idle-connections",
+            GetInt(arguments, "idle-connections", 0)));
     BrokerAbVariantInfo candidate = new(
         "candidate",
         Path.GetFullPath(candidateAssembly),
         GetNullableValue(arguments, "candidate-commit"),
         BenchmarkTopologyOptions.Parse(candidateArguments),
-        BenchmarkEgressOptions.Parse(candidateArguments));
+        BenchmarkEgressOptions.Parse(candidateArguments),
+        GetInt(
+            candidateArguments,
+            "idle-connections",
+            GetInt(arguments, "idle-connections", 0)));
     int qos = GetInt(arguments, "qos", 1);
     int subscribers = GetInt(arguments, "subscribers", 100);
     int payloadSize = GetInt(arguments, "payload", 64 * 1024);
@@ -697,7 +705,8 @@ static async Task RunAbAsync(
             GetInt(arguments, "publish-interval-ms", 0),
         VerifyPayloadPattern:
             GetBool(arguments, "verify-payload-pattern", false),
-        TargetPacketSize: targetPacketSize);
+        TargetPacketSize: targetPacketSize,
+        IdleConnections: GetInt(arguments, "idle-connections", 0));
 
     List<BrokerAbRoundResult> results = [];
     int port = startPort;
@@ -718,6 +727,10 @@ static async Task RunAbAsync(
         foreach (BrokerAbVariantInfo variant in order)
         {
             port++;
+            BenchmarkRunOptions variantOptions = options with
+            {
+                IdleConnections = variant.IdleConnections
+            };
             Console.Error.WriteLine(
                 FormattableString.Invariant(
                     $"ab round={round}/{rounds} variant={variant.Name} qos={qos} subscribers={subscribers} packet-size={targetPacketSize} payload={payloadSize} port={port}"));
@@ -751,17 +764,17 @@ static async Task RunAbAsync(
                         controlProbeLifetime!.Token);
                 }
 
-                EnsureRawBenchmarkClientSupportsExpiry(options);
+                EnsureRawBenchmarkClientSupportsExpiry(variantOptions);
                 BrokerBenchmarkResult result =
                     await BenchmarkLoadRunner.RunAsync(
                         port,
-                        options,
+                        variantOptions,
                         new BenchmarkMqttClientFactory(
                             port,
-                            options.ProtocolVersion,
-                            receiveDelay: GetReceiveDelay(options),
+                            variantOptions.ProtocolVersion,
+                            receiveDelay: GetReceiveDelay(variantOptions),
                             verifyPayloadPattern:
-                                options.VerifyPayloadPattern),
+                                variantOptions.VerifyPayloadPattern),
                         CancellationToken.None,
                         progress: null,
                         drainTimeout: drainTimeout).ConfigureAwait(false);
