@@ -96,6 +96,11 @@ was not reproduced as fixed and remains under review.
   set increased in several high-fanout large-payload cells and is not an
   acceptance gate for this round. See
   `tencent-egress-uniform-batch-budget-20261225.md`.
+- The uniform PUBLISH write-layout follow-up was rejected and reverted after
+  both quick-failure cells regressed throughput by `28%-38%` and delivery p99
+  by `1.35x-1.52x`; the empty-property fallback did not recover either cell.
+  The full matrix was not run and the accepted uniform batch budget was
+  retained. See `tencent-egress-write-layout-uniform-20261225.md`.
 `0.3.0-alpha.1`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1` 均使用 BenchmarkDotNet 采集，不作为跨硬件容量承诺。0.4 仅进行目录和 namespace 重构，保留 0.3 结果用于对照。
 
 ## 环境
