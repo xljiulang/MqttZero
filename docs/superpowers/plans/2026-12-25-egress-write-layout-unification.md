@@ -1,6 +1,9 @@
 # MQTTZero Egress 写入布局统一计划
 
-> 状态：待执行。前置条件是 `perf/egress-uniform-batch-budget` 的批次 A/B 收口。
+> 状态：已拒绝，不再执行。两个快速失败格在固定路径和第二级回退后均出现
+> 吞吐 `-28%` 至 `-38%`、delivery p99 `1.35x` 至 `1.52x` 回退，详见
+> `perf/baseline/tencent-egress-write-layout-uniform-20261225.md`。后续仅删除
+> 活动连接数条件，保留其余写入策略。
 > 分支：在 `perf/egress-uniform-batch-budget` 上追加独立提交，不混入批次预算提交。
 > 日期：2026-12-25
 

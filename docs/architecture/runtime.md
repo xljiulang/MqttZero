@@ -51,8 +51,8 @@ Kestrel 监听（TCP / TLS / WebSocket）
 - `MqttZeroSessionEgress` 是 Session 出站的唯一所有者：控制帧走优先队列，数据帧按
   `OutboundBatchBytes`（默认 `512 KiB`）与 `OutboundBatchMessages`（默认 `128`）
   直接组批编码；公开 `MqttZeroOptions` 不暴露这些实现参数。不设全局预算或时间预算。
-- 可分片 Server PUBLISH 在 WebSocket、活动连接数不超过 `2` 或 `Payload >= 64 KiB`
-  时使用整包 `SingleSpan`；其余组合使用 `HeaderThenPayload` 或 `StreamingEncode`。
+- 可分片 Server PUBLISH 在 WebSocket 或 `Payload >= 64 KiB` 时使用整包
+  `SingleSpan`；其余组合使用 `HeaderThenPayload` 或 `StreamingEncode`。
   不可分片连接始终使用池化完整 Packet。
   Writer 不接受公开策略或配置。
 - 组批不是按 Payload 大小猜测，也不保证配置消息数一定能放入字节预算；规范模型、
