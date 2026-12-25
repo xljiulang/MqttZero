@@ -5,12 +5,10 @@ namespace MqttZero.BrokerBenchmarks;
 
 internal sealed record BenchmarkEgressOptions(
     int OutboundBatchBytes,
-    int OutboundBatchMessages,
-    int OutboundBatchDurationMicroseconds)
+    int OutboundBatchMessages)
 {
     private const int DefaultBytes = 512 * 1024;
     private const int DefaultMessages = 128;
-    private const int DefaultDurationMicroseconds = 500;
 
     public static BenchmarkEgressOptions Parse(
         IReadOnlyDictionary<string, string> arguments)
@@ -21,11 +19,7 @@ internal sealed record BenchmarkEgressOptions(
             ParsePositive(
                 arguments,
                 "outbound-batch-messages",
-                DefaultMessages),
-            ParsePositive(
-                arguments,
-                "outbound-batch-duration-us",
-                DefaultDurationMicroseconds));
+                DefaultMessages));
     }
 
     public void ApplyTo(MqttZeroOptions options)
@@ -33,8 +27,6 @@ internal sealed record BenchmarkEgressOptions(
         ArgumentNullException.ThrowIfNull(options);
         options.OutboundBatchBytes = OutboundBatchBytes;
         options.OutboundBatchMessages = OutboundBatchMessages;
-        options.OutboundBatchDuration = TimeSpan.FromMicroseconds(
-            OutboundBatchDurationMicroseconds);
     }
 
     private static int ParsePositive(

@@ -226,7 +226,6 @@ bash eng/emqtt-bench/run-remote-campaign.sh \
         'MAX_BUFFERED_BYTES',
         'OUTBOUND_BATCH_BYTES',
         'OUTBOUND_BATCH_MESSAGES',
-        'OUTBOUND_BATCH_DURATION_US',
         'EVENT_LOOP_SHARDS',
         'IO_QUEUE_COUNT',
         'ENABLE_FANOUT_DIAGNOSTICS',

@@ -91,11 +91,6 @@ public sealed class MqttZeroOptions
     internal int OutboundBatchMessages { get; set; } = 128;
 
     /// <summary>
-    /// 获取或设置单次批次的选批与编码时间上限；不含网络 flush 时间。
-    /// </summary>
-    internal TimeSpan OutboundBatchDuration { get; set; } = TimeSpan.FromMicroseconds(500);
-
-    /// <summary>
     /// 获取或设置入站 QoS 2 中等待 PUBREL 的消息上限。
     /// </summary>
     internal int MaxAwaitingPubRel { get; set; } = 100;

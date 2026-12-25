@@ -2265,10 +2265,6 @@ static Process StartServerProcess(
     startInfo.ArgumentList.Add(
         egressOptions.OutboundBatchMessages.ToString(
             CultureInfo.InvariantCulture));
-    startInfo.ArgumentList.Add("--outbound-batch-duration-us");
-    startInfo.ArgumentList.Add(
-        egressOptions.OutboundBatchDurationMicroseconds.ToString(
-            CultureInfo.InvariantCulture));
 
 
     if (memoryProbeMilliseconds > 0)

@@ -609,8 +609,6 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
             MqttZeroPublishWriteMode mode = MqttZeroPublishWritePolicy.Resolve(
                 isWebSocket: false,
                 activeConnectionCount,
-                message.QualityOfServiceLevel,
-                messages.Count,
                 (int)message.Lease.Payload.Length,
                 message.Lease.Properties.IsEmpty);
             MqttZeroPublishWritePlan plan =

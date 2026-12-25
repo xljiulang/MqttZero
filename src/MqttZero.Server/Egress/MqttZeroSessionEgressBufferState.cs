@@ -84,9 +84,7 @@ internal sealed class MqttZeroSessionEgressBufferState
             return;
         }
 
-        _ = budget.TryAdd(
-            next.EncodedLength,
-            timeProvider.GetTimestamp());
+        _ = budget.TryAdd(next.EncodedLength);
         OutboundBatch.Add(next);
         AddInflightIfNeeded(
             session,
@@ -114,19 +112,7 @@ internal sealed class MqttZeroSessionEgressBufferState
                 break;
             }
 
-            if (OutboundBatch.Count > 0 &&
-                MqttZeroEgressBatchPolicy.ExceedsShrinkThreshold(
-                    head.EncodedLength) &&
-                !MqttZeroEgressBatchPolicy.ExceedsShrinkThreshold(
-                    OutboundBatch[0].EncodedLength))
-            {
-                break;
-            }
-
-            if (
-                !budget.TryAdd(
-                    head.EncodedLength,
-                    timeProvider.GetTimestamp()))
+            if (!budget.TryAdd(head.EncodedLength))
             {
                 break;
             }

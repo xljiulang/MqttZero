@@ -801,8 +801,7 @@ namespace MqttZero.Tests.Broker
             const int messageCount = 3;
             MqttZeroOptions options = new()
             {
-                MaxMessageQueueLength = 10,
-                OutboundBatchDuration = TimeSpan.FromSeconds(1)
+                MaxMessageQueueLength = 10
             };
             await using MqttZeroBroker broker = MqttZeroBroker.Create(
                 options,
@@ -1004,8 +1003,7 @@ namespace MqttZero.Tests.Broker
             MqttZeroOptions options = new()
             {
                 MaxMessageQueueLength = 10,
-                OutboundBatchMessages = 1,
-                OutboundBatchDuration = TimeSpan.FromSeconds(1)
+                OutboundBatchMessages = 1
             };
             await using MqttZeroBroker broker = MqttZeroBroker.Create(
                 options,
@@ -1130,7 +1128,7 @@ namespace MqttZero.Tests.Broker
         }
 
         [Fact(Timeout = 5_000)]
-        public async Task LargeMessageBacklogUsesAdaptiveByteBudget()
+        public async Task LargeMessageBacklogUsesConfiguredBudget()
         {
             MqttZeroOptions options = new()
             {
@@ -1141,12 +1139,12 @@ namespace MqttZero.Tests.Broker
                 options,
                 messageCount: 5,
                 payloadSize: 64 * 1024,
-                expectedFlushCount: 3,
+                expectedFlushCount: 1,
                 TestContext.Current.CancellationToken);
         }
 
         [Fact(Timeout = 5_000)]
-        public async Task VeryLargeMessageBacklogUsesNextBatchBucket()
+        public async Task VeryLargeMessageBacklogHonorsConfiguredBudget()
         {
             MqttZeroOptions options = new()
             {
@@ -1158,6 +1156,38 @@ namespace MqttZero.Tests.Broker
                 messageCount: 4,
                 payloadSize: 128 * 1024,
                 expectedFlushCount: 2,
+                TestContext.Current.CancellationToken);
+        }
+
+        [Fact(Timeout = 5_000)]
+        public async Task ThirtyTwoKilobyteBacklogUsesConfiguredBudget()
+        {
+            MqttZeroOptions options = new()
+            {
+                MaxMessageQueueLength = 10
+            };
+
+            await AssertQosZeroBatchFlushCountAsync(
+                options,
+                messageCount: 5,
+                payloadSize: 32 * 1024,
+                expectedFlushCount: 1,
+                TestContext.Current.CancellationToken);
+        }
+
+        [Fact(Timeout = 5_000)]
+        public async Task ThreeLargeMessagesShareOneFlush()
+        {
+            MqttZeroOptions options = new()
+            {
+                MaxMessageQueueLength = 10
+            };
+
+            await AssertQosZeroBatchFlushCountAsync(
+                options,
+                messageCount: 3,
+                payloadSize: 128 * 1024,
+                expectedFlushCount: 1,
                 TestContext.Current.CancellationToken);
         }
 
@@ -1243,7 +1273,7 @@ namespace MqttZero.Tests.Broker
                 await subscriberWriter.Completion.WaitAsync(
                     TimeSpan.FromSeconds(2),
                     TestContext.Current.CancellationToken);
-                Assert.Equal(4, subscriberWriter.FlushCount);
+                Assert.Equal(2, subscriberWriter.FlushCount);
             }
             finally
             {
@@ -1254,7 +1284,125 @@ namespace MqttZero.Tests.Broker
         }
 
         [Fact(Timeout = 5_000)]
-        public async Task MixedSmallThenLargeMessagesUseSeparateBatches()
+        public async Task QosOneLargeMessagesShareOneFlushAndDrainOnPubAck()
+        {
+            const int payloadSize = 64 * 1024;
+            MqttZeroOptions options = new()
+            {
+                MaxMessageQueueLength = 10
+            };
+            await using MqttZeroBroker broker = MqttZeroBroker.Create(
+                options,
+                TimeProvider.System);
+            await broker.StartAsync(TestContext.Current.CancellationToken);
+            TrackingPipeWriter subscriberWriter = new()
+            {
+                CompletionWrittenBytes = 2 * payloadSize
+            };
+            MqttZeroBrokerClientConnection subscriberConnection = new(
+                subscriberWriter,
+                new IPEndPoint(IPAddress.Loopback, 0),
+                MqttZeroTransportKind.Tcp,
+                0,
+                32,
+                2 * 1024 * 1024,
+                TimeProvider.System, MqttProtocolVersion.V500);
+            MqttZeroSessionState receiver = new(
+                "receiver",
+                options.MaxMessageQueueLength);
+            receiver.Subscriptions.Add(new MqttZeroSubscription(
+                "batch/#"u8.ToArray(),
+                MqttQualityOfServiceLevel.AtLeastOnce,
+                false,
+                false,
+                null));
+            receiver.Connection = subscriberConnection;
+            AddSession(broker, receiver);
+            RebuildRoutes(broker);
+            TrackingPipeWriter publisherWriter = new();
+            MqttZeroBrokerClientConnection publisherConnection = new(
+                publisherWriter,
+                new IPEndPoint(IPAddress.Loopback, 0),
+                MqttZeroTransportKind.Tcp,
+                0,
+                32,
+                2 * 1024 * 1024,
+                TimeProvider.System, MqttProtocolVersion.V500);
+            MqttZeroSessionState publisher = new("publisher");
+
+            for (int index = 0; index < 2; index++)
+            {
+                MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
+                    new ReadOnlySequence<byte>("batch/topic"u8.ToArray()),
+                    ReadOnlySequence<byte>.Empty,
+                    new ReadOnlySequence<byte>(new byte[payloadSize]),
+                    MqttQualityOfServiceLevel.AtLeastOnce,
+                    false,
+                    null,
+                    null);
+                lease.PacketIdentifier = (ushort)(index + 1);
+                try
+                {
+                    await broker.RoutePublishLeaseAsync(
+                        publisher,
+                        publisherConnection,
+                        lease,
+                        TestContext.Current.CancellationToken);
+                }
+                finally
+                {
+                    lease.Release();
+                }
+            }
+
+            using CancellationTokenSource pumpLifetime = new();
+            MqttZeroSessionEgress pump = broker.StartEgress(
+                receiver,
+                subscriberConnection,
+                pumpLifetime.Token);
+            try
+            {
+                await subscriberWriter.Completion.WaitAsync(
+                    TimeSpan.FromSeconds(2),
+                    TestContext.Current.CancellationToken);
+                Assert.Equal(1, subscriberWriter.FlushCount);
+                Assert.Equal(2, receiver.InflightMessages.Count);
+
+                await broker.Shards![receiver.ShardId].InvokeAsync(
+                    async cancellationToken =>
+                    {
+                        ushort[] packetIdentifiers =
+                            receiver.InflightMessages
+                                .Select(pair => pair.Key)
+                                .ToArray();
+                        foreach (ushort packetIdentifier in packetIdentifiers)
+                        {
+                            await broker.ProcessAcknowledgementCoreAsync(
+                                receiver,
+                                subscriberConnection,
+                                new MqttZeroAcknowledgementView(
+                                    MqttPacketType.PubAck,
+                                    packetIdentifier,
+                                    MqttReasonCode.Success),
+                                cancellationToken);
+                        }
+
+                        return true;
+                    },
+                    TestContext.Current.CancellationToken);
+                Assert.Equal(0, receiver.InflightMessages.Count);
+                Assert.Equal(0, receiver.PendingMessages.Count);
+            }
+            finally
+            {
+                await pump.StopAsync();
+                await subscriberConnection.DisposeAsync();
+                await publisherConnection.DisposeAsync();
+            }
+        }
+
+        [Fact(Timeout = 5_000)]
+        public async Task MixedSmallThenLargeMessagesShareOneBatch()
         {
             MqttZeroOptions options = new()
             {
@@ -1267,9 +1415,8 @@ namespace MqttZero.Tests.Broker
                     [1024, 64 * 1024, 64 * 1024],
                     TestContext.Current.CancellationToken);
 
-            Assert.Equal(2, flushSizes.Count);
-            Assert.InRange(flushSizes[0], 1024, 2048);
-            Assert.True(flushSizes[1] >= 128 * 1024);
+            Assert.Single(flushSizes);
+            Assert.InRange(flushSizes[0], 128 * 1024, 136 * 1024);
         }
 
         [Fact(Timeout = 5_000)]
@@ -1286,9 +1433,8 @@ namespace MqttZero.Tests.Broker
                     [64 * 1024, 1024, 1024],
                     TestContext.Current.CancellationToken);
 
-            Assert.Equal(2, flushSizes.Count);
-            Assert.True(flushSizes[0] >= 64 * 1024);
-            Assert.InRange(flushSizes[1], 1024, 4096);
+            Assert.Single(flushSizes);
+            Assert.InRange(flushSizes[0], 64 * 1024, 70 * 1024);
         }
 
         [Fact(Timeout = 5_000)]
@@ -1305,10 +1451,8 @@ namespace MqttZero.Tests.Broker
                     [1024, 64 * 1024, 1024, 64 * 1024],
                     TestContext.Current.CancellationToken);
 
-            Assert.Equal(3, flushSizes.Count);
-            Assert.InRange(flushSizes[0], 1024, 2048);
-            Assert.True(flushSizes[1] > 64 * 1024);
-            Assert.True(flushSizes[2] >= 64 * 1024);
+            Assert.Single(flushSizes);
+            Assert.InRange(flushSizes[0], 128 * 1024, 136 * 1024);
         }
 
         [Fact(Timeout = 5_000)]

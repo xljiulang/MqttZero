@@ -668,43 +668,12 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
             services.Diagnostics);
         while (true)
         {
-            long batchStartedTimestamp =
-                services.TimeProvider.GetTimestamp();
-            long batchDurationTicks = Math.Max(
-                1,
-                (long)(
-                    services.Options.OutboundBatchDuration.TotalSeconds *
-                    services.TimeProvider.TimestampFrequency));
             int maximumBytes = services.Options.OutboundBatchBytes;
             int maximumMessages = services.Options.OutboundBatchMessages;
             int activeConnectionCount = services.ActiveConnectionCount;
-            if (session.PendingMessages.Count > 0)
-            {
-                MqttZeroQueuedMessage head = session.PendingMessages[0];
-                int encodedLength = head.EncodedLength;
-                if (!head.IsEncodedLengthValidFor(
-                        connection.MaximumPacketSize))
-                {
-                    encodedLength = connection.GetPublishEncodedLength(
-                        head.Lease,
-                        head.QualityOfServiceLevel,
-                        head.Retain,
-                        head.SubscriptionIdentifiers);
-                }
-
-                (maximumBytes, maximumMessages) =
-                    MqttZeroEgressBatchPolicy.Resolve(
-                        encodedLength,
-                        activeConnectionCount,
-                        head.QualityOfServiceLevel,
-                        maximumBytes,
-                        maximumMessages);
-            }
-
             MqttZeroEgressBatchBudget budget = new(
                 maximumBytes,
-                maximumMessages,
-                batchStartedTimestamp + batchDurationTicks);
+                maximumMessages);
             List<MqttZeroQueuedMessage> expired =
                 _stateData.ExpiredMessages;
             List<MqttZeroQueuedMessage> batch =

@@ -14,7 +14,6 @@ public sealed class BenchmarkEgressOptionsTests
 
         Assert.Equal(512 * 1024, options.OutboundBatchBytes);
         Assert.Equal(128, options.OutboundBatchMessages);
-        Assert.Equal(500, options.OutboundBatchDurationMicroseconds);
     }
 
     [Fact]
@@ -25,19 +24,16 @@ public sealed class BenchmarkEgressOptionsTests
                 StringComparer.OrdinalIgnoreCase)
             {
                 ["outbound-batch-bytes"] = "262144",
-                ["outbound-batch-messages"] = "64",
-                ["outbound-batch-duration-us"] = "250"
+                ["outbound-batch-messages"] = "64"
             });
 
         Assert.Equal(256 * 1024, options.OutboundBatchBytes);
         Assert.Equal(64, options.OutboundBatchMessages);
-        Assert.Equal(250, options.OutboundBatchDurationMicroseconds);
     }
 
     [Theory]
     [InlineData("outbound-batch-bytes", "0")]
     [InlineData("outbound-batch-messages", "0")]
-    [InlineData("outbound-batch-duration-us", "0")]
     public void ParseRejectsNonPositiveValues(
         string name,
         string value)
@@ -56,16 +52,12 @@ public sealed class BenchmarkEgressOptionsTests
     {
         BenchmarkEgressOptions benchmarkOptions = new(
             OutboundBatchBytes: 256 * 1024,
-            OutboundBatchMessages: 64,
-            OutboundBatchDurationMicroseconds: 250);
+            OutboundBatchMessages: 64);
         MqttZeroOptions brokerOptions = new();
 
         benchmarkOptions.ApplyTo(brokerOptions);
 
         Assert.Equal(256 * 1024, brokerOptions.OutboundBatchBytes);
         Assert.Equal(64, brokerOptions.OutboundBatchMessages);
-        Assert.Equal(
-            TimeSpan.FromMicroseconds(250),
-            brokerOptions.OutboundBatchDuration);
     }
 }

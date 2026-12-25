@@ -45,7 +45,6 @@ public sealed class PublicApiSurfaceTests
     [InlineData(nameof(MqttZeroOptions.EventLoopShardCount))]
     [InlineData(nameof(MqttZeroOptions.OutboundBatchBytes))]
     [InlineData(nameof(MqttZeroOptions.OutboundBatchMessages))]
-    [InlineData(nameof(MqttZeroOptions.OutboundBatchDuration))]
     [InlineData(nameof(MqttZeroOptions.MaxAwaitingPubRel))]
     [InlineData(nameof(MqttZeroOptions.KeepAliveCheckInterval))]
     [InlineData(nameof(MqttZeroOptions.TopicAliasMaximum))]
@@ -57,6 +56,14 @@ public sealed class PublicApiSurfaceTests
         Assert.NotNull(typeof(MqttZeroOptions).GetProperty(
             propertyName,
             BindingFlags.NonPublic | BindingFlags.Instance));
+    }
+
+    [Fact]
+    public void BatchDurationIsNotAnOption()
+    {
+        Assert.Null(typeof(MqttZeroOptions).GetProperty(
+            "OutboundBatchDuration",
+            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance));
     }
 
     [Fact]

@@ -44,7 +44,6 @@ cpu_trace_duration=$(awk -v seconds="$cpu_trace_seconds" 'BEGIN {
 max_buffered_bytes=${MAX_BUFFERED_BYTES:-}
 outbound_batch_bytes=${OUTBOUND_BATCH_BYTES:-}
 outbound_batch_messages=${OUTBOUND_BATCH_MESSAGES:-}
-outbound_batch_duration_us=${OUTBOUND_BATCH_DURATION_US:-}
 event_loop_shards=${EVENT_LOOP_SHARDS:-}
 io_queue_count=${IO_QUEUE_COUNT:-}
 max_inflight=${MAX_INFLIGHT:-}
@@ -402,9 +401,6 @@ if [[ "$broker" == "mqttzero" ]]; then
     if [[ -n "$outbound_batch_messages" ]]; then
         broker_arguments+=(--outbound-batch-messages "$outbound_batch_messages")
     fi
-    if [[ -n "$outbound_batch_duration_us" ]]; then
-        broker_arguments+=(--outbound-batch-duration-us "$outbound_batch_duration_us")
-    fi
     if [[ -n "$event_loop_shards" ]]; then
         broker_arguments+=(--event-loop-shards "$event_loop_shards")
     fi
@@ -454,7 +450,6 @@ python3 - \
     "$max_buffered_bytes" \
     "$outbound_batch_bytes" \
     "$outbound_batch_messages" \
-    "$outbound_batch_duration_us" \
     "$event_loop_shards" \
     "$io_queue_count" \
     "$enable_fanout_diagnostics" \
@@ -477,14 +472,11 @@ result = {
     "maxBufferedBytes": optional_int(sys.argv[5]) if is_mqttzero else None,
     "outboundBatchBytes": optional_int(sys.argv[6]) if is_mqttzero else None,
     "outboundBatchMessages": optional_int(sys.argv[7]) if is_mqttzero else None,
-    "outboundBatchDurationMicroseconds": (
-        optional_int(sys.argv[8]) if is_mqttzero else None
-    ),
-    "eventLoopShards": optional_int(sys.argv[9]) if is_mqttzero else None,
-    "ioQueueCount": optional_int(sys.argv[10]) if is_mqttzero else None,
-    "fanoutDiagnostics": is_mqttzero and sys.argv[11] == "1",
-    "memoryProbe": is_mqttzero and sys.argv[12] == "1",
-    "brokerArguments": sys.argv[13:],
+    "eventLoopShards": optional_int(sys.argv[8]) if is_mqttzero else None,
+    "ioQueueCount": optional_int(sys.argv[9]) if is_mqttzero else None,
+    "fanoutDiagnostics": is_mqttzero and sys.argv[10] == "1",
+    "memoryProbe": is_mqttzero and sys.argv[11] == "1",
+    "brokerArguments": sys.argv[12:],
 }
 Path(sys.argv[1]).write_text(
     json.dumps(result, indent=2, ensure_ascii=False) + "\n",

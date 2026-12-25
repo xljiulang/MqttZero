@@ -40,9 +40,6 @@ internal static class MqttZeroOptionsValidator
         MqttZeroOptionValidation.Positive(
             options.OutboundBatchMessages,
             nameof(options.OutboundBatchMessages));
-        MqttZeroOptionValidation.Positive(
-            options.OutboundBatchDuration,
-            nameof(options.OutboundBatchDuration));
 
         MqttZeroOptionValidation.Positive(
             options.MaxAwaitingPubRel,

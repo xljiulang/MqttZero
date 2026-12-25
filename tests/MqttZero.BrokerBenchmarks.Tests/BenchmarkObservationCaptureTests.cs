@@ -13,8 +13,7 @@ public sealed class BenchmarkObservationCaptureTests
         new BenchmarkTopologyOptions(4, 2).CreateInfo();
         BenchmarkEgressOptions egress = new(
             OutboundBatchBytes: 256 * 1024,
-            OutboundBatchMessages: 64,
-            OutboundBatchDurationMicroseconds: 250);
+            OutboundBatchMessages: 64);
 
         BenchmarkEnvironmentInfo environment =
             BenchmarkObservationCapture.CaptureEnvironment(
