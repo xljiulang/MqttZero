@@ -101,6 +101,11 @@ was not reproduced as fixed and remains under review.
   by `1.35x-1.52x`; the empty-property fallback did not recover either cell.
   The full matrix was not run and the accepted uniform batch budget was
   retained. See `tencent-egress-write-layout-uniform-20261225.md`.
+- Removing only the `activeConnectionCount <= 2` write-policy condition was
+  also rejected and reverted. `QoS0/1/8-KiB` and `16-KiB` improved, but
+  `QoS0/1/32-KiB` regressed throughput by `10.4%` and delivery p99 by
+  `14.9%`; the remaining cells were not run. See
+  `tencent-remove-active-connection-write-policy-20261226.md`.
 `0.3.0-alpha.1`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1` 均使用 BenchmarkDotNet 采集，不作为跨硬件容量承诺。0.4 仅进行目录和 namespace 重构，保留 0.3 结果用于对照。
 
 ## 环境
