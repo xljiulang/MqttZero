@@ -25,6 +25,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     private readonly CancellationTokenSource _closed = new();
     private readonly MqttZeroEgressControlFramePool _controlFrames;
     private readonly PipeWriter _writer;
+    private readonly MqttZeroPublishWriteMode? _publishWriteModeOverride;
     private readonly MqttZeroPipeWriterDiagnostics? _writerDiagnostics;
     private readonly MqttZeroOrderingDiagnostics? _orderingDiagnostics;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
@@ -58,6 +59,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// <param name="requestProblemInformation">对应的 requestProblemInformation。</param>
     /// <param name="requestResponseInformation">对应的 requestResponseInformation。</param>
     /// <param name="shardId">分片Id。</param>
+    /// <param name="publishWriteModeOverride">实验专用写入模式覆盖。</param>
     public MqttZeroBrokerClientConnection(
         PipeWriter writer,
         EndPoint? remoteEndPoint,
@@ -69,7 +71,8 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
         MqttProtocolVersion protocolVersion,
         bool requestProblemInformation = true,
         bool requestResponseInformation = false,
-        int shardId = 0)
+        int shardId = 0,
+        MqttZeroPublishWriteMode? publishWriteModeOverride = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(shardId);
         if (protocolVersion == MqttProtocolVersion.Unknown)
@@ -81,6 +84,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
         }
 
         _controlFrames = new MqttZeroEgressControlFramePool();
+        _publishWriteModeOverride = publishWriteModeOverride;
         ConnectionId = Interlocked.Increment(ref NextConnectionId);
         ShardId = shardId;
         if (AppContext.TryGetSwitch(
@@ -611,6 +615,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
                 activeConnectionCount,
                 (int)message.Lease.Payload.Length,
                 message.Lease.Properties.IsEmpty);
+            mode = _publishWriteModeOverride ?? mode;
             MqttZeroPublishWritePlan plan =
                 MqttPublishPacketCodec.CreateWritePlan(
                     view,
@@ -1405,6 +1410,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
         MqttZeroPublishWriteMode mode =
             MqttZeroPublishWritePolicy.ResolveSingle(
                 IsWebSocketTransport);
+        mode = _publishWriteModeOverride ?? mode;
         MqttZeroPublishWritePlan plan;
         {
             MqttZeroPublishView measureView = lease.CreatePublishView(
@@ -1440,6 +1446,15 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
                     view, ProtocolVersion,
                     _writer,
                     plan.PropertyLength);
+            }
+            else if (mode == MqttZeroPublishWriteMode.HeaderThenPayload)
+            {
+                _ = MqttPublishPacketCodec.EncodeToWriter(
+                    view,
+                    ProtocolVersion,
+                    plan,
+                    _bufferWriter,
+                    _writer);
             }
             else if (!MqttPublishPacketCodec.TryEncodeWholePacketToWriter(
                 view,
