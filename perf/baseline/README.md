@@ -106,6 +106,10 @@ was not reproduced as fixed and remains under review.
   `QoS0/1/32-KiB` regressed throughput by `10.4%` and delivery p99 by
   `14.9%`; the remaining cells were not run. See
   `tencent-remove-active-connection-write-policy-20261226.md`.
+- The topology-aware write-policy candidate improved throughput in all eight
+  Instabox cells, but failed p99 protection on `QoS0/f16/32-KiB` (`1.27x`) and
+  `QoS0/f500/32-KiB` (`1.13x`); it was not merged. See
+  `instabox-topology-aware-write-policy-20261228.md`.
 `0.3.0-alpha.1`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1` 均使用 BenchmarkDotNet 采集，不作为跨硬件容量承诺。0.4 仅进行目录和 namespace 重构，保留 0.3 结果用于对照。
 
 ## 环境
