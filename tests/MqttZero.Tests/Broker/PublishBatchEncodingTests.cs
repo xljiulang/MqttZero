@@ -23,7 +23,6 @@ public sealed class PublishBatchEncodingTests
             int encodedBytes =
                 await encodeConnection.EncodePublishBatchAsync(
                 messages,
-                activeConnectionCount: 100,
                 TestContext.Current.CancellationToken);
             bool encoded = encodedBytes > 0;
             byte[] expected = encodeWriter.WrittenBytes.ToArray();
@@ -33,7 +32,6 @@ public sealed class PublishBatchEncodingTests
                 CreateConnection(sendWriter);
             await sendConnection.SendPublishBatchAsync(
                 messages,
-                activeConnectionCount: 100,
                 TestContext.Current.CancellationToken);
             byte[] actual = sendWriter.WrittenBytes.ToArray();
 
@@ -63,7 +61,6 @@ public sealed class PublishBatchEncodingTests
 
             await connection.SendPublishBatchAsync(
                 messages,
-                activeConnectionCount: 100,
                 TestContext.Current.CancellationToken,
                 duplicate: true);
 
@@ -123,7 +120,6 @@ public sealed class PublishBatchEncodingTests
 
             await connection.SendPublishBatchAsync(
                 [message],
-                activeConnectionCount: 100,
                 TestContext.Current.CancellationToken);
 
             Assert.True(
@@ -146,7 +142,7 @@ public sealed class PublishBatchEncodingTests
     }
 
     [Fact(Timeout = 5_000)]
-    public async Task WholePacketLayoutIsIdenticalForV311AndV500()
+    public async Task SelectedLayoutIsIdenticalForV311AndV500()
     {
         List<MqttZeroQueuedMessage> messages =
             CreateEmptyPropertyMessages();
@@ -158,7 +154,6 @@ public sealed class PublishBatchEncodingTests
             {
                 await v500.SendPublishBatchAsync(
                     messages,
-                    activeConnectionCount: 1,
                     TestContext.Current.CancellationToken);
             }
 
@@ -170,7 +165,6 @@ public sealed class PublishBatchEncodingTests
             {
                 await v311.SendPublishBatchAsync(
                     messages,
-                    activeConnectionCount: 1,
                     TestContext.Current.CancellationToken);
             }
 
@@ -193,7 +187,7 @@ public sealed class PublishBatchEncodingTests
     }
 
     [Fact(Timeout = 5_000)]
-    public async Task SegmentedLayoutUsesZeroHintSpansForV311AndV500()
+    public async Task HeaderThenPayloadUsesZeroHintSpansForV311AndV500()
     {
         List<MqttZeroQueuedMessage> messages =
             CreateEmptyPropertyMessages();
@@ -205,7 +199,6 @@ public sealed class PublishBatchEncodingTests
             {
                 await v500.SendPublishBatchAsync(
                     messages,
-                    activeConnectionCount: 100,
                     TestContext.Current.CancellationToken);
             }
 
@@ -217,7 +210,6 @@ public sealed class PublishBatchEncodingTests
             {
                 await v311.SendPublishBatchAsync(
                     messages,
-                    activeConnectionCount: 100,
                     TestContext.Current.CancellationToken);
             }
 
@@ -237,9 +229,10 @@ public sealed class PublishBatchEncodingTests
     }
 
     [Fact(Timeout = 5_000)]
-    public async Task LowFanoutBatchUsesSingleSpanForEveryPublish()
+    public async Task SmallEmptyPropertyBatchUsesHeaderThenPayload()
     {
-        List<MqttZeroQueuedMessage> messages = CreateMessages();
+        List<MqttZeroQueuedMessage> messages =
+            CreateEmptyPropertyMessages();
         try
         {
             CapturingPipeWriter writer = new();
@@ -248,20 +241,16 @@ public sealed class PublishBatchEncodingTests
 
             await connection.SendPublishBatchAsync(
                 messages,
-                activeConnectionCount: 1,
                 TestContext.Current.CancellationToken);
 
-            Assert.Equal(messages.Count, writer.PositiveSpanCount);
-            Assert.Equal(0, writer.ZeroSpanCount);
-            Assert.Equal(messages.Count, writer.AdvanceCount);
+            Assert.Equal(0, writer.PositiveSpanCount);
+            Assert.True(writer.ZeroSpanCount > 0);
+            Assert.True(writer.AdvanceCount > 0);
             Assert.Equal(1, writer.FlushCount);
-            Assert.All(
-                writer.RequestedSizes,
-                static size => Assert.True(size > 0));
-            Assert.True(MqttPacketCodec.TryGetPacketLength(
-                new ReadOnlySequence<byte>(writer.WrittenBytes),
-                out _,
-                out _));
+            Assert.Equal(
+                ReadPayloads(writer.WrittenBytes, MqttProtocolVersion.V500),
+                messages.Select(static message =>
+                    message.Lease.Payload.ToArray()).ToArray());
         }
         finally
         {
@@ -273,7 +262,7 @@ public sealed class PublishBatchEncodingTests
     }
 
     [Fact(Timeout = 5_000)]
-    public async Task HighFanoutBatchUsesMasterZeroHintPath()
+    public async Task SmallEmptyPropertyPublishUsesZeroHintPath()
     {
         MqttZeroQueuedMessage message = CreateMessage(
             "small/topic",
@@ -289,7 +278,6 @@ public sealed class PublishBatchEncodingTests
 
             await connection.SendPublishBatchAsync(
                 [message],
-                activeConnectionCount: 100,
                 TestContext.Current.CancellationToken);
 
             Assert.Equal(0, writer.PositiveSpanCount);
@@ -316,7 +304,6 @@ public sealed class PublishBatchEncodingTests
 
             await connection.SendPublishBatchAsync(
                 messages,
-                activeConnectionCount: 1,
                 TestContext.Current.CancellationToken);
 
             Assert.Equal(0, writer.WriteAsyncCount);
@@ -347,7 +334,6 @@ public sealed class PublishBatchEncodingTests
 
             int encodedBytes = await connection.EncodePublishBatchAsync(
                 messages,
-                activeConnectionCount: 100,
                 TestContext.Current.CancellationToken);
 
             Assert.Equal(0, encodedBytes);
@@ -439,7 +425,9 @@ public sealed class PublishBatchEncodingTests
             keepAliveSeconds: 0,
             receiveMaximum: 32,
             maximumPacketSize: 1024 * 1024,
-            timeProvider: TimeProvider.System, version);
+            timeProvider: TimeProvider.System,
+            protocolVersion: version,
+            availableProcessorCount: 2);
     }
 
     private static List<byte[]> ReadPayloads(
