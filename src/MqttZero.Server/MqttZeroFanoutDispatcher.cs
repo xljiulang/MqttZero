@@ -160,8 +160,8 @@ internal sealed class MqttZeroFanoutDispatcher
     /// <param name="lease">租约。</param>
     /// <param name="senderConnection">sender连接。</param>
     /// <param name="publisherShardId">publisher分片Id。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="returnBuffer">归还缓冲区。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     public async ValueTask DispatchScheduledAsync(
         MqttZeroRoutePlan plan,
@@ -169,8 +169,8 @@ internal sealed class MqttZeroFanoutDispatcher
         MqttZeroMessageLease lease,
         MqttZeroBrokerClientConnection? senderConnection,
         int publisherShardId,
-        CancellationToken cancellationToken,
-        Action<MqttZeroRoutePlanBuffer>? returnBuffer = null)
+        Action<MqttZeroRoutePlanBuffer>? returnBuffer = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(buffer);
         ArgumentNullException.ThrowIfNull(lease);

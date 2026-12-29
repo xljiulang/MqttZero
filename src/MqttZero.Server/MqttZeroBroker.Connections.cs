@@ -619,7 +619,7 @@ internal sealed partial class MqttZeroBroker
                     session,
                     connection,
                     lease,
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
             }
 
             return MqttZeroInboundReadAction.Handled;
@@ -828,7 +828,7 @@ internal sealed partial class MqttZeroBroker
                 work.Session,
                 work.Connection,
                 work.Acknowledgement,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken: cancellationToken).ConfigureAwait(false);
         }
         catch
         {
@@ -876,7 +876,7 @@ internal sealed partial class MqttZeroBroker
                 session,
                 connection,
                 lease,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken: cancellationToken).ConfigureAwait(false);
         if (prepared.Result == MqttZeroInterceptionResult.CloseConnection)
         {
             await connection.CloseAsync(
@@ -926,8 +926,8 @@ internal sealed partial class MqttZeroBroker
                 prepared.Lease,
                 session,
                 connection,
-                cancellationToken,
-                messageId).ConfigureAwait(false);
+                messageId,
+                cancellationToken).ConfigureAwait(false);
         }
         catch
         {
@@ -1114,15 +1114,15 @@ internal sealed partial class MqttZeroBroker
     /// <param name="session">会话。</param>
     /// <param name="connection">连接。</param>
     /// <param name="acknowledgement">确认。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="queuedTimestampTicks">收到确认时的时钟滴答，0 表示未启用诊断。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     internal async ValueTask ProcessAcknowledgementCoreAsync(
         MqttZeroSessionState session,
         MqttZeroBrokerClientConnection connection,
         MqttZeroAcknowledgementView acknowledgement,
-        CancellationToken cancellationToken,
-        long queuedTimestampTicks = 0)
+        long queuedTimestampTicks = 0,
+        CancellationToken cancellationToken = default)
     {
         MqttZeroShardOwnership.EnsureCurrent(
             session.ShardId,
@@ -1922,7 +1922,7 @@ internal sealed partial class MqttZeroBroker
         await RoutePublishAsync(
             null,
             transaction.TakeoverWill.CreatePacket(),
-            CancellationToken.None).ConfigureAwait(false);
+            cancellationToken: CancellationToken.None).ConfigureAwait(false);
         Interlocked.Increment(ref _publishedWillCount);
     }
 

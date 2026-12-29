@@ -158,7 +158,7 @@ public class MemoryTransportBenchmarks : IDisposable
                 _sender,
                 _receiverConnection,
                 lease,
-                CancellationToken.None);
+                cancellationToken: CancellationToken.None);
             if (!route.IsCompletedSuccessfully)
             {
                 throw new InvalidOperationException("The benchmark route did not complete synchronously.");

@@ -86,7 +86,7 @@ namespace MqttZero.Tests.Broker
                     publisher,
                     publisherConnection,
                     lease,
-                    TestContext.Current.CancellationToken);
+                    cancellationToken: TestContext.Current.CancellationToken);
                 await subscriberWriter.FlushStarted.WaitAsync(
                     TimeSpan.FromSeconds(2),
                     TestContext.Current.CancellationToken);
@@ -187,7 +187,7 @@ namespace MqttZero.Tests.Broker
                         publisher,
                         publisherConnection,
                         first,
-                        TestContext.Current.CancellationToken);
+                        cancellationToken: TestContext.Current.CancellationToken);
                     await subscriberWriter.FlushStarted.WaitAsync(
                         TimeSpan.FromSeconds(2),
                         TestContext.Current.CancellationToken);
@@ -195,7 +195,7 @@ namespace MqttZero.Tests.Broker
                         publisher,
                         publisherConnection,
                         second,
-                        TestContext.Current.CancellationToken);
+                        cancellationToken: TestContext.Current.CancellationToken);
 
                     // 第二条入队可能晚于路由调用返回（egress 仍在处理第一条），
                     // 等计数稳定后再取快照，避免负载高时读到只含第一条的中间状态。
@@ -302,7 +302,7 @@ namespace MqttZero.Tests.Broker
                     publisher,
                     publisherConnection,
                     lease,
-                    TestContext.Current.CancellationToken);
+                    cancellationToken: TestContext.Current.CancellationToken);
                 await subscriberWriter.FlushStarted.WaitAsync(
                     TimeSpan.FromSeconds(2),
                     TestContext.Current.CancellationToken);
@@ -394,7 +394,7 @@ namespace MqttZero.Tests.Broker
                     publisher,
                     publisherConnection,
                     first,
-                    TestContext.Current.CancellationToken);
+                    cancellationToken: TestContext.Current.CancellationToken);
                 await subscriberWriter.FlushStarted.WaitAsync(
                     TimeSpan.FromSeconds(2),
                     TestContext.Current.CancellationToken);
@@ -403,7 +403,7 @@ namespace MqttZero.Tests.Broker
                     publisher,
                     publisherConnection,
                     second,
-                    TestContext.Current.CancellationToken).AsTask().WaitAsync(
+                    cancellationToken: TestContext.Current.CancellationToken).AsTask().WaitAsync(
                         TimeSpan.FromSeconds(1),
                         TestContext.Current.CancellationToken);
             }
@@ -469,7 +469,7 @@ namespace MqttZero.Tests.Broker
                                     MqttPacketType.PubAck,
                                     42,
                                     MqttReasonCode.Success),
-                                cancellationToken);
+                                cancellationToken: cancellationToken);
                             return true;
                         },
                         TestContext.Current.CancellationToken);
@@ -552,7 +552,7 @@ namespace MqttZero.Tests.Broker
                     publisher,
                     publisherConnection,
                     first,
-                    TestContext.Current.CancellationToken);
+                    cancellationToken: TestContext.Current.CancellationToken);
                 await subscriberWriter.FlushStarted.WaitAsync(
                     TimeSpan.FromSeconds(2),
                     TestContext.Current.CancellationToken);
@@ -560,7 +560,7 @@ namespace MqttZero.Tests.Broker
                     publisher,
                     publisherConnection,
                     second,
-                    TestContext.Current.CancellationToken);
+                    cancellationToken: TestContext.Current.CancellationToken);
 
                 await broker.Shards![receiver.ShardId].InvokeAsync(
                     async cancellationToken =>
@@ -574,7 +574,7 @@ namespace MqttZero.Tests.Broker
                                 MqttPacketType.PubAck,
                                 packetIdentifier,
                                 MqttReasonCode.Success),
-                            cancellationToken);
+                            cancellationToken: cancellationToken);
                         return true;
                     },
                     TestContext.Current.CancellationToken);
@@ -660,7 +660,7 @@ namespace MqttZero.Tests.Broker
                         publisher,
                         publisherConnection,
                         lease,
-                        TestContext.Current.CancellationToken);
+                        cancellationToken: TestContext.Current.CancellationToken);
                     await WaitUntilAsync(
                         () => receiver.InflightMessages.Count == 1,
                         TestContext.Current.CancellationToken);
@@ -677,7 +677,7 @@ namespace MqttZero.Tests.Broker
                                     MqttPacketType.PubAck,
                                     packetIdentifier,
                                     MqttReasonCode.Success),
-                                cancellationToken);
+                                cancellationToken: cancellationToken);
                             return true;
                         },
                         TestContext.Current.CancellationToken);
@@ -760,7 +760,7 @@ namespace MqttZero.Tests.Broker
                     publisher,
                     publisherConnection,
                     lease,
-                    TestContext.Current.CancellationToken);
+                    cancellationToken: TestContext.Current.CancellationToken);
                 await WaitUntilAsync(
                     () => receiver.InflightMessages.Count == 1,
                     TestContext.Current.CancellationToken);
@@ -776,7 +776,7 @@ namespace MqttZero.Tests.Broker
                                 MqttPacketType.PubAck,
                                 packetIdentifier,
                                 MqttReasonCode.Success),
-                            cancellationToken);
+                            cancellationToken: cancellationToken);
                         return true;
                     },
                     TestContext.Current.CancellationToken);
@@ -858,7 +858,7 @@ namespace MqttZero.Tests.Broker
                         publisher,
                         publisherConnection,
                         lease,
-                        TestContext.Current.CancellationToken);
+                        cancellationToken: TestContext.Current.CancellationToken);
                 }
                 finally
                 {
@@ -963,7 +963,7 @@ namespace MqttZero.Tests.Broker
                     publisher,
                     publisherConnection,
                     lease,
-                    TestContext.Current.CancellationToken);
+                    cancellationToken: TestContext.Current.CancellationToken);
                 await subscriberWriter.Completion.WaitAsync(
                     TimeSpan.FromSeconds(2),
                     TestContext.Current.CancellationToken);
@@ -1057,7 +1057,7 @@ namespace MqttZero.Tests.Broker
                         publisher,
                         publisherConnection,
                         lease,
-                        TestContext.Current.CancellationToken);
+                        cancellationToken: TestContext.Current.CancellationToken);
                 }
                 finally
                 {
@@ -1255,7 +1255,7 @@ namespace MqttZero.Tests.Broker
                         publisher,
                         publisherConnection,
                         lease,
-                        TestContext.Current.CancellationToken);
+                        cancellationToken: TestContext.Current.CancellationToken);
                 }
                 finally
                 {
@@ -1347,7 +1347,7 @@ namespace MqttZero.Tests.Broker
                         publisher,
                         publisherConnection,
                         lease,
-                        TestContext.Current.CancellationToken);
+                        cancellationToken: TestContext.Current.CancellationToken);
                 }
                 finally
                 {
@@ -1384,7 +1384,7 @@ namespace MqttZero.Tests.Broker
                                     MqttPacketType.PubAck,
                                     packetIdentifier,
                                     MqttReasonCode.Success),
-                                cancellationToken);
+                                cancellationToken: cancellationToken);
                         }
 
                         return true;
@@ -1631,7 +1631,7 @@ namespace MqttZero.Tests.Broker
                     publisher,
                     publisherConnection,
                     lease,
-                    TestContext.Current.CancellationToken);
+                    cancellationToken: TestContext.Current.CancellationToken);
             }
             finally
             {
@@ -1694,14 +1694,14 @@ namespace MqttZero.Tests.Broker
                     publisher,
                     publisherConnection,
                     first,
-                    TestContext.Current.CancellationToken);
+                    cancellationToken: TestContext.Current.CancellationToken);
                 first.Release();
                 firstReleased = true;
                 await broker.RoutePublishLeaseAsync(
                     publisher,
                     publisherConnection,
                     second,
-                    TestContext.Current.CancellationToken);
+                    cancellationToken: TestContext.Current.CancellationToken);
                 second.Release();
                 secondReleased = true;
 
@@ -1794,14 +1794,14 @@ namespace MqttZero.Tests.Broker
                     publisher,
                     publisherConnection,
                     first,
-                    TestContext.Current.CancellationToken);
+                    cancellationToken: TestContext.Current.CancellationToken);
                 receiver.Connection = secondConnection;
 
                 await broker.RoutePublishLeaseAsync(
                     publisher,
                     publisherConnection,
                     second,
-                    TestContext.Current.CancellationToken);
+                    cancellationToken: TestContext.Current.CancellationToken);
 
                 Assert.Equal(2, receiver.PendingMessages.Count);
                 while (receiver.PendingMessages.Count > 0)
@@ -2039,7 +2039,7 @@ namespace MqttZero.Tests.Broker
                         publisher,
                         publisherConnection,
                         lease,
-                        cancellationToken);
+                        cancellationToken: cancellationToken);
                 }
                 finally
                 {
@@ -2091,7 +2091,7 @@ namespace MqttZero.Tests.Broker
                         publisher,
                         publisherConnection,
                         lease,
-                        cancellationToken);
+                        cancellationToken: cancellationToken);
                 }
                 finally
                 {

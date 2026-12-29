@@ -216,7 +216,7 @@ public sealed class MqttZeroSessionEgressTests
             TestContext.Current.CancellationToken);
         Task controlCompletion = actor.SubmitControlAsync(
             control,
-            TestContext.Current.CancellationToken).AsTask();
+            cancellationToken: TestContext.Current.CancellationToken).AsTask();
         actor.Signal();
         try
         {
@@ -264,7 +264,7 @@ public sealed class MqttZeroSessionEgressTests
         MqttZeroEgressControlFrame control = CreateFrame(framePool);
         Task completion = actor.SubmitControlAsync(
             control,
-            TestContext.Current.CancellationToken).AsTask();
+            cancellationToken: TestContext.Current.CancellationToken).AsTask();
         await controlWriteStarted.Task.WaitAsync(
             TestContext.Current.CancellationToken);
 
@@ -289,7 +289,7 @@ public sealed class MqttZeroSessionEgressTests
             await Assert.ThrowsAnyAsync<Exception>(async () =>
                 await actor.SubmitControlAsync(
                     rejected,
-                    TestContext.Current.CancellationToken));
+                    cancellationToken: TestContext.Current.CancellationToken));
         }
         finally
         {
@@ -327,8 +327,8 @@ public sealed class MqttZeroSessionEgressTests
             Task<bool> post = Task.Run(
                 async () => await actor.SubmitControlAsync(
                     frame,
-                    cancellationToken,
-                    waitForWrite: false),
+                    waitForWrite: false,
+                    cancellationToken: cancellationToken),
                 cancellationToken);
 
             Assert.True(

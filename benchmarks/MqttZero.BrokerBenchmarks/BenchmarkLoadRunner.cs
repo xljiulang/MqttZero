@@ -62,9 +62,9 @@ internal static class BenchmarkLoadRunner
         int port,
         BenchmarkRunOptions options,
         IBenchmarkMqttClientFactory clientFactory,
-        CancellationToken cancellationToken,
         Action<BenchmarkRunProgress>? progress = null,
-        TimeSpan? drainTimeout = null)
+        TimeSpan? drainTimeout = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(clientFactory);
@@ -240,11 +240,11 @@ internal static class BenchmarkLoadRunner
                 () => Interlocked.Increment(ref publishedMessages),
                 NextSequence,
                 messageExpiryInterval,
-                warmup.Token,
-                warmupTail.Token,
                 waitForDelivery: WaitForDeliveryAsync,
                 publishInterval: GetPublishInterval(options),
-                verifyPayloadPattern: options.VerifyPayloadPattern)
+                verifyPayloadPattern: options.VerifyPayloadPattern,
+                stopToken: warmup.Token,
+                cancellationToken: warmupTail.Token)
                 .ConfigureAwait(false);
             if (warmupAbandonedPublishes > 0 &&
                 !cancellationToken.IsCancellationRequested)
@@ -398,11 +398,11 @@ internal static class BenchmarkLoadRunner
                     RecordMeasurementPublish,
                     NextSequence,
                     messageExpiryInterval,
-                    measurementStop.Token,
-                    measurementTail.Token,
                     waitForDelivery: WaitForDeliveryAsync,
                     publishInterval: GetPublishInterval(options),
-                    verifyPayloadPattern: options.VerifyPayloadPattern)
+                    verifyPayloadPattern: options.VerifyPayloadPattern,
+                    stopToken: measurementStop.Token,
+                    cancellationToken: measurementTail.Token)
                     .ConfigureAwait(false);
                 if (abandonedPublishes > 0 &&
                     !cancellationToken.IsCancellationRequested)
@@ -642,11 +642,11 @@ internal static class BenchmarkLoadRunner
         Action recordPublish,
         Func<long> nextSequence,
         uint? messageExpiryInterval,
-        CancellationToken stopToken,
-        CancellationToken cancellationToken,
         Func<CancellationToken, ValueTask>? waitForDelivery = null,
         TimeSpan? publishInterval = null,
-        bool verifyPayloadPattern = false)
+        bool verifyPayloadPattern = false,
+        CancellationToken stopToken = default,
+        CancellationToken cancellationToken = default)
     {
         int abandonedPublishes = 0;
         Task[] tasks = new Task[publishers.Count];
@@ -707,8 +707,8 @@ internal static class BenchmarkLoadRunner
                                 "bench/topic",
                                 payload,
                                 qualityOfServiceLevel,
-                                cancellationToken,
-                                messageExpiryInterval).ConfigureAwait(false);
+                                messageExpiryInterval,
+                                cancellationToken).ConfigureAwait(false);
                             recordLatency?.Invoke(
                                 Stopwatch.GetTimestamp() - started);
                             recordPublish();

@@ -83,7 +83,7 @@ internal sealed partial class MqttZeroBroker
             session,
             connection,
             lease,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         if (prepared.Result == MqttZeroInterceptionResult.CloseConnection)
         {
             await connection.CloseAsync(
@@ -220,14 +220,14 @@ internal sealed partial class MqttZeroBroker
     /// </summary>
     /// <param name="sender">sender。</param>
     /// <param name="packet">报文。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="publisherShardId">publisher分片Id。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask RoutePublishAsync(
         MqttZeroSessionState? sender,
         MqttPublishPacket packet,
-        CancellationToken cancellationToken,
-        int publisherShardId = 0)
+        int publisherShardId = 0,
+        CancellationToken cancellationToken = default)
     {
         if (sender != null)
         {
@@ -338,8 +338,8 @@ internal sealed partial class MqttZeroBroker
                         lease.QualityOfServiceLevel ==
                             MqttQualityOfServiceLevel.AtLeastOnce &&
                         !_messageStore.IsEnabled,
-                    cancellationToken,
-                    publisherShardId).ConfigureAwait(false);
+                    publisherShardId,
+                    cancellationToken).ConfigureAwait(false);
                 if (deliveryCount == 0 && _deliveryObservers.Length > 0)
                 {
                     await NotifyNotConsumedAsync(null, lease, cancellationToken).ConfigureAwait(false);
@@ -501,15 +501,15 @@ internal sealed partial class MqttZeroBroker
     /// <param name="sender">sender。</param>
     /// <param name="senderConnection">sender连接。</param>
     /// <param name="lease">租约。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="suppressPublisherAck">suppressPublisher确认。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     internal ValueTask RoutePublishLeaseAsync(
         MqttZeroSessionState sender,
         MqttZeroBrokerClientConnection senderConnection,
         MqttZeroMessageLease lease,
-        CancellationToken cancellationToken,
-        bool suppressPublisherAck = false)
+        bool suppressPublisherAck = false,
+        CancellationToken cancellationToken = default)
     {
         MqttZeroShardSet? shards = Volatile.Read(ref _shardSet);
         if (shards == null || shards[sender.ShardId].IsCurrent)
@@ -557,7 +557,7 @@ internal sealed partial class MqttZeroBroker
                 senderConnection,
                 lease,
                 suppressPublisherAck,
-                cancellationToken);
+                cancellationToken: cancellationToken);
         }
 
         return RoutePublishLeaseCoreAsync(
@@ -606,15 +606,15 @@ internal sealed partial class MqttZeroBroker
     /// <param name="sender">sender。</param>
     /// <param name="senderConnection">sender连接。</param>
     /// <param name="lease">租约。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="ensureOwned">是否在无拦截器时提升为自有租约。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
     internal async ValueTask<MqttZeroPreparedPublish> PreparePublishForDispatchAsync(
         MqttZeroSessionState sender,
         MqttZeroBrokerClientConnection senderConnection,
         MqttZeroMessageLease lease,
-        CancellationToken cancellationToken,
-        bool ensureOwned = true)
+        bool ensureOwned = true,
+        CancellationToken cancellationToken = default)
     {
         if (lease.ExpiresAt.HasValue &&
             lease.ExpiresAt.Value <= _timeProvider.GetUtcNow())
@@ -732,7 +732,7 @@ internal sealed partial class MqttZeroBroker
             // 未启用消息存储时投递只需按分片顺序调度即可；
             // 若在这里等待其它分片完成，多个分片会互相等待形成死锁。
             scheduleWithoutWaiting: !_messageStore.IsEnabled,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
         if (deliveryCount == 0 && _deliveryObservers.Length > 0)
         {
             await NotifyNotConsumedAsync(
@@ -763,8 +763,8 @@ internal sealed partial class MqttZeroBroker
                 sender,
                 senderConnection,
                 lease,
-                cancellationToken,
-                ensureOwned: false).ConfigureAwait(false);
+                ensureOwned: false,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
         if (prepared.Result != MqttZeroInterceptionResult.Continue ||
             prepared.Lease == null)
         {
@@ -796,7 +796,7 @@ internal sealed partial class MqttZeroBroker
                 effectiveLease.QualityOfServiceLevel ==
                     MqttQualityOfServiceLevel.AtLeastOnce &&
                     !_messageStore.IsEnabled,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken: cancellationToken).ConfigureAwait(false);
             if (deliveryCount == 0 && _deliveryObservers.Length > 0)
             {
                 await NotifyNotConsumedAsync(

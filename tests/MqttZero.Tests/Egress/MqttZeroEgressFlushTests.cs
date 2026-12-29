@@ -273,7 +273,7 @@ public sealed class MqttZeroEgressFlushTests
                     controlRequestStarted.TrySetResult();
                     await actor.SubmitControlAsync(
                         control,
-                        cancellationToken).ConfigureAwait(false);
+                        cancellationToken: cancellationToken).ConfigureAwait(false);
                     return true;
                 },
                 TestContext.Current.CancellationToken).AsTask();
@@ -441,7 +441,7 @@ public sealed class MqttZeroEgressFlushTests
             {
                 bool actorOwnsFrame = await actor.SubmitControlAsync(
                     control,
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
                 Assert.True(actorOwnsFrame);
                 return true;
             },

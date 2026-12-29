@@ -28,8 +28,8 @@ internal interface IBenchmarkMqttClient : IAsyncDisposable
         string topic,
         ReadOnlyMemory<byte> payload,
         MqttQualityOfServiceLevel qualityOfServiceLevel,
-        CancellationToken cancellationToken,
-        uint? messageExpiryInterval = null);
+        uint? messageExpiryInterval = null,
+        CancellationToken cancellationToken = default);
 
     ValueTask DisconnectAsync(CancellationToken cancellationToken);
 }

@@ -46,7 +46,10 @@ internal sealed partial class MqttZeroBroker
                 break;
             case MqttPublishPacket publishPacket:
                 ResolveTopicAlias(connection, publishPacket);
-                await RoutePublishAsync(session, publishPacket, cancellationToken).ConfigureAwait(false);
+                await RoutePublishAsync(
+                    session,
+                    publishPacket,
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
                 break;
             case MqttPingReqPacket:
                 await connection.SendPingRespAsync(cancellationToken).ConfigureAwait(false);

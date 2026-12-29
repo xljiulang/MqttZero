@@ -75,7 +75,7 @@ namespace MqttZero.Tests.Broker
                     sender,
                     senderConnection,
                     borrowed,
-                    TestContext.Current.CancellationToken);
+                    cancellationToken: TestContext.Current.CancellationToken);
             }
             finally
             {
@@ -363,7 +363,7 @@ namespace MqttZero.Tests.Broker
                 retain: false,
                 ReadOnlyMemory<uint>.Empty,
                 senderConnection: null,
-                cancellationToken);
+                cancellationToken: cancellationToken);
             if (!route.IsCompletedSuccessfully)
             {
                 throw new InvalidOperationException(
@@ -562,7 +562,7 @@ namespace MqttZero.Tests.Broker
                     sender,
                     receiverConnection,
                     lease,
-                    cancellationToken);
+                    cancellationToken: cancellationToken);
             }
             finally
             {

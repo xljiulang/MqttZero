@@ -258,15 +258,15 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     /// 提交控制帧；入队并转移所有权时返回 true，同步写出并仍由调用方释放时返回 false。
     /// </summary>
     /// <param name="frame">帧。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="waitForWrite">wait写入。</param>
     /// <param name="coalesceOnShard">coalesceOn分片。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>控制帧已入队并转移给 Egress 时为 <see langword="true"/>。</returns>
     internal async ValueTask<bool> SubmitControlAsync(
         MqttZeroEgressControlFrame frame,
-        CancellationToken cancellationToken,
         bool waitForWrite = true,
-        bool coalesceOnShard = false)
+        bool coalesceOnShard = false,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(frame);
         ThrowIfStopping();
@@ -631,8 +631,8 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
         {
             await connection.SendPublishBatchAsync(
                 batch,
-                cancellationToken,
-                duplicate: true).ConfigureAwait(false);
+                duplicate: true,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -829,7 +829,8 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
                             : 0;
                         await connection.SendPublishBatchAsync(
                             batch,
-                            cancellationToken).ConfigureAwait(false);
+                            cancellationToken: cancellationToken)
+                            .ConfigureAwait(false);
                         if (diagnosticsEnabled)
                         {
                             services.Diagnostics.RecordPublishWrite(

@@ -56,7 +56,7 @@ public sealed class MqttZeroClientCapabilityTests
             transport,
             client,
             new MqttConnAckPacket { ReasonCode = MqttReasonCode.Success },
-            cancellationToken);
+            cancellationToken: cancellationToken);
 
         await transport.SendRawAsync(
             new byte[] { 0xF0, 0x00 },
@@ -102,7 +102,7 @@ public sealed class MqttZeroClientCapabilityTests
             transport,
             client,
             new MqttConnAckPacket { ReasonCode = MqttReasonCode.Success },
-            cancellationToken);
+            cancellationToken: cancellationToken);
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             client.PublishAsync(
@@ -153,7 +153,7 @@ public sealed class MqttZeroClientCapabilityTests
             transport,
             client,
             new MqttConnAckPacket { ReasonCode = MqttReasonCode.Success },
-            cancellationToken);
+            cancellationToken: cancellationToken);
 
         await transport.SendRawAsync(
             new byte[] { 0x30, 0x81, 0x01 },
@@ -190,7 +190,7 @@ public sealed class MqttZeroClientCapabilityTests
                 SubscriptionIdentifierAvailable = false,
                 SharedSubscriptionAvailable = false
             },
-            cancellationToken);
+            cancellationToken: cancellationToken);
 
         await Assert.ThrowsAsync<MqttZeroClientException>(() =>
             client.PublishAsync(
@@ -255,7 +255,7 @@ public sealed class MqttZeroClientCapabilityTests
                 ReasonCode = MqttReasonCode.Success,
                 MaximumPacketSize = 64
             },
-            cancellationToken);
+            cancellationToken: cancellationToken);
 
         await Assert.ThrowsAsync<MqttZeroClientException>(() =>
             client.PublishAsync(
@@ -283,7 +283,7 @@ public sealed class MqttZeroClientCapabilityTests
             transport,
             client,
             new MqttConnAckPacket { ReasonCode = MqttReasonCode.Success },
-            cancellationToken);
+            cancellationToken: cancellationToken);
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             client.PublishAsync(
@@ -316,7 +316,7 @@ public sealed class MqttZeroClientCapabilityTests
                 ReasonCode = MqttReasonCode.Success,
                 MaximumPacketSize = 7
             },
-            cancellationToken);
+            cancellationToken: cancellationToken);
 
         await client.PublishAsync(
             new MqttZeroPublishMessage
@@ -352,7 +352,7 @@ public sealed class MqttZeroClientCapabilityTests
             transport,
             client,
             new MqttConnAckPacket { ReasonCode = MqttReasonCode.Success },
-            cancellationToken);
+            cancellationToken: cancellationToken);
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
             client.PublishAsync(
@@ -390,7 +390,7 @@ public sealed class MqttZeroClientCapabilityTests
             transport,
             client,
             new MqttConnAckPacket { ReasonCode = MqttReasonCode.Success },
-            cancellationToken);
+            cancellationToken: cancellationToken);
 
         await transport.SendAsync(
             new MqttPublishPacket
@@ -422,8 +422,8 @@ public sealed class MqttZeroClientCapabilityTests
             transport,
             client,
             new MqttConnAckPacket { ReasonCode = MqttReasonCode.Success },
-            cancellationToken,
-            expectedFilter: "alias/#");
+            expectedFilter: "alias/#",
+            cancellationToken: cancellationToken);
 
         await SendInboundAsync("alias/topic", "first");
         await SendInboundAsync(string.Empty, "second");
@@ -448,7 +448,7 @@ public sealed class MqttZeroClientCapabilityTests
                     TopicAlias = 1
                 },
                 MqttProtocolVersion.V500,
-                cancellationToken);
+                cancellationToken: cancellationToken);
         }
     }
 
@@ -472,7 +472,7 @@ public sealed class MqttZeroClientCapabilityTests
                 ReasonCode = MqttReasonCode.Success,
                 ServerKeepAlive = 1
             },
-            cancellationToken);
+            cancellationToken: cancellationToken);
 
         _ = Assert.IsType<MqttPingReqPacket>(
             await transport.ReadAsync(
@@ -485,8 +485,8 @@ public sealed class MqttZeroClientCapabilityTests
         ScriptedClientTransport transport,
         IMqttZeroClient client,
         MqttConnAckPacket connAck,
-        CancellationToken cancellationToken,
-        string? expectedFilter = null)
+        string? expectedFilter = null,
+        CancellationToken cancellationToken = default)
     {
         Task connecting = client.ConnectAsync(cancellationToken).AsTask();
         _ = Assert.IsType<MqttConnectPacket>(

@@ -27,7 +27,7 @@ public sealed class RawMqttClientTests
             "bench/topic",
             new byte[64],
             MqttQualityOfServiceLevel.AtLeastOnce,
-            TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         await TestBrokerHost.WaitUntilAsync(
             () => subscriber.ReceivedMessageCount == 1,
@@ -58,7 +58,7 @@ public sealed class RawMqttClientTests
             "bench/topic",
             new byte[32],
             MqttQualityOfServiceLevel.AtMostOnce,
-            TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         await TestBrokerHost.WaitUntilAsync(
             () => subscriber.ReceivedMessageCount == 1,
@@ -91,7 +91,7 @@ public sealed class RawMqttClientTests
             "bench/qos2",
             new byte[64],
             MqttQualityOfServiceLevel.ExactlyOnce,
-            cancellationToken);
+            cancellationToken: cancellationToken);
 
         await TestBrokerHost.WaitUntilAsync(
             () => subscriber.ReceivedMessageCount == 1,
@@ -124,12 +124,12 @@ public sealed class RawMqttClientTests
             "bench/qos2",
             new byte[32],
             MqttQualityOfServiceLevel.ExactlyOnce,
-            cancellationToken);
+            cancellationToken: cancellationToken);
         await publisher.PublishAsync(
             "bench/qos2",
             new byte[32],
             MqttQualityOfServiceLevel.ExactlyOnce,
-            cancellationToken);
+            cancellationToken: cancellationToken);
 
         await TestBrokerHost.WaitUntilAsync(
             () => subscriber.ReceivedMessageCount == 2,
@@ -164,7 +164,7 @@ public sealed class RawMqttClientTests
                 "bench/qos2",
                 new byte[32],
                 MqttQualityOfServiceLevel.ExactlyOnce,
-                cancellationToken);
+                cancellationToken: cancellationToken);
         }
 
         await TestBrokerHost.WaitUntilAsync(
@@ -190,7 +190,7 @@ public sealed class RawMqttClientTests
             "bench/timing",
             new byte[32],
             MqttQualityOfServiceLevel.AtLeastOnce,
-            cancellationToken);
+            cancellationToken: cancellationToken);
 
         RawMqttClientAcknowledgementTimingSnapshot timing =
             Assert.IsType<RawMqttClientAcknowledgementTimingSnapshot>(
@@ -225,7 +225,7 @@ public sealed class RawMqttClientTests
             "bench/turnaround",
             new byte[32],
             MqttQualityOfServiceLevel.ExactlyOnce,
-            cancellationToken);
+            cancellationToken: cancellationToken);
 
         await TestBrokerHost.WaitUntilAsync(
             () => subscriber.GetQos2TurnaroundSnapshot() is { Count: 1 },
@@ -256,7 +256,7 @@ public sealed class RawMqttClientTests
             "bench/publish-timing",
             new byte[32],
             MqttQualityOfServiceLevel.ExactlyOnce,
-            cancellationToken);
+            cancellationToken: cancellationToken);
 
         RawMqttClientPublishTimingSnapshot snapshot =
             Assert.IsType<RawMqttClientPublishTimingSnapshot>(
@@ -285,7 +285,7 @@ public sealed class RawMqttClientTests
             "bench/timing",
             new byte[32],
             MqttQualityOfServiceLevel.AtLeastOnce,
-            cancellationToken);
+            cancellationToken: cancellationToken);
 
         Assert.Null(publisher.GetAcknowledgementTimingSnapshot());
     }
@@ -311,7 +311,7 @@ public sealed class RawMqttClientTests
                 broker.Port,
                 MqttProtocolVersion.V500,
                 trackAcknowledgementTiming: true),
-            TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         RawMqttClientAcknowledgementTimingSnapshot timing =
             Assert.IsType<RawMqttClientAcknowledgementTimingSnapshot>(

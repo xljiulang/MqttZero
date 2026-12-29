@@ -85,8 +85,8 @@ internal sealed partial class MqttZeroBroker
             retain,
             subscriptionIdentifiers,
             senderConnection,
-            cancellationToken,
-            copySubscriptionIdentifiers: true);
+            copySubscriptionIdentifiers: true,
+            cancellationToken: cancellationToken);
     }
 
     /// <summary>
@@ -108,16 +108,16 @@ internal sealed partial class MqttZeroBroker
     /// <param name="senderConnection">sender连接。</param>
     /// <param name="lease">租约。</param>
     /// <param name="scheduleWithoutWaiting">scheduleWithoutWaiting。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="publisherShardId">publisher分片Id。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
     private ValueTask<int> RouteToSubscribersAsync(
         MqttZeroSessionState? sender,
         MqttZeroBrokerClientConnection? senderConnection,
         MqttZeroMessageLease lease,
         bool scheduleWithoutWaiting,
-        CancellationToken cancellationToken,
-        int publisherShardId = 0)
+        int publisherShardId = 0,
+        CancellationToken cancellationToken = default)
     {
         if (scheduleWithoutWaiting)
         {
@@ -299,8 +299,8 @@ internal sealed partial class MqttZeroBroker
             lease,
             senderConnection,
             publisherShardId,
-            cancellationToken,
-            planBuffers.ReturnCallback).ConfigureAwait(false);
+            planBuffers.ReturnCallback,
+            cancellationToken).ConfigureAwait(false);
         return plan.TotalDeliveryCount;
     }
 
@@ -330,7 +330,7 @@ internal sealed partial class MqttZeroBroker
                 qos,
                 retain,
                 ReadOnlyMemory<uint>.Empty,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken: cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -344,8 +344,8 @@ internal sealed partial class MqttZeroBroker
                 qos,
                 retain,
                 new ReadOnlyMemory<uint>(buffer, 0, 1),
-                cancellationToken,
-                copySubscriptionIdentifiers: true).ConfigureAwait(false);
+                copySubscriptionIdentifiers: true,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -361,8 +361,8 @@ internal sealed partial class MqttZeroBroker
     /// <param name="qos">qos。</param>
     /// <param name="retain">保留。</param>
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="copySubscriptionIdentifiers">是否把标识符复制到队列消息自有缓冲区。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask EnqueuePacketAsync(
         MqttZeroSessionState session,
@@ -370,8 +370,8 @@ internal sealed partial class MqttZeroBroker
         MqttQualityOfServiceLevel qos,
         bool retain,
         ReadOnlyMemory<uint> subscriptionIdentifiers,
-        CancellationToken cancellationToken,
-        bool copySubscriptionIdentifiers = false)
+        bool copySubscriptionIdentifiers = false,
+        CancellationToken cancellationToken = default)
     {
         MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
             source.TopicName,
@@ -392,8 +392,8 @@ internal sealed partial class MqttZeroBroker
                 retain,
                 subscriptionIdentifiers,
                 null,
-                cancellationToken,
-                copySubscriptionIdentifiers).ConfigureAwait(false);
+                copySubscriptionIdentifiers,
+                cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -430,7 +430,7 @@ internal sealed partial class MqttZeroBroker
                 retain,
                 ReadOnlyMemory<uint>.Empty,
                 senderConnection,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken: cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -445,8 +445,8 @@ internal sealed partial class MqttZeroBroker
                 retain,
                 new ReadOnlyMemory<uint>(buffer, 0, 1),
                 senderConnection,
-                cancellationToken,
-                copySubscriptionIdentifiers: true).ConfigureAwait(false);
+                copySubscriptionIdentifiers: true,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -463,8 +463,8 @@ internal sealed partial class MqttZeroBroker
     /// <param name="retain">保留。</param>
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
     /// <param name="senderConnection">sender连接。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="copySubscriptionIdentifiers">copy订阅标识符。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     /// <remarks>
     /// 必须在会话所属分片上调用。会话连接在每次 await 之后重新读取，因为连接可能在等待期间被接管或断开。
@@ -476,8 +476,8 @@ internal sealed partial class MqttZeroBroker
         bool retain,
         ReadOnlyMemory<uint> subscriptionIdentifiers,
         MqttZeroBrokerClientConnection? senderConnection,
-        CancellationToken cancellationToken,
-        bool copySubscriptionIdentifiers = false)
+        bool copySubscriptionIdentifiers = false,
+        CancellationToken cancellationToken = default)
     {
         EnsureSessionShard(
             session,
@@ -1288,15 +1288,15 @@ internal sealed partial class MqttZeroBroker
     /// <param name="lease">租约。</param>
     /// <param name="sender">sender。</param>
     /// <param name="senderConnection">sender连接。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="messageId">消息Id。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     internal async ValueTask EnqueueInboundAsync(
         MqttZeroMessageLease lease,
         MqttZeroSessionState sender,
         MqttZeroBrokerClientConnection senderConnection,
-        CancellationToken cancellationToken,
-        long messageId = 0)
+        long messageId = 0,
+        CancellationToken cancellationToken = default)
     {
         MqttZeroShardSet shards = _shardSet ??
             throw new InvalidOperationException(

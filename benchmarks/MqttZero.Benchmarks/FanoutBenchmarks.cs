@@ -134,7 +134,7 @@ public class FanoutBenchmarks : IDisposable
             _sender,
             _senderConnection,
             _lease,
-            CancellationToken.None);
+            cancellationToken: CancellationToken.None);
         if (!route.IsCompletedSuccessfully)
         {
             throw new InvalidOperationException("The fanout route did not complete synchronously.");

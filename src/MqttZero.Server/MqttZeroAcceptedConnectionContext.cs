@@ -461,8 +461,8 @@ internal sealed class MqttZeroAcceptedConnectionContext : IDisposable
             session,
             connection,
             acknowledgement,
-            cancellationToken,
-            CurrentAcknowledgementQueuedTicks).ConfigureAwait(false);
+            CurrentAcknowledgementQueuedTicks,
+            cancellationToken).ConfigureAwait(false);
         return MqttZeroInboundReadAction.Handled;
     }
 

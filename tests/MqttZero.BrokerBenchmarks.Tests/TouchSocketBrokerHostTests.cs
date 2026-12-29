@@ -60,7 +60,7 @@ public sealed class TouchSocketBrokerHostTests
                 "bench/touchsocket",
                 new byte[64 * 1024],
                 MqttQualityOfServiceLevel.AtLeastOnce,
-                lifetime.Token);
+                cancellationToken: lifetime.Token);
 
             await WaitUntilAsync(
                 () => subscriber.ReceivedMessageCount == 1,

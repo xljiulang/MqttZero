@@ -434,13 +434,13 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// 发送发布批次。
     /// </summary>
     /// <param name="messages">消息。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="duplicate">duplicate。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     internal async ValueTask SendPublishBatchAsync(
         IReadOnlyList<MqttZeroQueuedMessage> messages,
-        CancellationToken cancellationToken,
-        bool duplicate = false)
+        bool duplicate = false,
+        CancellationToken cancellationToken = default)
     {
         _ = await WritePublishBatchCoreAsync(
             messages,
@@ -809,8 +809,8 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
             MqttPacketType.PubAck,
             packetIdentifier,
             reasonCode,
-            cancellationToken,
-            waitForWrite: false);
+            waitForWrite: false,
+            cancellationToken: cancellationToken);
     }
 
     /// <summary>
@@ -855,12 +855,12 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
             MqttPacketType.PubAck,
             packetIdentifier,
             reasonCode,
-            cancellationToken,
             waitForWrite: false,
             publishReceivedTimestampTicks:
                 publishReceivedTimestampTicks,
             inboundQueuedTimestampTicks:
-                inboundQueuedTimestampTicks);
+                inboundQueuedTimestampTicks,
+            cancellationToken: cancellationToken);
     }
 
     /// <summary>
@@ -879,7 +879,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
             MqttPacketType.PubRec,
             packetIdentifier,
             reasonCode,
-            cancellationToken);
+            cancellationToken: cancellationToken);
     }
 
     /// <summary>
@@ -920,8 +920,8 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
             MqttPacketType.PubRel,
             packetIdentifier,
             reasonCode,
-            cancellationToken,
-            coalesceOnShard: true);
+            coalesceOnShard: true,
+            cancellationToken: cancellationToken);
     }
 
     /// <summary>
@@ -938,9 +938,9 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
             MqttPacketType.PubRel,
             packetIdentifier,
             MqttReasonCode.Success,
-            cancellationToken,
             waitForWrite: false,
-            coalesceOnShard: true);
+            coalesceOnShard: true,
+            cancellationToken: cancellationToken);
     }
 
     /// <summary>
@@ -959,8 +959,8 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
             MqttPacketType.PubComp,
             packetIdentifier,
             reasonCode,
-            cancellationToken,
-            coalesceOnShard: true);
+            coalesceOnShard: true,
+            cancellationToken: cancellationToken);
     }
 
     /// <summary>
@@ -969,32 +969,32 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// <param name="packetType">报文类型。</param>
     /// <param name="packetIdentifier">报文标识符，不能为 0。</param>
     /// <param name="reasonCode">原因代码。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="waitForWrite">是否等待写出。</param>
     /// <param name="coalesceOnShard">是否在分片上合并。</param>
     /// <param name="publishReceivedTimestampTicks">PUBLISH 接收时间。</param>
     /// <param name="inboundQueuedTimestampTicks">入站入队时间。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     private ValueTask SendAcknowledgementAsync(
         MqttPacketType packetType,
         ushort packetIdentifier,
         MqttReasonCode reasonCode,
-        CancellationToken cancellationToken,
         bool waitForWrite = true,
         bool coalesceOnShard = false,
         long publishReceivedTimestampTicks = 0,
-        long inboundQueuedTimestampTicks = 0)
+        long inboundQueuedTimestampTicks = 0,
+        CancellationToken cancellationToken = default)
     {
         ArgumentOutOfRangeException.ThrowIfZero(packetIdentifier);
         return SendAckDirectAsync(
             packetType,
             packetIdentifier,
             reasonCode,
-            cancellationToken,
             waitForWrite,
             coalesceOnShard,
             publishReceivedTimestampTicks,
-            inboundQueuedTimestampTicks);
+            inboundQueuedTimestampTicks,
+            cancellationToken);
     }
 
     /// <summary>
@@ -1021,7 +1021,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
                 packetType,
                 packetIdentifier,
                 reasonCode,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken: cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -1050,7 +1050,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
                 packetType,
                 packetIdentifier,
                 reasonCode,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken: cancellationToken).ConfigureAwait(false);
             return;
         }
 
@@ -1081,7 +1081,9 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
             destination[0] = MqttPacketHeader.GetFirstByte(MqttPacketType.PingResp);
             destination[1] = 0;
             frame.Writer.Advance(2);
-            await PostControlFrameAsync(frame, cancellationToken)
+            await PostControlFrameAsync(
+                frame,
+                cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
             return;
         }
@@ -1245,7 +1247,9 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
             MqttPacketCodec.Encode(
                 packet, ProtocolVersion,
                 frame.Writer);
-            await PostControlFrameAsync(frame, cancellationToken)
+            await PostControlFrameAsync(
+                frame,
+                cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
             return;
         }
@@ -1312,7 +1316,9 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
             MqttPacketCodec.Encode(
                 packet, ProtocolVersion,
                 frame.Writer);
-            await PostControlFrameAsync(frame, cancellationToken)
+            await PostControlFrameAsync(
+                frame,
+                cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
             return;
         }
@@ -1568,7 +1574,9 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
             MqttPacketCodec.Encode(
                 packet, ProtocolVersion,
                 frame.Writer);
-            await PostControlFrameAsync(frame, cancellationToken)
+            await PostControlFrameAsync(
+                frame,
+                cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
             return;
         }
@@ -1633,21 +1641,21 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// <param name="packetType">报文类型。</param>
     /// <param name="packetIdentifier">报文标识符。</param>
     /// <param name="reasonCode">原因代码。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="waitForWrite">wait写入。</param>
     /// <param name="coalesceOnShard">coalesceOn分片。</param>
     /// <param name="publishReceivedTimestampTicks">PUBLISH 接收时间；0 表示未启用诊断。</param>
     /// <param name="inboundQueuedTimestampTicks">入站入队时间；0 表示未启用诊断。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask SendAckDirectAsync(
         MqttPacketType packetType,
         ushort packetIdentifier,
         MqttReasonCode reasonCode,
-        CancellationToken cancellationToken,
         bool waitForWrite = true,
         bool coalesceOnShard = false,
         long publishReceivedTimestampTicks = 0,
-        long inboundQueuedTimestampTicks = 0)
+        long inboundQueuedTimestampTicks = 0,
+        CancellationToken cancellationToken = default)
     {
         int encodedLength = MqttZeroAcknowledgementEncoder.GetLength(
             ProtocolVersion,
@@ -1679,9 +1687,9 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
                     : 0);
             bool actorOwned = await PostControlFrameAsync(
                 frame,
-                cancellationToken,
                 waitForWrite,
-                coalesceOnShard)
+                coalesceOnShard,
+                cancellationToken)
                 .ConfigureAwait(false);
             if (publishReceivedTimestampTicks != 0)
             {
@@ -1870,15 +1878,15 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// 投递控制帧。
     /// </summary>
     /// <param name="frame">帧。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="waitForWrite">wait写入。</param>
     /// <param name="coalesceOnShard">coalesceOn分片。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>控制帧由 Egress 接管时为 <see langword="true"/>。</returns>
     private async ValueTask<bool> PostControlFrameAsync(
         MqttZeroEgressControlFrame frame,
-        CancellationToken cancellationToken,
         bool waitForWrite = true,
-        bool coalesceOnShard = false)
+        bool coalesceOnShard = false,
+        CancellationToken cancellationToken = default)
     {
         bool ownsFrame = true;
         try
@@ -1887,9 +1895,9 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
                 throw new ObjectDisposedException(nameof(MqttZeroSessionEgress));
             ownsFrame = !await egress.SubmitControlAsync(
                 frame,
-                cancellationToken,
                 waitForWrite,
-                coalesceOnShard).ConfigureAwait(false);
+                coalesceOnShard,
+                cancellationToken).ConfigureAwait(false);
         }
         finally
         {

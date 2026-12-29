@@ -540,8 +540,8 @@ internal sealed partial class MqttZeroBroker
         await RoutePublishAsync(
             null,
             will.CreatePacket(),
-            cancellationToken,
-            session.ShardId).ConfigureAwait(false);
+            session.ShardId,
+            cancellationToken).ConfigureAwait(false);
         if (ReferenceEquals(session.WillMessage, will))
         {
             session.UpdateLifecycle(

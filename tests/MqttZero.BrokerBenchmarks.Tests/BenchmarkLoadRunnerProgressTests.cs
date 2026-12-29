@@ -24,8 +24,8 @@ public sealed class BenchmarkLoadRunnerProgressTests
             port: 1883,
             options,
             factory,
-            CancellationToken.None,
-            progress.Add);
+            progress: progress.Add,
+            cancellationToken: CancellationToken.None);
 
         Assert.Contains(
             progress,
@@ -134,8 +134,8 @@ public sealed class BenchmarkLoadRunnerProgressTests
             string topic,
             ReadOnlyMemory<byte> payload,
             MqttQualityOfServiceLevel qualityOfServiceLevel,
-            CancellationToken cancellationToken,
-            uint? messageExpiryInterval = null)
+            uint? messageExpiryInterval = null,
+            CancellationToken cancellationToken = default)
         {
             await Task.Delay(1, cancellationToken);
             Interlocked.Increment(ref _state._sentMessages);

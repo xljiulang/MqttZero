@@ -258,7 +258,9 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                 KeepAliveSeconds = _options.KeepAliveSeconds,
                 ProtocolVersion = _protocolVersion
             };
-            await SendPacketAsync(packet, cancellationToken)
+            await SendPacketAsync(
+                packet,
+                cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
             MqttConnAckPacket connAck = await _connectCompletion.Task
                 .WaitAsync(cancellationToken)
@@ -306,7 +308,9 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                     }
                 ]
             };
-            await SendPacketAsync(packet, cancellationToken)
+            await SendPacketAsync(
+                packet,
+                cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
             MqttPacket result = await completion.Task
                 .WaitAsync(cancellationToken)
@@ -331,8 +335,8 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
         string topic,
         ReadOnlyMemory<byte> payload,
         MqttQualityOfServiceLevel qualityOfServiceLevel,
-        CancellationToken cancellationToken,
-        uint? messageExpiryInterval = null)
+        uint? messageExpiryInterval = null,
+        CancellationToken cancellationToken = default)
     {
         if (messageExpiryInterval.HasValue)
         {
@@ -351,7 +355,7 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                     Payload = new ReadOnlySequence<byte>(payload),
                     QualityOfServiceLevel = qualityOfServiceLevel
                 },
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken: cancellationToken).ConfigureAwait(false);
             Interlocked.Increment(ref _sentMessages);
             return;
         }
@@ -384,8 +388,8 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                     QualityOfServiceLevel = qualityOfServiceLevel,
                     PacketIdentifier = packetIdentifier
                 },
-                cancellationToken,
-                publishTiming).ConfigureAwait(false);
+                publishTiming,
+                cancellationToken).ConfigureAwait(false);
             if (publishStarted != 0)
             {
                 long written = Stopwatch.GetTimestamp();
@@ -448,7 +452,7 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                     PacketIdentifier = packetIdentifier,
                     ReasonCode = MqttReasonCode.Success
                 },
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken: cancellationToken).ConfigureAwait(false);
             MqttPacket completionResult = await completion.Task
                 .WaitAsync(cancellationToken)
                 .ConfigureAwait(false);
@@ -496,7 +500,9 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                         Encoding.UTF8.GetBytes(topicFilter))
                 ]
             };
-            await SendPacketAsync(packet, cancellationToken)
+            await SendPacketAsync(
+                packet,
+                cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
             MqttPacket result = await completion.Task
                 .WaitAsync(cancellationToken)
@@ -567,7 +573,7 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                 {
                     ReasonCode = MqttReasonCode.Success
                 },
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken: cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -749,7 +755,7 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                         PacketIdentifier = pubRel.PacketIdentifier,
                         ReasonCode = MqttReasonCode.Success
                     },
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
                 break;
             case MqttPublishPacket publish:
                 if (publish.QualityOfServiceLevel ==
@@ -771,7 +777,7 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                             PacketIdentifier = publish.PacketIdentifier,
                             ReasonCode = MqttReasonCode.Success
                         },
-                        cancellationToken).ConfigureAwait(false);
+                        cancellationToken: cancellationToken).ConfigureAwait(false);
                 }
                 else
                 {
@@ -796,7 +802,7 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
                             PacketIdentifier = publish.PacketIdentifier,
                             ReasonCode = MqttReasonCode.Success
                         },
-                        cancellationToken).ConfigureAwait(false);
+                        cancellationToken: cancellationToken).ConfigureAwait(false);
                     if (turnaround != null)
                     {
                         turnaround.RecordTicks(
@@ -826,8 +832,8 @@ internal sealed class RawMqttClient : IBenchmarkMqttClient
 
     private async ValueTask SendPacketAsync(
         MqttPacket packet,
-        CancellationToken cancellationToken,
-        RawMqttClientPublishTiming? timing = null)
+        RawMqttClientPublishTiming? timing = null,
+        CancellationToken cancellationToken = default)
     {
         // 取消只作用于等待写锁与等待确认：正在进行的写出若被取消，
         // PipeWriter 可能停在半途，后续写入会直接失败或永远挂起。

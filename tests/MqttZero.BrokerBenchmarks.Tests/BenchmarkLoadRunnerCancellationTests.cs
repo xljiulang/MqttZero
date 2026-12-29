@@ -29,8 +29,8 @@ public sealed class BenchmarkLoadRunnerCancellationTests
             () => Interlocked.Increment(ref published),
             () => 1,
             null,
-            cancellation.Token,
-            cancellation.Token).AsTask();
+            stopToken: cancellation.Token,
+            cancellationToken: cancellation.Token).AsTask();
 
         await run.WaitAsync(
             TimeSpan.FromSeconds(3),
@@ -64,8 +64,8 @@ public sealed class BenchmarkLoadRunnerCancellationTests
             () => Interlocked.Increment(ref published),
             () => 1,
             null,
-            cancellation.Token,
-            cancellation.Token);
+            stopToken: cancellation.Token,
+            cancellationToken: cancellation.Token);
 
         Assert.True(published > 0);
     }
@@ -90,9 +90,9 @@ public sealed class BenchmarkLoadRunnerCancellationTests
             () => Interlocked.Increment(ref published),
             () => 1,
             null,
-            cancellation.Token,
-            cancellation.Token,
-            publishInterval: TimeSpan.FromMilliseconds(50));
+            publishInterval: TimeSpan.FromMilliseconds(50),
+            stopToken: cancellation.Token,
+            cancellationToken: cancellation.Token);
 
         Assert.InRange(published, 1, 4);
     }
@@ -118,8 +118,8 @@ public sealed class BenchmarkLoadRunnerCancellationTests
             () => Interlocked.Increment(ref published),
             () => 1,
             null,
-            stop.Token,
-            publishToken.Token);
+            stopToken: stop.Token,
+            cancellationToken: publishToken.Token);
 
         await publisher.Started.WaitAsync(
             TimeSpan.FromSeconds(3),
@@ -158,8 +158,8 @@ public sealed class BenchmarkLoadRunnerCancellationTests
             () => Interlocked.Increment(ref published),
             () => 1,
             null,
-            stop.Token,
-            publishToken.Token);
+            stopToken: stop.Token,
+            cancellationToken: publishToken.Token);
 
         await publisher.Started.WaitAsync(
             TimeSpan.FromSeconds(3),
@@ -193,8 +193,9 @@ public sealed class BenchmarkLoadRunnerCancellationTests
                 port: 1883,
                 options,
                 factory,
-                TestContext.Current.CancellationToken,
-                drainTimeout: TimeSpan.FromMilliseconds(200)).AsTask());
+                drainTimeout: TimeSpan.FromMilliseconds(200),
+                cancellationToken: TestContext.Current.CancellationToken)
+                .AsTask());
 
         Assert.Contains(
             "tail",
@@ -242,8 +243,8 @@ public sealed class BenchmarkLoadRunnerCancellationTests
             string topic,
             ReadOnlyMemory<byte> payload,
             MqttQualityOfServiceLevel qualityOfServiceLevel,
-            CancellationToken cancellationToken,
-            uint? messageExpiryInterval = null)
+            uint? messageExpiryInterval = null,
+            CancellationToken cancellationToken = default)
         {
             return new ValueTask(Task.Delay(
                 Timeout.InfiniteTimeSpan,
@@ -317,8 +318,8 @@ public sealed class BenchmarkLoadRunnerCancellationTests
             string topic,
             ReadOnlyMemory<byte> payload,
             MqttQualityOfServiceLevel qualityOfServiceLevel,
-            CancellationToken cancellationToken,
-            uint? messageExpiryInterval = null)
+            uint? messageExpiryInterval = null,
+            CancellationToken cancellationToken = default)
         {
             if (Interlocked.Increment(ref _starts) == 1)
             {
@@ -378,8 +379,8 @@ public sealed class BenchmarkLoadRunnerCancellationTests
             string topic,
             ReadOnlyMemory<byte> payload,
             MqttQualityOfServiceLevel qualityOfServiceLevel,
-            CancellationToken cancellationToken,
-            uint? messageExpiryInterval = null)
+            uint? messageExpiryInterval = null,
+            CancellationToken cancellationToken = default)
         {
             return new ValueTask(Task.Delay(
                 Timeout.InfiniteTimeSpan,
@@ -426,8 +427,8 @@ public sealed class BenchmarkLoadRunnerCancellationTests
             string topic,
             ReadOnlyMemory<byte> payload,
             MqttQualityOfServiceLevel qualityOfServiceLevel,
-            CancellationToken cancellationToken,
-            uint? messageExpiryInterval = null)
+            uint? messageExpiryInterval = null,
+            CancellationToken cancellationToken = default)
         {
             return ValueTask.CompletedTask;
         }

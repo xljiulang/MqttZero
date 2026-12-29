@@ -93,7 +93,6 @@ else if (mode == "load")
             trackAcknowledgementTiming:
                 GetBool(arguments, "client-timing", false),
             verifyPayloadPattern: options.VerifyPayloadPattern),
-        CancellationToken.None,
         update => WriteProgress(
             1,
             1,
@@ -102,7 +101,8 @@ else if (mode == "load")
             options.Subscribers,
             options.PayloadSize,
             update),
-        drainTimeout);
+        drainTimeout,
+        CancellationToken.None);
     await BenchmarkOutputWriter.WriteAsync(
         GetNullableValue(arguments, "output"),
         result,
@@ -428,7 +428,6 @@ static async Task CompareAsync(
                         receiveDelay: GetReceiveDelay(options),
                         verifyPayloadPattern:
                             options.VerifyPayloadPattern),
-                    CancellationToken.None,
                     update => WriteProgress(
                         runNumber,
                         runTotal,
@@ -437,7 +436,8 @@ static async Task CompareAsync(
                         subscribers,
                         payloadSize,
                         update),
-                    drainTimeout);
+                    drainTimeout,
+                    CancellationToken.None);
             }
             catch (Exception exception)
             {
@@ -775,9 +775,10 @@ static async Task RunAbAsync(
                             receiveDelay: GetReceiveDelay(variantOptions),
                             verifyPayloadPattern:
                                 variantOptions.VerifyPayloadPattern),
-                        CancellationToken.None,
                         progress: null,
-                        drainTimeout: drainTimeout).ConfigureAwait(false);
+                        drainTimeout: drainTimeout,
+                        cancellationToken: CancellationToken.None)
+                        .ConfigureAwait(false);
                 BenchmarkProcessObservation brokerObservation =
                     BenchmarkObservationCapture.CaptureProcess(
                         serverProcess,
@@ -960,10 +961,10 @@ static async Task RunOutboundAsync(Dictionary<string, string> arguments)
         broker,
         message,
         maxPendingMessages,
-        warmup.Token,
         subscriberCount,
         () => Interlocked.Read(ref receivedMessages),
-        collectTimings: false);
+        collectTimings: false,
+        cancellationToken: warmup.Token);
     await WaitForSubscriberDrainAsync(
         advertisedMessages:
             warmupResult.PublishedMessages * subscriberCount,
@@ -980,12 +981,12 @@ static async Task RunOutboundAsync(Dictionary<string, string> arguments)
         broker,
         message,
         maxPendingMessages,
-        measurement.Token,
         subscriberCount,
         () => Interlocked.Read(ref receivedMessages),
-        collectTimings: true,
+        true,
         waitTicks,
-        publishTicks);
+        publishTicks,
+        measurement.Token);
     stopwatch.Stop();
     long expectedReceivedMessages =
         loopResult.PublishedMessages * subscriberCount;
@@ -2180,12 +2181,12 @@ static async Task<OutboundLoopResult> RunOutboundPublishLoopAsync(
     MqttZeroBroker broker,
     MqttZeroPublishMessage message,
     int maxPendingMessages,
-    CancellationToken cancellationToken,
     int deliveryMultiplier,
     Func<long> getReceivedMessages,
     bool collectTimings,
     List<long>? waitTicks = null,
-    List<long>? publishTicks = null)
+    List<long>? publishTicks = null,
+    CancellationToken cancellationToken = default)
 {
     long publishedMessages = 0;
     try

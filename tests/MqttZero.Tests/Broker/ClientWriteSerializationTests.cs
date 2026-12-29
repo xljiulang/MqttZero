@@ -27,7 +27,7 @@ namespace MqttZero.Tests.Broker
                 Task batch = Task.Run(
                     async () => await connection.SendPublishBatchAsync(
                         messages,
-                        cancellation.Token),
+                        cancellationToken: cancellation.Token),
                     cancellation.Token);
                 await writer.FlushStarted.WaitAsync(
                     TimeSpan.FromSeconds(5),

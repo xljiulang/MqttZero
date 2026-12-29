@@ -32,7 +32,7 @@ public sealed class RawMqttClientV311Tests
             "v311/topic",
             new byte[64],
             level,
-            TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         await TestBrokerHost.WaitUntilAsync(
             () => subscriber.ReceivedMessageCount == 1,
@@ -64,7 +64,7 @@ public sealed class RawMqttClientV311Tests
             "mixed/topic",
             new byte[64],
             MqttQualityOfServiceLevel.AtLeastOnce,
-            TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         await TestBrokerHost.WaitUntilAsync(
             () => subscriber.ReceivedMessageCount == 1,
@@ -95,7 +95,7 @@ public sealed class RawMqttClientV311Tests
             "mixed/back",
             new byte[64],
             MqttQualityOfServiceLevel.AtLeastOnce,
-            TestContext.Current.CancellationToken);
+            cancellationToken: TestContext.Current.CancellationToken);
 
         await TestBrokerHost.WaitUntilAsync(
             () => subscriber.ReceivedMessageCount == 1,
@@ -118,8 +118,8 @@ public sealed class RawMqttClientV311Tests
                 "v311/expiry",
                 new byte[16],
                 MqttQualityOfServiceLevel.AtLeastOnce,
-                TestContext.Current.CancellationToken,
-                messageExpiryInterval: 30));
+                messageExpiryInterval: 30,
+                cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]

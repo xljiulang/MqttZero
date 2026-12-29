@@ -214,7 +214,7 @@ internal sealed partial class MqttZeroBroker
                     null,
                     lease,
                     scheduleWithoutWaiting: false,
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
                 if (deliveryCount == 0 && _deliveryObservers.Length > 0)
                 {
                     await NotifyNotConsumedAsync(null, lease, cancellationToken)

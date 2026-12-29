@@ -420,7 +420,7 @@ namespace MqttZero.Tests.Broker
                     sender,
                     senderConnection,
                     lease,
-                    TestContext.Current.CancellationToken);
+                    cancellationToken: TestContext.Current.CancellationToken);
             }
             finally
             {

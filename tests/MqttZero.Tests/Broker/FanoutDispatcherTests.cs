@@ -230,7 +230,7 @@ public sealed class FanoutDispatcherTests
                 lease,
                 null,
                 0,
-                TestContext.Current.CancellationToken);
+                cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.Equal(
                 shardCount,
@@ -281,7 +281,7 @@ public sealed class FanoutDispatcherTests
                     lease,
                     null,
                     0,
-                    TestContext.Current.CancellationToken);
+                    cancellationToken: TestContext.Current.CancellationToken);
             }
             finally
             {
@@ -343,7 +343,7 @@ public sealed class FanoutDispatcherTests
                         lease,
                         null,
                         0,
-                        cancellationToken);
+                        cancellationToken: cancellationToken);
                     return true;
                 },
                 TestContext.Current.CancellationToken).AsTask()
@@ -422,7 +422,7 @@ public sealed class FanoutDispatcherTests
                             lease,
                             null,
                             0,
-                            cancellationToken);
+                            cancellationToken: cancellationToken);
                     }
                     finally
                     {
@@ -487,7 +487,7 @@ public sealed class FanoutDispatcherTests
                         lease,
                         null,
                         0,
-                        cancellationToken);
+                        cancellationToken: cancellationToken);
                     return true;
                 },
                 TestContext.Current.CancellationToken).AsTask();
@@ -571,7 +571,7 @@ public sealed class FanoutDispatcherTests
                         lease,
                         null,
                         0,
-                        cancellationToken);
+                        cancellationToken: cancellationToken);
                     return true;
                 },
                 TestContext.Current.CancellationToken).AsTask();
@@ -640,7 +640,7 @@ public sealed class FanoutDispatcherTests
                             lease,
                             null,
                             0,
-                            cancellationToken);
+                            cancellationToken: cancellationToken);
                         return true;
                     },
                     TestContext.Current.CancellationToken).AsTask();
@@ -1208,7 +1208,7 @@ public sealed class FanoutDispatcherTests
                 publisher,
                 publisherConnection,
                 lease,
-                TestContext.Current.CancellationToken);
+                cancellationToken: TestContext.Current.CancellationToken);
         }
         finally
         {
@@ -1277,7 +1277,7 @@ public sealed class FanoutDispatcherTests
             sender,
             senderConnection,
             lease,
-            cancellationToken);
+            cancellationToken: cancellationToken);
         if (receiver.PendingMessages.Count == 0)
         {
             throw new InvalidOperationException(

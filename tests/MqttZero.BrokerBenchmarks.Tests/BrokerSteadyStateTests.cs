@@ -35,7 +35,7 @@ public sealed class BrokerSteadyStateTests
             "steady/paced",
             payload,
             MqttQualityOfServiceLevel.AtLeastOnce,
-            cancellationToken);
+            cancellationToken: cancellationToken);
         await subscriber.WaitForPauseAsync(cancellationToken);
 
         for (int index = 0; index < 24; index++)
@@ -44,7 +44,7 @@ public sealed class BrokerSteadyStateTests
                 "steady/paced",
                 payload,
                 MqttQualityOfServiceLevel.AtLeastOnce,
-                cancellationToken);
+                cancellationToken: cancellationToken);
         }
 
         subscriber.ResumeReading();
@@ -120,7 +120,7 @@ public sealed class BrokerSteadyStateTests
                 "steady/stop",
                 payload,
                 MqttQualityOfServiceLevel.AtMostOnce,
-                cancellationToken);
+                cancellationToken: cancellationToken);
             await subscriber.WaitForPauseAsync(cancellationToken);
             for (int index = 0; index < 32; index++)
             {
@@ -128,7 +128,7 @@ public sealed class BrokerSteadyStateTests
                     "steady/stop",
                     payload,
                     MqttQualityOfServiceLevel.AtMostOnce,
-                    cancellationToken);
+                    cancellationToken: cancellationToken);
             }
 
             await host.Broker.StopAsync(cancellationToken)

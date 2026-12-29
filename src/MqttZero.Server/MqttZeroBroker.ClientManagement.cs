@@ -396,7 +396,7 @@ internal sealed partial class MqttZeroBroker
                     message.Retain,
                     ReadOnlyMemory<uint>.Empty,
                     null,
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
                 return true;
             }
             finally

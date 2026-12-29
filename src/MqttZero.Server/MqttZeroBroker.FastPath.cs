@@ -23,8 +23,8 @@ internal sealed partial class MqttZeroBroker
     /// <param name="senderConnection">sender连接。</param>
     /// <param name="lease">租约。</param>
     /// <param name="suppressPublisherAck">suppressPublisher确认。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="scheduleQosZeroWithoutWaiting">scheduleQosZeroWithoutWaiting。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     /// <remarks>
     /// 租约由调用方持有，本方法只在内部临时借用；返回前必须完成投递与发布者确认。
@@ -34,16 +34,16 @@ internal sealed partial class MqttZeroBroker
         MqttZeroBrokerClientConnection senderConnection,
         MqttZeroMessageLease lease,
         bool suppressPublisherAck,
-        CancellationToken cancellationToken,
-        bool scheduleQosZeroWithoutWaiting = false)
+        bool scheduleQosZeroWithoutWaiting = false,
+        CancellationToken cancellationToken = default)
     {
         MqttZeroPreparedPublish prepared =
             await PreparePublishForDispatchAsync(
                 sender,
                 senderConnection,
                 lease,
-                cancellationToken,
-                ensureOwned: false).ConfigureAwait(false);
+                ensureOwned: false,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
         if (prepared.Result != MqttZeroInterceptionResult.Continue ||
             prepared.Lease == null)
         {
@@ -124,8 +124,8 @@ internal sealed partial class MqttZeroBroker
                             effectiveLease,
                             senderConnection,
                             publisherShardId,
-                            cancellationToken,
-                            planBuffers.ReturnCallback)
+                            planBuffers.ReturnCallback,
+                            cancellationToken)
                             .ConfigureAwait(false);
                     }
                     else

@@ -32,7 +32,7 @@ public sealed class PublishBatchEncodingTests
                 CreateConnection(sendWriter);
             await sendConnection.SendPublishBatchAsync(
                 messages,
-                TestContext.Current.CancellationToken);
+                cancellationToken: TestContext.Current.CancellationToken);
             byte[] actual = sendWriter.WrittenBytes.ToArray();
 
             Assert.True(encoded);
@@ -61,7 +61,7 @@ public sealed class PublishBatchEncodingTests
 
             await connection.SendPublishBatchAsync(
                 messages,
-                TestContext.Current.CancellationToken,
+                cancellationToken: TestContext.Current.CancellationToken,
                 duplicate: true);
 
             Assert.Equal(1, writer.FlushCount);
@@ -120,7 +120,7 @@ public sealed class PublishBatchEncodingTests
 
             await connection.SendPublishBatchAsync(
                 [message],
-                TestContext.Current.CancellationToken);
+                cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.True(
                 writer.MaximumRequestedSize >=
@@ -154,7 +154,7 @@ public sealed class PublishBatchEncodingTests
             {
                 await v500.SendPublishBatchAsync(
                     messages,
-                    TestContext.Current.CancellationToken);
+                    cancellationToken: TestContext.Current.CancellationToken);
             }
 
             CapturingPipeWriter v311Writer = new();
@@ -165,7 +165,7 @@ public sealed class PublishBatchEncodingTests
             {
                 await v311.SendPublishBatchAsync(
                     messages,
-                    TestContext.Current.CancellationToken);
+                    cancellationToken: TestContext.Current.CancellationToken);
             }
 
             Assert.Equal(v500Writer.FlushCount, v311Writer.FlushCount);
@@ -199,7 +199,7 @@ public sealed class PublishBatchEncodingTests
             {
                 await v500.SendPublishBatchAsync(
                     messages,
-                    TestContext.Current.CancellationToken);
+                    cancellationToken: TestContext.Current.CancellationToken);
             }
 
             CapturingPipeWriter v311Writer = new();
@@ -210,7 +210,7 @@ public sealed class PublishBatchEncodingTests
             {
                 await v311.SendPublishBatchAsync(
                     messages,
-                    TestContext.Current.CancellationToken);
+                    cancellationToken: TestContext.Current.CancellationToken);
             }
 
             Assert.Equal(0, v500Writer.PositiveSpanCount);
@@ -241,7 +241,7 @@ public sealed class PublishBatchEncodingTests
 
             await connection.SendPublishBatchAsync(
                 messages,
-                TestContext.Current.CancellationToken);
+                cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.Equal(0, writer.PositiveSpanCount);
             Assert.True(writer.ZeroSpanCount > 0);
@@ -278,7 +278,7 @@ public sealed class PublishBatchEncodingTests
 
             await connection.SendPublishBatchAsync(
                 [message],
-                TestContext.Current.CancellationToken);
+                cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.Equal(0, writer.PositiveSpanCount);
             Assert.True(writer.ZeroSpanCount > 0);
@@ -304,7 +304,7 @@ public sealed class PublishBatchEncodingTests
 
             await connection.SendPublishBatchAsync(
                 messages,
-                TestContext.Current.CancellationToken);
+                cancellationToken: TestContext.Current.CancellationToken);
 
             Assert.Equal(0, writer.WriteAsyncCount);
             Assert.Equal(messages.Count, writer.PositiveSpanCount);
