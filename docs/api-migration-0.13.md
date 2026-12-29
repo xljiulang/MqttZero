@@ -386,6 +386,32 @@ WebSocket、Dashboard 和普通 HTTP 端点使用宿主默认池。Broker 与客
 `InboundQos2AwaitingPubRel`、`InboundQos1AwaitingDispatch`；已有 Store 数据需要按
 新名称迁移。`MqttZeroMessageDropReason.OfflineClient` 改为 `OfflineQos0NotQueued`。
 
+## 命名一致性
+
+这一轮按用途统一命名，公开 API 直接改名且不提供兼容别名；语义、默认值与运行行为不变。
+
+| 旧成员 | 新成员 | 影响层 |
+|---|---|---|
+| `MqttZeroInterceptionResult.Consume` | `MqttZeroInterceptionResult.Handled` | 公开（Server.Interceptors） |
+| `MqttZeroEnqueueInterceptionResult.Enqueue` | `MqttZeroEnqueueInterceptionResult.Continue` | 公开（Server.Interceptors） |
+| `MqttConnAckPacket.MaximumQos` | `MqttConnAckPacket.MaximumQoS` | 公开（Protocol） |
+| `Mqtt5PropertyId.MaximumQos` | `Mqtt5PropertyId.MaximumQoS` | internal（Protocol） |
+| `MqttZeroClientOptions.EndPoint` | `MqttZeroClientOptions.Endpoint` | 公开（Client） |
+| `MqttZeroClientConnectedContext.EndPoint` | `MqttZeroClientConnectedContext.Endpoint` | 公开（Client） |
+| `MqttZeroClientDisconnectedContext.EndPoint` | `MqttZeroClientDisconnectedContext.Endpoint` | 公开（Client） |
+| `MqttZeroClientTransportContext.EndPoint` | `MqttZeroClientTransportContext.Endpoint` | 公开（Client） |
+
+迁移方式：把所有旧成员引用替换为新名并重新编译即可。`MqttZeroConnectionInterceptionResult`
+的 `Continue` / `Reject` / `Drop` 保持不变，其中 `Reject` 发送 CONNACK，`Drop` 静默关闭连接。
+
+例外与保留项：
+
+- `MaximumPacketSize` 保留现有拼写，与其余 `Max*` 成员不强行统一；它是 MQTT 5 规范术语。
+- `MqttZeroFanoutDiagnostics` 及配套快照类型暂不重命名，避免破坏 Benchmark JSON 字段；
+  其诊断覆盖 fanout、egress、控制帧与确认路径。
+- `System.Net.EndPoint`、`RemoteEndPoint`、`LocalEndPoint`、`IPEndPoint` 等网络类型名
+  不属于本次改名范围；本次只改客户端 URI 配置与上下文的 `EndPoint` 属性。
+
 ## TLS 交给 Kestrel
 
 `MqttZeroTlsOptions` 与 `MqttZeroEndpointOptions.Tls` 已移除。TLS 由 ASP.NET Core 的

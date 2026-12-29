@@ -37,7 +37,7 @@ internal sealed class MqttZeroEgressControlFrame : IValueTaskSource, IDisposable
     }
 
     /// <summary>
-    /// Writer 的值。
+    /// 获取或设置 Writer。
     /// </summary>
     public MqttZeroFrameBufferWriter Writer
     {
@@ -48,7 +48,7 @@ internal sealed class MqttZeroEgressControlFrame : IValueTaskSource, IDisposable
     }
 
     /// <summary>
-    /// EncodedMemory 的值。
+    /// 获取或设置 EncodedMemory。
     /// </summary>
     public ReadOnlyMemory<byte> EncodedMemory
     {
@@ -59,7 +59,7 @@ internal sealed class MqttZeroEgressControlFrame : IValueTaskSource, IDisposable
     }
 
     /// <summary>
-    /// EncodedLength 的值。
+    /// 获取或设置 EncodedLength。
     /// </summary>
     public int EncodedLength
     {
@@ -185,7 +185,7 @@ internal sealed class MqttZeroEgressControlFrame : IValueTaskSource, IDisposable
     }
 
     /// <summary>
-    /// 释放IfEgressOwned。
+    /// 释放 IfEgressOwned。
     /// </summary>
     internal void ReleaseIfEgressOwned()
     {
@@ -199,16 +199,15 @@ internal sealed class MqttZeroEgressControlFrame : IValueTaskSource, IDisposable
     /// 获取状态。
     /// </summary>
     /// <param name="token">令牌。</param>
-    /// <returns>对应的结果。</returns>
     public ValueTaskSourceStatus GetStatus(short token)
     {
         return _completion.GetStatus(token);
     }
 
     /// <summary>
-    /// 执行 OnCompleted 对应的处理。
+    /// 处理 OnCompleted 的逻辑。
     /// </summary>
-    /// <param name="continuation">对应的 continuation。</param>
+    /// <param name="continuation">continuation。</param>
     /// <param name="state">状态。</param>
     /// <param name="token">令牌。</param>
     /// <param name="flags">标志。</param>
@@ -235,7 +234,7 @@ internal sealed class MqttZeroEgressControlFrame : IValueTaskSource, IDisposable
     }
 
     /// <summary>
-    /// 尝试Reset。
+    /// 尝试 Reset。
     /// </summary>
     /// <param name="minimumLength">最小长度。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>

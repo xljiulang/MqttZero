@@ -56,7 +56,7 @@ WS 消息。
 
 ## 单发路径
 
-托管客户端单发与 WebSocket 批量回退走 `WritePublishPacketAsync`：长度同样
+托管客户端单发与 WebSocket 批量回退走 `SendPublishPacketAsync`：长度同样
 来自 `CreateWritePlan`；WebSocket 使用 `SingleSpan`，TCP 使用
 `EncodeStreaming`。
 

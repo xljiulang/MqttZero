@@ -15,7 +15,7 @@ internal sealed class MqttZeroRetainedTopicTrie
     /// <summary>
     /// 初始化 MqttZeroRetainedTopicTrie 的新实例。
     /// </summary>
-    /// <param name="root">对应的 root。</param>
+    /// <param name="root">root。</param>
     private MqttZeroRetainedTopicTrie(
         MqttZeroRetainedTopicNode root)
     {
@@ -23,7 +23,7 @@ internal sealed class MqttZeroRetainedTopicTrie
     }
 
     /// <summary>
-    /// Root 的值。
+    /// 获取或设置 Root。
     /// </summary>
     internal MqttZeroRetainedTopicNode Root { get; }
 
@@ -32,7 +32,6 @@ internal sealed class MqttZeroRetainedTopicTrie
     /// </summary>
     /// <param name="topic">主题。</param>
     /// <param name="message">消息。</param>
-    /// <returns>对应的结果。</returns>
     public MqttZeroRetainedTopicTrie Set(
         ReadOnlySpan<byte> topic,
         MqttZeroRetainedMessage message)
@@ -53,7 +52,6 @@ internal sealed class MqttZeroRetainedTopicTrie
     /// 移除。
     /// </summary>
     /// <param name="topic">主题。</param>
-    /// <returns>对应的结果。</returns>
     public MqttZeroRetainedTopicTrie Remove(ReadOnlySpan<byte> topic)
     {
         MqttZeroRetainedTopicNode? root = RemoveNode(
@@ -187,7 +185,6 @@ internal sealed class MqttZeroRetainedTopicTrie
     /// <param name="topic">主题。</param>
     /// <param name="offset">偏移。</param>
     /// <param name="hasCurrentLevel">has当前Level。</param>
-    /// <returns>对应的结果。</returns>
     private static MqttZeroRetainedTopicNode? RemoveNode(
         MqttZeroRetainedTopicNode node,
         ReadOnlySpan<byte> topic,
@@ -242,7 +239,6 @@ internal sealed class MqttZeroRetainedTopicTrie
     /// <param name="offset">偏移。</param>
     /// <param name="hasCurrentLevel">has当前Level。</param>
     /// <param name="message">消息。</param>
-    /// <returns>对应的结果。</returns>
     private static MqttZeroRetainedTopicNode SetNode(
         MqttZeroRetainedTopicNode node,
         ReadOnlySpan<byte> topic,

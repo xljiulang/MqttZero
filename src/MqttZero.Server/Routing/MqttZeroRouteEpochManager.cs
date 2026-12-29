@@ -32,7 +32,7 @@ internal sealed class MqttZeroRouteEpochManager
     }
 
     /// <summary>
-    /// Current 的值。
+    /// 获取或设置 Current。
     /// </summary>
     public MqttZeroRouteEpoch Current
     {
@@ -43,11 +43,10 @@ internal sealed class MqttZeroRouteEpochManager
     }
 
     /// <summary>
-    /// 构建Add。
+    /// 构建 Add。
     /// </summary>
     /// <param name="subscriptions">订阅。</param>
     /// <param name="session">会话。</param>
-    /// <returns>对应的结果。</returns>
     public MqttZeroRouteEpoch BuildAdd(
         IReadOnlyList<MqttZeroSubscription> subscriptions,
         MqttZeroSessionState session)
@@ -64,11 +63,10 @@ internal sealed class MqttZeroRouteEpochManager
     }
 
     /// <summary>
-    /// 构建Remove。
+    /// 构建 Remove。
     /// </summary>
     /// <param name="subscriptions">订阅。</param>
     /// <param name="session">会话。</param>
-    /// <returns>对应的结果。</returns>
     public MqttZeroRouteEpoch BuildRemove(
         IReadOnlyList<MqttZeroSubscription> subscriptions,
         MqttZeroSessionState session)
@@ -87,8 +85,8 @@ internal sealed class MqttZeroRouteEpochManager
     /// <summary>
     /// 发布。
     /// </summary>
-    /// <param name="expected">对应的 expected。</param>
-    /// <param name="replacement">对应的 replacement。</param>
+    /// <param name="expected">expected。</param>
+    /// <param name="replacement">replacement。</param>
     public void Publish(
         MqttZeroRouteEpoch expected,
         MqttZeroRouteEpoch replacement)
@@ -118,7 +116,7 @@ internal sealed class MqttZeroRouteEpochManager
     }
 
     /// <summary>
-    /// 重置To空。
+    /// 重置 To空。
     /// </summary>
     public void ResetToEmpty()
     {
@@ -131,10 +129,9 @@ internal sealed class MqttZeroRouteEpochManager
     }
 
     /// <summary>
-    /// 构建FromSessions。
+    /// 构建 FromSessions。
     /// </summary>
-    /// <param name="sessions">对应的 sessions。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="sessions">sessions。</param>
     public static MqttZeroRouteEpoch BuildFromSessions(
         IEnumerable<MqttZeroSessionState> sessions)
     {
@@ -142,11 +139,10 @@ internal sealed class MqttZeroRouteEpochManager
     }
 
     /// <summary>
-    /// 构建FromSessions。
+    /// 构建 FromSessions。
     /// </summary>
-    /// <param name="sessions">对应的 sessions。</param>
+    /// <param name="sessions">sessions。</param>
     /// <param name="cursors">游标。</param>
-    /// <returns>对应的结果。</returns>
     public static MqttZeroRouteEpoch BuildFromSessions(
         IEnumerable<MqttZeroSessionState> sessions,
         MqttZeroSharedGroupCursors cursors)

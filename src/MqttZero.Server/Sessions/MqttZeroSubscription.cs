@@ -17,7 +17,7 @@ internal sealed class MqttZeroSubscription
     /// 初始化 MqttZeroSubscription 的新实例。
     /// </summary>
     /// <param name="topicFilter">主题过滤器。</param>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="noLocal">no本地。</param>
     /// <param name="retainAsPublished">保留AsPublished。</param>
     /// <param name="subscriptionIdentifier">订阅标识符。</param>
@@ -58,9 +58,7 @@ internal sealed class MqttZeroSubscription
     /// </summary>
     public byte[] TopicFilter { get; }
 
-    /// <summary>
-    /// 服务质量ServiceLevel。
-    /// </summary>
+    /// <summary>获取服务质量等级。</summary>
     public MqttQualityOfServiceLevel QualityOfServiceLevel { get; }
 
     /// <summary>
@@ -69,7 +67,7 @@ internal sealed class MqttZeroSubscription
     public bool NoLocal { get; }
 
     /// <summary>
-    /// 保留AsPublished。
+    /// 保留 AsPublished。
     /// </summary>
     public bool RetainAsPublished { get; }
 

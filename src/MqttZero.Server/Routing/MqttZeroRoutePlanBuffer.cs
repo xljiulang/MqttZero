@@ -110,11 +110,11 @@ internal sealed class MqttZeroRoutePlanBuffer : IDisposable
     }
 
     /// <summary>
-    /// 添加Regular。
+    /// 添加 Regular。
     /// </summary>
     /// <param name="session">会话。</param>
     /// <param name="subscription">订阅。</param>
-    /// <param name="sender">对应的 sender。</param>
+    /// <param name="sender">sender。</param>
     internal void AddRegular(
         MqttZeroSessionState session,
         MqttZeroSubscription subscription,
@@ -164,7 +164,6 @@ internal sealed class MqttZeroRoutePlanBuffer : IDisposable
     /// <summary>
     /// 创建计划。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     internal MqttZeroRoutePlan CreatePlan()
     {
         ThrowIfDisposed();
@@ -193,7 +192,6 @@ internal sealed class MqttZeroRoutePlanBuffer : IDisposable
     /// </summary>
     /// <param name="offset">偏移。</param>
     /// <param name="count">数量。</param>
-    /// <returns>对应的结果。</returns>
     internal ReadOnlySpan<uint> GetSubscriptionIdentifiers(
         int offset,
         int count)
@@ -206,7 +204,6 @@ internal sealed class MqttZeroRoutePlanBuffer : IDisposable
     /// </summary>
     /// <param name="offset">偏移。</param>
     /// <param name="count">数量。</param>
-    /// <returns>对应的结果。</returns>
     internal ReadOnlyMemory<uint> GetSubscriptionIdentifiersMemory(
         int offset,
         int count)
@@ -217,7 +214,7 @@ internal sealed class MqttZeroRoutePlanBuffer : IDisposable
     /// <summary>
     /// 计划共享组。
     /// </summary>
-    /// <param name="sender">对应的 sender。</param>
+    /// <param name="sender">sender。</param>
     internal void PlanSharedGroups(
         MqttZeroSessionState? sender)
     {
@@ -267,7 +264,7 @@ internal sealed class MqttZeroRoutePlanBuffer : IDisposable
     }
 
     /// <summary>
-    /// 添加Candidate。
+    /// 添加 Candidate。
     /// </summary>
     /// <param name="session">会话。</param>
     /// <param name="subscription">订阅。</param>
@@ -447,9 +444,9 @@ internal sealed class MqttZeroRoutePlanBuffer : IDisposable
     }
 
     /// <summary>
-    /// 获取Array字节数量。
+    /// 获取 Array字节数量。
     /// </summary>
-    /// <param name="array">对应的 array。</param>
+    /// <param name="array">array。</param>
     /// <returns>计算得到的数值。</returns>
     private static long GetArrayByteCount<T>(T[] array)
     {
@@ -457,11 +454,11 @@ internal sealed class MqttZeroRoutePlanBuffer : IDisposable
     }
 
     /// <summary>
-    /// 添加Delivery。
+    /// 添加 Delivery。
     /// </summary>
     /// <param name="shardId">分片Id。</param>
     /// <param name="session">会话。</param>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="retainAsPublished">保留AsPublished。</param>
     /// <returns>计算得到的数值。</returns>
     private int AddDelivery(
@@ -482,7 +479,7 @@ internal sealed class MqttZeroRoutePlanBuffer : IDisposable
     /// </summary>
     /// <param name="shardId">分片Id。</param>
     /// <param name="deliveryIndex">delivery索引。</param>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="retainAsPublished">保留AsPublished。</param>
     private void MergeDeliverySelection(
         int shardId,
@@ -571,10 +568,10 @@ internal sealed class MqttZeroRoutePlanBuffer : IDisposable
         }
 
         /// <summary>
-        /// 添加OrMerge。
+        /// 添加 OrMerge。
         /// </summary>
         /// <param name="session">会话。</param>
-        /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+        /// <param name="qualityOfServiceLevel">服务质量等级。</param>
         /// <param name="retainAsPublished">保留AsPublished。</param>
         /// <returns>计算得到的数值。</returns>
         public int AddOrMerge(
@@ -686,7 +683,7 @@ internal sealed class MqttZeroRoutePlanBuffer : IDisposable
         }
 
         /// <summary>
-        /// 执行 Grow 对应的处理。
+        /// 处理 Grow 的逻辑。
         /// </summary>
         private void Grow()
         {

@@ -20,7 +20,7 @@ internal sealed class MqttZeroEgressSchedulerWork : MqttZeroShardWork
     }
 
     /// <summary>
-    /// IsLowPriority 的值。
+    /// 获取或设置 IsLowPriority。
     /// </summary>
     public override bool IsLowPriority
     {

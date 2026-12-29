@@ -58,7 +58,7 @@ internal sealed class MqttZeroEventLoop :
     public int ShardId { get; }
 
     /// <summary>
-    /// IsCurrent 的值。
+    /// 获取或设置 IsCurrent。
     /// </summary>
     public bool IsCurrent
     {
@@ -69,7 +69,7 @@ internal sealed class MqttZeroEventLoop :
     }
 
     /// <summary>
-    /// CurrentShardId 的值。
+    /// 获取或设置 CurrentShardId。
     /// </summary>
     internal static int? CurrentShardId
     {
@@ -103,7 +103,7 @@ internal sealed class MqttZeroEventLoop :
     }
 
     /// <summary>
-    /// 尝试Enqueue。
+    /// 尝试 Enqueue。
     /// </summary>
     /// <param name="work">工作项。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
@@ -130,7 +130,7 @@ internal sealed class MqttZeroEventLoop :
     /// <summary>
     /// 调用。
     /// </summary>
-    /// <param name="operation">对应的 operation。</param>
+    /// <param name="operation">operation。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
     public async ValueTask<T> InvokeAsync<T>(
@@ -180,7 +180,7 @@ internal sealed class MqttZeroEventLoop :
     /// <summary>
     /// 调用。
     /// </summary>
-    /// <param name="command">对应的 command。</param>
+    /// <param name="command">command。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
@@ -215,7 +215,6 @@ internal sealed class MqttZeroEventLoop :
     /// <summary>
     /// 获取快照。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     public MqttZeroShardDiagnostics GetSnapshot()
     {
         double highPriorityOldestWorkAgeMilliseconds = 0;
@@ -393,7 +392,7 @@ internal sealed class MqttZeroEventLoop :
     }
 
     /// <summary>
-    /// 尝试Dequeue工作项。
+    /// 尝试 Dequeue工作项。
     /// </summary>
     /// <param name="work">工作项。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>

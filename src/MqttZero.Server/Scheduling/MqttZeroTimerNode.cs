@@ -9,7 +9,7 @@ internal sealed class MqttZeroTimerNode
     /// 初始化 MqttZeroTimerNode 的新实例。
     /// </summary>
     /// <param name="kind">种类。</param>
-    /// <param name="id">对应的 id。</param>
+    /// <param name="id">id。</param>
     /// <param name="owner">持有者。</param>
     internal MqttZeroTimerNode(
         MqttZeroDeadlineKind kind,
@@ -27,7 +27,7 @@ internal sealed class MqttZeroTimerNode
     internal MqttZeroDeadlineKind Kind { get; }
 
     /// <summary>
-    /// Id 的值。
+    /// 获取或设置 Id。
     /// </summary>
     internal string Id { get; }
 
@@ -52,12 +52,12 @@ internal sealed class MqttZeroTimerNode
     internal long Sequence { get; set; }
 
     /// <summary>
-    /// Level 的值。
+    /// 获取或设置 Level。
     /// </summary>
     internal int Level { get; set; } = -1;
 
     /// <summary>
-    /// Slot 的值。
+    /// 获取或设置 Slot。
     /// </summary>
     internal int Slot { get; set; } = -1;
 
@@ -77,7 +77,7 @@ internal sealed class MqttZeroTimerNode
     internal MqttZeroShardTimerWheel? Wheel { get; set; }
 
     /// <summary>
-    /// IsScheduled 的值。
+    /// 获取或设置 IsScheduled。
     /// </summary>
     internal bool IsScheduled
     {

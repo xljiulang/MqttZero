@@ -47,7 +47,7 @@ public sealed class MqttZeroPublishContext
     public string? ReasonString { get; set; }
 
     /// <summary>
-    /// PoolCountForTest 的值。
+    /// 获取或设置 PoolCountForTest。
     /// </summary>
     internal static int PoolCountForTest
     {
@@ -60,7 +60,6 @@ public sealed class MqttZeroPublishContext
     /// <summary>
     /// 租用。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     internal static MqttZeroPublishContext Rent()
     {
         if (ContextPool.TryRent(out MqttZeroPublishContext? context) &&

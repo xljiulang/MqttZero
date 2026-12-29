@@ -57,7 +57,7 @@ internal sealed class MqttZeroSharedRouteEntries
     public MqttZeroSharedGroupCursor Cursor { get; }
 
     /// <summary>
-    /// Count 的值。
+    /// 获取或设置 Count。
     /// </summary>
     public int Count
     {
@@ -85,7 +85,6 @@ internal sealed class MqttZeroSharedRouteEntries
     /// </summary>
     /// <param name="session">会话。</param>
     /// <param name="subscription">订阅。</param>
-    /// <returns>对应的结果。</returns>
     public MqttZeroSharedRouteEntries Set(
         MqttZeroSessionState session,
         MqttZeroSubscription subscription)
@@ -100,8 +99,7 @@ internal sealed class MqttZeroSharedRouteEntries
     /// 移除。
     /// </summary>
     /// <param name="session">会话。</param>
-    /// <param name="removed">对应的 removed。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="removed">removed。</param>
     public MqttZeroSharedRouteEntries? Remove(
         MqttZeroSessionState session,
         out bool removed)

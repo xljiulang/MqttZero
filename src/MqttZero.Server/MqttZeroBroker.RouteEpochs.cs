@@ -13,8 +13,8 @@ internal sealed partial class MqttZeroBroker
     /// Commit订阅。
     /// </summary>
     /// <param name="session">会话。</param>
-    /// <param name="original">对应的 original。</param>
-    /// <param name="candidate">对应的 candidate。</param>
+    /// <param name="original">original。</param>
+    /// <param name="candidate">candidate。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask CommitSubscriptionsAsync(
@@ -146,7 +146,7 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// 重置Route路由快照FromSessions。
+    /// 重置 Route路由快照FromSessions。
     /// </summary>
     /// <returns>表示异步操作的任务。</returns>
     internal async ValueTask ResetRouteEpochFromSessionsAsync()
@@ -243,10 +243,10 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 构建订阅Diff。
     /// </summary>
-    /// <param name="original">对应的 original。</param>
-    /// <param name="candidate">对应的 candidate。</param>
-    /// <param name="removed">对应的 removed。</param>
-    /// <param name="added">对应的 added。</param>
+    /// <param name="original">original。</param>
+    /// <param name="candidate">candidate。</param>
+    /// <param name="removed">removed。</param>
+    /// <param name="added">added。</param>
     private static void BuildSubscriptionDiff(
         List<MqttZeroSubscription> original,
         List<MqttZeroSubscription> candidate,
@@ -286,7 +286,6 @@ internal sealed partial class MqttZeroBroker
     /// 索引过滤器。
     /// </summary>
     /// <param name="subscriptions">订阅。</param>
-    /// <returns>对应的结果。</returns>
     private static Dictionary<string, MqttZeroSubscription> IndexByFilter(
         List<MqttZeroSubscription> subscriptions)
     {
@@ -306,7 +305,6 @@ internal sealed partial class MqttZeroBroker
     /// 获取过滤器键。
     /// </summary>
     /// <param name="subscription">订阅。</param>
-    /// <returns>对应的字符串。</returns>
     private static string GetFilterKey(
         MqttZeroSubscription subscription)
     {
@@ -316,8 +314,8 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 判断是否存在SameRoute设置。
     /// </summary>
-    /// <param name="left">对应的 left。</param>
-    /// <param name="right">对应的 right。</param>
+    /// <param name="left">left。</param>
+    /// <param name="right">right。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     private static bool HasSameRouteSettings(
         MqttZeroSubscription left,

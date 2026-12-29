@@ -301,7 +301,7 @@ internal sealed partial class MqttZeroBroker
     /// 确保会话分片。
     /// </summary>
     /// <param name="session">会话。</param>
-    /// <param name="operation">对应的 operation。</param>
+    /// <param name="operation">operation。</param>
     private void EnsureSessionShard(
         MqttZeroSessionState session,
         string operation)
@@ -320,8 +320,7 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// Clamp会话Expiry。
     /// </summary>
-    /// <param name="requestedExpiry">对应的 requestedExpiry。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="requestedExpiry">requestedExpiry。</param>
     internal uint ClampSessionExpiry(uint requestedExpiry)
     {
         if (!_options.MaxSessionExpiryInterval.HasValue)

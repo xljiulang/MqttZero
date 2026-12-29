@@ -52,13 +52,13 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// <param name="writer">写入器。</param>
     /// <param name="remoteEndPoint">远端EndPoint。</param>
     /// <param name="transportKind">传输类型。</param>
-    /// <param name="keepAliveSeconds">对应的 keepAliveSeconds。</param>
+    /// <param name="keepAliveSeconds">keepAliveSeconds。</param>
     /// <param name="receiveMaximum">receive最大。</param>
     /// <param name="maximumPacketSize">最大报文大小。</param>
     /// <param name="timeProvider">时间Provider。</param>
     /// <param name="protocolVersion">协议版本。</param>
-    /// <param name="requestProblemInformation">对应的 requestProblemInformation。</param>
-    /// <param name="requestResponseInformation">对应的 requestResponseInformation。</param>
+    /// <param name="requestProblemInformation">requestProblemInformation。</param>
+    /// <param name="requestResponseInformation">requestResponseInformation。</param>
     /// <param name="shardId">分片Id。</param>
     /// <param name="publishWriteModeOverride">实验专用写入模式覆盖。</param>
     /// <param name="availableProcessorCount">Broker 可用核心数；为空时使用 Environment.ProcessorCount。</param>
@@ -145,7 +145,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     internal MqttProtocolVersion ProtocolVersion { get; }
 
     /// <summary>
-    /// Egress 的值。
+    /// 获取或设置 Egress。
     /// </summary>
     internal MqttZeroSessionEgress? Egress
     {
@@ -184,7 +184,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     }
 
     /// <summary>
-    /// KeepAliveSeconds 的值。
+    /// 获取或设置 KeepAliveSeconds。
     /// </summary>
     public ushort KeepAliveSeconds { get; }
 
@@ -199,12 +199,12 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     public uint MaximumPacketSize { get; }
 
     /// <summary>
-    /// RequestProblemInformation 的值。
+    /// 获取或设置 RequestProblemInformation。
     /// </summary>
     public bool RequestProblemInformation { get; }
 
     /// <summary>
-    /// RequestResponseInformation 的值。
+    /// 获取或设置 RequestResponseInformation。
     /// </summary>
     public bool RequestResponseInformation { get; }
 
@@ -214,7 +214,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     public MqttZeroClientConnectionInfo ClientInfo { get; set; } = null!;
 
     /// <summary>
-    /// HasPendingControlWrites 的值。
+    /// 获取或设置 HasPendingControlWrites。
     /// </summary>
     internal bool HasPendingControlWrites
     {
@@ -263,7 +263,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     public bool IsReadingIncompletePacket { get; set; }
 
     /// <summary>
-    /// IsClosed 的值。
+    /// 获取或设置 IsClosed。
     /// </summary>
     internal bool IsClosed
     {
@@ -275,7 +275,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     }
 
     /// <summary>
-    /// ClosedToken 的值。
+    /// 获取或设置 ClosedToken。
     /// </summary>
     public CancellationToken ClosedToken
     {
@@ -322,7 +322,6 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// <summary>
     /// 获取统计。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     public MqttZeroClientConnectionStatistics GetStatistics()
     {
         return new MqttZeroClientConnectionStatistics
@@ -360,7 +359,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     }
 
     /// <summary>
-    /// 尝试Get入站主题别名。
+    /// 尝试 Get入站主题别名。
     /// </summary>
     /// <param name="alias">别名。</param>
     /// <param name="topic">主题。</param>
@@ -381,7 +380,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     }
 
     /// <summary>
-    /// 写入Encoded控制批次。
+    /// 写入 Encoded控制批次。
     /// </summary>
     /// <param name="frames">帧。</param>
     /// <param name="cancellationToken">取消令牌。</param>
@@ -420,7 +419,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// 发送发布。
     /// </summary>
     /// <param name="message">消息。</param>
-    /// <param name="duplicate">对应的 duplicate。</param>
+    /// <param name="duplicate">duplicate。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     public async ValueTask SendPublishAsync(
@@ -444,7 +443,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// </summary>
     /// <param name="messages">消息。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    /// <param name="duplicate">对应的 duplicate。</param>
+    /// <param name="duplicate">duplicate。</param>
     /// <returns>表示异步操作的任务。</returns>
     internal async ValueTask SendPublishBatchAsync(
         IReadOnlyList<MqttZeroQueuedMessage> messages,
@@ -479,7 +478,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// 写入发布批次的共用核心，按需 Flush。
     /// </summary>
     /// <param name="messages">消息。</param>
-    /// <param name="duplicate">对应的 duplicate。</param>
+    /// <param name="duplicate">duplicate。</param>
     /// <param name="flush">写入后是否 Flush。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>编码的字节数；不可分片且只编码时返回 0。</returns>
@@ -530,7 +529,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// 写入发布批次。
     /// </summary>
     /// <param name="messages">消息。</param>
-    /// <param name="duplicate">对应的 duplicate。</param>
+    /// <param name="duplicate">duplicate。</param>
     /// <returns>计算得到的数值。</returns>
     private int WritePublishBatch(
         IReadOnlyList<MqttZeroQueuedMessage> messages,
@@ -682,11 +681,11 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// 发送发布。
     /// </summary>
     /// <param name="lease">租约。</param>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="retain">保留。</param>
     /// <param name="subscriptionIdentifier">订阅标识符。</param>
     /// <param name="packetIdentifier">报文标识符。</param>
-    /// <param name="duplicate">对应的 duplicate。</param>
+    /// <param name="duplicate">duplicate。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     public async ValueTask SendPublishAsync(
@@ -714,11 +713,11 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// 发送发布With标识符。
     /// </summary>
     /// <param name="lease">租约。</param>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="retain">保留。</param>
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
     /// <param name="packetIdentifier">报文标识符。</param>
-    /// <param name="duplicate">对应的 duplicate。</param>
+    /// <param name="duplicate">duplicate。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     public async ValueTask SendPublishWithIdentifiersAsync(
@@ -745,7 +744,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// Exceeds最大报文大小。
     /// </summary>
     /// <param name="lease">租约。</param>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="retain">保留。</param>
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
@@ -766,7 +765,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// 获取发布Encoded长度。
     /// </summary>
     /// <param name="lease">租约。</param>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="retain">保留。</param>
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
     /// <returns>计算得到的数值。</returns>
@@ -1330,11 +1329,11 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// 写入发布报文。
     /// </summary>
     /// <param name="lease">租约。</param>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="packetIdentifier">报文标识符。</param>
-    /// <param name="duplicate">对应的 duplicate。</param>
+    /// <param name="duplicate">duplicate。</param>
     /// <param name="retain">保留。</param>
-    /// <param name="expiresAt">对应的 expiresAt。</param>
+    /// <param name="expiresAt">expiresAt。</param>
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
@@ -1422,11 +1421,11 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// 获取发布Encoded长度。
     /// </summary>
     /// <param name="lease">租约。</param>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="packetIdentifier">报文标识符。</param>
-    /// <param name="duplicate">对应的 duplicate。</param>
+    /// <param name="duplicate">duplicate。</param>
     /// <param name="retain">保留。</param>
-    /// <param name="remainingExpiry">对应的 remainingExpiry。</param>
+    /// <param name="remainingExpiry">remainingExpiry。</param>
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
     /// <returns>计算得到的数值。</returns>
     private int GetPublishEncodedLength(
@@ -1537,10 +1536,9 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     }
 
     /// <summary>
-    /// 获取Remaining消息Expiry。
+    /// 获取 Remaining消息Expiry。
     /// </summary>
-    /// <param name="expiresAt">对应的 expiresAt。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="expiresAt">expiresAt。</param>
     private uint? GetRemainingMessageExpiry(DateTimeOffset? expiresAt)
     {
         return GetRemainingMessageExpiry(expiresAt, _timeProvider.GetUtcNow());
@@ -1877,7 +1875,6 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// 尝试租用出站控制帧。
     /// </summary>
     /// <param name="encodedLength">encoded长度。</param>
-    /// <returns>对应的结果。</returns>
     private MqttZeroEgressControlFrame? TryRentEgressControlFrame(
         int encodedLength)
     {
@@ -1958,7 +1955,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     }
 
     /// <summary>
-    /// 尝试Enter写入Gate。
+    /// 尝试 Enter写入Gate。
     /// </summary>
     /// <returns>异步操作的结果。</returns>
     private async ValueTask<bool> TryEnterWriteGateAsync()

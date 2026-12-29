@@ -24,7 +24,7 @@ namespace MqttZero.Server;
 internal sealed partial class MqttZeroBroker
 {
     /// <summary>
-    /// UseFastFanoutDelivery 的值。
+    /// 获取或设置 UseFastFanoutDelivery。
     /// </summary>
     private bool UseFastFanoutDelivery
     {
@@ -41,7 +41,7 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 投递Planned。
     /// </summary>
-    /// <param name="delivery">对应的 delivery。</param>
+    /// <param name="delivery">delivery。</param>
     /// <param name="lease">租约。</param>
     /// <param name="senderConnection">sender连接。</param>
     /// <param name="cancellationToken">取消令牌。</param>
@@ -106,10 +106,10 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 路由ToSubscribers。
     /// </summary>
-    /// <param name="sender">对应的 sender。</param>
+    /// <param name="sender">sender。</param>
     /// <param name="senderConnection">sender连接。</param>
     /// <param name="lease">租约。</param>
-    /// <param name="scheduleWithoutWaiting">对应的 scheduleWithoutWaiting。</param>
+    /// <param name="scheduleWithoutWaiting">scheduleWithoutWaiting。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="publisherShardId">publisher分片Id。</param>
     /// <returns>异步操作的结果。</returns>
@@ -179,16 +179,16 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// 执行FanoutOn分片。
+    /// 执行 FanoutOn分片。
     /// </summary>
     /// <param name="shards">分片。</param>
-    /// <param name="dispatcher">对应的 dispatcher。</param>
+    /// <param name="dispatcher">dispatcher。</param>
     /// <param name="lanes">通道。</param>
-    /// <param name="sender">对应的 sender。</param>
+    /// <param name="sender">sender。</param>
     /// <param name="senderConnection">sender连接。</param>
     /// <param name="lease">租约。</param>
     /// <param name="publisherShardId">publisher分片Id。</param>
-    /// <param name="scheduleWithoutWaiting">对应的 scheduleWithoutWaiting。</param>
+    /// <param name="scheduleWithoutWaiting">scheduleWithoutWaiting。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
     private async ValueTask<int> ExecuteFanoutOnShardAsync(
@@ -311,7 +311,7 @@ internal sealed partial class MqttZeroBroker
     /// </summary>
     /// <param name="session">会话。</param>
     /// <param name="source">来源。</param>
-    /// <param name="qos">对应的 qos。</param>
+    /// <param name="qos">qos。</param>
     /// <param name="retain">保留。</param>
     /// <param name="subscriptionIdentifier">订阅标识符。</param>
     /// <param name="cancellationToken">取消令牌。</param>
@@ -360,7 +360,7 @@ internal sealed partial class MqttZeroBroker
     /// </summary>
     /// <param name="session">会话。</param>
     /// <param name="source">来源。</param>
-    /// <param name="qos">对应的 qos。</param>
+    /// <param name="qos">qos。</param>
     /// <param name="retain">保留。</param>
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
     /// <param name="cancellationToken">取消令牌。</param>
@@ -408,7 +408,7 @@ internal sealed partial class MqttZeroBroker
     /// </summary>
     /// <param name="session">会话。</param>
     /// <param name="lease">租约。</param>
-    /// <param name="qos">对应的 qos。</param>
+    /// <param name="qos">qos。</param>
     /// <param name="retain">保留。</param>
     /// <param name="subscriptionIdentifier">订阅标识符。</param>
     /// <param name="senderConnection">sender连接。</param>
@@ -461,7 +461,7 @@ internal sealed partial class MqttZeroBroker
     /// </summary>
     /// <param name="session">会话。</param>
     /// <param name="lease">租约。</param>
-    /// <param name="qos">对应的 qos。</param>
+    /// <param name="qos">qos。</param>
     /// <param name="retain">保留。</param>
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
     /// <param name="senderConnection">sender连接。</param>
@@ -720,7 +720,6 @@ internal sealed partial class MqttZeroBroker
     /// </summary>
     /// <param name="session">会话。</param>
     /// <param name="message">消息。</param>
-    /// <returns>对应的结果。</returns>
     private MqttZeroQueuedMessage? EnqueueMessage(
         MqttZeroSessionState session,
         MqttZeroQueuedMessage message)
@@ -779,7 +778,7 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 通知NotConsumed。
     /// </summary>
-    /// <param name="sender">对应的 sender。</param>
+    /// <param name="sender">sender。</param>
     /// <param name="lease">租约。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
@@ -816,7 +815,7 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 通知Dropped。
     /// </summary>
-    /// <param name="sender">对应的 sender。</param>
+    /// <param name="sender">sender。</param>
     /// <param name="session">会话。</param>
     /// <param name="lease">租约。</param>
     /// <param name="reason">原因。</param>
@@ -1162,8 +1161,8 @@ internal sealed partial class MqttZeroBroker
     /// 通知Overwritten。
     /// </summary>
     /// <param name="session">会话。</param>
-    /// <param name="receiver">对应的 receiver。</param>
-    /// <param name="evicted">对应的 evicted。</param>
+    /// <param name="receiver">receiver。</param>
+    /// <param name="evicted">evicted。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask NotifyOverwrittenAsync(
@@ -1199,7 +1198,6 @@ internal sealed partial class MqttZeroBroker
     /// <param name="session">会话。</param>
     /// <param name="connection">连接。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    /// <returns>对应的结果。</returns>
     internal MqttZeroSessionEgress StartEgress(
         MqttZeroSessionState session,
         MqttZeroBrokerClientConnection connection,
@@ -1253,7 +1251,7 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// CanDispatchInbound 的值。
+    /// 获取或设置 CanDispatchInbound。
     /// </summary>
     internal bool CanDispatchInbound
     {
@@ -1264,7 +1262,7 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// CanDispatchInboundQos2 的值。
+    /// 获取或设置 CanDispatchInboundQos2。
     /// </summary>
     private bool CanDispatchInboundQos2
     {
@@ -1278,7 +1276,7 @@ internal sealed partial class MqttZeroBroker
     /// 入队入站。
     /// </summary>
     /// <param name="lease">租约。</param>
-    /// <param name="sender">对应的 sender。</param>
+    /// <param name="sender">sender。</param>
     /// <param name="senderConnection">sender连接。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="messageId">消息Id。</param>

@@ -19,7 +19,7 @@ internal struct MqttZeroPlannedDelivery
     /// 初始化 MqttZeroPlannedDelivery 的新实例。
     /// </summary>
     /// <param name="session">会话。</param>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="retainAsPublished">保留AsPublished。</param>
     /// <param name="identifierSource">标识符来源。</param>
     public MqttZeroPlannedDelivery(
@@ -43,7 +43,7 @@ internal struct MqttZeroPlannedDelivery
     public MqttZeroSessionState Session { get; }
 
     /// <summary>
-    /// QualityOfServiceLevel 的值。
+    /// 获取或设置 QualityOfServiceLevel。
     /// </summary>
     public MqttQualityOfServiceLevel QualityOfServiceLevel
     {
@@ -54,7 +54,7 @@ internal struct MqttZeroPlannedDelivery
     }
 
     /// <summary>
-    /// RetainAsPublished 的值。
+    /// 获取或设置 RetainAsPublished。
     /// </summary>
     public bool RetainAsPublished
     {
@@ -65,7 +65,7 @@ internal struct MqttZeroPlannedDelivery
     }
 
     /// <summary>
-    /// SubscriptionIdentifiers 的值。
+    /// 获取或设置 SubscriptionIdentifiers。
     /// </summary>
     public ReadOnlySpan<uint> SubscriptionIdentifiers
     {
@@ -78,7 +78,7 @@ internal struct MqttZeroPlannedDelivery
     }
 
     /// <summary>
-    /// SubscriptionIdentifiersMemory 的值。
+    /// 获取或设置 SubscriptionIdentifiersMemory。
     /// </summary>
     internal ReadOnlyMemory<uint> SubscriptionIdentifiersMemory
     {
@@ -113,7 +113,7 @@ internal struct MqttZeroPlannedDelivery
     /// <summary>
     /// 合并Selection。
     /// </summary>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="retainAsPublished">保留AsPublished。</param>
     internal void MergeSelection(
         MqttQualityOfServiceLevel qualityOfServiceLevel,

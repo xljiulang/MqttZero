@@ -14,14 +14,13 @@ internal abstract class MqttZeroPersistentHashMapNode<TKey, TValue>
     public abstract int Count { get; }
 
     /// <summary>
-    /// 尝试Get值。
+    /// 尝试 Get值。
     /// </summary>
     /// <param name="key">键。</param>
-    /// <param name="hash">对应的 hash。</param>
-    /// <param name="shift">对应的 shift。</param>
-    /// <param name="comparer">对应的 comparer。</param>
+    /// <param name="hash">hash。</param>
+    /// <param name="shift">shift。</param>
+    /// <param name="comparer">comparer。</param>
     /// <param name="value">值。</param>
-    /// <returns>对应的结果。</returns>
     public abstract bool TryGetValue(
         TKey key,
         int hash,
@@ -34,11 +33,10 @@ internal abstract class MqttZeroPersistentHashMapNode<TKey, TValue>
     /// </summary>
     /// <param name="key">键。</param>
     /// <param name="value">值。</param>
-    /// <param name="hash">对应的 hash。</param>
-    /// <param name="shift">对应的 shift。</param>
-    /// <param name="comparer">对应的 comparer。</param>
-    /// <param name="added">对应的 added。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="hash">hash。</param>
+    /// <param name="shift">shift。</param>
+    /// <param name="comparer">comparer。</param>
+    /// <param name="added">added。</param>
     public abstract MqttZeroPersistentHashMapNode<TKey, TValue> Set(
         TKey key,
         TValue value,
@@ -51,11 +49,10 @@ internal abstract class MqttZeroPersistentHashMapNode<TKey, TValue>
     /// 移除。
     /// </summary>
     /// <param name="key">键。</param>
-    /// <param name="hash">对应的 hash。</param>
-    /// <param name="shift">对应的 shift。</param>
-    /// <param name="comparer">对应的 comparer。</param>
-    /// <param name="removed">对应的 removed。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="hash">hash。</param>
+    /// <param name="shift">shift。</param>
+    /// <param name="comparer">comparer。</param>
+    /// <param name="removed">removed。</param>
     public abstract MqttZeroPersistentHashMapNode<TKey, TValue>? Remove(
         TKey key,
         int hash,

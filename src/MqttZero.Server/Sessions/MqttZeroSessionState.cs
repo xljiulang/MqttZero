@@ -120,7 +120,7 @@ internal sealed class MqttZeroSessionState
     public MqttZeroPacketMap<MqttReasonCode> RoutedInboundQos2Messages { get; } = new();
 
     /// <summary>
-    /// Connection 的值。
+    /// 获取或设置 Connection。
     /// </summary>
     public MqttZeroBrokerClientConnection? Connection
     {
@@ -141,7 +141,7 @@ internal sealed class MqttZeroSessionState
     }
 
     /// <summary>
-    /// Egress 的值。
+    /// 获取或设置 Egress。
     /// </summary>
     public MqttZeroSessionEgress? Egress
     {
@@ -161,7 +161,7 @@ internal sealed class MqttZeroSessionState
     internal long LastPendingEnqueueTimestampTicks { get; set; }
 
     /// <summary>
-    /// CleanStart 的值。
+    /// 获取或设置 CleanStart。
     /// </summary>
     public bool CleanStart
     {
@@ -182,7 +182,7 @@ internal sealed class MqttZeroSessionState
     }
 
     /// <summary>
-    /// ExpiryInterval 的值。
+    /// 获取或设置 ExpiryInterval。
     /// </summary>
     public uint ExpiryInterval
     {
@@ -203,7 +203,7 @@ internal sealed class MqttZeroSessionState
     }
 
     /// <summary>
-    /// DisconnectedAt 的值。
+    /// 获取或设置 DisconnectedAt。
     /// </summary>
     public DateTimeOffset? DisconnectedAt
     {
@@ -224,7 +224,7 @@ internal sealed class MqttZeroSessionState
     }
 
     /// <summary>
-    /// WillMessage 的值。
+    /// 获取或设置 WillMessage。
     /// </summary>
     public MqttZeroWillMessage? WillMessage
     {
@@ -245,7 +245,7 @@ internal sealed class MqttZeroSessionState
     }
 
     /// <summary>
-    /// WillDueAt 的值。
+    /// 获取或设置 WillDueAt。
     /// </summary>
     public DateTimeOffset? WillDueAt
     {
@@ -266,7 +266,7 @@ internal sealed class MqttZeroSessionState
     }
 
     /// <summary>
-    /// Lifecycle 的值。
+    /// 获取或设置 Lifecycle。
     /// </summary>
     internal MqttZeroSessionLifecycleSnapshot Lifecycle
     {
@@ -279,14 +279,13 @@ internal sealed class MqttZeroSessionState
     /// <summary>
     /// 取出出站。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     internal MqttZeroSessionEgress? TakeEgress()
     {
         return Interlocked.Exchange(ref _egress, null);
     }
 
     /// <summary>
-    /// 尝试Attach出站。
+    /// 尝试 Attach出站。
     /// </summary>
     /// <param name="connection">连接。</param>
     /// <param name="egress">出站。</param>
@@ -309,7 +308,6 @@ internal sealed class MqttZeroSessionState
     /// <summary>
     /// 获取下一个报文标识符。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     public ushort AllocatePacketIdentifier()
     {
         for (int attempt = 0; attempt < ushort.MaxValue; attempt++)
@@ -328,7 +326,6 @@ internal sealed class MqttZeroSessionState
     /// 获取定时器节点。
     /// </summary>
     /// <param name="kind">种类。</param>
-    /// <returns>对应的结果。</returns>
     internal MqttZeroTimerNode GetOrCreateTimerNode(MqttZeroDeadlineKind kind)
     {
         ref MqttZeroTimerNode? node = ref _keepAliveTimer;
@@ -366,10 +363,9 @@ internal sealed class MqttZeroSessionState
     }
 
     /// <summary>
-    /// 获取Existing定时器节点。
+    /// 获取 Existing定时器节点。
     /// </summary>
     /// <param name="kind">种类。</param>
-    /// <returns>对应的结果。</returns>
     internal MqttZeroTimerNode? GetExistingTimerNode(
         MqttZeroDeadlineKind kind)
     {
@@ -394,7 +390,6 @@ internal sealed class MqttZeroSessionState
     /// 创建快照。
     /// </summary>
     /// <param name="now">当前时间。</param>
-    /// <returns>对应的结果。</returns>
     public MqttZeroSessionSnapshot CreateSnapshot(DateTimeOffset now)
     {
         MqttZeroSessionLifecycleSnapshot lifecycle = Lifecycle;
@@ -427,9 +422,9 @@ internal sealed class MqttZeroSessionState
     }
 
     /// <summary>
-    /// 更新Lifecycle。
+    /// 更新 Lifecycle。
     /// </summary>
-    /// <param name="update">对应的 update。</param>
+    /// <param name="update">update。</param>
     internal void UpdateLifecycle(
         Func<
             MqttZeroSessionLifecycleSnapshot,
@@ -455,9 +450,9 @@ internal sealed class MqttZeroSessionState
     }
 
     /// <summary>
-    /// 更新Lifecycle。
+    /// 更新 Lifecycle。
     /// </summary>
-    /// <param name="update">对应的 update。</param>
+    /// <param name="update">update。</param>
     /// <param name="value">值。</param>
     private void UpdateLifecycle<T>(
         Func<MqttZeroSessionLifecycleSnapshot, T,

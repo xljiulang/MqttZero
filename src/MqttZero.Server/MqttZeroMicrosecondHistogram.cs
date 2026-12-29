@@ -65,7 +65,7 @@ internal sealed class MqttZeroMicrosecondHistogram : IDisposable
     /// <summary>
     /// 记录非负整数值。
     /// </summary>
-    /// <param name="value">要记录的值。</param>
+    /// <param name="value">值。</param>
     internal void RecordValue(long value)
     {
         int[] buckets = GetBuckets();

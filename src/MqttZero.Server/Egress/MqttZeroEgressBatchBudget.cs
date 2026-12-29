@@ -36,7 +36,7 @@ internal struct MqttZeroEgressBatchBudget
     public int MessageCount { get; private set; }
 
     /// <summary>
-    /// 尝试Add。
+    /// 尝试 Add。
     /// </summary>
     /// <param name="encodedBytes">encoded字节数。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>

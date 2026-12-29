@@ -218,7 +218,7 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 路由发布。
     /// </summary>
-    /// <param name="sender">对应的 sender。</param>
+    /// <param name="sender">sender。</param>
     /// <param name="packet">报文。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="publisherShardId">publisher分片Id。</param>
@@ -375,8 +375,7 @@ internal sealed partial class MqttZeroBroker
     /// 创建消息租约。
     /// </summary>
     /// <param name="connection">连接。</param>
-    /// <param name="view">对应的 view。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="view">view。</param>
     internal MqttZeroMessageLease CreateMessageLease(
         MqttZeroBrokerClientConnection connection,
         MqttZeroPublishView view)
@@ -395,10 +394,10 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// 尝试Create消息租约。
+    /// 尝试 Create消息租约。
     /// </summary>
     /// <param name="connection">连接。</param>
-    /// <param name="view">对应的 view。</param>
+    /// <param name="view">view。</param>
     /// <param name="lease">租约。</param>
     /// <param name="reasonCode">原因代码。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
@@ -499,7 +498,7 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 路由发布租约。
     /// </summary>
-    /// <param name="sender">对应的 sender。</param>
+    /// <param name="sender">sender。</param>
     /// <param name="senderConnection">sender连接。</param>
     /// <param name="lease">租约。</param>
     /// <param name="cancellationToken">取消令牌。</param>
@@ -535,7 +534,7 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 路由发布租约当前分片。
     /// </summary>
-    /// <param name="sender">对应的 sender。</param>
+    /// <param name="sender">sender。</param>
     /// <param name="senderConnection">sender连接。</param>
     /// <param name="lease">租约。</param>
     /// <param name="suppressPublisherAck">suppressPublisher确认。</param>
@@ -577,7 +576,7 @@ internal sealed partial class MqttZeroBroker
     /// 路由发布租约On分片。
     /// </summary>
     /// <param name="shard">分片。</param>
-    /// <param name="sender">对应的 sender。</param>
+    /// <param name="sender">sender。</param>
     /// <param name="senderConnection">sender连接。</param>
     /// <param name="lease">租约。</param>
     /// <param name="suppressPublisherAck">suppressPublisher确认。</param>
@@ -608,7 +607,7 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// Prepare发布Dispatch。
     /// </summary>
-    /// <param name="sender">对应的 sender。</param>
+    /// <param name="sender">sender。</param>
     /// <param name="senderConnection">sender连接。</param>
     /// <param name="lease">租约。</param>
     /// <param name="cancellationToken">取消令牌。</param>
@@ -705,7 +704,7 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 路由Prepared租约。
     /// </summary>
-    /// <param name="sender">对应的 sender。</param>
+    /// <param name="sender">sender。</param>
     /// <param name="senderConnection">sender连接。</param>
     /// <param name="lease">租约。</param>
     /// <param name="cancellationToken">取消令牌。</param>
@@ -743,7 +742,7 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 路由发布租约。
     /// </summary>
-    /// <param name="sender">对应的 sender。</param>
+    /// <param name="sender">sender。</param>
     /// <param name="senderConnection">sender连接。</param>
     /// <param name="lease">租约。</param>
     /// <param name="resultHolder">结果Holder。</param>

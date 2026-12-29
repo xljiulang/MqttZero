@@ -16,8 +16,8 @@ internal sealed class MqttZeroRetainedMessage
     /// 初始化 MqttZeroRetainedMessage 的新实例。
     /// </summary>
     /// <param name="lease">租约。</param>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
-    /// <param name="expiresAt">对应的 expiresAt。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
+    /// <param name="expiresAt">expiresAt。</param>
     public MqttZeroRetainedMessage(
         MqttZeroMessageLease lease,
         MqttQualityOfServiceLevel qualityOfServiceLevel,
@@ -35,7 +35,7 @@ internal sealed class MqttZeroRetainedMessage
     public MqttZeroMessageLease Lease { get; }
 
     /// <summary>
-    /// Topic 的值。
+    /// 获取或设置 Topic。
     /// </summary>
     public ReadOnlyMemory<byte> Topic
     {
@@ -46,7 +46,7 @@ internal sealed class MqttZeroRetainedMessage
     }
 
     /// <summary>
-    /// Payload 的值。
+    /// 获取或设置 Payload。
     /// </summary>
     public ReadOnlyMemory<byte> Payload
     {
@@ -56,18 +56,16 @@ internal sealed class MqttZeroRetainedMessage
         }
     }
 
-    /// <summary>
-    /// 服务质量ServiceLevel。
-    /// </summary>
+    /// <summary>获取服务质量等级。</summary>
     public MqttQualityOfServiceLevel QualityOfServiceLevel { get; }
 
     /// <summary>
-    /// ExpiresAt 的值。
+    /// 获取或设置 ExpiresAt。
     /// </summary>
     public DateTimeOffset? ExpiresAt { get; }
 
     /// <summary>
-    /// ByteLength 的值。
+    /// 获取或设置 ByteLength。
     /// </summary>
     public long ByteLength
     {
@@ -94,10 +92,9 @@ internal sealed class MqttZeroRetainedMessage
     }
 
     /// <summary>
-    /// 获取Expiry定时器节点。
+    /// 获取 Expiry定时器节点。
     /// </summary>
     /// <param name="topic">主题。</param>
-    /// <returns>对应的结果。</returns>
     internal MqttZeroTimerNode GetExpiryTimerNode(string topic)
     {
         MqttZeroTimerNode? current = Volatile.Read(

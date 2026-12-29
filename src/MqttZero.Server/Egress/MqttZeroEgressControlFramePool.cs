@@ -17,7 +17,7 @@ internal sealed class MqttZeroEgressControlFramePool : IDisposable
     private int _retainedCount;
 
     /// <summary>
-    /// RetainedCount 的值。
+    /// 获取或设置 RetainedCount。
     /// </summary>
     public int RetainedCount
     {
@@ -31,7 +31,6 @@ internal sealed class MqttZeroEgressControlFramePool : IDisposable
     /// 租用。
     /// </summary>
     /// <param name="minimumLength">最小长度。</param>
-    /// <returns>对应的结果。</returns>
     public MqttZeroEgressControlFrame Rent(int minimumLength)
     {
         ObjectDisposedException.ThrowIf(

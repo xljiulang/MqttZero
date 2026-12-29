@@ -63,7 +63,6 @@ internal sealed partial class MqttZeroBroker
     /// </summary>
     /// <param name="session">会话。</param>
     /// <param name="connection">连接。</param>
-    /// <returns>对应的结果。</returns>
     internal static MqttZeroClientSnapshot CreateClientSnapshot(
         MqttZeroSessionState session,
         MqttZeroBrokerClientConnection connection)
@@ -79,7 +78,7 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// 订阅Connected客户端。
+    /// 订阅 Connected客户端。
     /// </summary>
     /// <param name="session">会话。</param>
     /// <param name="connection">连接。</param>
@@ -112,7 +111,7 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// 订阅Connected客户端。
+    /// 订阅 Connected客户端。
     /// </summary>
     private async ValueTask<IReadOnlyList<MqttZeroSubscriptionResult>>
         SubscribeConnectedClientCoreAsync(
@@ -472,7 +471,7 @@ internal sealed partial class MqttZeroBroker
     /// 调用On会话分片。
     /// </summary>
     /// <param name="session">会话。</param>
-    /// <param name="operation">对应的 operation。</param>
+    /// <param name="operation">operation。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
     private ValueTask<T> InvokeOnSessionShardAsync<T>(

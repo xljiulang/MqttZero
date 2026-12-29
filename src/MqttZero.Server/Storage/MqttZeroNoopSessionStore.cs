@@ -6,7 +6,7 @@ namespace MqttZero.Server.Storage;
 internal sealed class MqttZeroNoopSessionStore : IMqttZeroSessionStore
 {
     /// <summary>
-    /// IsEnabled 的值。
+    /// 获取或设置 IsEnabled。
     /// </summary>
     public bool IsEnabled
     {

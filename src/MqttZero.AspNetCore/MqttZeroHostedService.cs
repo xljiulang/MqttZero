@@ -14,7 +14,7 @@ internal sealed class MqttZeroHostedService : IHostedService
     /// <summary>
     /// 初始化 MqttZeroHostedService 的新实例。
     /// </summary>
-    /// <param name="broker">对应的 broker。</param>
+    /// <param name="broker">broker。</param>
     public MqttZeroHostedService(IMqttZeroBroker broker)
     {
         _broker = broker;

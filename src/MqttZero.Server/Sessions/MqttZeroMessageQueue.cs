@@ -30,7 +30,7 @@ internal sealed class MqttZeroMessageQueue
     public int Capacity { get; }
 
     /// <summary>
-    /// Count 的值。
+    /// 获取或设置 Count。
     /// </summary>
     public int Count
     {
@@ -41,7 +41,7 @@ internal sealed class MqttZeroMessageQueue
     }
 
     /// <summary>
-    /// ExpiryIndexCountForTest 的值。
+    /// 获取或设置 ExpiryIndexCountForTest。
     /// </summary>
     internal int ExpiryIndexCountForTest
     {
@@ -52,7 +52,7 @@ internal sealed class MqttZeroMessageQueue
     }
 
     /// <summary>
-    /// Head 的值。
+    /// 获取或设置 Head。
     /// </summary>
     private MqttZeroQueuedMessage Head
     {
@@ -68,7 +68,6 @@ internal sealed class MqttZeroMessageQueue
     /// 获取下一个。
     /// </summary>
     /// <param name="message">消息。</param>
-    /// <returns>对应的结果。</returns>
     private static MqttZeroQueuedMessage GetNext(MqttZeroQueuedMessage message)
     {
         return message.QueueNext ??
@@ -113,7 +112,6 @@ internal sealed class MqttZeroMessageQueue
     /// <summary>
     /// 查看。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     public MqttZeroQueuedMessage Peek()
     {
         if (_head == null)
@@ -127,7 +125,6 @@ internal sealed class MqttZeroMessageQueue
     /// <summary>
     /// 出队。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     public MqttZeroQueuedMessage Dequeue()
     {
         MqttZeroQueuedMessage message = Peek();
@@ -136,7 +133,7 @@ internal sealed class MqttZeroMessageQueue
     }
 
     /// <summary>
-    /// 执行 Prepend 对应的处理。
+    /// 处理 Prepend 的逻辑。
     /// </summary>
     /// <param name="message">消息。</param>
     public void Prepend(MqttZeroQueuedMessage message)
@@ -153,7 +150,6 @@ internal sealed class MqttZeroMessageQueue
     /// <summary>
     /// 淘汰OldestQos0OrOldest。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     public MqttZeroQueuedMessage? EvictOldestQos0OrOldest()
     {
         if (_qos0Head != null)
@@ -198,7 +194,7 @@ internal sealed class MqttZeroMessageQueue
     }
 
     /// <summary>
-    /// 移除At。
+    /// 移除 At。
     /// </summary>
     /// <param name="index">索引。</param>
     public void RemoveAt(int index)
@@ -240,10 +236,10 @@ internal sealed class MqttZeroMessageQueue
     }
 
     /// <summary>
-    /// 移除Expired。
+    /// 移除 Expired。
     /// </summary>
     /// <param name="now">当前时间。</param>
-    /// <param name="expired">对应的 expired。</param>
+    /// <param name="expired">expired。</param>
     public void RemoveExpired(
         DateTimeOffset now,
         List<MqttZeroQueuedMessage> expired)
@@ -266,9 +262,8 @@ internal sealed class MqttZeroMessageQueue
     }
 
     /// <summary>
-    /// 获取Enumerator。
+    /// 获取 Enumerator。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     public Enumerator GetEnumerator()
     {
         return new Enumerator(_head);
@@ -349,10 +344,10 @@ internal sealed class MqttZeroMessageQueue
     }
 
     /// <summary>
-    /// 添加Qos0Candidate。
+    /// 添加 Qos0Candidate。
     /// </summary>
     /// <param name="message">消息。</param>
-    /// <param name="prepend">对应的 prepend。</param>
+    /// <param name="prepend">prepend。</param>
     private void AddQos0Candidate(
         MqttZeroQueuedMessage message,
         bool prepend)
@@ -393,7 +388,7 @@ internal sealed class MqttZeroMessageQueue
     }
 
     /// <summary>
-    /// 移除Qos0Candidate。
+    /// 移除 Qos0Candidate。
     /// </summary>
     /// <param name="message">消息。</param>
     private void RemoveQos0Candidate(MqttZeroQueuedMessage message)
@@ -430,7 +425,7 @@ internal sealed class MqttZeroMessageQueue
     }
 
     /// <summary>
-    /// 执行 Unlink 对应的处理。
+    /// 处理 Unlink 的逻辑。
     /// </summary>
     /// <param name="message">消息。</param>
     private void Unlink(MqttZeroQueuedMessage message)
@@ -474,7 +469,7 @@ internal sealed class MqttZeroMessageQueue
         /// <summary>
         /// 初始化 Enumerator 的新实例。
         /// </summary>
-        /// <param name="head">对应的 head。</param>
+        /// <param name="head">head。</param>
         public Enumerator(MqttZeroQueuedMessage? head)
         {
             _current = null;

@@ -137,7 +137,7 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     /// <summary>
     /// 初始化 MqttZeroFanoutDiagnostics 的新实例。
     /// </summary>
-    /// <param name="enabled">对应的 enabled。</param>
+    /// <param name="enabled">enabled。</param>
     internal MqttZeroFanoutDiagnostics(bool enabled)
     {
         _enabled = enabled;
@@ -191,7 +191,7 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     }
 
     /// <summary>
-    /// Enabled 的值。
+    /// 获取或设置 Enabled。
     /// </summary>
     public bool Enabled
     {
@@ -204,7 +204,6 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     /// <summary>
     /// 获取快照。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     public MqttZeroFanoutDiagnosticsSnapshot GetSnapshot()
     {
         double egressReadyP50Microseconds =
@@ -999,7 +998,7 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     }
 
     /// <summary>
-    /// 记录EncodedPublishes。
+    /// 记录 EncodedPublishes。
     /// </summary>
     /// <param name="count">数量。</param>
     public void RecordEncodedPublishes(int count)
@@ -1011,7 +1010,7 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     }
 
     /// <summary>
-    /// 记录FlushWait。
+    /// 记录 FlushWait。
     /// </summary>
     public void RecordFlushWait()
     {
@@ -1022,7 +1021,7 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     }
 
     /// <summary>
-    /// 记录Fanout调度器Enqueue。
+    /// 记录 Fanout调度器Enqueue。
     /// </summary>
     /// <param name="elapsedTicks">elapsed时钟滴答。</param>
     public void RecordFanoutSchedulerEnqueue(long elapsedTicks)
@@ -1037,7 +1036,7 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     }
 
     /// <summary>
-    /// 记录Fanout调度器轮次。
+    /// 记录 Fanout调度器轮次。
     /// </summary>
     /// <param name="batchCount">批次数量。</param>
     public void RecordFanoutSchedulerPass(int batchCount)
@@ -1052,7 +1051,7 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     }
 
     /// <summary>
-    /// 记录Fanout调度器失败。
+    /// 记录 Fanout调度器失败。
     /// </summary>
     public void RecordFanoutSchedulerFailure()
     {
@@ -1063,7 +1062,7 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     }
 
     /// <summary>
-    /// 记录Fanout失败。
+    /// 记录 Fanout失败。
     /// </summary>
     public void RecordFanoutFailure()
     {
@@ -1087,7 +1086,7 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     /// <summary>
     /// 记录控制帧。
     /// </summary>
-    /// <param name="direct">对应的 direct。</param>
+    /// <param name="direct">direct。</param>
     public void RecordControlFrame(bool direct)
     {
         if (!_enabled)
@@ -1358,9 +1357,9 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     }
 
     /// <summary>
-    /// 记录QosZeroRoute。
+    /// 记录 QosZeroRoute。
     /// </summary>
-    /// <param name="direct">对应的 direct。</param>
+    /// <param name="direct">direct。</param>
     public void RecordQosZeroRoute(bool direct)
     {
         if (!_enabled)
@@ -1430,7 +1429,7 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     /// <summary>
     /// 记录待处理队列Depth。
     /// </summary>
-    /// <param name="depth">对应的 depth。</param>
+    /// <param name="depth">depth。</param>
     public void RecordPendingQueueDepth(int depth)
     {
         if (!_enabled)
@@ -1633,7 +1632,7 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     }
 
     /// <summary>
-    /// 执行 InterlockedMax 对应的处理。
+    /// 处理 InterlockedMax 的逻辑。
     /// </summary>
     /// <param name="target">目标。</param>
     /// <param name="value">值。</param>

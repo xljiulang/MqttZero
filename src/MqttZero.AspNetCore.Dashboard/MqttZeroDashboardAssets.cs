@@ -13,10 +13,10 @@ internal static class MqttZeroDashboardAssets
     private static readonly Assembly DashboardAssembly = typeof(MqttZeroDashboardAssets).Assembly;
 
     /// <summary>
-    /// 尝试Open。
+    /// 尝试 Open。
     /// </summary>
     /// <param name="path">路径。</param>
-    /// <param name="stream">对应的 stream。</param>
+    /// <param name="stream">stream。</param>
     /// <param name="contentType">content类型。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     public static bool TryOpen(
@@ -42,10 +42,9 @@ internal static class MqttZeroDashboardAssets
     }
 
     /// <summary>
-    /// 获取Content类型。
+    /// 获取 Content类型。
     /// </summary>
     /// <param name="path">路径。</param>
-    /// <returns>对应的字符串。</returns>
     private static string GetContentType(string path)
     {
         return Path.GetExtension(path).ToLowerInvariant() switch

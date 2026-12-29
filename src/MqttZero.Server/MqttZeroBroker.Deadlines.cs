@@ -115,7 +115,7 @@ internal sealed partial class MqttZeroBroker
     /// </summary>
     /// <param name="session">会话。</param>
     /// <param name="kind">种类。</param>
-    /// <param name="dueAt">对应的 dueAt。</param>
+    /// <param name="dueAt">dueAt。</param>
     private void ScheduleSessionTimer(
         MqttZeroSessionState session,
         MqttZeroDeadlineKind kind,
@@ -217,7 +217,7 @@ internal sealed partial class MqttZeroBroker
     /// 调度保留截止时间。
     /// </summary>
     /// <param name="topic">主题。</param>
-    /// <param name="expiresAt">对应的 expiresAt。</param>
+    /// <param name="expiresAt">expiresAt。</param>
     private void ScheduleRetainedDeadline(
         string topic,
         DateTimeOffset? expiresAt)
@@ -251,7 +251,7 @@ internal sealed partial class MqttZeroBroker
     /// 调度保留截止时间。
     /// </summary>
     /// <param name="topic">主题。</param>
-    /// <param name="expiresAt">对应的 expiresAt。</param>
+    /// <param name="expiresAt">expiresAt。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask ScheduleRetainedDeadlineAsync(
@@ -304,7 +304,7 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// 调度After推进一次时间轮。
+    /// 调度 After推进一次时间轮。
     /// </summary>
     /// <param name="node">节点。</param>
     /// <param name="now">当前时间。</param>
@@ -328,7 +328,6 @@ internal sealed partial class MqttZeroBroker
     /// 获取会话定时器时间轮。
     /// </summary>
     /// <param name="session">会话。</param>
-    /// <returns>对应的结果。</returns>
     private MqttZeroShardTimerWheel GetSessionTimerWheel(
         MqttZeroSessionState session)
     {
@@ -724,7 +723,7 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// 尝试RemoveExpired会话。
+    /// 尝试 RemoveExpired会话。
     /// </summary>
     /// <param name="session">会话。</param>
     /// <param name="cancellationToken">取消令牌。</param>
@@ -786,7 +785,7 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// 关闭KeepAlive超时连接。
+    /// 关闭 KeepAlive超时连接。
     /// </summary>
     /// <param name="connection">连接。</param>
     /// <param name="cancellationToken">取消令牌。</param>

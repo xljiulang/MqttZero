@@ -139,7 +139,6 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     /// 创建会话状态。
     /// </summary>
     /// <param name="clientId">客户端Id。</param>
-    /// <returns>对应的结果。</returns>
     internal MqttZeroSessionState CreateSessionState(string clientId)
     {
         MqttZeroSessionState session = new(
@@ -157,7 +156,7 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     }
 
     /// <summary>
-    /// ShardSet 的值。
+    /// 获取或设置 ShardSet。
     /// </summary>
     private MqttZeroShardSet ShardSet
     {
@@ -170,7 +169,7 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     }
 
     /// <summary>
-    /// SessionShardMap 的值。
+    /// 获取或设置 SessionShardMap。
     /// </summary>
     private MqttZeroSessionShardMap SessionShardMap
     {
@@ -243,7 +242,6 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     /// <param name="diagnostics">可选的诊断计数器；测试可注入启用实例。</param>
     /// <param name="deliveryObservers">可选的投递观察者；测试可注入。</param>
     /// <param name="arrayPool">可选的数组池；为空时使用共享实例。</param>
-    /// <returns>对应的结果。</returns>
     internal static MqttZeroBroker Create(
         MqttZeroOptions options,
         TimeProvider timeProvider,
@@ -332,7 +330,7 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     }
 
     /// <summary>
-    /// ShardCount 的值。
+    /// 获取或设置 ShardCount。
     /// </summary>
     internal int ShardCount
     {
@@ -343,7 +341,7 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     }
 
     /// <summary>
-    /// Shards 的值。
+    /// 获取或设置 Shards。
     /// </summary>
     internal MqttZeroShardSet? Shards
     {
@@ -354,7 +352,7 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     }
 
     /// <summary>
-    /// RouteEpoch 的值。
+    /// 获取或设置 RouteEpoch。
     /// </summary>
     internal MqttZeroRouteEpoch RouteEpoch
     {
@@ -365,7 +363,7 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     }
 
     /// <summary>
-    /// RetainedTopicTrieForTest 的值。
+    /// 获取或设置 RetainedTopicTrieForTest。
     /// </summary>
     internal MqttZeroRetainedTopicTrie RetainedTopicTrieForTest
     {
@@ -376,7 +374,7 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     }
 
     /// <summary>
-    /// 获取Fanout诊断Test。
+    /// 获取 Fanout诊断Test。
     /// </summary>
     internal MqttZeroFanoutDiagnosticsSnapshot
         GetFanoutDiagnosticsForTest()
@@ -385,7 +383,7 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     }
 
     /// <summary>
-    /// 重置Fanout诊断Test。
+    /// 重置 Fanout诊断Test。
     /// </summary>
     internal void ResetFanoutDiagnosticsForTest()
     {
@@ -395,7 +393,6 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     /// <summary>
     /// 获取内存快照Test。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     internal MqttZeroBrokerMemorySnapshot GetMemorySnapshotForTest()
     {
         MqttZeroRoutePlanBufferPoolSnapshot routePlans =
@@ -467,16 +464,14 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
     /// <summary>
     /// 创建排空Signal。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     private static TaskCompletionSource CreateDrainSignal()
     {
         return new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
     /// <summary>
-    /// 创建Completed排空Signal。
+    /// 创建 Completed排空Signal。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     private static TaskCompletionSource CreateCompletedDrainSignal()
     {
         TaskCompletionSource signal = CreateDrainSignal();

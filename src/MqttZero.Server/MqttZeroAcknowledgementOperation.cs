@@ -23,7 +23,7 @@ internal sealed class MqttZeroAcknowledgementOperation
     }
 
     /// <summary>
-    /// PoolCountForTest 的值。
+    /// 获取或设置 PoolCountForTest。
     /// </summary>
     internal static int PoolCountForTest
     {
@@ -34,7 +34,7 @@ internal sealed class MqttZeroAcknowledgementOperation
     }
 
     /// <summary>
-    /// Acknowledgement 的值。
+    /// 获取或设置 Acknowledgement。
     /// </summary>
     public MqttZeroAcknowledgementView Acknowledgement { get; private set; }
 
@@ -63,7 +63,7 @@ internal sealed class MqttZeroAcknowledgementOperation
     }
 
     /// <summary>
-    /// Completion 的值。
+    /// 获取或设置 Completion。
     /// </summary>
     public TaskCompletionSource? Completion { get; private set; }
 
@@ -78,9 +78,8 @@ internal sealed class MqttZeroAcknowledgementOperation
     /// <param name="session">会话。</param>
     /// <param name="connection">连接。</param>
     /// <param name="acknowledgement">确认。</param>
-    /// <param name="completed">对应的 completed。</param>
-    /// <param name="completion">对应的 completion。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="completed">completed。</param>
+    /// <param name="completion">completion。</param>
     public static MqttZeroAcknowledgementOperation Rent(
         MqttZeroSessionState session,
         MqttZeroBrokerClientConnection connection,

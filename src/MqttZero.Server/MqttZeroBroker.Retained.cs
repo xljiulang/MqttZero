@@ -161,8 +161,7 @@ internal sealed partial class MqttZeroBroker
     /// </summary>
     /// <param name="lease">租约。</param>
     /// <param name="topicKey">主题键。</param>
-    /// <param name="expiresAt">对应的 expiresAt。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="expiresAt">expiresAt。</param>
     private MqttZeroRetainedMessage? StoreRetainedMessageInMemoryCore(
         MqttZeroMessageLease lease,
         string topicKey,
@@ -273,7 +272,6 @@ internal sealed partial class MqttZeroBroker
     /// 移除保留消息。
     /// </summary>
     /// <param name="topicKey">主题键。</param>
-    /// <returns>对应的结果。</returns>
     private MqttZeroRetainedMessage? RemoveRetainedMessageCore(
         string topicKey)
     {

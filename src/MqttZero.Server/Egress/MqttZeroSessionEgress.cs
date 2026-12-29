@@ -102,7 +102,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     }
 
     /// <summary>
-    /// State 的值。
+    /// 获取或设置 State。
     /// </summary>
     internal MqttZeroSessionEgressState State
     {
@@ -114,7 +114,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     }
 
     /// <summary>
-    /// IsStopping 的值。
+    /// 获取或设置 IsStopping。
     /// </summary>
     internal bool IsStopping
     {
@@ -125,7 +125,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     }
 
     /// <summary>
-    /// StateData 的值。
+    /// 获取或设置 StateData。
     /// </summary>
     internal MqttZeroSessionEgressBufferState StateData
     {
@@ -169,7 +169,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     /// <summary>
     /// 启动 Flush；异步等待完成时返回 true，同步完成时返回 false。
     /// </summary>
-    /// <param name="flush">对应的 flush。</param>
+    /// <param name="flush">flush。</param>
     /// <param name="encodedBytes">本次 Flush 的编码字节数。</param>
     /// <param name="flushStartedTimestampTicks">Flush 开始时间戳。</param>
     /// <param name="outputStartedTimestampTicks">输出路径开始时间戳。</param>
@@ -485,7 +485,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     }
 
     /// <summary>
-    /// 尝试MarkReady。
+    /// 尝试 MarkReady。
     /// </summary>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     internal bool TryMarkReady()
@@ -512,7 +512,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     }
 
     /// <summary>
-    /// 执行 MarkExecuting 对应的处理。
+    /// 处理 MarkExecuting 的逻辑。
     /// </summary>
     internal void MarkExecuting()
     {
@@ -522,7 +522,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     }
 
     /// <summary>
-    /// 执行 OnExecutionReleased 对应的处理。
+    /// 处理 OnExecutionReleased 的逻辑。
     /// </summary>
     internal void OnExecutionReleased()
     {
@@ -886,7 +886,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     }
 
     /// <summary>
-    /// 执行 OnFlushCompleted 对应的处理。
+    /// 处理 OnFlushCompleted 的逻辑。
     /// </summary>
     /// <param name="exception">异常。</param>
     private void OnFlushCompleted(Exception? exception)
@@ -1142,7 +1142,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     }
 
     /// <summary>
-    /// 尝试CompleteStop。
+    /// 尝试 CompleteStop。
     /// </summary>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     private bool TryCompleteStop()

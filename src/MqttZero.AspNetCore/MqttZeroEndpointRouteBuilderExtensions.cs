@@ -33,10 +33,9 @@ public static class MqttZeroEndpointRouteBuilderExtensions
     }
 
     /// <summary>
-    /// 选择MqttSubProtocol。
+    /// 选择 MqttSubProtocol。
     /// </summary>
-    /// <param name="requestedProtocols">对应的 requestedProtocols。</param>
-    /// <returns>对应的字符串。</returns>
+    /// <param name="requestedProtocols">requestedProtocols。</param>
     private static string SelectMqttSubProtocol(IList<string> requestedProtocols)
     {
         foreach (string protocol in requestedProtocols)

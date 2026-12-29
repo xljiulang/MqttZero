@@ -84,7 +84,7 @@ internal sealed class MqttZeroShardSet : IAsyncDisposable
     }
 
     /// <summary>
-    /// Count 的值。
+    /// 获取或设置 Count。
     /// </summary>
     public int Count
     {
@@ -108,7 +108,6 @@ internal sealed class MqttZeroShardSet : IAsyncDisposable
     /// <summary>
     /// 获取快照。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     public MqttZeroShardSetSnapshot GetSnapshot()
     {
         MqttZeroShardDiagnostics[] snapshots =
@@ -125,7 +124,6 @@ internal sealed class MqttZeroShardSet : IAsyncDisposable
     /// 获取会话分片。
     /// </summary>
     /// <param name="clientId">客户端Id。</param>
-    /// <returns>对应的结果。</returns>
     public MqttZeroEventLoop GetSessionShard(string clientId)
     {
         int shardId = _sessionShardMap.GetShardId(clientId);
@@ -136,17 +134,15 @@ internal sealed class MqttZeroShardSet : IAsyncDisposable
     /// 获取出站调度器。
     /// </summary>
     /// <param name="shardId">分片Id。</param>
-    /// <returns>对应的结果。</returns>
     public MqttZeroEgressScheduler GetEgressScheduler(int shardId)
     {
         return _egressSchedulers[shardId];
     }
 
     /// <summary>
-    /// 获取Fanout调度器。
+    /// 获取 Fanout调度器。
     /// </summary>
     /// <param name="shardId">分片Id。</param>
-    /// <returns>对应的结果。</returns>
     public MqttZeroFanoutScheduler GetFanoutScheduler(int shardId)
     {
         return _fanoutSchedulers[shardId];
@@ -156,14 +152,13 @@ internal sealed class MqttZeroShardSet : IAsyncDisposable
     /// 获取定时器时间轮。
     /// </summary>
     /// <param name="shardId">分片Id。</param>
-    /// <returns>对应的结果。</returns>
     public MqttZeroShardTimerWheel GetTimerWheel(int shardId)
     {
         return _timerWheels[shardId];
     }
 
     /// <summary>
-    /// PendingTimerCount 的值。
+    /// 获取或设置 PendingTimerCount。
     /// </summary>
     public int PendingTimerCount
     {
@@ -221,7 +216,7 @@ internal sealed class MqttZeroShardSet : IAsyncDisposable
     }
 
     /// <summary>
-    /// 停止Timers。
+    /// 停止 Timers。
     /// </summary>
     /// <returns>表示异步操作的任务。</returns>
     internal async ValueTask StopTimersAsync()

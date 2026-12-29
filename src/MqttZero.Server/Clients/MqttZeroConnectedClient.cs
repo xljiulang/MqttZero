@@ -15,7 +15,7 @@ public sealed class MqttZeroConnectedClient
     /// <summary>
     /// 初始化 MqttZeroConnectedClient 的新实例。
     /// </summary>
-    /// <param name="broker">对应的 broker。</param>
+    /// <param name="broker">broker。</param>
     /// <param name="session">会话。</param>
     /// <param name="connection">连接。</param>
     internal MqttZeroConnectedClient(

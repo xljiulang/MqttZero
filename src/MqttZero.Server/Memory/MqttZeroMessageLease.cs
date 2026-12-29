@@ -105,7 +105,7 @@ internal sealed class MqttZeroMessageLease : IDisposable
     }
 
     /// <summary>
-    /// IsBorrowed 的值。
+    /// 获取或设置 IsBorrowed。
     /// </summary>
     public bool IsBorrowed
     {
@@ -115,9 +115,7 @@ internal sealed class MqttZeroMessageLease : IDisposable
         }
     }
 
-    /// <summary>
-    /// 服务质量ServiceLevel。
-    /// </summary>
+    /// <summary>获取服务质量等级。</summary>
     public MqttQualityOfServiceLevel QualityOfServiceLevel { get; private set; }
 
     /// <summary>
@@ -136,7 +134,7 @@ internal sealed class MqttZeroMessageLease : IDisposable
     public uint? SubscriptionIdentifier { get; private set; }
 
     /// <summary>
-    /// ExpiresAt 的值。
+    /// 获取或设置 ExpiresAt。
     /// </summary>
     public DateTimeOffset? ExpiresAt { get; private set; }
 
@@ -166,7 +164,7 @@ internal sealed class MqttZeroMessageLease : IDisposable
     }
 
     /// <summary>
-    /// PoolCountForTest 的值。
+    /// 获取或设置 PoolCountForTest。
     /// </summary>
     internal static int PoolCountForTest
     {
@@ -182,12 +180,11 @@ internal sealed class MqttZeroMessageLease : IDisposable
     /// <param name="topic">主题。</param>
     /// <param name="properties">属性。</param>
     /// <param name="payload">负载。</param>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="retain">保留。</param>
     /// <param name="messageExpiryInterval">消息Expiry间隔。</param>
     /// <param name="subscriptionIdentifier">订阅标识符。</param>
     /// <param name="bufferPool">缓冲区池。</param>
-    /// <returns>对应的结果。</returns>
     public static MqttZeroMessageLease CopyFrom(
         ReadOnlySequence<byte> topic,
         ReadOnlySequence<byte> properties,
@@ -251,17 +248,16 @@ internal sealed class MqttZeroMessageLease : IDisposable
     }
 
     /// <summary>
-    /// 执行 BorrowFrom 对应的处理。
+    /// 处理 BorrowFrom 的逻辑。
     /// </summary>
     /// <param name="topic">主题。</param>
     /// <param name="properties">属性。</param>
     /// <param name="payload">负载。</param>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="retain">保留。</param>
     /// <param name="messageExpiryInterval">消息Expiry间隔。</param>
     /// <param name="subscriptionIdentifier">订阅标识符。</param>
     /// <param name="bufferPool">缓冲区池。</param>
-    /// <returns>对应的结果。</returns>
     public static MqttZeroMessageLease BorrowFrom(
         ReadOnlySequence<byte> topic,
         ReadOnlySequence<byte> properties,
@@ -286,9 +282,8 @@ internal sealed class MqttZeroMessageLease : IDisposable
     }
 
     /// <summary>
-    /// 创建OwnedCopy。
+    /// 创建 OwnedCopy。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     public MqttZeroMessageLease CreateOwnedCopy()
     {
         MqttZeroMessageLease copy = CopyFrom(
@@ -305,9 +300,9 @@ internal sealed class MqttZeroMessageLease : IDisposable
     }
 
     /// <summary>
-    /// 设置ExpiresAt。
+    /// 设置 ExpiresAt。
     /// </summary>
-    /// <param name="expiresAt">对应的 expiresAt。</param>
+    /// <param name="expiresAt">expiresAt。</param>
     public void SetExpiresAt(DateTimeOffset? expiresAt)
     {
         ExpiresAt = expiresAt;
@@ -407,7 +402,7 @@ internal sealed class MqttZeroMessageLease : IDisposable
     /// 复制Region。
     /// </summary>
     /// <param name="source">来源。</param>
-    /// <param name="destination">对应的 destination。</param>
+    /// <param name="destination">destination。</param>
     private static void CopyRegion(
         ReadOnlySequence<byte> source,
         Span<byte> destination)
@@ -421,7 +416,6 @@ internal sealed class MqttZeroMessageLease : IDisposable
     /// <summary>
     /// 租用租约。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     private static MqttZeroMessageLease RentLease()
     {
         return LeasePool.TryRent(out MqttZeroMessageLease? lease)
@@ -430,12 +424,12 @@ internal sealed class MqttZeroMessageLease : IDisposable
     }
 
     /// <summary>
-    /// 初始化Borrowed。
+    /// 初始化 Borrowed。
     /// </summary>
     /// <param name="topic">主题。</param>
     /// <param name="properties">属性。</param>
     /// <param name="payload">负载。</param>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="retain">保留。</param>
     /// <param name="messageExpiryInterval">消息Expiry间隔。</param>
     /// <param name="subscriptionIdentifier">订阅标识符。</param>
@@ -502,12 +496,12 @@ internal sealed class MqttZeroMessageLease : IDisposable
     }
 
     /// <summary>
-    /// 初始化Owned。
+    /// 初始化 Owned。
     /// </summary>
     /// <param name="topic">主题。</param>
     /// <param name="properties">属性。</param>
     /// <param name="payload">负载。</param>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="retain">保留。</param>
     /// <param name="messageExpiryInterval">消息Expiry间隔。</param>
     /// <param name="subscriptionIdentifier">订阅标识符。</param>
@@ -692,9 +686,9 @@ internal sealed class MqttZeroMessageLease : IDisposable
     }
 
     /// <summary>
-    /// 设置Metadata。
+    /// 设置 Metadata。
     /// </summary>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="retain">保留。</param>
     /// <param name="messageExpiryInterval">消息Expiry间隔。</param>
     /// <param name="subscriptionIdentifier">订阅标识符。</param>
@@ -714,7 +708,7 @@ internal sealed class MqttZeroMessageLease : IDisposable
     }
 
     /// <summary>
-    /// 设置OwnedRegions。
+    /// 设置 OwnedRegions。
     /// </summary>
     /// <param name="slab">内存块。</param>
     /// <param name="topicLength">主题长度。</param>

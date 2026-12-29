@@ -69,7 +69,7 @@ public static class MqttZeroBuilderExtensions
     }
 
     /// <summary>
-    /// 添加Extension。
+    /// 添加 Extension。
     /// </summary>
     /// <param name="builder">构建器。</param>
     private static void AddExtension<TService, TImplementation>(IMqttZeroBuilder builder)

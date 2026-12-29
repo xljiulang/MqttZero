@@ -60,7 +60,7 @@ internal sealed class MqttZeroQueuedMessage
     }
 
     /// <summary>
-    /// PoolCountForTest 的值。
+    /// 获取或设置 PoolCountForTest。
     /// </summary>
     internal static int PoolCountForTest
     {
@@ -71,7 +71,7 @@ internal sealed class MqttZeroQueuedMessage
     }
 
     /// <summary>
-    /// Lease 的值。
+    /// 获取或设置 Lease。
     /// </summary>
     internal MqttZeroMessageLease Lease
     {
@@ -83,7 +83,7 @@ internal sealed class MqttZeroQueuedMessage
     }
 
     /// <summary>
-    /// Topic 的值。
+    /// 获取或设置 Topic。
     /// </summary>
     public ReadOnlyMemory<byte> Topic
     {
@@ -94,7 +94,7 @@ internal sealed class MqttZeroQueuedMessage
     }
 
     /// <summary>
-    /// Payload 的值。
+    /// 获取或设置 Payload。
     /// </summary>
     public ReadOnlyMemory<byte> Payload
     {
@@ -105,7 +105,7 @@ internal sealed class MqttZeroQueuedMessage
     }
 
     /// <summary>
-    /// Properties 的值。
+    /// 获取或设置 Properties。
     /// </summary>
     public ReadOnlyMemory<byte> Properties
     {
@@ -115,9 +115,7 @@ internal sealed class MqttZeroQueuedMessage
         }
     }
 
-    /// <summary>
-    /// 服务质量ServiceLevel。
-    /// </summary>
+    /// <summary>获取服务质量等级。</summary>
     public MqttQualityOfServiceLevel QualityOfServiceLevel { get; private set; }
 
     /// <summary>
@@ -131,7 +129,7 @@ internal sealed class MqttZeroQueuedMessage
     public ReadOnlyMemory<uint> SubscriptionIdentifiers { get; private set; }
 
     /// <summary>
-    /// ExpiresAt 的值。
+    /// 获取或设置 ExpiresAt。
     /// </summary>
     public DateTimeOffset? ExpiresAt { get; private set; }
 
@@ -171,11 +169,10 @@ internal sealed class MqttZeroQueuedMessage
     /// 租用。
     /// </summary>
     /// <param name="lease">租约。</param>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="retain">保留。</param>
     /// <param name="subscriptionIdentifier">订阅标识符。</param>
-    /// <param name="expiresAt">对应的 expiresAt。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="expiresAt">expiresAt。</param>
     public static MqttZeroQueuedMessage Rent(
         MqttZeroMessageLease lease,
         MqttQualityOfServiceLevel qualityOfServiceLevel,
@@ -214,11 +211,10 @@ internal sealed class MqttZeroQueuedMessage
     /// 租用With标识符。
     /// </summary>
     /// <param name="lease">租约。</param>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="retain">保留。</param>
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
-    /// <param name="expiresAt">对应的 expiresAt。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="expiresAt">expiresAt。</param>
     public static MqttZeroQueuedMessage RentWithIdentifiers(
         MqttZeroMessageLease lease,
         MqttQualityOfServiceLevel qualityOfServiceLevel,
@@ -259,11 +255,10 @@ internal sealed class MqttZeroQueuedMessage
     /// 租用WithCopied标识符。
     /// </summary>
     /// <param name="lease">租约。</param>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="retain">保留。</param>
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
-    /// <param name="expiresAt">对应的 expiresAt。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="expiresAt">expiresAt。</param>
     public static MqttZeroQueuedMessage RentWithCopiedIdentifiers(
         MqttZeroMessageLease lease,
         MqttQualityOfServiceLevel qualityOfServiceLevel,
@@ -300,7 +295,7 @@ internal sealed class MqttZeroQueuedMessage
     }
 
     /// <summary>
-    /// 设置AwaitPubComp。
+    /// 设置 AwaitPubComp。
     /// </summary>
     public void SetAwaitPubComp()
     {
@@ -308,7 +303,7 @@ internal sealed class MqttZeroQueuedMessage
     }
 
     /// <summary>
-    /// 设置AwaitPubRec。
+    /// 设置 AwaitPubRec。
     /// </summary>
     public void SetAwaitPubRec()
     {
@@ -325,7 +320,7 @@ internal sealed class MqttZeroQueuedMessage
     }
 
     /// <summary>
-    /// 设置Encoded长度。
+    /// 设置 Encoded长度。
     /// </summary>
     /// <param name="encodedLength">encoded长度。</param>
     /// <param name="maximumPacketSize">最大报文大小。</param>
@@ -388,8 +383,7 @@ internal sealed class MqttZeroQueuedMessage
     /// <summary>
     /// 创建报文。
     /// </summary>
-    /// <param name="duplicate">对应的 duplicate。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="duplicate">duplicate。</param>
     public MqttPublishPacket CreatePacket(bool duplicate)
     {
         bool decoded = MqttPublishPropertiesCodec.TryDecode(
@@ -421,10 +415,9 @@ internal sealed class MqttZeroQueuedMessage
     }
 
     /// <summary>
-    /// 创建View。
+    /// 创建 View。
     /// </summary>
-    /// <param name="duplicate">对应的 duplicate。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="duplicate">duplicate。</param>
     public MqttZeroPublishView CreateView(bool duplicate)
     {
         return new MqttZeroPublishView(

@@ -41,7 +41,7 @@ internal sealed class MqttZeroFanoutOperation : IValueTaskSource<bool>
     }
 
     /// <summary>
-    /// PoolCountForTest 的值。
+    /// 获取或设置 PoolCountForTest。
     /// </summary>
     internal static int PoolCountForTest
     {
@@ -52,7 +52,7 @@ internal sealed class MqttZeroFanoutOperation : IValueTaskSource<bool>
     }
 
     /// <summary>
-    /// Completion 的值。
+    /// 获取或设置 Completion。
     /// </summary>
     internal ValueTask<bool> Completion
     {
@@ -70,11 +70,10 @@ internal sealed class MqttZeroFanoutOperation : IValueTaskSource<bool>
     /// <param name="lease">租约。</param>
     /// <param name="senderConnection">sender连接。</param>
     /// <param name="expectedBatchCount">expected批次数量。</param>
-    /// <param name="deliver">对应的 deliver。</param>
+    /// <param name="deliver">deliver。</param>
     /// <param name="faulted">故障回调。</param>
     /// <param name="returnBuffer">归还缓冲区。</param>
-    /// <param name="autoRelease">对应的 autoRelease。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="autoRelease">autoRelease。</param>
     internal static MqttZeroFanoutOperation Rent(
         MqttZeroRoutePlan plan,
         MqttZeroRoutePlanBuffer buffer,
@@ -205,7 +204,7 @@ internal sealed class MqttZeroFanoutOperation : IValueTaskSource<bool>
     }
 
     /// <summary>
-    /// 执行 Seal 对应的处理。
+    /// 处理 Seal 的逻辑。
     /// </summary>
     internal void Seal()
     {

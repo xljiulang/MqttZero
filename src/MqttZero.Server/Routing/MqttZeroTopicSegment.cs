@@ -17,7 +17,7 @@ internal readonly struct MqttZeroTopicSegment : IEquatable<MqttZeroTopicSegment>
     }
 
     /// <summary>
-    /// Span 的值。
+    /// 获取或设置 Span。
     /// </summary>
     public ReadOnlySpan<byte> Span
     {
@@ -31,16 +31,15 @@ internal readonly struct MqttZeroTopicSegment : IEquatable<MqttZeroTopicSegment>
     /// 从。
     /// </summary>
     /// <param name="value">值。</param>
-    /// <returns>对应的结果。</returns>
     public static MqttZeroTopicSegment From(ReadOnlySpan<byte> value)
     {
         return new MqttZeroTopicSegment(value.ToArray());
     }
 
     /// <summary>
-    /// 执行 Equals 对应的处理。
+    /// 处理 Equals 的逻辑。
     /// </summary>
-    /// <param name="other">对应的 other。</param>
+    /// <param name="other">other。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     public bool Equals(MqttZeroTopicSegment other)
     {
@@ -48,9 +47,9 @@ internal readonly struct MqttZeroTopicSegment : IEquatable<MqttZeroTopicSegment>
     }
 
     /// <summary>
-    /// 执行 Equals 对应的处理。
+    /// 处理 Equals 的逻辑。
     /// </summary>
-    /// <param name="obj">对应的 obj。</param>
+    /// <param name="obj">obj。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     public override bool Equals(object? obj)
     {
@@ -58,7 +57,7 @@ internal readonly struct MqttZeroTopicSegment : IEquatable<MqttZeroTopicSegment>
     }
 
     /// <summary>
-    /// 获取Hash代码。
+    /// 获取 Hash代码。
     /// </summary>
     /// <returns>计算得到的数值。</returns>
     public override int GetHashCode()

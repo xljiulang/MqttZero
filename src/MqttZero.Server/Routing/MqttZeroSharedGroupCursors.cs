@@ -10,7 +10,7 @@ internal sealed class MqttZeroSharedGroupCursors
     private readonly ConcurrentDictionary<MqttZeroSharedGroupKey, MqttZeroSharedGroupCursor> _cursors = new();
 
     /// <summary>
-    /// Count 的值。
+    /// 获取或设置 Count。
     /// </summary>
     public int Count
     {

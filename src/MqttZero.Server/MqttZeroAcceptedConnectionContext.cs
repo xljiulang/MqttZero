@@ -34,7 +34,7 @@ internal sealed class MqttZeroAcceptedConnectionContext : IDisposable
     /// <summary>
     /// 初始化 MqttZeroAcceptedConnectionContext 的新实例。
     /// </summary>
-    /// <param name="broker">对应的 broker。</param>
+    /// <param name="broker">broker。</param>
     /// <param name="transport">传输。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     public MqttZeroAcceptedConnectionContext(
@@ -76,12 +76,12 @@ internal sealed class MqttZeroAcceptedConnectionContext : IDisposable
     }
 
     /// <summary>
-    /// Input 的值。
+    /// 获取或设置 Input。
     /// </summary>
     public PipeReader Input { get; }
 
     /// <summary>
-    /// Output 的值。
+    /// 获取或设置 Output。
     /// </summary>
     public PipeWriter Output { get; }
 
@@ -141,7 +141,7 @@ internal sealed class MqttZeroAcceptedConnectionContext : IDisposable
     public MqttZeroSessionState? Session { get; set; }
 
     /// <summary>
-    /// 关闭Registration。
+    /// 关闭 Registration。
     /// </summary>
     public CancellationTokenRegistration CloseRegistration { get; set; }
 
@@ -156,7 +156,7 @@ internal sealed class MqttZeroAcceptedConnectionContext : IDisposable
     public bool CleanDisconnect { get; set; }
 
     /// <summary>
-    /// IncompleteSince 的值。
+    /// 获取或设置 IncompleteSince。
     /// </summary>
     public DateTimeOffset? IncompleteSince { get; set; }
 
@@ -241,17 +241,17 @@ internal sealed class MqttZeroAcceptedConnectionContext : IDisposable
     public Func<CancellationToken, ValueTask<MqttZeroInboundReadAction>> CachedSynchronousAcknowledgementInvocation { get; }
 
     /// <summary>
-    /// CurrentOwnedPublishLease 的值。
+    /// 获取或设置 CurrentOwnedPublishLease。
     /// </summary>
     public MqttZeroMessageLease? CurrentOwnedPublishLease { get; set; }
 
     /// <summary>
-    /// CurrentOwnedPublishPacketIdentifier 的值。
+    /// 获取或设置 CurrentOwnedPublishPacketIdentifier。
     /// </summary>
     public ushort CurrentOwnedPublishPacketIdentifier { get; set; }
 
     /// <summary>
-    /// CurrentAcknowledgement 的值。
+    /// 获取或设置 CurrentAcknowledgement。
     /// </summary>
     public MqttZeroAcknowledgementView CurrentAcknowledgement { get; set; }
 
@@ -261,7 +261,7 @@ internal sealed class MqttZeroAcceptedConnectionContext : IDisposable
     public long CurrentAcknowledgementQueuedTicks { get; set; }
 
     /// <summary>
-    /// PendingPublishCount 的值。
+    /// 获取或设置 PendingPublishCount。
     /// </summary>
     public int PendingPublishCount
     {
@@ -274,7 +274,6 @@ internal sealed class MqttZeroAcceptedConnectionContext : IDisposable
     /// <summary>
     /// Begin待处理发布。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     public TaskCompletionSource BeginPendingPublish()
     {
         return _pendingPublishDrain.Begin();
@@ -301,7 +300,6 @@ internal sealed class MqttZeroAcceptedConnectionContext : IDisposable
     /// <summary>
     /// Begin确认。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     public TaskCompletionSource BeginAcknowledgement()
     {
         return _acknowledgementDrain.Begin();

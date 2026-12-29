@@ -18,7 +18,7 @@ internal sealed class MqttZeroPersistentHashMap<TKey, TValue>
     /// <summary>
     /// 初始化 MqttZeroPersistentHashMap 的新实例。
     /// </summary>
-    /// <param name="comparer">对应的 comparer。</param>
+    /// <param name="comparer">comparer。</param>
     public MqttZeroPersistentHashMap(IEqualityComparer<TKey> comparer)
         : this(comparer, null)
     {
@@ -27,8 +27,8 @@ internal sealed class MqttZeroPersistentHashMap<TKey, TValue>
     /// <summary>
     /// 初始化 MqttZeroPersistentHashMap 的新实例。
     /// </summary>
-    /// <param name="comparer">对应的 comparer。</param>
-    /// <param name="root">对应的 root。</param>
+    /// <param name="comparer">comparer。</param>
+    /// <param name="root">root。</param>
     private MqttZeroPersistentHashMap(
         IEqualityComparer<TKey> comparer,
         MqttZeroPersistentHashMapNode<TKey, TValue>? root)
@@ -39,7 +39,7 @@ internal sealed class MqttZeroPersistentHashMap<TKey, TValue>
     }
 
     /// <summary>
-    /// Count 的值。
+    /// 获取或设置 Count。
     /// </summary>
     public int Count
     {
@@ -50,7 +50,7 @@ internal sealed class MqttZeroPersistentHashMap<TKey, TValue>
     }
 
     /// <summary>
-    /// Root 的值。
+    /// 获取或设置 Root。
     /// </summary>
     internal MqttZeroPersistentHashMapNode<TKey, TValue>? Root
     {
@@ -63,8 +63,7 @@ internal sealed class MqttZeroPersistentHashMap<TKey, TValue>
     /// <summary>
     /// 创建。
     /// </summary>
-    /// <param name="comparer">对应的 comparer。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="comparer">comparer。</param>
     public static MqttZeroPersistentHashMap<TKey, TValue> Create(
         IEqualityComparer<TKey> comparer)
     {
@@ -72,7 +71,7 @@ internal sealed class MqttZeroPersistentHashMap<TKey, TValue>
     }
 
     /// <summary>
-    /// 尝试Get值。
+    /// 尝试 Get值。
     /// </summary>
     /// <param name="key">键。</param>
     /// <param name="value">值。</param>
@@ -98,8 +97,7 @@ internal sealed class MqttZeroPersistentHashMap<TKey, TValue>
     /// </summary>
     /// <param name="key">键。</param>
     /// <param name="value">值。</param>
-    /// <param name="added">对应的 added。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="added">added。</param>
     public MqttZeroPersistentHashMap<TKey, TValue> Set(
         TKey key,
         TValue value,
@@ -131,8 +129,7 @@ internal sealed class MqttZeroPersistentHashMap<TKey, TValue>
     /// 移除。
     /// </summary>
     /// <param name="key">键。</param>
-    /// <param name="removed">对应的 removed。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="removed">removed。</param>
     public MqttZeroPersistentHashMap<TKey, TValue> Remove(
         TKey key,
         out bool removed)
@@ -159,9 +156,8 @@ internal sealed class MqttZeroPersistentHashMap<TKey, TValue>
     }
 
     /// <summary>
-    /// 获取Enumerator。
+    /// 获取 Enumerator。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     public Enumerator GetEnumerator()
     {
         return new Enumerator(_root);
@@ -180,7 +176,7 @@ internal sealed class MqttZeroPersistentHashMap<TKey, TValue>
         /// <summary>
         /// 初始化 Enumerator 的新实例。
         /// </summary>
-        /// <param name="root">对应的 root。</param>
+        /// <param name="root">root。</param>
         public Enumerator(MqttZeroPersistentHashMapNode<TKey, TValue>? root)
         {
             _current = default;
@@ -194,7 +190,7 @@ internal sealed class MqttZeroPersistentHashMap<TKey, TValue>
         }
 
         /// <summary>
-        /// Current 的值。
+        /// 获取或设置 Current。
         /// </summary>
         public MqttZeroPersistentHashMapEntry<TKey, TValue> Current
         {
@@ -260,7 +256,7 @@ internal sealed class MqttZeroPersistentHashMap<TKey, TValue>
         }
 
         /// <summary>
-        /// 执行 Push 对应的处理。
+        /// 处理 Push 的逻辑。
         /// </summary>
         /// <param name="node">节点。</param>
         private void Push(MqttZeroPersistentHashMapNode<TKey, TValue> node)

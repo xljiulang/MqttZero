@@ -80,7 +80,7 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// 尝试Accept连接。
+    /// 尝试 Accept连接。
     /// </summary>
     /// <param name="context">上下文。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
@@ -464,7 +464,7 @@ internal sealed partial class MqttZeroBroker
     /// 拒绝Invalid发布。
     /// </summary>
     /// <param name="connection">连接。</param>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="packetIdentifier">报文标识符。</param>
     /// <param name="reasonCode">原因代码。</param>
     /// <param name="cancellationToken">取消令牌。</param>
@@ -634,7 +634,7 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// 尝试PrepareFast发布。
+    /// 尝试 PrepareFast发布。
     /// </summary>
     /// <param name="context">上下文。</param>
     /// <param name="session">会话。</param>
@@ -642,7 +642,6 @@ internal sealed partial class MqttZeroBroker
     /// <param name="lease">租约。</param>
     /// <param name="packetIdentifier">报文标识符。</param>
     /// <param name="shardWork">分片工作项。</param>
-    /// <returns>对应的结果。</returns>
     private MqttZeroEventLoop PrepareFastPublish(
         MqttZeroAcceptedConnectionContext context,
         MqttZeroSessionState session,
@@ -1197,7 +1196,7 @@ internal sealed partial class MqttZeroBroker
     /// </summary>
     /// <param name="context">上下文。</param>
     /// <param name="packet">报文。</param>
-    /// <param name="consumed">对应的 consumed。</param>
+    /// <param name="consumed">consumed。</param>
     /// <returns>异步操作的结果。</returns>
     private async ValueTask<bool> ProcessConnectPacketAsync(
         MqttZeroAcceptedConnectionContext context,
@@ -1251,7 +1250,7 @@ internal sealed partial class MqttZeroBroker
     /// </summary>
     /// <param name="context">上下文。</param>
     /// <param name="packet">报文。</param>
-    /// <param name="consumed">对应的 consumed。</param>
+    /// <param name="consumed">consumed。</param>
     /// <returns>异步操作的结果。</returns>
     private async ValueTask<bool> ProcessDecodedPacketAsync(
         MqttZeroAcceptedConnectionContext context,
@@ -1288,7 +1287,7 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// 更新Incomplete报文。
+    /// 更新 Incomplete报文。
     /// </summary>
     /// <param name="context">上下文。</param>
     /// <param name="incompletePacket">incomplete报文。</param>
@@ -1412,7 +1411,7 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// 释放Accepted连接。
+    /// 释放 Accepted连接。
     /// </summary>
     /// <param name="context">上下文。</param>
     /// <returns>表示异步操作的任务。</returns>
@@ -1443,7 +1442,7 @@ internal sealed partial class MqttZeroBroker
     /// 连接。
     /// </summary>
     /// <param name="connectPacket">连接报文。</param>
-    /// <param name="output">对应的 output。</param>
+    /// <param name="output">output。</param>
     /// <param name="remoteEndPoint">远端EndPoint。</param>
     /// <param name="transportKind">传输类型。</param>
     /// <param name="clientCertificate">客户端Certificate。</param>
@@ -1584,7 +1583,7 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// Prepare连接。
     /// </summary>
-    /// <param name="transaction">对应的 transaction。</param>
+    /// <param name="transaction">transaction。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
     private async ValueTask<bool> PrepareConnectAsync(
@@ -1656,7 +1655,7 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 拒绝连接。
     /// </summary>
-    /// <param name="transaction">对应的 transaction。</param>
+    /// <param name="transaction">transaction。</param>
     /// <param name="reasonCode">原因代码。</param>
     /// <param name="reasonString">原因字符串。</param>
     /// <returns>异步操作的结果。</returns>
@@ -1686,7 +1685,7 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 挂接会话。
     /// </summary>
-    /// <param name="transaction">对应的 transaction。</param>
+    /// <param name="transaction">transaction。</param>
     private void AttachSession(MqttZeroConnectTransaction transaction)
     {
         MqttConnectPacket connectPacket = transaction.ConnectPacket;
@@ -1741,8 +1740,8 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 选择连接会话。
     /// </summary>
-    /// <param name="transaction">对应的 transaction。</param>
-    /// <param name="existing">对应的 existing。</param>
+    /// <param name="transaction">transaction。</param>
+    /// <param name="existing">existing。</param>
     private void SelectConnectionSession(
         MqttZeroConnectTransaction transaction,
         MqttZeroSessionState? existing)
@@ -1811,7 +1810,7 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 持久化会话。
     /// </summary>
-    /// <param name="transaction">对应的 transaction。</param>
+    /// <param name="transaction">transaction。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask PersistSessionAsync(
         MqttZeroConnectTransaction transaction)
@@ -1837,7 +1836,7 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// InstallPersisted会话。
     /// </summary>
-    /// <param name="transaction">对应的 transaction。</param>
+    /// <param name="transaction">transaction。</param>
     private void InstallPersistedSession(MqttZeroConnectTransaction transaction)
     {
         if (transaction.ReplacedSession is { } previous)
@@ -1874,7 +1873,7 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// Activate连接。
     /// </summary>
-    /// <param name="transaction">对应的 transaction。</param>
+    /// <param name="transaction">transaction。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask ActivateConnectionAsync(
@@ -1913,9 +1912,9 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// 发布Takeover遗嘱。
+    /// 发布 Takeover遗嘱。
     /// </summary>
-    /// <param name="transaction">对应的 transaction。</param>
+    /// <param name="transaction">transaction。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask PublishTakeoverWillAsync(
         MqttZeroConnectTransaction transaction)
@@ -1935,7 +1934,7 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 发送SuccessfulConn确认。
     /// </summary>
-    /// <param name="transaction">对应的 transaction。</param>
+    /// <param name="transaction">transaction。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask SendSuccessfulConnAckAsync(
         MqttZeroConnectTransaction transaction)
@@ -1965,7 +1964,7 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 关闭前一个连接。
     /// </summary>
-    /// <param name="transaction">对应的 transaction。</param>
+    /// <param name="transaction">transaction。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask ClosePreviousConnectionAsync(
         MqttZeroConnectTransaction transaction)
@@ -2031,9 +2030,9 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 回滚连接事务。
     /// </summary>
-    /// <param name="transaction">对应的 transaction。</param>
-    /// <param name="registerDeadlines">对应的 registerDeadlines。</param>
-    /// <param name="removeDeadlines">对应的 removeDeadlines。</param>
+    /// <param name="transaction">transaction。</param>
+    /// <param name="registerDeadlines">registerDeadlines。</param>
+    /// <param name="removeDeadlines">removeDeadlines。</param>
     /// <param name="persistRestoredSession">persistRestored会话。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask RollbackTransactionAsync(
@@ -2077,7 +2076,7 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// 创建Restore状态。
+    /// 创建 Restore状态。
     /// </summary>
     /// <param name="replacedSession">replaced会话。</param>
     /// <param name="oldConnection">old连接。</param>
@@ -2089,7 +2088,6 @@ internal sealed partial class MqttZeroBroker
     /// <param name="previousDisconnectedAt">前一个DisconnectedAt。</param>
     /// <param name="previousWillMessage">前一个遗嘱消息。</param>
     /// <param name="previousWillDueAt">前一个遗嘱DueAt。</param>
-    /// <returns>对应的结果。</returns>
     private static MqttZeroSessionRestoreState CreateRestoreState(
         MqttZeroSessionState? replacedSession,
         MqttZeroBrokerClientConnection? oldConnection,
@@ -2122,10 +2120,10 @@ internal sealed partial class MqttZeroBroker
     /// <param name="session">会话。</param>
     /// <param name="sessionPresent">会话Present。</param>
     /// <param name="newSessionPersisted">new会话Persisted。</param>
-    /// <param name="existingPersistenceDeleted">对应的 existingPersistenceDeleted。</param>
-    /// <param name="restore">对应的 restore。</param>
-    /// <param name="registerDeadlines">对应的 registerDeadlines。</param>
-    /// <param name="removeDeadlines">对应的 removeDeadlines。</param>
+    /// <param name="existingPersistenceDeleted">existingPersistenceDeleted。</param>
+    /// <param name="restore">restore。</param>
+    /// <param name="registerDeadlines">registerDeadlines。</param>
+    /// <param name="removeDeadlines">removeDeadlines。</param>
     /// <param name="persistRestoredSession">persistRestored会话。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask RollbackConnectionAsync(
@@ -2173,10 +2171,10 @@ internal sealed partial class MqttZeroBroker
     /// </summary>
     /// <param name="clientId">客户端Id。</param>
     /// <param name="session">会话。</param>
-    /// <param name="existingPersistenceDeleted">对应的 existingPersistenceDeleted。</param>
+    /// <param name="existingPersistenceDeleted">existingPersistenceDeleted。</param>
     /// <param name="replacedSession">replaced会话。</param>
-    /// <param name="restore">对应的 restore。</param>
-    /// <param name="registerDeadlines">对应的 registerDeadlines。</param>
+    /// <param name="restore">restore。</param>
+    /// <param name="registerDeadlines">registerDeadlines。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask RollbackReplacedSessionAsync(
         string clientId,
@@ -2240,7 +2238,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="clientId">客户端Id。</param>
     /// <param name="session">会话。</param>
     /// <param name="newSessionPersisted">new会话Persisted。</param>
-    /// <param name="removeDeadlines">对应的 removeDeadlines。</param>
+    /// <param name="removeDeadlines">removeDeadlines。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask RollbackNewSessionAsync(
         string clientId,
@@ -2285,7 +2283,7 @@ internal sealed partial class MqttZeroBroker
     /// </summary>
     /// <param name="clientId">客户端Id。</param>
     /// <param name="session">会话。</param>
-    /// <param name="restore">对应的 restore。</param>
+    /// <param name="restore">restore。</param>
     /// <param name="persistRestoredSession">persistRestored会话。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask RollbackExistingSessionAsync(
@@ -2379,7 +2377,7 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// 释放Connected客户端数量。
+    /// 释放 Connected客户端数量。
     /// </summary>
     /// <param name="connection">连接。</param>
     private void ReleaseConnectedClientCount(MqttZeroBrokerClientConnection connection)

@@ -11,7 +11,7 @@ internal sealed class MqttZeroSubscriptionCollection :
     private MqttZeroSubscription[] _items = [];
 
     /// <summary>
-    /// Count 的值。
+    /// 获取或设置 Count。
     /// </summary>
     public int Count
     {
@@ -87,16 +87,14 @@ internal sealed class MqttZeroSubscriptionCollection :
     /// <summary>
     /// 快照。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     public MqttZeroSubscription[] Snapshot()
     {
         return Volatile.Read(ref _items);
     }
 
     /// <summary>
-    /// 获取Enumerator。
+    /// 获取 Enumerator。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     public IEnumerator<MqttZeroSubscription> GetEnumerator()
     {
         return ((IEnumerable<MqttZeroSubscription>)Snapshot())

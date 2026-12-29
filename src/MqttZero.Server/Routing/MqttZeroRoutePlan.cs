@@ -11,7 +11,7 @@ internal readonly struct MqttZeroRoutePlan
     /// <summary>
     /// 初始化 MqttZeroRoutePlan 的新实例。
     /// </summary>
-    /// <param name="batches">对应的 batches。</param>
+    /// <param name="batches">batches。</param>
     /// <param name="shardCount">分片数量。</param>
     /// <param name="nonEmptyBatchCount">non空批次数量。</param>
     /// <param name="totalDeliveryCount">totalDelivery数量。</param>
@@ -28,7 +28,7 @@ internal readonly struct MqttZeroRoutePlan
     }
 
     /// <summary>
-    /// Batches 的值。
+    /// 获取或设置 Batches。
     /// </summary>
     public ReadOnlySpan<MqttZeroFanoutBatch> Batches
     {

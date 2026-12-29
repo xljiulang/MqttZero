@@ -8,7 +8,7 @@ internal sealed class MqttZeroSharedGroupCursor
     private int _value;
 
     /// <summary>
-    /// Value 的值。
+    /// 获取或设置 Value。
     /// </summary>
     internal int Value
     {

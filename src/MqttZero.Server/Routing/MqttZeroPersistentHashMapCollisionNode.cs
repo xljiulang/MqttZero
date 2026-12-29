@@ -15,7 +15,7 @@ internal sealed class MqttZeroPersistentHashMapCollisionNode<TKey, TValue> :
     /// <summary>
     /// 初始化 MqttZeroPersistentHashMapCollisionNode 的新实例。
     /// </summary>
-    /// <param name="hash">对应的 hash。</param>
+    /// <param name="hash">hash。</param>
     /// <param name="entries">条目。</param>
     public MqttZeroPersistentHashMapCollisionNode(
         int hash,
@@ -26,7 +26,7 @@ internal sealed class MqttZeroPersistentHashMapCollisionNode<TKey, TValue> :
     }
 
     /// <summary>
-    /// Count 的值。
+    /// 获取或设置 Count。
     /// </summary>
     public override int Count
     {
@@ -49,12 +49,12 @@ internal sealed class MqttZeroPersistentHashMapCollisionNode<TKey, TValue> :
     }
 
     /// <summary>
-    /// 尝试Get值。
+    /// 尝试 Get值。
     /// </summary>
     /// <param name="key">键。</param>
-    /// <param name="hash">对应的 hash。</param>
-    /// <param name="shift">对应的 shift。</param>
-    /// <param name="comparer">对应的 comparer。</param>
+    /// <param name="hash">hash。</param>
+    /// <param name="shift">shift。</param>
+    /// <param name="comparer">comparer。</param>
     /// <param name="value">值。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     public override bool TryGetValue(
@@ -87,11 +87,10 @@ internal sealed class MqttZeroPersistentHashMapCollisionNode<TKey, TValue> :
     /// </summary>
     /// <param name="key">键。</param>
     /// <param name="value">值。</param>
-    /// <param name="hash">对应的 hash。</param>
-    /// <param name="shift">对应的 shift。</param>
-    /// <param name="comparer">对应的 comparer。</param>
-    /// <param name="added">对应的 added。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="hash">hash。</param>
+    /// <param name="shift">shift。</param>
+    /// <param name="comparer">comparer。</param>
+    /// <param name="added">added。</param>
     public override MqttZeroPersistentHashMapNode<TKey, TValue> Set(
         TKey key,
         TValue value,
@@ -146,11 +145,10 @@ internal sealed class MqttZeroPersistentHashMapCollisionNode<TKey, TValue> :
     /// 移除。
     /// </summary>
     /// <param name="key">键。</param>
-    /// <param name="hash">对应的 hash。</param>
-    /// <param name="shift">对应的 shift。</param>
-    /// <param name="comparer">对应的 comparer。</param>
-    /// <param name="removed">对应的 removed。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="hash">hash。</param>
+    /// <param name="shift">shift。</param>
+    /// <param name="comparer">comparer。</param>
+    /// <param name="removed">removed。</param>
     public override MqttZeroPersistentHashMapNode<TKey, TValue>? Remove(
         TKey key,
         int hash,

@@ -50,7 +50,7 @@ internal readonly struct MqttZeroSharedGroupKey :
     }
 
     /// <summary>
-    /// Group 的值。
+    /// 获取或设置 Group。
     /// </summary>
     public ReadOnlySpan<byte> Group
     {
@@ -61,7 +61,7 @@ internal readonly struct MqttZeroSharedGroupKey :
     }
 
     /// <summary>
-    /// Filter 的值。
+    /// 获取或设置 Filter。
     /// </summary>
     public ReadOnlySpan<byte> Filter
     {
@@ -72,9 +72,9 @@ internal readonly struct MqttZeroSharedGroupKey :
     }
 
     /// <summary>
-    /// 执行 Equals 对应的处理。
+    /// 处理 Equals 的逻辑。
     /// </summary>
-    /// <param name="other">对应的 other。</param>
+    /// <param name="other">other。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     public bool Equals(MqttZeroSharedGroupKey other)
     {
@@ -83,9 +83,9 @@ internal readonly struct MqttZeroSharedGroupKey :
     }
 
     /// <summary>
-    /// 执行 Equals 对应的处理。
+    /// 处理 Equals 的逻辑。
     /// </summary>
-    /// <param name="obj">对应的 obj。</param>
+    /// <param name="obj">obj。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     public override bool Equals(object? obj)
     {
@@ -93,7 +93,7 @@ internal readonly struct MqttZeroSharedGroupKey :
     }
 
     /// <summary>
-    /// 获取Hash代码。
+    /// 获取 Hash代码。
     /// </summary>
     /// <returns>计算得到的数值。</returns>
     public override int GetHashCode()

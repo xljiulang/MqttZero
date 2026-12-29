@@ -18,7 +18,7 @@ internal ref struct MqttZeroRouteEpochMatch
     }
 
     /// <summary>
-    /// Count 的值。
+    /// 获取或设置 Count。
     /// </summary>
     public int Count
     {
@@ -43,7 +43,7 @@ internal ref struct MqttZeroRouteEpochMatch
     /// 添加终结点。
     /// </summary>
     /// <param name="endpoint">终结点。</param>
-    /// <param name="sender">对应的 sender。</param>
+    /// <param name="sender">sender。</param>
     internal void AddEndpoint(
         MqttZeroRouteEndpoint endpoint,
         MqttZeroSessionState? sender)
@@ -70,11 +70,11 @@ internal ref struct MqttZeroRouteEpochMatch
     }
 
     /// <summary>
-    /// 添加Regular。
+    /// 添加 Regular。
     /// </summary>
     /// <param name="session">会话。</param>
     /// <param name="subscription">订阅。</param>
-    /// <param name="sender">对应的 sender。</param>
+    /// <param name="sender">sender。</param>
     private void AddRegular(
         MqttZeroSessionState session,
         MqttZeroSubscription subscription,
@@ -95,7 +95,7 @@ internal ref struct MqttZeroRouteEpochMatch
     /// 添加共享组。
     /// </summary>
     /// <param name="group">组。</param>
-    /// <param name="sender">对应的 sender。</param>
+    /// <param name="sender">sender。</param>
     private void AddSharedGroup(
         MqttZeroSharedRouteEntries group,
         MqttZeroSessionState? sender)

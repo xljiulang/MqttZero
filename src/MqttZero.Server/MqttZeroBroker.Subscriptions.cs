@@ -14,7 +14,7 @@ namespace MqttZero.Server;
 internal sealed partial class MqttZeroBroker
 {
     /// <summary>
-    /// SharedSubscriptionPrefix 的值。
+    /// 获取或设置 SharedSubscriptionPrefix。
     /// </summary>
     private static ReadOnlySpan<byte> SharedSubscriptionPrefix
     {
@@ -28,9 +28,9 @@ internal sealed partial class MqttZeroBroker
     /// Evaluate订阅。
     /// </summary>
     /// <param name="connection">连接。</param>
-    /// <param name="request">对应的 request。</param>
+    /// <param name="request">request。</param>
     /// <param name="subscriptionIdentifier">订阅标识符。</param>
-    /// <param name="candidate">对应的 candidate。</param>
+    /// <param name="candidate">candidate。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
     private async ValueTask<MqttZeroSubscriptionDecision> EvaluateSubscriptionAsync(
@@ -107,7 +107,7 @@ internal sealed partial class MqttZeroBroker
     /// </summary>
     /// <param name="connection">连接。</param>
     /// <param name="encodedFilter">encoded过滤器。</param>
-    /// <param name="candidate">对应的 candidate。</param>
+    /// <param name="candidate">candidate。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
     private static async ValueTask<MqttZeroUnsubscriptionDecision> EvaluateUnsubscriptionAsync(
@@ -146,10 +146,9 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// 获取Granted原因代码。
+    /// 获取 Granted原因代码。
     /// </summary>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     private static MqttReasonCode GetGrantedReasonCode(
         MqttQualityOfServiceLevel qualityOfServiceLevel)
     {
@@ -165,7 +164,6 @@ internal sealed partial class MqttZeroBroker
     /// 获取主题过滤器Text。
     /// </summary>
     /// <param name="topicFilter">主题过滤器。</param>
-    /// <returns>对应的字符串。</returns>
     private static string GetTopicFilterText(ReadOnlySequence<byte> topicFilter)
     {
         return Encoding.UTF8.GetString(topicFilter);
@@ -174,8 +172,8 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 判断是否需要Deliver保留。
     /// </summary>
-    /// <param name="request">对应的 request。</param>
-    /// <param name="existed">对应的 existed。</param>
+    /// <param name="request">request。</param>
+    /// <param name="existed">existed。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     private static bool ShouldDeliverRetained(
         MqttSubscriptionRequest request,
@@ -248,7 +246,7 @@ internal sealed partial class MqttZeroBroker
     /// 投递保留订阅。
     /// </summary>
     /// <param name="session">会话。</param>
-    /// <param name="request">对应的 request。</param>
+    /// <param name="request">request。</param>
     /// <param name="subscriptionIdentifier">订阅标识符。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
@@ -312,10 +310,9 @@ internal sealed partial class MqttZeroBroker
     /// 创建保留发布。
     /// </summary>
     /// <param name="retained">保留。</param>
-    /// <param name="request">对应的 request。</param>
+    /// <param name="request">request。</param>
     /// <param name="subscriptionIdentifier">订阅标识符。</param>
     /// <param name="now">当前时间。</param>
-    /// <returns>对应的结果。</returns>
     private MqttPublishPacket? CreateRetainedPublish(
         MqttZeroRetainedMessage retained,
         MqttSubscriptionRequest request,
@@ -350,7 +347,6 @@ internal sealed partial class MqttZeroBroker
     /// </summary>
     /// <param name="retained">保留。</param>
     /// <param name="now">当前时间。</param>
-    /// <returns>对应的结果。</returns>
     private MqttPublishProperties? CreateRetainedPublishProperties(
         MqttZeroRetainedMessage retained,
         DateTimeOffset now)

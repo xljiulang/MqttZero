@@ -177,7 +177,7 @@ internal sealed class MqttZeroSessionEgressBufferState
     }
 
     /// <summary>
-    /// 释放QosZero消息。
+    /// 释放 QosZero消息。
     /// </summary>
     /// <param name="batch">批次。</param>
     internal static void ReleaseQosZeroMessages(
@@ -214,7 +214,7 @@ internal sealed class MqttZeroSessionEgressBufferState
     /// </summary>
     /// <param name="connection">连接。</param>
     /// <param name="message">消息。</param>
-    /// <param name="tooLarge">对应的 tooLarge。</param>
+    /// <param name="tooLarge">tooLarge。</param>
     private static void ValidateEncodedLength(
         MqttZeroBrokerClientConnection connection,
         MqttZeroQueuedMessage message,

@@ -76,10 +76,9 @@ public static class MqttZeroDashboardEndpointRouteBuilderExtensions
     }
 
     /// <summary>
-    /// 获取Overview。
+    /// 获取 Overview。
     /// </summary>
-    /// <param name="broker">对应的 broker。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="broker">broker。</param>
     private static IResult GetOverview(IMqttZeroBroker broker)
     {
         return Results.Json(
@@ -93,11 +92,10 @@ public static class MqttZeroDashboardEndpointRouteBuilderExtensions
     /// <summary>
     /// 获取客户端。
     /// </summary>
-    /// <param name="broker">对应的 broker。</param>
+    /// <param name="broker">broker。</param>
     /// <param name="configuredOptions">configured选项。</param>
-    /// <param name="page">对应的 page。</param>
+    /// <param name="page">page。</param>
     /// <param name="pageSize">page大小。</param>
-    /// <returns>对应的结果。</returns>
     private static IResult GetClients(
         IMqttZeroBroker broker,
         IOptions<MqttZeroDashboardOptions> configuredOptions,
@@ -130,13 +128,12 @@ public static class MqttZeroDashboardEndpointRouteBuilderExtensions
     }
 
     /// <summary>
-    /// 获取Sessions。
+    /// 获取 Sessions。
     /// </summary>
-    /// <param name="broker">对应的 broker。</param>
+    /// <param name="broker">broker。</param>
     /// <param name="configuredOptions">configured选项。</param>
-    /// <param name="page">对应的 page。</param>
+    /// <param name="page">page。</param>
     /// <param name="pageSize">page大小。</param>
-    /// <returns>对应的结果。</returns>
     private static IResult GetSessions(
         IMqttZeroBroker broker,
         IOptions<MqttZeroDashboardOptions> configuredOptions,
@@ -169,13 +166,12 @@ public static class MqttZeroDashboardEndpointRouteBuilderExtensions
     }
 
     /// <summary>
-    /// 创建Page。
+    /// 创建 Page。
     /// </summary>
     /// <param name="items">项。</param>
     /// <param name="options">选项。</param>
-    /// <param name="page">对应的 page。</param>
+    /// <param name="page">page。</param>
     /// <param name="pageSize">page大小。</param>
-    /// <returns>对应的结果。</returns>
     private static DashboardClientPageDto CreatePage(
         DashboardClientDto[] items,
         MqttZeroDashboardOptions options,
@@ -191,13 +187,12 @@ public static class MqttZeroDashboardEndpointRouteBuilderExtensions
     }
 
     /// <summary>
-    /// 创建Page。
+    /// 创建 Page。
     /// </summary>
     /// <param name="items">项。</param>
     /// <param name="options">选项。</param>
-    /// <param name="page">对应的 page。</param>
+    /// <param name="page">page。</param>
     /// <param name="pageSize">page大小。</param>
-    /// <returns>对应的结果。</returns>
     private static DashboardSessionPageDto CreatePage(
         DashboardSessionDto[] items,
         MqttZeroDashboardOptions options,
@@ -213,13 +208,12 @@ public static class MqttZeroDashboardEndpointRouteBuilderExtensions
     }
 
     /// <summary>
-    /// 选择Page。
+    /// 选择 Page。
     /// </summary>
-    /// <param name="total">对应的 total。</param>
+    /// <param name="total">total。</param>
     /// <param name="options">选项。</param>
-    /// <param name="page">对应的 page。</param>
+    /// <param name="page">page。</param>
     /// <param name="pageSize">page大小。</param>
-    /// <returns>对应的结果。</returns>
     private static PageSelection SelectPage(
         int total,
         MqttZeroDashboardOptions options,
@@ -246,11 +240,10 @@ public static class MqttZeroDashboardEndpointRouteBuilderExtensions
         int Offset);
 
     /// <summary>
-    /// 获取Antiforgery令牌。
+    /// 获取 Antiforgery令牌。
     /// </summary>
     /// <param name="context">上下文。</param>
-    /// <param name="antiforgery">对应的 antiforgery。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="antiforgery">antiforgery。</param>
     private static IResult GetAntiforgeryToken(HttpContext context, IAntiforgery antiforgery)
     {
         AntiforgeryTokenSet tokens = antiforgery.GetAndStoreTokens(context);
@@ -261,9 +254,9 @@ public static class MqttZeroDashboardEndpointRouteBuilderExtensions
     /// 发布。
     /// </summary>
     /// <param name="context">上下文。</param>
-    /// <param name="antiforgery">对应的 antiforgery。</param>
-    /// <param name="broker">对应的 broker。</param>
-    /// <param name="request">对应的 request。</param>
+    /// <param name="antiforgery">antiforgery。</param>
+    /// <param name="broker">broker。</param>
+    /// <param name="request">request。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
     private static async Task<IResult> PublishAsync(
@@ -295,7 +288,6 @@ public static class MqttZeroDashboardEndpointRouteBuilderExtensions
     /// 获取索引。
     /// </summary>
     /// <param name="context">上下文。</param>
-    /// <returns>对应的结果。</returns>
     private static IResult GetIndex(HttpContext context)
     {
         context.Response.Headers.CacheControl = "no-store";
@@ -303,11 +295,10 @@ public static class MqttZeroDashboardEndpointRouteBuilderExtensions
     }
 
     /// <summary>
-    /// 获取Asset。
+    /// 获取 Asset。
     /// </summary>
     /// <param name="path">路径。</param>
     /// <param name="context">上下文。</param>
-    /// <returns>对应的结果。</returns>
     private static IResult GetAsset(string path, HttpContext context)
     {
         context.Response.Headers.CacheControl = "public,max-age=31536000,immutable";
@@ -315,10 +306,9 @@ public static class MqttZeroDashboardEndpointRouteBuilderExtensions
     }
 
     /// <summary>
-    /// 获取Asset结果。
+    /// 获取 Asset结果。
     /// </summary>
     /// <param name="path">路径。</param>
-    /// <returns>对应的结果。</returns>
     private static IResult GetAssetResult(string path)
     {
         if (!MqttZeroDashboardAssets.TryOpen(path, out Stream? stream, out string contentType) ||
@@ -331,7 +321,7 @@ public static class MqttZeroDashboardEndpointRouteBuilderExtensions
     }
 
     /// <summary>
-    /// 添加SecurityHeaders。
+    /// 添加 SecurityHeaders。
     /// </summary>
     /// <param name="context">上下文。</param>
     /// <param name="next">下一个。</param>

@@ -51,7 +51,7 @@ internal sealed class MqttZeroFanoutScheduler : IAsyncDisposable
     }
 
     /// <summary>
-    /// EnqueuedCount 的值。
+    /// 获取或设置 EnqueuedCount。
     /// </summary>
     internal long EnqueuedCount
     {
@@ -62,7 +62,7 @@ internal sealed class MqttZeroFanoutScheduler : IAsyncDisposable
     }
 
     /// <summary>
-    /// IsIdle 的值。
+    /// 获取或设置 IsIdle。
     /// </summary>
     internal bool IsIdle
     {
@@ -77,7 +77,7 @@ internal sealed class MqttZeroFanoutScheduler : IAsyncDisposable
     /// <summary>
     /// 入队。
     /// </summary>
-    /// <param name="operation">对应的 operation。</param>
+    /// <param name="operation">operation。</param>
     /// <param name="shardId">分片Id。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
@@ -230,7 +230,7 @@ internal sealed class MqttZeroFanoutScheduler : IAsyncDisposable
     /// <summary>
     /// 入队Slow。
     /// </summary>
-    /// <param name="operation">对应的 operation。</param>
+    /// <param name="operation">operation。</param>
     /// <param name="shardId">分片Id。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
@@ -263,9 +263,9 @@ internal sealed class MqttZeroFanoutScheduler : IAsyncDisposable
     }
 
     /// <summary>
-    /// 尝试EnqueueSynchronously。
+    /// 尝试 EnqueueSynchronously。
     /// </summary>
-    /// <param name="operation">对应的 operation。</param>
+    /// <param name="operation">operation。</param>
     /// <param name="shardId">分片Id。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     private bool TryEnqueueSynchronously(
@@ -292,7 +292,7 @@ internal sealed class MqttZeroFanoutScheduler : IAsyncDisposable
     /// <summary>
     /// 受理。
     /// </summary>
-    /// <param name="operation">对应的 operation。</param>
+    /// <param name="operation">operation。</param>
     /// <param name="shardId">分片Id。</param>
     private void Accept(
         MqttZeroFanoutOperation operation,

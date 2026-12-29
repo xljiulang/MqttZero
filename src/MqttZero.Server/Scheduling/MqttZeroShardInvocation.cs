@@ -11,7 +11,7 @@ internal sealed class MqttZeroShardInvocation<T> : MqttZeroShardWork
     /// <summary>
     /// 初始化 MqttZeroShardInvocation 的新实例。
     /// </summary>
-    /// <param name="operation">对应的 operation。</param>
+    /// <param name="operation">operation。</param>
     public MqttZeroShardInvocation(
         Func<CancellationToken, ValueTask<T>> operation)
     {
@@ -20,7 +20,7 @@ internal sealed class MqttZeroShardInvocation<T> : MqttZeroShardWork
     }
 
     /// <summary>
-    /// Task 的值。
+    /// 获取或设置 Task。
     /// </summary>
     public Task<T> Task
     {

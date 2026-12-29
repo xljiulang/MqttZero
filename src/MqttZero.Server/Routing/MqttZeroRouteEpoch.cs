@@ -9,7 +9,7 @@ namespace MqttZero.Server.Routing;
 internal sealed class MqttZeroRouteEpoch
 {
     /// <summary>
-    /// Empty 的值。
+    /// 获取或设置 Empty。
     /// </summary>
     public static MqttZeroRouteEpoch Empty
     {
@@ -26,7 +26,7 @@ internal sealed class MqttZeroRouteEpoch
     /// 初始化 MqttZeroRouteEpoch 的新实例。
     /// </summary>
     /// <param name="version">版本。</param>
-    /// <param name="root">对应的 root。</param>
+    /// <param name="root">root。</param>
     public MqttZeroRouteEpoch(
         long version,
         MqttZeroRouteTrieNode root)
@@ -38,7 +38,7 @@ internal sealed class MqttZeroRouteEpoch
     /// 初始化 MqttZeroRouteEpoch 的新实例。
     /// </summary>
     /// <param name="version">版本。</param>
-    /// <param name="root">对应的 root。</param>
+    /// <param name="root">root。</param>
     /// <param name="cursors">游标。</param>
     public MqttZeroRouteEpoch(
         long version,
@@ -57,7 +57,7 @@ internal sealed class MqttZeroRouteEpoch
     public long Version { get; }
 
     /// <summary>
-    /// Root 的值。
+    /// 获取或设置 Root。
     /// </summary>
     internal MqttZeroRouteTrieNode Root { get; }
 
@@ -71,7 +71,6 @@ internal sealed class MqttZeroRouteEpoch
     /// </summary>
     /// <param name="session">会话。</param>
     /// <param name="subscription">订阅。</param>
-    /// <returns>对应的结果。</returns>
     public MqttZeroRouteEpoch Add(
         MqttZeroSessionState session,
         MqttZeroSubscription subscription)
@@ -94,7 +93,6 @@ internal sealed class MqttZeroRouteEpoch
     /// </summary>
     /// <param name="session">会话。</param>
     /// <param name="subscription">订阅。</param>
-    /// <returns>对应的结果。</returns>
     public MqttZeroRouteEpoch Remove(
         MqttZeroSessionState session,
         MqttZeroSubscription subscription)
@@ -148,7 +146,6 @@ internal sealed class MqttZeroRouteEpoch
     /// 获取节点Test。
     /// </summary>
     /// <param name="filter">过滤器。</param>
-    /// <returns>对应的结果。</returns>
     internal MqttZeroRouteTrieNode? GetNodeForTest(
         ReadOnlySpan<byte> filter)
     {
@@ -200,9 +197,8 @@ internal sealed class MqttZeroRouteEpoch
     /// <param name="node">节点。</param>
     /// <param name="subscription">订阅。</param>
     /// <param name="session">会话。</param>
-    /// <param name="add">对应的 add。</param>
-    /// <param name="changed">对应的 changed。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="add">add。</param>
+    /// <param name="changed">changed。</param>
     private MqttZeroRouteTrieNode Update(
         MqttZeroRouteTrieNode node,
         MqttZeroSubscription subscription,
@@ -220,14 +216,13 @@ internal sealed class MqttZeroRouteEpoch
     }
 
     /// <summary>
-    /// 更新OrNull。
+    /// 更新 OrNull。
     /// </summary>
     /// <param name="node">节点。</param>
     /// <param name="subscription">订阅。</param>
     /// <param name="session">会话。</param>
-    /// <param name="changed">对应的 changed。</param>
-    /// <param name="add">对应的 add。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="changed">changed。</param>
+    /// <param name="add">add。</param>
     private MqttZeroRouteTrieNode? UpdateOrNull(
         MqttZeroRouteTrieNode node,
         MqttZeroSubscription subscription,
@@ -265,9 +260,8 @@ internal sealed class MqttZeroRouteEpoch
     /// <param name="subscription">订阅。</param>
     /// <param name="shared">共享。</param>
     /// <param name="sharedKey">共享键。</param>
-    /// <param name="add">对应的 add。</param>
-    /// <param name="changed">对应的 changed。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="add">add。</param>
+    /// <param name="changed">changed。</param>
     private MqttZeroRouteTrieNode? UpdateNode(
         MqttZeroRouteTrieNode node,
         ReadOnlySpan<byte> filter,
@@ -386,9 +380,8 @@ internal sealed class MqttZeroRouteEpoch
     /// <param name="subscription">订阅。</param>
     /// <param name="shared">共享。</param>
     /// <param name="sharedKey">共享键。</param>
-    /// <param name="add">对应的 add。</param>
-    /// <param name="changed">对应的 changed。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="add">add。</param>
+    /// <param name="changed">changed。</param>
     private MqttZeroRouteTrieNode? UpdateEndpoint(
         MqttZeroRouteTrieNode node,
         MqttZeroSessionState session,
@@ -437,8 +430,8 @@ internal sealed class MqttZeroRouteEpoch
     /// <param name="node">节点。</param>
     /// <param name="remainingTopic">remaining主题。</param>
     /// <param name="hasCurrentLevel">has当前Level。</param>
-    /// <param name="sender">对应的 sender。</param>
-    /// <param name="match">对应的 match。</param>
+    /// <param name="sender">sender。</param>
+    /// <param name="match">match。</param>
     private static void MatchNode(
         MqttZeroRouteTrieNode node,
         ReadOnlySpan<byte> remainingTopic,

@@ -289,7 +289,7 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 等待ConnectionsTo排空。
     /// </summary>
-    /// <param name="drained">对应的 drained。</param>
+    /// <param name="drained">drained。</param>
     /// <returns>表示异步操作的任务。</returns>
     private static async Task WaitForConnectionsToDrainAsync(Task drained)
     {

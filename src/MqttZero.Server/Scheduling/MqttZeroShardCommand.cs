@@ -25,7 +25,7 @@ internal sealed class MqttZeroShardCommand<T> :
     private short _version;
 
     /// <summary>
-    /// Completion 的值。
+    /// 获取或设置 Completion。
     /// </summary>
     internal ValueTask<T> Completion
     {
@@ -36,9 +36,9 @@ internal sealed class MqttZeroShardCommand<T> :
     }
 
     /// <summary>
-    /// 执行 Prepare 对应的处理。
+    /// 处理 Prepare 的逻辑。
     /// </summary>
-    /// <param name="operation">对应的 operation。</param>
+    /// <param name="operation">operation。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     internal void Prepare(
         Func<CancellationToken, ValueTask<T>> operation,
@@ -77,7 +77,7 @@ internal sealed class MqttZeroShardCommand<T> :
     }
 
     /// <summary>
-    /// 执行Inline。
+    /// 执行 Inline。
     /// </summary>
     /// <returns>异步操作的结果。</returns>
     internal ValueTask<T> ExecuteInlineAsync()
@@ -173,7 +173,6 @@ internal sealed class MqttZeroShardCommand<T> :
     /// 获取结果。
     /// </summary>
     /// <param name="token">令牌。</param>
-    /// <returns>对应的结果。</returns>
     public T GetResult(short token)
     {
         try
@@ -190,16 +189,15 @@ internal sealed class MqttZeroShardCommand<T> :
     /// 获取状态。
     /// </summary>
     /// <param name="token">令牌。</param>
-    /// <returns>对应的结果。</returns>
     public ValueTaskSourceStatus GetStatus(short token)
     {
         return _completion.GetStatus(token);
     }
 
     /// <summary>
-    /// 执行 OnCompleted 对应的处理。
+    /// 处理 OnCompleted 的逻辑。
     /// </summary>
-    /// <param name="continuation">对应的 continuation。</param>
+    /// <param name="continuation">continuation。</param>
     /// <param name="state">状态。</param>
     /// <param name="token">令牌。</param>
     /// <param name="flags">标志。</param>
@@ -219,7 +217,7 @@ internal sealed class MqttZeroShardCommand<T> :
     /// <summary>
     /// 内联等待命令。
     /// </summary>
-    /// <param name="task">对应的 task。</param>
+    /// <param name="task">task。</param>
     /// <returns>异步操作的结果。</returns>
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     private async ValueTask<T> AwaitInlineAsync(ValueTask<T> task)
@@ -238,7 +236,7 @@ internal sealed class MqttZeroShardCommand<T> :
     /// <summary>
     /// 等待并完成命令。
     /// </summary>
-    /// <param name="task">对应的 task。</param>
+    /// <param name="task">task。</param>
     /// <returns>表示异步操作的任务。</returns>
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
     private async ValueTask AwaitAndCompleteAsync(ValueTask<T> task)

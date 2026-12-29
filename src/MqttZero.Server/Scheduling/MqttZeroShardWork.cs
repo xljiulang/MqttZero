@@ -11,7 +11,7 @@ internal abstract class MqttZeroShardWork
     internal long EnqueuedTimestamp { get; private set; }
 
     /// <summary>
-    /// IsLowPriority 的值。
+    /// 获取或设置 IsLowPriority。
     /// </summary>
     public virtual bool IsLowPriority
     {
@@ -26,7 +26,6 @@ internal abstract class MqttZeroShardWork
     /// </summary>
     /// <param name="shard">分片。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    /// <returns>对应的结果。</returns>
     public abstract ValueTask ExecuteAsync(
         MqttZeroEventLoop shard,
         CancellationToken cancellationToken);
@@ -39,7 +38,7 @@ internal abstract class MqttZeroShardWork
     }
 
     /// <summary>
-    /// 执行 MarkEnqueued 对应的处理。
+    /// 处理 MarkEnqueued 的逻辑。
     /// </summary>
     internal void MarkEnqueued()
     {

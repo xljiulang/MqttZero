@@ -12,10 +12,9 @@ internal static class MqttZeroRoutePlanner
     /// </summary>
     /// <param name="epoch">路由快照。</param>
     /// <param name="topic">主题。</param>
-    /// <param name="sender">对应的 sender。</param>
+    /// <param name="sender">sender。</param>
     /// <param name="shardCount">分片数量。</param>
     /// <param name="buffer">缓冲区。</param>
-    /// <returns>对应的结果。</returns>
     public static MqttZeroRoutePlan Plan(
         MqttZeroRouteEpoch epoch,
         ReadOnlySpan<byte> topic,
@@ -40,7 +39,7 @@ internal static class MqttZeroRoutePlanner
     /// 添加终结点。
     /// </summary>
     /// <param name="endpoint">终结点。</param>
-    /// <param name="sender">对应的 sender。</param>
+    /// <param name="sender">sender。</param>
     /// <param name="buffer">缓冲区。</param>
     private static void AddEndpoint(
         MqttZeroRouteEndpoint endpoint,
@@ -74,7 +73,7 @@ internal static class MqttZeroRoutePlanner
     /// <param name="node">节点。</param>
     /// <param name="remainingTopic">remaining主题。</param>
     /// <param name="hasCurrentLevel">has当前Level。</param>
-    /// <param name="sender">对应的 sender。</param>
+    /// <param name="sender">sender。</param>
     /// <param name="buffer">缓冲区。</param>
     private static void PlanNode(
         MqttZeroRouteTrieNode node,

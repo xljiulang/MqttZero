@@ -39,7 +39,7 @@ internal readonly struct MqttZeroDeliveryCandidate
     public ReadOnlyMemory<uint> SubscriptionIdentifiers { get; }
 
     /// <summary>
-    /// QualityOfServiceLevel 的值。
+    /// 获取或设置 QualityOfServiceLevel。
     /// </summary>
     public MqttQualityOfServiceLevel QualityOfServiceLevel
     {

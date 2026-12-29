@@ -19,12 +19,12 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 路由发布租约Fast。
     /// </summary>
-    /// <param name="sender">对应的 sender。</param>
+    /// <param name="sender">sender。</param>
     /// <param name="senderConnection">sender连接。</param>
     /// <param name="lease">租约。</param>
     /// <param name="suppressPublisherAck">suppressPublisher确认。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    /// <param name="scheduleQosZeroWithoutWaiting">对应的 scheduleQosZeroWithoutWaiting。</param>
+    /// <param name="scheduleQosZeroWithoutWaiting">scheduleQosZeroWithoutWaiting。</param>
     /// <returns>表示异步操作的任务。</returns>
     /// <remarks>
     /// 租约由调用方持有，本方法只在内部临时借用；返回前必须完成投递与发布者确认。
@@ -238,7 +238,7 @@ internal sealed partial class MqttZeroBroker
     /// </summary>
     /// <param name="session">会话。</param>
     /// <param name="lease">租约。</param>
-    /// <param name="qos">对应的 qos。</param>
+    /// <param name="qos">qos。</param>
     /// <param name="retain">保留。</param>
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
     /// <param name="cancellationToken">取消令牌。</param>

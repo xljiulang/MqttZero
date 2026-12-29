@@ -69,7 +69,7 @@ internal sealed class MqttZeroShardTimerWheel : IAsyncDisposable
     }
 
     /// <summary>
-    /// Count 的值。
+    /// 获取或设置 Count。
     /// </summary>
     internal int Count
     {
@@ -80,7 +80,7 @@ internal sealed class MqttZeroShardTimerWheel : IAsyncDisposable
     }
 
     /// <summary>
-    /// ShardId 的值。
+    /// 获取或设置 ShardId。
     /// </summary>
     internal int ShardId
     {
@@ -105,7 +105,7 @@ internal sealed class MqttZeroShardTimerWheel : IAsyncDisposable
     }
 
     /// <summary>
-    /// 调度OrRemove。
+    /// 调度 OrRemove。
     /// </summary>
     /// <param name="node">节点。</param>
     /// <param name="dueUtcTicks">dueUtc时钟滴答。</param>
@@ -142,7 +142,7 @@ internal sealed class MqttZeroShardTimerWheel : IAsyncDisposable
     }
 
     /// <summary>
-    /// 执行 Cancel 对应的处理。
+    /// 处理 Cancel 的逻辑。
     /// </summary>
     /// <param name="node">节点。</param>
     internal void Cancel(MqttZeroTimerNode node)
@@ -296,7 +296,7 @@ internal sealed class MqttZeroShardTimerWheel : IAsyncDisposable
     }
 
     /// <summary>
-    /// 执行Tick工作项。
+    /// 执行 Tick工作项。
     /// </summary>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
@@ -378,7 +378,7 @@ internal sealed class MqttZeroShardTimerWheel : IAsyncDisposable
     }
 
     /// <summary>
-    /// 调度Tick工作项。
+    /// 调度 Tick工作项。
     /// </summary>
     private void ScheduleTickWork()
     {
@@ -416,9 +416,9 @@ internal sealed class MqttZeroShardTimerWheel : IAsyncDisposable
     }
 
     /// <summary>
-    /// 执行 CascadeIfNeeded 对应的处理。
+    /// 处理 CascadeIfNeeded 的逻辑。
     /// </summary>
-    /// <param name="level">对应的 level。</param>
+    /// <param name="level">level。</param>
     private void CascadeIfNeeded(int level)
     {
         long span = 1L << (LevelBits * level);
@@ -518,7 +518,7 @@ internal sealed class MqttZeroShardTimerWheel : IAsyncDisposable
     }
 
     /// <summary>
-    /// 获取Level。
+    /// 获取 Level。
     /// </summary>
     /// <param name="dueUtcTicks">dueUtc时钟滴答。</param>
     /// <returns>计算得到的数值。</returns>
@@ -547,10 +547,10 @@ internal sealed class MqttZeroShardTimerWheel : IAsyncDisposable
     }
 
     /// <summary>
-    /// 获取Slot。
+    /// 获取 Slot。
     /// </summary>
     /// <param name="dueUtcTicks">dueUtc时钟滴答。</param>
-    /// <param name="level">对应的 level。</param>
+    /// <param name="level">level。</param>
     /// <returns>计算得到的数值。</returns>
     private int GetSlot(long dueUtcTicks, int level)
     {
@@ -564,10 +564,10 @@ internal sealed class MqttZeroShardTimerWheel : IAsyncDisposable
     }
 
     /// <summary>
-    /// 获取Slot推进一次时间轮。
+    /// 获取 Slot推进一次时间轮。
     /// </summary>
-    /// <param name="tick">对应的 tick。</param>
-    /// <param name="level">对应的 level。</param>
+    /// <param name="tick">tick。</param>
+    /// <param name="level">level。</param>
     /// <returns>计算得到的数值。</returns>
     private static int GetSlotForTick(long tick, int level)
     {
@@ -575,7 +575,7 @@ internal sealed class MqttZeroShardTimerWheel : IAsyncDisposable
     }
 
     /// <summary>
-    /// 执行 FloorTick 对应的处理。
+    /// 处理 FloorTick 的逻辑。
     /// </summary>
     /// <param name="utcTicks">utc时钟滴答。</param>
     /// <returns>计算得到的数值。</returns>
@@ -585,11 +585,11 @@ internal sealed class MqttZeroShardTimerWheel : IAsyncDisposable
     }
 
     /// <summary>
-    /// 添加ToBucket。
+    /// 添加 ToBucket。
     /// </summary>
     /// <param name="node">节点。</param>
-    /// <param name="level">对应的 level。</param>
-    /// <param name="slot">对应的 slot。</param>
+    /// <param name="level">level。</param>
+    /// <param name="slot">slot。</param>
     /// <param name="incrementCount">increment数量。</param>
     private void AddToBucket(
         MqttZeroTimerNode node,
@@ -614,7 +614,7 @@ internal sealed class MqttZeroShardTimerWheel : IAsyncDisposable
     }
 
     /// <summary>
-    /// 移除FromBucket。
+    /// 移除 FromBucket。
     /// </summary>
     /// <param name="node">节点。</param>
     private void RemoveFromBucket(MqttZeroTimerNode node)
@@ -647,9 +647,9 @@ internal sealed class MqttZeroShardTimerWheel : IAsyncDisposable
     /// <summary>
     /// 拆离Bucket。
     /// </summary>
-    /// <param name="head">对应的 head。</param>
-    /// <param name="level">对应的 level。</param>
-    /// <param name="slot">对应的 slot。</param>
+    /// <param name="head">head。</param>
+    /// <param name="level">level。</param>
+    /// <param name="slot">slot。</param>
     private void DetachBucket(
         MqttZeroTimerNode head,
         int level,
@@ -674,7 +674,7 @@ internal sealed class MqttZeroShardTimerWheel : IAsyncDisposable
     }
 
     /// <summary>
-    /// 更新OldestDue。
+    /// 更新 OldestDue。
     /// </summary>
     /// <param name="dueUtcTicks">dueUtc时钟滴答。</param>
     private void UpdateOldestDue(long dueUtcTicks)
@@ -726,7 +726,7 @@ internal sealed class MqttZeroShardTimerWheel : IAsyncDisposable
     }
 
     /// <summary>
-    /// 尝试CompleteStop。
+    /// 尝试 CompleteStop。
     /// </summary>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     private bool TryCompleteStop()

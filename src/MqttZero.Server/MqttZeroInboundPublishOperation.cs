@@ -24,7 +24,7 @@ internal sealed class MqttZeroInboundPublishOperation
     }
 
     /// <summary>
-    /// PoolCountForTest 的值。
+    /// 获取或设置 PoolCountForTest。
     /// </summary>
     internal static int PoolCountForTest
     {
@@ -74,7 +74,7 @@ internal sealed class MqttZeroInboundPublishOperation
     public long CreatedTimestamp { get; private set; }
 
     /// <summary>
-    /// Completion 的值。
+    /// 获取或设置 Completion。
     /// </summary>
     public TaskCompletionSource? Completion { get; private set; }
 
@@ -82,12 +82,11 @@ internal sealed class MqttZeroInboundPublishOperation
     /// 租用。
     /// </summary>
     /// <param name="lease">租约。</param>
-    /// <param name="sender">对应的 sender。</param>
+    /// <param name="sender">sender。</param>
     /// <param name="senderConnection">sender连接。</param>
     /// <param name="messageId">消息Id。</param>
-    /// <param name="completed">对应的 completed。</param>
-    /// <param name="completion">对应的 completion。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="completed">completed。</param>
+    /// <param name="completion">completion。</param>
     public static MqttZeroInboundPublishOperation Rent(
         MqttZeroMessageLease lease,
         MqttZeroSessionState sender,

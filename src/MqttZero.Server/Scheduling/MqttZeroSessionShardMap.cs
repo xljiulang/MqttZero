@@ -89,7 +89,7 @@ internal sealed class MqttZeroSessionShardMap
     }
 
     /// <summary>
-    /// 执行 Hash 对应的处理。
+    /// 处理 Hash 的逻辑。
     /// </summary>
     /// <param name="utf8">UTF-8。</param>
     /// <returns>计算得到的数值。</returns>

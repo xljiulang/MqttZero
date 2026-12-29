@@ -11,7 +11,7 @@ internal readonly struct MqttZeroUnsubscriptionDecision
     /// 初始化 MqttZeroUnsubscriptionDecision 的新实例。
     /// </summary>
     /// <param name="reasonCode">原因代码。</param>
-    /// <param name="changed">对应的 changed。</param>
+    /// <param name="changed">changed。</param>
     /// <param name="closeConnection">close连接。</param>
     private MqttZeroUnsubscriptionDecision(
         MqttReasonCode reasonCode,
@@ -29,7 +29,7 @@ internal readonly struct MqttZeroUnsubscriptionDecision
     public MqttReasonCode ReasonCode { get; }
 
     /// <summary>
-    /// Changed 的值。
+    /// 获取或设置 Changed。
     /// </summary>
     public bool Changed { get; }
 
@@ -39,10 +39,9 @@ internal readonly struct MqttZeroUnsubscriptionDecision
     public bool CloseConnection { get; }
 
     /// <summary>
-    /// 执行 Unsubscribed 对应的处理。
+    /// 处理 Unsubscribed 的逻辑。
     /// </summary>
-    /// <param name="changed">对应的 changed。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="changed">changed。</param>
     public static MqttZeroUnsubscriptionDecision Accepted(bool changed)
     {
         return new MqttZeroUnsubscriptionDecision(
@@ -54,20 +53,18 @@ internal readonly struct MqttZeroUnsubscriptionDecision
     }
 
     /// <summary>
-    /// 执行 Consumed 对应的处理。
+    /// 处理 Consumed 的逻辑。
     /// </summary>
     /// <param name="reasonCode">原因代码。</param>
-    /// <returns>对应的结果。</returns>
     public static MqttZeroUnsubscriptionDecision Handled(MqttReasonCode reasonCode)
     {
         return new MqttZeroUnsubscriptionDecision(reasonCode, false, false);
     }
 
     /// <summary>
-    /// 执行 Closed 对应的处理。
+    /// 处理 Closed 的逻辑。
     /// </summary>
     /// <param name="reasonCode">原因代码。</param>
-    /// <returns>对应的结果。</returns>
     public static MqttZeroUnsubscriptionDecision Close(
         MqttReasonCode reasonCode)
     {

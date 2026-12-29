@@ -19,7 +19,7 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 持久化。
     /// </summary>
-    /// <param name="operation">对应的 operation。</param>
+    /// <param name="operation">operation。</param>
     /// <param name="key">键。</param>
     /// <param name="state">状态。</param>
     /// <param name="callback">回调。</param>
@@ -812,7 +812,7 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 判断是否Valid服务质量Service。
     /// </summary>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     private static bool IsValidQualityOfService(
         MqttQualityOfServiceLevel qualityOfServiceLevel)
@@ -918,7 +918,7 @@ internal sealed partial class MqttZeroBroker
     /// 保存保留。
     /// </summary>
     /// <param name="lease">租约。</param>
-    /// <param name="expiresAt">对应的 expiresAt。</param>
+    /// <param name="expiresAt">expiresAt。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask SaveRetainedAsync(
@@ -1038,7 +1038,7 @@ internal sealed partial class MqttZeroBroker
     /// 保存入站Dispatch。
     /// </summary>
     /// <param name="lease">租约。</param>
-    /// <param name="sender">对应的 sender。</param>
+    /// <param name="sender">sender。</param>
     /// <param name="messageId">消息Id。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
@@ -1307,12 +1307,11 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// 创建Persisted消息。
+    /// 创建 Persisted消息。
     /// </summary>
     /// <param name="message">消息。</param>
     /// <param name="clientId">客户端Id。</param>
     /// <param name="kind">种类。</param>
-    /// <returns>对应的结果。</returns>
     private static MqttZeroPersistedMessage CreatePersistedMessage(
         MqttZeroQueuedMessage message,
         string clientId,
@@ -1394,7 +1393,6 @@ internal sealed partial class MqttZeroBroker
     /// <param name="lease">租约。</param>
     /// <param name="clientId">客户端Id。</param>
     /// <param name="packetIdentifier">报文标识符。</param>
-    /// <returns>对应的结果。</returns>
     private static MqttZeroPersistedMessage CreateInboundPersistedMessage(
         MqttZeroMessageLease lease,
         string clientId,
@@ -1421,7 +1419,6 @@ internal sealed partial class MqttZeroBroker
     /// <param name="lease">租约。</param>
     /// <param name="clientId">客户端Id。</param>
     /// <param name="messageId">消息Id。</param>
-    /// <returns>对应的结果。</returns>
     private static MqttZeroPersistedMessage CreateInboundDispatchPersistedMessage(
         MqttZeroMessageLease lease,
         string clientId,
@@ -1445,8 +1442,8 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 比较入站DispatchOrder。
     /// </summary>
-    /// <param name="left">对应的 left。</param>
-    /// <param name="right">对应的 right。</param>
+    /// <param name="left">left。</param>
+    /// <param name="right">right。</param>
     /// <returns>计算得到的数值。</returns>
     private static int CompareInboundDispatchOrder(
         (
@@ -1486,10 +1483,10 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// 尝试NormalizePersisted消息属性。
+    /// 尝试 NormalizePersisted消息属性。
     /// </summary>
     /// <param name="properties">属性。</param>
-    /// <param name="normalized">对应的 normalized。</param>
+    /// <param name="normalized">normalized。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     private static bool TryNormalizePersistedMessageProperties(
         ReadOnlyMemory<byte> properties,
@@ -1520,7 +1517,6 @@ internal sealed partial class MqttZeroBroker
     /// 计算消息ExpiresAt。
     /// </summary>
     /// <param name="expiryInterval">expiry间隔。</param>
-    /// <returns>对应的结果。</returns>
     private DateTimeOffset? CalculateMessageExpiresAt(uint? expiryInterval)
     {
         return expiryInterval.HasValue
@@ -1529,11 +1525,10 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// 获取Remaining消息Expiry。
+    /// 获取 Remaining消息Expiry。
     /// </summary>
-    /// <param name="expiresAt">对应的 expiresAt。</param>
+    /// <param name="expiresAt">expiresAt。</param>
     /// <param name="now">当前时间。</param>
-    /// <returns>对应的结果。</returns>
     private static uint? GetRemainingMessageExpiry(
         DateTimeOffset? expiresAt,
         DateTimeOffset now)
@@ -1553,10 +1548,9 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// 创建Persisted遗嘱。
+    /// 创建 Persisted遗嘱。
     /// </summary>
     /// <param name="will">遗嘱。</param>
-    /// <returns>对应的结果。</returns>
     private static MqttZeroPersistedWill? CreatePersistedWill(MqttZeroWillMessage? will)
     {
         if (will == null)

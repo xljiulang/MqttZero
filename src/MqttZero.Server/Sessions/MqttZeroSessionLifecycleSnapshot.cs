@@ -14,7 +14,7 @@ internal sealed record MqttZeroSessionLifecycleSnapshot(
     DateTimeOffset? WillDueAt)
 {
     /// <summary>
-    /// IsConnected 的值。
+    /// 获取或设置 IsConnected。
     /// </summary>
     internal bool IsConnected
     {

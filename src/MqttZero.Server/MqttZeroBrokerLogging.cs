@@ -8,7 +8,7 @@ namespace MqttZero.Server;
 internal static partial class MqttZeroBrokerLogging
 {
     /// <summary>
-    /// 记录Maintenance失败。
+    /// 记录 Maintenance失败。
     /// </summary>
     /// <param name="logger">日志记录器。</param>
     /// <param name="exception">异常。</param>
@@ -47,10 +47,10 @@ internal static partial class MqttZeroBrokerLogging
         Exception exception);
 
     /// <summary>
-    /// 记录Persistence失败。
+    /// 记录 Persistence失败。
     /// </summary>
     /// <param name="logger">日志记录器。</param>
-    /// <param name="operation">对应的 operation。</param>
+    /// <param name="operation">operation。</param>
     /// <param name="clientId">客户端Id。</param>
     /// <param name="exception">异常。</param>
     [LoggerMessage(
@@ -92,7 +92,7 @@ internal static partial class MqttZeroBrokerLogging
         Exception exception);
 
     /// <summary>
-    /// 记录Fanout失败。
+    /// 记录 Fanout失败。
     /// </summary>
     /// <param name="logger">日志记录器。</param>
     /// <param name="exception">异常。</param>
@@ -105,7 +105,7 @@ internal static partial class MqttZeroBrokerLogging
         Exception exception);
 
     /// <summary>
-    /// 记录Invalid保留属性。
+    /// 记录 Invalid保留属性。
     /// </summary>
     /// <param name="logger">日志记录器。</param>
     /// <param name="topic">主题。</param>

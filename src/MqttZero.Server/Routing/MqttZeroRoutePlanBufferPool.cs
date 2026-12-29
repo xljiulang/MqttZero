@@ -37,7 +37,7 @@ internal sealed class MqttZeroRoutePlanBufferPool : IDisposable
     public Action<MqttZeroRoutePlanBuffer> ReturnCallback { get; }
 
     /// <summary>
-    /// AvailableCount 的值。
+    /// 获取或设置 AvailableCount。
     /// </summary>
     public int AvailableCount
     {
@@ -48,7 +48,7 @@ internal sealed class MqttZeroRoutePlanBufferPool : IDisposable
     }
 
     /// <summary>
-    /// InUseCount 的值。
+    /// 获取或设置 InUseCount。
     /// </summary>
     public int InUseCount
     {
@@ -61,7 +61,6 @@ internal sealed class MqttZeroRoutePlanBufferPool : IDisposable
     /// <summary>
     /// 获取快照。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     public MqttZeroRoutePlanBufferPoolSnapshot GetSnapshot()
     {
         return new MqttZeroRoutePlanBufferPoolSnapshot(
@@ -100,7 +99,6 @@ internal sealed class MqttZeroRoutePlanBufferPool : IDisposable
     /// <summary>
     /// 租用。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     public MqttZeroRoutePlanBuffer Rent()
     {
         ObjectDisposedException.ThrowIf(

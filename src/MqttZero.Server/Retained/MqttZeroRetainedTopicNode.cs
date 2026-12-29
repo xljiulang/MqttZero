@@ -28,7 +28,7 @@ internal sealed class MqttZeroRetainedTopicNode
     /// 初始化 MqttZeroRetainedTopicNode 的新实例。
     /// </summary>
     /// <param name="message">消息。</param>
-    /// <param name="exactChildren">对应的 exactChildren。</param>
+    /// <param name="exactChildren">exactChildren。</param>
     private MqttZeroRetainedTopicNode(
         MqttZeroRetainedMessage? message,
         MqttZeroRetainedTopicChild[] exactChildren)
@@ -43,7 +43,7 @@ internal sealed class MqttZeroRetainedTopicNode
     public MqttZeroRetainedMessage? Message { get; }
 
     /// <summary>
-    /// ExactChildren 的值。
+    /// 获取或设置 ExactChildren。
     /// </summary>
     public ReadOnlySpan<MqttZeroRetainedTopicChild> ExactChildren
     {
@@ -54,7 +54,7 @@ internal sealed class MqttZeroRetainedTopicNode
     }
 
     /// <summary>
-    /// IsEmpty 的值。
+    /// 获取或设置 IsEmpty。
     /// </summary>
     public bool IsEmpty
     {
@@ -68,7 +68,6 @@ internal sealed class MqttZeroRetainedTopicNode
     /// 设置消息。
     /// </summary>
     /// <param name="message">消息。</param>
-    /// <returns>对应的结果。</returns>
     public MqttZeroRetainedTopicNode SetMessage(
         MqttZeroRetainedMessage message)
     {
@@ -82,7 +81,6 @@ internal sealed class MqttZeroRetainedTopicNode
     /// <summary>
     /// 移除消息。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     public MqttZeroRetainedTopicNode RemoveMessage()
     {
         return Message == null
@@ -91,7 +89,7 @@ internal sealed class MqttZeroRetainedTopicNode
     }
 
     /// <summary>
-    /// 尝试GetExactChild。
+    /// 尝试 GetExactChild。
     /// </summary>
     /// <param name="segment">段。</param>
     /// <param name="node">节点。</param>
@@ -130,11 +128,10 @@ internal sealed class MqttZeroRetainedTopicNode
     }
 
     /// <summary>
-    /// 设置ExactChild。
+    /// 设置 ExactChild。
     /// </summary>
     /// <param name="segment">段。</param>
     /// <param name="node">节点。</param>
-    /// <returns>对应的结果。</returns>
     public MqttZeroRetainedTopicNode SetExactChild(
         ReadOnlySpan<byte> segment,
         MqttZeroRetainedTopicNode node)
@@ -179,10 +176,9 @@ internal sealed class MqttZeroRetainedTopicNode
     }
 
     /// <summary>
-    /// 移除ExactChild。
+    /// 移除 ExactChild。
     /// </summary>
     /// <param name="segment">段。</param>
-    /// <returns>对应的结果。</returns>
     public MqttZeroRetainedTopicNode? RemoveExactChild(
         ReadOnlySpan<byte> segment)
     {

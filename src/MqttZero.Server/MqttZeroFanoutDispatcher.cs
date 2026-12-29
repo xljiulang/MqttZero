@@ -23,7 +23,7 @@ internal sealed class MqttZeroFanoutDispatcher
     /// 初始化 MqttZeroFanoutDispatcher 的新实例。
     /// </summary>
     /// <param name="shards">分片。</param>
-    /// <param name="deliver">对应的 deliver。</param>
+    /// <param name="deliver">deliver。</param>
     /// <param name="faulted">故障回调。</param>
     /// <param name="diagnostics">诊断。</param>
     public MqttZeroFanoutDispatcher(
@@ -228,9 +228,9 @@ internal sealed class MqttZeroFanoutDispatcher
     }
 
     /// <summary>
-    /// 调度AndExecute。
+    /// 调度 AndExecute。
     /// </summary>
-    /// <param name="operation">对应的 operation。</param>
+    /// <param name="operation">operation。</param>
     /// <param name="plan">计划。</param>
     /// <param name="publisherShardId">publisher分片Id。</param>
     /// <param name="cancellationToken">取消令牌。</param>

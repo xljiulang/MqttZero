@@ -21,7 +21,7 @@ internal sealed class MqttZeroFrameBufferWriter : IBufferWriter<byte>, IDisposab
     }
 
     /// <summary>
-    /// WrittenMemory 的值。
+    /// 获取或设置 WrittenMemory。
     /// </summary>
     public ReadOnlyMemory<byte> WrittenMemory
     {
@@ -32,7 +32,7 @@ internal sealed class MqttZeroFrameBufferWriter : IBufferWriter<byte>, IDisposab
     }
 
     /// <summary>
-    /// WrittenCount 的值。
+    /// 获取或设置 WrittenCount。
     /// </summary>
     public int WrittenCount
     {

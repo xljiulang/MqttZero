@@ -20,7 +20,7 @@ internal sealed class MqttZeroFanoutScheduledBatch
     }
 
     /// <summary>
-    /// PoolCountForTest 的值。
+    /// 获取或设置 PoolCountForTest。
     /// </summary>
     internal static int PoolCountForTest
     {
@@ -31,7 +31,7 @@ internal sealed class MqttZeroFanoutScheduledBatch
     }
 
     /// <summary>
-    /// Operation 的值。
+    /// 获取或设置 Operation。
     /// </summary>
     internal MqttZeroFanoutOperation Operation
     {
@@ -44,7 +44,7 @@ internal sealed class MqttZeroFanoutScheduledBatch
     }
 
     /// <summary>
-    /// ShardId 的值。
+    /// 获取或设置 ShardId。
     /// </summary>
     internal int ShardId
     {
@@ -57,9 +57,8 @@ internal sealed class MqttZeroFanoutScheduledBatch
     /// <summary>
     /// 租用。
     /// </summary>
-    /// <param name="operation">对应的 operation。</param>
+    /// <param name="operation">operation。</param>
     /// <param name="shardId">分片Id。</param>
-    /// <returns>对应的结果。</returns>
     internal static MqttZeroFanoutScheduledBatch Rent(
         MqttZeroFanoutOperation operation,
         int shardId)

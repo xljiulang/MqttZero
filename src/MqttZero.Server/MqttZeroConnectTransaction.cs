@@ -27,9 +27,9 @@ internal sealed class MqttZeroConnectTransaction
     /// <summary>
     /// 初始化 MqttZeroConnectTransaction 的新实例。
     /// </summary>
-    /// <param name="broker">对应的 broker。</param>
+    /// <param name="broker">broker。</param>
     /// <param name="connectPacket">连接报文。</param>
-    /// <param name="output">对应的 output。</param>
+    /// <param name="output">output。</param>
     /// <param name="remoteEndPoint">远端EndPoint。</param>
     /// <param name="transportKind">传输类型。</param>
     /// <param name="clientCertificate">客户端Certificate。</param>
@@ -95,7 +95,7 @@ internal sealed class MqttZeroConnectTransaction
     public bool AssignedClientIdentifier { get; }
 
     /// <summary>
-    /// EffectiveExpiry 的值。
+    /// 获取或设置 EffectiveExpiry。
     /// </summary>
     public uint EffectiveExpiry { get; }
 
@@ -146,7 +146,7 @@ internal sealed class MqttZeroConnectTransaction
     public bool NewSessionPersisted { get; set; }
 
     /// <summary>
-    /// ExistingPersistenceDeleted 的值。
+    /// 获取或设置 ExistingPersistenceDeleted。
     /// </summary>
     public bool ExistingPersistenceDeleted { get; set; }
 

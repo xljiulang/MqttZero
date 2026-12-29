@@ -20,7 +20,7 @@ internal sealed class MqttZeroControlPostWork : MqttZeroShardWork
     }
 
     /// <summary>
-    /// PoolCountForTest 的值。
+    /// 获取或设置 PoolCountForTest。
     /// </summary>
     internal static int PoolCountForTest
     {
@@ -35,7 +35,6 @@ internal sealed class MqttZeroControlPostWork : MqttZeroShardWork
     /// </summary>
     /// <param name="egress">出站。</param>
     /// <param name="frame">帧。</param>
-    /// <returns>对应的结果。</returns>
     internal static MqttZeroControlPostWork Rent(
         MqttZeroSessionEgress egress,
         MqttZeroEgressControlFrame frame)

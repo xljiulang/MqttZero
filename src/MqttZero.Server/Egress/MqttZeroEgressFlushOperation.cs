@@ -16,7 +16,7 @@ internal sealed class MqttZeroEgressFlushOperation
     /// <summary>
     /// 初始化 MqttZeroEgressFlushOperation 的新实例。
     /// </summary>
-    /// <param name="completed">对应的 completed。</param>
+    /// <param name="completed">completed。</param>
     public MqttZeroEgressFlushOperation(
         Action<Exception?> completed)
     {
@@ -28,7 +28,7 @@ internal sealed class MqttZeroEgressFlushOperation
     /// <summary>
     /// 启动。
     /// </summary>
-    /// <param name="flush">对应的 flush。</param>
+    /// <param name="flush">flush。</param>
     public void Start(ValueTask<FlushResult> flush)
     {
         if (Interlocked.CompareExchange(ref _running, 1, 0) != 0)

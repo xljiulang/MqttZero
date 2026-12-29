@@ -65,9 +65,7 @@ internal sealed class MqttZeroWillMessage
     /// </summary>
     public byte[] Properties { get; }
 
-    /// <summary>
-    /// 服务质量ServiceLevel。
-    /// </summary>
+    /// <summary>获取服务质量等级。</summary>
     public MqttQualityOfServiceLevel QualityOfServiceLevel { get; }
 
     /// <summary>
@@ -88,7 +86,6 @@ internal sealed class MqttZeroWillMessage
     /// <summary>
     /// 创建报文。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     public MqttPublishPacket CreatePacket()
     {
         bool decoded = MqttPublishPropertiesCodec.TryDecode(

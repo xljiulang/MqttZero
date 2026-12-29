@@ -21,7 +21,7 @@ internal sealed class MqttZeroFanoutBatchWork : MqttZeroShardWork
     }
 
     /// <summary>
-    /// PoolCountForTest 的值。
+    /// 获取或设置 PoolCountForTest。
     /// </summary>
     internal static int PoolCountForTest
     {
@@ -34,9 +34,8 @@ internal sealed class MqttZeroFanoutBatchWork : MqttZeroShardWork
     /// <summary>
     /// 租用。
     /// </summary>
-    /// <param name="operation">对应的 operation。</param>
+    /// <param name="operation">operation。</param>
     /// <param name="shardId">分片Id。</param>
-    /// <returns>对应的结果。</returns>
     internal static MqttZeroFanoutBatchWork Rent(
         MqttZeroFanoutOperation operation,
         int shardId)

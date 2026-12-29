@@ -56,7 +56,7 @@ public sealed class MqttZeroAcceptedSocketOptions
     /// <summary>
     /// 应用。
     /// </summary>
-    /// <param name="socket">对应的 socket。</param>
+    /// <param name="socket">socket。</param>
     /// <param name="remoteEndPoint">远端EndPoint。</param>
     internal void Apply(Socket socket, EndPoint? remoteEndPoint)
     {
@@ -109,9 +109,9 @@ public sealed class MqttZeroAcceptedSocketOptions
     }
 
     /// <summary>
-    /// 应用KeepAlive时间。
+    /// 应用 KeepAlive时间。
     /// </summary>
-    /// <param name="socket">对应的 socket。</param>
+    /// <param name="socket">socket。</param>
     /// <param name="value">值。</param>
     /// <param name="optionName">option名称。</param>
     private static void ApplyKeepAliveTime(

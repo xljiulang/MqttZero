@@ -46,7 +46,6 @@ internal struct MqttZeroFanoutBatch
     /// <summary>
     /// As跨度。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     public ReadOnlySpan<MqttZeroPlannedDelivery> AsSpan()
     {
         return _deliveries.AsSpan(0, Count);
@@ -56,7 +55,7 @@ internal struct MqttZeroFanoutBatch
     /// 添加。
     /// </summary>
     /// <param name="session">会话。</param>
-    /// <param name="qualityOfServiceLevel">服务质量ServiceLevel。</param>
+    /// <param name="qualityOfServiceLevel">服务质量等级。</param>
     /// <param name="retainAsPublished">保留AsPublished。</param>
     /// <param name="identifierSource">标识符来源。</param>
     /// <returns>计算得到的数值。</returns>
@@ -84,7 +83,6 @@ internal struct MqttZeroFanoutBatch
     /// <summary>
     /// 拆离Deliveries。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     internal MqttZeroPlannedDelivery[] DetachDeliveries()
     {
         MqttZeroPlannedDelivery[] deliveries = _deliveries;
@@ -94,10 +92,9 @@ internal struct MqttZeroFanoutBatch
     }
 
     /// <summary>
-    /// 获取DeliveryReference。
+    /// 获取 DeliveryReference。
     /// </summary>
     /// <param name="index">索引。</param>
-    /// <returns>对应的结果。</returns>
     internal ref MqttZeroPlannedDelivery GetDeliveryReference(int index)
     {
         return ref _deliveries[index];
@@ -124,7 +121,7 @@ internal struct MqttZeroFanoutBatch
     }
 
     /// <summary>
-    /// 执行 Grow 对应的处理。
+    /// 处理 Grow 的逻辑。
     /// </summary>
     private void Grow()
     {

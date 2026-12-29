@@ -26,9 +26,9 @@ internal sealed class MqttZeroRouteTrieNode
     /// 初始化 MqttZeroRouteTrieNode 的新实例。
     /// </summary>
     /// <param name="endpoint">终结点。</param>
-    /// <param name="singleLevel">对应的 singleLevel。</param>
-    /// <param name="multiLevel">对应的 multiLevel。</param>
-    /// <param name="exactChildren">对应的 exactChildren。</param>
+    /// <param name="singleLevel">singleLevel。</param>
+    /// <param name="multiLevel">multiLevel。</param>
+    /// <param name="exactChildren">exactChildren。</param>
     private MqttZeroRouteTrieNode(
         MqttZeroRouteEndpoint? endpoint,
         MqttZeroRouteTrieNode? singleLevel,
@@ -47,17 +47,17 @@ internal sealed class MqttZeroRouteTrieNode
     public MqttZeroRouteEndpoint? Endpoint { get; }
 
     /// <summary>
-    /// SingleLevel 的值。
+    /// 获取或设置 SingleLevel。
     /// </summary>
     public MqttZeroRouteTrieNode? SingleLevel { get; }
 
     /// <summary>
-    /// MultiLevel 的值。
+    /// 获取或设置 MultiLevel。
     /// </summary>
     public MqttZeroRouteTrieNode? MultiLevel { get; }
 
     /// <summary>
-    /// ExactChildren 的值。
+    /// 获取或设置 ExactChildren。
     /// </summary>
     public ReadOnlySpan<MqttZeroRouteChild> ExactChildren
     {
@@ -68,7 +68,7 @@ internal sealed class MqttZeroRouteTrieNode
     }
 
     /// <summary>
-    /// IsEmpty 的值。
+    /// 获取或设置 IsEmpty。
     /// </summary>
     public bool IsEmpty
     {
@@ -102,7 +102,6 @@ internal sealed class MqttZeroRouteTrieNode
     /// 附带终结点。
     /// </summary>
     /// <param name="endpoint">终结点。</param>
-    /// <returns>对应的结果。</returns>
     public MqttZeroRouteTrieNode WithEndpoint(
         MqttZeroRouteEndpoint? endpoint)
     {
@@ -116,8 +115,7 @@ internal sealed class MqttZeroRouteTrieNode
     /// <summary>
     /// 附带SingleLevel。
     /// </summary>
-    /// <param name="singleLevel">对应的 singleLevel。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="singleLevel">singleLevel。</param>
     public MqttZeroRouteTrieNode WithSingleLevel(
         MqttZeroRouteTrieNode? singleLevel)
     {
@@ -131,8 +129,7 @@ internal sealed class MqttZeroRouteTrieNode
     /// <summary>
     /// 附带MultiLevel。
     /// </summary>
-    /// <param name="multiLevel">对应的 multiLevel。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="multiLevel">multiLevel。</param>
     public MqttZeroRouteTrieNode WithMultiLevel(
         MqttZeroRouteTrieNode? multiLevel)
     {
@@ -144,7 +141,7 @@ internal sealed class MqttZeroRouteTrieNode
     }
 
     /// <summary>
-    /// 尝试GetExactChild。
+    /// 尝试 GetExactChild。
     /// </summary>
     /// <param name="segment">段。</param>
     /// <param name="node">节点。</param>
@@ -183,11 +180,10 @@ internal sealed class MqttZeroRouteTrieNode
     }
 
     /// <summary>
-    /// 设置ExactChild。
+    /// 设置 ExactChild。
     /// </summary>
     /// <param name="segment">段。</param>
     /// <param name="node">节点。</param>
-    /// <returns>对应的结果。</returns>
     public MqttZeroRouteTrieNode SetExactChild(
         ReadOnlySpan<byte> segment,
         MqttZeroRouteTrieNode node)
@@ -238,10 +234,9 @@ internal sealed class MqttZeroRouteTrieNode
     }
 
     /// <summary>
-    /// 移除ExactChild。
+    /// 移除 ExactChild。
     /// </summary>
     /// <param name="segment">段。</param>
-    /// <returns>对应的结果。</returns>
     public MqttZeroRouteTrieNode RemoveExactChild(ReadOnlySpan<byte> segment)
     {
         int index = 0;

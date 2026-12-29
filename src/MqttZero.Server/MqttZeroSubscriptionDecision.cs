@@ -10,9 +10,9 @@ internal readonly struct MqttZeroSubscriptionDecision
     /// <summary>
     /// 初始化 MqttZeroSubscriptionDecision 的新实例。
     /// </summary>
-    /// <param name="outcome">对应的 outcome。</param>
+    /// <param name="outcome">outcome。</param>
     /// <param name="reasonCode">原因代码。</param>
-    /// <param name="existed">对应的 existed。</param>
+    /// <param name="existed">existed。</param>
     /// <param name="reasonString">可选原因字符串。</param>
     private MqttZeroSubscriptionDecision(
         MqttZeroOperationOutcome outcome,
@@ -27,7 +27,7 @@ internal readonly struct MqttZeroSubscriptionDecision
     }
 
     /// <summary>
-    /// Outcome 的值。
+    /// 获取或设置 Outcome。
     /// </summary>
     public MqttZeroOperationOutcome Outcome { get; }
 
@@ -42,12 +42,12 @@ internal readonly struct MqttZeroSubscriptionDecision
     public string? ReasonString { get; }
 
     /// <summary>
-    /// Existed 的值。
+    /// 获取或设置 Existed。
     /// </summary>
     public bool Existed { get; }
 
     /// <summary>
-    /// CloseConnection 的值。
+    /// 获取或设置 CloseConnection。
     /// </summary>
     public bool CloseConnection
     {
@@ -58,11 +58,10 @@ internal readonly struct MqttZeroSubscriptionDecision
     }
 
     /// <summary>
-    /// 执行 Subscribed 对应的处理。
+    /// 处理 Subscribed 的逻辑。
     /// </summary>
-    /// <param name="existed">对应的 existed。</param>
+    /// <param name="existed">existed。</param>
     /// <param name="reasonCode">原因代码。</param>
-    /// <returns>对应的结果。</returns>
     public static MqttZeroSubscriptionDecision Accepted(
         bool existed,
         MqttReasonCode reasonCode)
@@ -74,11 +73,10 @@ internal readonly struct MqttZeroSubscriptionDecision
     }
 
     /// <summary>
-    /// 执行 Consumed 对应的处理。
+    /// 处理 Consumed 的逻辑。
     /// </summary>
     /// <param name="reasonCode">原因代码。</param>
     /// <param name="reasonString">可选原因字符串。</param>
-    /// <returns>对应的结果。</returns>
     public static MqttZeroSubscriptionDecision Handled(
         MqttReasonCode reasonCode,
         string? reasonString = null)
@@ -91,9 +89,8 @@ internal readonly struct MqttZeroSubscriptionDecision
     }
 
     /// <summary>
-    /// 执行 QuotaExceeded 对应的处理。
+    /// 处理 QuotaExceeded 的逻辑。
     /// </summary>
-    /// <returns>对应的结果。</returns>
     public static MqttZeroSubscriptionDecision Rejected()
     {
         return new MqttZeroSubscriptionDecision(
@@ -103,11 +100,10 @@ internal readonly struct MqttZeroSubscriptionDecision
     }
 
     /// <summary>
-    /// 执行 Closed 对应的处理。
+    /// 处理 Closed 的逻辑。
     /// </summary>
     /// <param name="reasonCode">原因代码。</param>
     /// <param name="reasonString">可选原因字符串。</param>
-    /// <returns>对应的结果。</returns>
     public static MqttZeroSubscriptionDecision Close(
         MqttReasonCode reasonCode,
         string? reasonString = null)

@@ -18,8 +18,8 @@ internal sealed class MqttZeroPersistentHashMapBitmapNode<TKey, TValue> :
     /// <summary>
     /// 初始化 MqttZeroPersistentHashMapBitmapNode 的新实例。
     /// </summary>
-    /// <param name="bitmap">对应的 bitmap。</param>
-    /// <param name="children">对应的 children。</param>
+    /// <param name="bitmap">bitmap。</param>
+    /// <param name="children">children。</param>
     /// <param name="count">数量。</param>
     public MqttZeroPersistentHashMapBitmapNode(
         int bitmap,
@@ -32,7 +32,7 @@ internal sealed class MqttZeroPersistentHashMapBitmapNode<TKey, TValue> :
     }
 
     /// <summary>
-    /// Count 的值。
+    /// 获取或设置 Count。
     /// </summary>
     public override int Count
     {
@@ -43,7 +43,7 @@ internal sealed class MqttZeroPersistentHashMapBitmapNode<TKey, TValue> :
     }
 
     /// <summary>
-    /// 执行 Children 对应的处理。
+    /// 处理 Children 的逻辑。
     /// </summary>
     internal ReadOnlySpan<MqttZeroPersistentHashMapNode<TKey, TValue>>
         Children
@@ -55,12 +55,12 @@ internal sealed class MqttZeroPersistentHashMapBitmapNode<TKey, TValue> :
     }
 
     /// <summary>
-    /// 尝试Get值。
+    /// 尝试 Get值。
     /// </summary>
     /// <param name="key">键。</param>
-    /// <param name="hash">对应的 hash。</param>
-    /// <param name="shift">对应的 shift。</param>
-    /// <param name="comparer">对应的 comparer。</param>
+    /// <param name="hash">hash。</param>
+    /// <param name="shift">shift。</param>
+    /// <param name="comparer">comparer。</param>
     /// <param name="value">值。</param>
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     public override bool TryGetValue(
@@ -91,11 +91,10 @@ internal sealed class MqttZeroPersistentHashMapBitmapNode<TKey, TValue> :
     /// </summary>
     /// <param name="key">键。</param>
     /// <param name="value">值。</param>
-    /// <param name="hash">对应的 hash。</param>
-    /// <param name="shift">对应的 shift。</param>
-    /// <param name="comparer">对应的 comparer。</param>
-    /// <param name="added">对应的 added。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="hash">hash。</param>
+    /// <param name="shift">shift。</param>
+    /// <param name="comparer">comparer。</param>
+    /// <param name="added">added。</param>
     public override MqttZeroPersistentHashMapNode<TKey, TValue> Set(
         TKey key,
         TValue value,
@@ -154,11 +153,10 @@ internal sealed class MqttZeroPersistentHashMapBitmapNode<TKey, TValue> :
     /// 移除。
     /// </summary>
     /// <param name="key">键。</param>
-    /// <param name="hash">对应的 hash。</param>
-    /// <param name="shift">对应的 shift。</param>
-    /// <param name="comparer">对应的 comparer。</param>
-    /// <param name="removed">对应的 removed。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="hash">hash。</param>
+    /// <param name="shift">shift。</param>
+    /// <param name="comparer">comparer。</param>
+    /// <param name="removed">removed。</param>
     public override MqttZeroPersistentHashMapNode<TKey, TValue>? Remove(
         TKey key,
         int hash,
@@ -221,7 +219,7 @@ internal sealed class MqttZeroPersistentHashMapBitmapNode<TKey, TValue> :
     }
 
     /// <summary>
-    /// 获取Child索引。
+    /// 获取 Child索引。
     /// </summary>
     /// <param name="bit">位。</param>
     /// <returns>计算得到的数值。</returns>
@@ -234,8 +232,8 @@ internal sealed class MqttZeroPersistentHashMapBitmapNode<TKey, TValue> :
     /// <summary>
     /// 获取位。
     /// </summary>
-    /// <param name="hash">对应的 hash。</param>
-    /// <param name="shift">对应的 shift。</param>
+    /// <param name="hash">hash。</param>
+    /// <param name="shift">shift。</param>
     /// <returns>计算得到的数值。</returns>
     private static int GetBit(int hash, uint shift)
     {

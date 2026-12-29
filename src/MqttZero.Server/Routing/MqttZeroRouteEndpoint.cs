@@ -44,7 +44,7 @@ internal sealed class MqttZeroRouteEndpoint
     public SharedRouteMap? SharedEntries { get; }
 
     /// <summary>
-    /// IsEmpty 的值。
+    /// 获取或设置 IsEmpty。
     /// </summary>
     public bool IsEmpty
     {
@@ -77,11 +77,10 @@ internal sealed class MqttZeroRouteEndpoint
     }
 
     /// <summary>
-    /// 设置Regular。
+    /// 设置 Regular。
     /// </summary>
     /// <param name="session">会话。</param>
     /// <param name="subscription">订阅。</param>
-    /// <returns>对应的结果。</returns>
     public MqttZeroRouteEndpoint SetRegular(
         MqttZeroSessionState session,
         MqttZeroSubscription subscription)
@@ -95,11 +94,10 @@ internal sealed class MqttZeroRouteEndpoint
     }
 
     /// <summary>
-    /// 移除Regular。
+    /// 移除 Regular。
     /// </summary>
     /// <param name="session">会话。</param>
-    /// <param name="removed">对应的 removed。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="removed">removed。</param>
     public MqttZeroRouteEndpoint? RemoveRegular(
         MqttZeroSessionState session,
         out bool removed)
@@ -131,7 +129,6 @@ internal sealed class MqttZeroRouteEndpoint
     /// <param name="session">会话。</param>
     /// <param name="subscription">订阅。</param>
     /// <param name="cursor">游标。</param>
-    /// <returns>对应的结果。</returns>
     public MqttZeroRouteEndpoint SetShared(
         MqttZeroSharedGroupKey key,
         MqttZeroSessionState session,
@@ -157,8 +154,7 @@ internal sealed class MqttZeroRouteEndpoint
     /// </summary>
     /// <param name="key">键。</param>
     /// <param name="session">会话。</param>
-    /// <param name="removed">对应的 removed。</param>
-    /// <returns>对应的结果。</returns>
+    /// <param name="removed">removed。</param>
     public MqttZeroRouteEndpoint? RemoveShared(
         MqttZeroSharedGroupKey key,
         MqttZeroSessionState session,

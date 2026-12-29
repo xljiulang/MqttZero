@@ -21,7 +21,7 @@ internal sealed class MqttZeroAcknowledgementShardWork : MqttZeroShardWork
     }
 
     /// <summary>
-    /// PoolCountForTest 的值。
+    /// 获取或设置 PoolCountForTest。
     /// </summary>
     internal static int PoolCountForTest
     {
@@ -35,9 +35,8 @@ internal sealed class MqttZeroAcknowledgementShardWork : MqttZeroShardWork
     /// 租用。
     /// </summary>
     /// <param name="work">工作项。</param>
-    /// <param name="process">对应的 process。</param>
+    /// <param name="process">process。</param>
     /// <param name="faulted">故障回调。</param>
-    /// <returns>对应的结果。</returns>
     public static MqttZeroAcknowledgementShardWork Rent(
         MqttZeroAcknowledgementOperation work,
         Func<

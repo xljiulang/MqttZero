@@ -65,7 +65,7 @@ internal sealed partial class MqttZeroBroker
     /// </summary>
     /// <param name="senderConnection">sender连接。</param>
     /// <param name="lease">租约。</param>
-    /// <param name="interception">对应的 interception。</param>
+    /// <param name="interception">interception。</param>
     /// <param name="context">上下文。</param>
     /// <param name="suppressPublisherAck">suppressPublisher确认。</param>
     /// <param name="cancellationToken">取消令牌。</param>
