@@ -214,7 +214,7 @@ ServiceCollection services = new();
 services
     .AddMqttZeroClient("consumer", options =>
     {
-        options.EndPoint = new Uri("mqtt://127.0.0.1:1883");
+        options.Endpoint = new Uri("mqtt://127.0.0.1:1883");
         options.ProtocolVersion = MqttProtocolVersion.V500;
     })
     .AddMessageHandler("consumer/#", static (context, cancellationToken) => ValueTask.CompletedTask);
