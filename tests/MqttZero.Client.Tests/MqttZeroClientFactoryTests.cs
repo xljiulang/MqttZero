@@ -22,7 +22,7 @@ public sealed class MqttZeroClientFactoryTests
             "edge",
             options =>
             {
-                options.EndPoint = new Uri($"mqtt://127.0.0.1:{broker.Port}");
+                options.Endpoint = new Uri($"mqtt://127.0.0.1:{broker.Port}");
                 options.ProtocolVersion = MqttProtocolVersion.V500;
             })
             .AddMessageHandler(
@@ -71,7 +71,7 @@ public sealed class MqttZeroClientFactoryTests
             "edge",
             options =>
             {
-                options.EndPoint = new Uri($"mqtt://127.0.0.1:{broker.Port}");
+                options.Endpoint = new Uri($"mqtt://127.0.0.1:{broker.Port}");
                 options.ProtocolVersion = MqttProtocolVersion.V500;
             })
             .AddMessageHandler(handler, "test/#");

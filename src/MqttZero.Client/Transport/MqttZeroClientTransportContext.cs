@@ -11,7 +11,7 @@ public sealed class MqttZeroClientTransportContext
     /// <summary>
     /// 获取 Broker 端点。
     /// </summary>
-    public required Uri EndPoint { get; init; }
+    public required Uri Endpoint { get; init; }
 
     /// <summary>
     /// 获取连接使用的协议版本。

@@ -188,7 +188,7 @@ namespace MqttZero.Tests.Protocol
                 MaximumPacketSize = 8192,
                 SessionExpiryInterval = 3600,
                 AssignedClientIdentifier = "assigned-client",
-                MaximumQos = MqttQualityOfServiceLevel.AtLeastOnce,
+                MaximumQoS = MqttQualityOfServiceLevel.AtLeastOnce,
                 RetainAvailable = false,
                 WildcardSubscriptionAvailable = false,
                 SubscriptionIdentifierAvailable = false,
@@ -214,7 +214,7 @@ namespace MqttZero.Tests.Protocol
 
             Assert.True(decoded, Convert.ToHexString(bytes));
             MqttConnAckPacket value = Assert.IsType<MqttConnAckPacket>(result);
-            Assert.Equal(MqttQualityOfServiceLevel.AtLeastOnce, value.MaximumQos);
+            Assert.Equal(MqttQualityOfServiceLevel.AtLeastOnce, value.MaximumQoS);
             Assert.False(value.RetainAvailable);
             Assert.False(value.WildcardSubscriptionAvailable);
             Assert.False(value.SubscriptionIdentifierAvailable);

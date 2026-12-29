@@ -38,7 +38,7 @@ internal static class ClientTestHost
             name,
             options =>
             {
-                options.EndPoint = new Uri($"{scheme}://127.0.0.1:{port}{path}");
+                options.Endpoint = new Uri($"{scheme}://127.0.0.1:{port}{path}");
                 options.ProtocolVersion = version;
                 options.ClientId = $"{name}-{Guid.NewGuid():N}";
                 if (secureWebSocket)

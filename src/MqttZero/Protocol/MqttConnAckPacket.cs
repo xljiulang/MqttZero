@@ -59,7 +59,7 @@ internal sealed class MqttConnAckPacket : MqttPacket
     /// <summary>
     /// 获取或设置服务端支持的最大服务质量等级。
     /// </summary>
-    public MqttQualityOfServiceLevel? MaximumQos { get; set; }
+    public MqttQualityOfServiceLevel? MaximumQoS { get; set; }
 
     /// <summary>
     /// 获取或设置服务端是否支持保留消息。

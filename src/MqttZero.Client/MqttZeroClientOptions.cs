@@ -12,7 +12,7 @@ public sealed class MqttZeroClientOptions
     /// <summary>
     /// 获取或设置 Broker 端点；支持 mqtt、mqtts、ws 与 wss 方案。
     /// </summary>
-    public Uri? EndPoint { get; set; }
+    public Uri? Endpoint { get; set; }
 
     /// <summary>
     /// 获取或设置客户端标识；为空时自动生成。

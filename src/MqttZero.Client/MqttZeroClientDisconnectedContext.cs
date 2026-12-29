@@ -11,7 +11,7 @@ public sealed class MqttZeroClientDisconnectedContext
     public required IMqttZeroClient Client { get; init; }
 
     /// <summary>获取 Broker 端点。</summary>
-    public required Uri EndPoint { get; init; }
+    public required Uri Endpoint { get; init; }
 
     /// <summary>获取协议版本。</summary>
     public required MqttProtocolVersion ProtocolVersion { get; init; }

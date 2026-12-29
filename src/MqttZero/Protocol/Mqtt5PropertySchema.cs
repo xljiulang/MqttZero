@@ -37,7 +37,7 @@ internal static class Mqtt5PropertySchema
             Mqtt5PropertyId.ReasonString,
             Mqtt5PropertyId.ReceiveMaximum,
             Mqtt5PropertyId.TopicAliasMaximum,
-            Mqtt5PropertyId.MaximumQos,
+            Mqtt5PropertyId.MaximumQoS,
             Mqtt5PropertyId.RetainAvailable,
             Mqtt5PropertyId.UserProperty,
             Mqtt5PropertyId.MaximumPacketSize,

@@ -74,9 +74,9 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         _name = name;
         _options = options;
         _dependencyScope = dependencyScope;
-        _endPoint = options.EndPoint ??
+        _endPoint = options.Endpoint ??
             throw new ArgumentException(
-                "MqttZeroClientOptions.EndPoint is required.",
+                "MqttZeroClientOptions.Endpoint is required.",
                 nameof(options));
         _transport = transport;
         _scopeFactory = scopeFactory;
@@ -601,7 +601,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         IDuplexPipe pipe = await _transport.ConnectAsync(
             new MqttZeroClientTransportContext
             {
-                EndPoint = _endPoint,
+                Endpoint = _endPoint,
                 ProtocolVersion = _options.ProtocolVersion,
                 Tls = _options.Tls,
                 ConfigureWebSocket = _options.ConfigureWebSocket
@@ -686,7 +686,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         return new MqttZeroClientConnectedContext
         {
             Client = this,
-            EndPoint = _endPoint,
+            Endpoint = _endPoint,
             ProtocolVersion = _options.ProtocolVersion,
             SessionPresent = connection.SessionPresent
         };
@@ -703,7 +703,7 @@ internal sealed class MqttZeroClient : IMqttZeroClient
         return new MqttZeroClientDisconnectedContext
         {
             Client = this,
-            EndPoint = _endPoint,
+            Endpoint = _endPoint,
             ProtocolVersion = _options.ProtocolVersion,
             SessionPresent = connection.SessionPresent,
             WasGraceful = graceful,

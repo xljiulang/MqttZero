@@ -13,7 +13,7 @@ internal static partial class MqttZeroClientLogging
     [LoggerMessage(
         EventId = 1,
         Level = LogLevel.Information,
-        Message = "MQTT client '{ClientName}' connected to {EndPoint}; session present: {SessionPresent}.")]
+        Message = "MQTT client '{ClientName}' connected to {Endpoint}; session present: {SessionPresent}.")]
     public static partial void Connected(
         ILogger logger,
         string clientName,

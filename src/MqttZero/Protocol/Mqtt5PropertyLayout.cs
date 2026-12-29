@@ -17,7 +17,7 @@ internal static class Mqtt5PropertyLayout
             Mqtt5PropertyId.PayloadFormatIndicator or
                 Mqtt5PropertyId.RequestProblemInformation or
                 Mqtt5PropertyId.RequestResponseInformation or
-                Mqtt5PropertyId.MaximumQos or
+                Mqtt5PropertyId.MaximumQoS or
                 Mqtt5PropertyId.RetainAvailable or
                 Mqtt5PropertyId.WildcardSubscriptionAvailable or
                 Mqtt5PropertyId.SubscriptionIdentifierAvailable or

@@ -22,7 +22,7 @@ public sealed class MqttZeroClientOptionsTests
     public void RejectsMissingEndPoint()
     {
         MqttZeroClientOptions options = CreateValid();
-        options.EndPoint = null;
+        options.Endpoint = null;
         Assert.Throws<ArgumentException>(
             () => MqttZeroClientOptionsValidator.Validate(options));
     }
@@ -167,7 +167,7 @@ public sealed class MqttZeroClientOptionsTests
     {
         return new MqttZeroClientOptions
         {
-            EndPoint = new Uri("mqtt://127.0.0.1:1883"),
+            Endpoint = new Uri("mqtt://127.0.0.1:1883"),
             ClientId = "options-test",
             ProtocolVersion = MqttProtocolVersion.V500
         };

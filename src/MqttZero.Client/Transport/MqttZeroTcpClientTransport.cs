@@ -18,7 +18,7 @@ public sealed class MqttZeroTcpClientTransport : IMqttZeroClientTransport
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
-        Uri endPoint = context.EndPoint;
+        Uri endPoint = context.Endpoint;
         bool secure = IsSecureScheme(endPoint);
         int port = ResolvePort(endPoint, secure);
         Socket socket = new(SocketType.Stream, ProtocolType.Tcp)
@@ -78,7 +78,7 @@ public sealed class MqttZeroTcpClientTransport : IMqttZeroClientTransport
         SslStream sslStream = new(inner, leaveInnerStreamOpen: false);
         SslClientAuthenticationOptions authenticationOptions = new()
         {
-            TargetHost = context.Tls.TargetHost ?? context.EndPoint.Host
+            TargetHost = context.Tls.TargetHost ?? context.Endpoint.Host
         };
         if (context.Tls.EnabledSslProtocols.HasValue)
         {

@@ -213,7 +213,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         SessionPresent = connAck.SessionPresent;
         ServerReceiveMaximum = connAck.ReceiveMaximum ?? ushort.MaxValue;
         _maximumOutboundPacketSize = connAck.MaximumPacketSize ?? uint.MaxValue;
-        _maximumQos = connAck.MaximumQos ?? MqttQualityOfServiceLevel.ExactlyOnce;
+        _maximumQos = connAck.MaximumQoS ?? MqttQualityOfServiceLevel.ExactlyOnce;
         _retainAvailable = connAck.RetainAvailable ?? true;
         _wildcardSubscriptionAvailable =
             connAck.WildcardSubscriptionAvailable ?? true;
@@ -247,7 +247,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         return new MqttZeroClientConnectResult
         {
             SessionPresent = connAck.SessionPresent,
-            MaximumQoS = connAck.MaximumQos ??
+            MaximumQoS = connAck.MaximumQoS ??
                 MqttQualityOfServiceLevel.ExactlyOnce,
             ReceiveMaximum = connAck.ReceiveMaximum ?? ushort.MaxValue,
             MaximumPacketSize = connAck.MaximumPacketSize ?? uint.MaxValue,

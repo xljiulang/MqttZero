@@ -32,7 +32,7 @@ public sealed class MqttZeroWebSocketClientTransport : IMqttZeroClientTransport
             }
 
             context.ConfigureWebSocket?.Invoke(webSocket.Options);
-            await webSocket.ConnectAsync(context.EndPoint, cancellationToken)
+            await webSocket.ConnectAsync(context.Endpoint, cancellationToken)
                 .ConfigureAwait(false);
             return new MqttZeroWebSocketDuplexPipe(webSocket);
         }

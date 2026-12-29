@@ -29,7 +29,7 @@ public sealed class MqttZeroClientConnectResultTests
             {
                 ReasonCode = MqttReasonCode.Success,
                 SessionPresent = true,
-                MaximumQos = MqttQualityOfServiceLevel.AtLeastOnce,
+                MaximumQoS = MqttQualityOfServiceLevel.AtLeastOnce,
                 ReceiveMaximum = 17,
                 MaximumPacketSize = 4096,
                 RetainAvailable = false,

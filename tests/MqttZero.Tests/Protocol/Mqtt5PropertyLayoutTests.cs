@@ -31,7 +31,7 @@ namespace MqttZero.Tests.Protocol
                     { Mqtt5PropertyId.ReceiveMaximum, 3 },
                     { Mqtt5PropertyId.TopicAliasMaximum, 3 },
                     { Mqtt5PropertyId.TopicAlias, 3 },
-                    { Mqtt5PropertyId.MaximumQos, 2 },
+                    { Mqtt5PropertyId.MaximumQoS, 2 },
                     { Mqtt5PropertyId.RetainAvailable, 2 },
                     { Mqtt5PropertyId.UserProperty, 7 },
                     { Mqtt5PropertyId.MaximumPacketSize, 5 },

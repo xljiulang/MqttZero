@@ -14,12 +14,12 @@ internal static class MqttZeroClientOptionsValidator
     public static void Validate(MqttZeroClientOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        if (options.EndPoint == null ||
-            !options.EndPoint.IsAbsoluteUri ||
-            string.IsNullOrEmpty(options.EndPoint.Host))
+        if (options.Endpoint == null ||
+            !options.Endpoint.IsAbsoluteUri ||
+            string.IsNullOrEmpty(options.Endpoint.Host))
         {
             throw new ArgumentException(
-                "MqttZeroClientOptions.EndPoint must be an absolute URI with a host.",
+                "MqttZeroClientOptions.Endpoint must be an absolute URI with a host.",
                 nameof(options));
         }
 

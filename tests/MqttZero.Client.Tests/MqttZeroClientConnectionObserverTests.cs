@@ -28,9 +28,9 @@ public sealed class MqttZeroClientConnectionObserverTests
             Assert.Single(observer.Disconnected);
         Assert.Same(client, connected.Client);
         Assert.Same(client, disconnected.Client);
-        Assert.Equal(new Uri($"mqtt://127.0.0.1:{broker.Port}"), connected.EndPoint);
+        Assert.Equal(new Uri($"mqtt://127.0.0.1:{broker.Port}"), connected.Endpoint);
         Assert.Equal(MqttProtocolVersion.V500, connected.ProtocolVersion);
-        Assert.Equal(connected.EndPoint, disconnected.EndPoint);
+        Assert.Equal(connected.Endpoint, disconnected.Endpoint);
         Assert.Equal(connected.ProtocolVersion, disconnected.ProtocolVersion);
         Assert.True(disconnected.WasGraceful);
         Assert.Null(disconnected.Exception);

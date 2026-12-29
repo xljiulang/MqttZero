@@ -67,6 +67,17 @@ public sealed class PublicApiSurfaceTests
     }
 
     [Fact]
+    public void PublicContractsUseRenamedOutcomeAndQosMembers()
+    {
+        Assert.Contains("Handled", Enum.GetNames<MqttZeroInterceptionResult>());
+        Assert.DoesNotContain("Consume", Enum.GetNames<MqttZeroInterceptionResult>());
+        Assert.Contains("Continue", Enum.GetNames<MqttZeroEnqueueInterceptionResult>());
+        Assert.DoesNotContain("Enqueue", Enum.GetNames<MqttZeroEnqueueInterceptionResult>());
+        Assert.NotNull(typeof(MqttConnAckPacket).GetProperty("MaximumQoS"));
+        Assert.Null(typeof(MqttConnAckPacket).GetProperty("MaximumQos"));
+    }
+
+    [Fact]
     public void ConnectionAdmissionIsNotAnOption()
     {
         Assert.Null(typeof(MqttZeroOptions).GetProperty(

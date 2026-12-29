@@ -302,14 +302,14 @@ internal static class Mqtt5PropertyReader
                     hasAssignedClientIdentifier = true;
                     packet.AssignedClientIdentifier = assignedClientIdentifier;
                     break;
-                case MaximumQos:
+                case MaximumQoS:
                     if (hasMaximumQos || !reader.TryRead(out byte maximumQos) || maximumQos > 1)
                     {
                         return false;
                     }
 
                     hasMaximumQos = true;
-                    packet.MaximumQos = (MqttQualityOfServiceLevel)maximumQos;
+                    packet.MaximumQoS = (MqttQualityOfServiceLevel)maximumQos;
                     break;
                 case RetainAvailable:
                     if (hasRetainAvailable ||

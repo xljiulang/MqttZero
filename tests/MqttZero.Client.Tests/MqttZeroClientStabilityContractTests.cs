@@ -32,17 +32,24 @@ public sealed class MqttZeroClientStabilityContractTests
         AssertContextProperties(
             typeof(MqttZeroClientConnectedContext),
             ("Client", typeof(IMqttZeroClient)),
-            ("EndPoint", typeof(Uri)),
+            ("Endpoint", typeof(Uri)),
             ("ProtocolVersion", typeof(MqttZero.Protocol.MqttProtocolVersion)),
             ("SessionPresent", typeof(bool)));
         AssertContextProperties(
             typeof(MqttZeroClientDisconnectedContext),
             ("Client", typeof(IMqttZeroClient)),
-            ("EndPoint", typeof(Uri)),
+            ("Endpoint", typeof(Uri)),
             ("Exception", typeof(Exception)),
             ("ProtocolVersion", typeof(MqttZero.Protocol.MqttProtocolVersion)),
             ("SessionPresent", typeof(bool)),
             ("WasGraceful", typeof(bool)));
+    }
+
+    [Fact]
+    public void ClientOptionsUseEndpointAndNotEndPoint()
+    {
+        Assert.NotNull(typeof(MqttZeroClientOptions).GetProperty("Endpoint"));
+        Assert.Null(typeof(MqttZeroClientOptions).GetProperty("EndPoint"));
     }
 
     [Fact]

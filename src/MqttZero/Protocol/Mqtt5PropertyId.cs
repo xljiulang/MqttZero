@@ -25,7 +25,7 @@ internal static class Mqtt5PropertyId
     public const byte ReceiveMaximum = 0x21;
     public const byte TopicAliasMaximum = 0x22;
     public const byte TopicAlias = 0x23;
-    public const byte MaximumQos = 0x24;
+    public const byte MaximumQoS = 0x24;
     public const byte RetainAvailable = 0x25;
     public const byte UserProperty = 0x26;
     public const byte MaximumPacketSize = 0x27;

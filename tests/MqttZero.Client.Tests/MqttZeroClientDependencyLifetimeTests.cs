@@ -109,7 +109,7 @@ public sealed class MqttZeroClientDependencyLifetimeTests
 
     private static void ConfigureValidOptions(MqttZeroClientOptions options)
     {
-        options.EndPoint = new Uri("mqtt://127.0.0.1:1883");
+        options.Endpoint = new Uri("mqtt://127.0.0.1:1883");
         options.ProtocolVersion = MqttProtocolVersion.V500;
     }
 

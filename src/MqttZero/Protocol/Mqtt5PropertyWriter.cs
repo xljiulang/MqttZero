@@ -271,9 +271,9 @@ internal static class Mqtt5PropertyWriter
             length += GetUtf8PropertyLength(packet.ReasonString);
         }
 
-        if (packet.MaximumQos.HasValue)
+        if (packet.MaximumQoS.HasValue)
         {
-            if (packet.MaximumQos.Value == MqttQualityOfServiceLevel.ExactlyOnce)
+            if (packet.MaximumQoS.Value == MqttQualityOfServiceLevel.ExactlyOnce)
             {
                 throw new ArgumentException("MQTT Maximum QoS must be 0 or 1 when present.");
             }
@@ -367,9 +367,9 @@ internal static class Mqtt5PropertyWriter
             WriteString(writer, Mqtt5PropertyId.ReasonString, packet.ReasonString);
         }
 
-        if (packet.MaximumQos.HasValue)
+        if (packet.MaximumQoS.HasValue)
         {
-            WriteByteProperty(writer, Mqtt5PropertyId.MaximumQos, (byte)packet.MaximumQos.Value);
+            WriteByteProperty(writer, Mqtt5PropertyId.MaximumQoS, (byte)packet.MaximumQoS.Value);
         }
 
         WriteAvailabilityProperty(writer, Mqtt5PropertyId.RetainAvailable, packet.RetainAvailable);

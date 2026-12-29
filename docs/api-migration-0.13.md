@@ -14,7 +14,7 @@
 services
     .AddMqttZeroClient("edge", options =>
     {
-        options.EndPoint = new Uri("mqtt://localhost:1883");
+        options.Endpoint = new Uri("mqtt://localhost:1883");
         options.ProtocolVersion = MqttProtocolVersion.V500;
     })
     .AddHandler<TelemetryHandler>("devices/#");
@@ -117,7 +117,7 @@ Interception Result 均删除；发送前修改或拒绝由调用方在 `Publish
 
 `IMqttZeroClientHandler` 重命名为 `IMqttZeroClientMessageHandler`。消息 Context 通过
 `Client` 暴露当前客户端，并删除重复的 `ClientName`、`ClientId`；连接 Context 同样
-删除这两个重复字段。Connected Context 保留 EndPoint、ProtocolVersion 和
+删除这两个重复字段。Connected Context 保留 Endpoint、ProtocolVersion 和
 SessionPresent，Disconnected Context 额外保留 WasGraceful 和 Exception。
 
 `IMqttZeroClient.UnsubscribeAsync` 现在返回

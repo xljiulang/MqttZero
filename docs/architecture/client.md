@@ -30,7 +30,7 @@
 builder.Services
     .AddMqttZeroClient("edge", options =>
     {
-        options.EndPoint = new Uri("mqtts://broker.example.com:8883");
+        options.Endpoint = new Uri("mqtts://broker.example.com:8883");
         options.ClientId = "edge-01";
         options.ProtocolVersion = MqttProtocolVersion.V500;
     })
@@ -55,7 +55,7 @@ builder.Services
   typed handler 仍以 scoped 注册，每条消息新建 scope 解析；实例与委托 handler 直接调用，
   实例对象由调用方拥有。
 - 连接通知使用 `IMqttZeroClientConnectionObserver.OnConnectedAsync` 和
-  `OnDisconnectedAsync`。Context 包含客户端实例、EndPoint、协议版本、SessionPresent
+  `OnDisconnectedAsync`。Context 包含客户端实例、Endpoint、协议版本、SessionPresent
   和断开结果；Observer 只观察，不参与连接决策。调用方传给 Connect/Disconnect 的
   取消令牌会原样传给对应 Observer。
 - `ConnectAsync` 返回不可变 `MqttZeroClientConnectResult`，完整暴露 CONNACK 协商字段；
@@ -130,7 +130,7 @@ await client.PublishAsync("devices/a", stream, qos);
   `MqttZeroClientException` 结束，本地 Inflight、入站 QoS2 状态和 packet id 被清空。
 - 同一客户端可以再次 `ConnectAsync`。每次成功连接都会重新订阅当前期望过滤器，
   不依赖 SessionPresent，也不会重放上一连接的 Inflight。
-- CONNACK 的 MaximumQos、RetainAvailable、WildcardSubscriptionAvailable、
+- CONNACK 的 MaximumQoS、RetainAvailable、WildcardSubscriptionAvailable、
   SharedSubscriptionAvailable、SubscriptionIdentifierAvailable 和 MaximumPacketSize
   在发送前执行本地快速校验，不自动降级。
 - 入站 Topic Alias 按连接维护映射；出站 Topic Alias 不支持。

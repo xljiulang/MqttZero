@@ -32,7 +32,7 @@ public sealed class MqttZeroClientRegistrationTests
         services.AddLogging();
         services.AddMqttZeroClient(options =>
         {
-            options.EndPoint = new Uri("mqtt://127.0.0.1:1883");
+            options.Endpoint = new Uri("mqtt://127.0.0.1:1883");
             options.ProtocolVersion = MqttProtocolVersion.V500;
         });
         await using ServiceProvider provider = services.BuildServiceProvider();
@@ -95,7 +95,7 @@ public sealed class MqttZeroClientRegistrationTests
         services.AddLogging();
         services.AddMqttZeroClient("edge", options =>
         {
-            options.EndPoint = new Uri("mqtt://127.0.0.1:1883");
+            options.Endpoint = new Uri("mqtt://127.0.0.1:1883");
             options.ProtocolVersion = MqttProtocolVersion.V500;
         });
         services.AddMqttZeroClient("edge", options =>

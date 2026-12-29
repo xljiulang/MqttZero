@@ -13,14 +13,14 @@ public sealed class MqttZeroDefaultClientTransport : IMqttZeroClientTransport
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return context.EndPoint.Scheme.ToLowerInvariant() switch
+        return context.Endpoint.Scheme.ToLowerInvariant() switch
         {
             "mqtt" or "mqtts" => new MqttZeroTcpClientTransport()
                 .ConnectAsync(context, cancellationToken),
             "ws" or "wss" => new MqttZeroWebSocketClientTransport()
                 .ConnectAsync(context, cancellationToken),
             _ => throw new NotSupportedException(
-                $"The endpoint scheme '{context.EndPoint.Scheme}' is not supported by the default transport.")
+                $"The endpoint scheme '{context.Endpoint.Scheme}' is not supported by the default transport.")
         };
     }
 }

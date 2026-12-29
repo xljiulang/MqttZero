@@ -184,7 +184,7 @@ public sealed class MqttZeroClientCapabilityTests
             new MqttConnAckPacket
             {
                 ReasonCode = MqttReasonCode.Success,
-                MaximumQos = MqttQualityOfServiceLevel.AtLeastOnce,
+                MaximumQoS = MqttQualityOfServiceLevel.AtLeastOnce,
                 RetainAvailable = false,
                 WildcardSubscriptionAvailable = false,
                 SubscriptionIdentifierAvailable = false,
