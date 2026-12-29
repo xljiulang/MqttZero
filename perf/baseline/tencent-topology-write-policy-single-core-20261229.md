@@ -9,9 +9,10 @@ throughput and `1.000x` delivery p99, passing the gate.
 The quick eight-cell matrix is not fully green. `QoS1 / 1 / 8 KiB` missed the
 throughput gate by a boundary amount (`-5.0%`), and `QoS1 / 1 / 16 KiB` missed
 the delivery-p99 gate (`1.091x`). The per-round values for both cells overlap,
-so this result is classified as a boundary finding that needs a ten-round
-confirmation before a merge decision. No code was changed and the branch was
-not merged.
+so this result was classified as a boundary finding; the subsequent ten-round
+confirmation and same-assembly A/A controls are recorded in
+`tencent-topology-write-policy-single-core-r10-20261229.md`. On 2026-12-29 the
+topology-aware policy was accepted under the throughput-priority tradeoff.
 
 ## Scope
 
@@ -63,10 +64,9 @@ single-core and baseline paths they use `SingleSpan`.
 
 The quick validation confirms that the single-core 64 KiB threshold path does
 not reproduce the known `QoS0 / 1 / 32 KiB` regression. Six of eight cells are
-green, but the two QoS1 boundary cells prevent claiming a full pass. Per the
-approved plan, no code change, merge or push is performed from this round;
-the next step is a ten-round confirmation of `QoS1 / 1 / 8 KiB` and
-`QoS1 / 1 / 16 KiB` (or an explicit gate decision).
+green; the two QoS1 boundary cells were confirmed as real regressions and
+accepted as documented exceptions under the throughput-priority tradeoff on
+2026-12-29 (see the ten-round report).
 
 ## Raw Results
 

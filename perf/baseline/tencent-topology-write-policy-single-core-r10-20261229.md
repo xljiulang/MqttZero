@@ -2,10 +2,18 @@
 
 ## Decision
 
-The ten-round confirmation rejects the single-core topology-aware write path.
-Both boundary cells failed the delivery-p99 gate in ten-round candidate/base
-runs, while both same-assembly A/A controls passed. This is classified as a
-real regression, not measurement noise. The branch is not merged.
+The ten-round confirmation found reproducible delivery-p99 regressions on the
+single-core topology-aware write path: `QoS1 / 1 / 8 KiB` `1.116x` (`508 ->
+567 us`) and `QoS1 / 1 / 16 KiB` `1.105x` (`602 -> 666 us`), while both
+same-assembly A/A controls passed (`0.991x`, `0.957x`). This is a real
+regression, not measurement noise.
+
+On 2026-12-29 the topology-aware write policy was accepted for production
+under the throughput-priority tradeoff. These two cells stay within `-3%`
+throughput, the absolute p99 difference is `59-64 us`, and the two-host
+measured p99 geometric mean is about `0.94x` alongside broad throughput gains.
+The two cells remain documented exceptions, not a gate pass; the acceptance
+criterion is in `docs/performance/positioning.md`.
 
 ## Scope
 
@@ -51,10 +59,9 @@ noise.
 The single-core topology-aware write policy does not reproduce the earlier
 `QoS0 / 1 / 32 KiB` regression, but it introduces a reproducible delivery-p99
 regression on `QoS1 / 1 / 8 KiB` (`1.116x`) and `QoS1 / 1 / 16 KiB` (`1.105x`).
-The branch must not be merged as-is. No code was changed and no threshold was
-tuned in this round; the next step is the planned replacement of the
-`ProcessorCount`-based threshold (or a unified threshold) followed by
-single-core and multi-core revalidation.
+Those regressions were accepted as documented throughput-priority exceptions
+on 2026-12-29. No code was changed or threshold tuned in this validation
+round; the raw ten-round and A/A evidence is retained below.
 
 ## Raw Results
 

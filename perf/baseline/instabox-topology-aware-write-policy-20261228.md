@@ -2,12 +2,18 @@
 
 ## Decision
 
-The topology-aware candidate (`P_top`) is rejected for production. All eight
-Instabox cells improved or held throughput and had zero integrity failures,
-but two high-fanout 32-KiB QoS0 cells exceeded the 5% delivery-p99 regression
-gate.
+The topology-aware candidate (`P_top`) was initially rejected under the
+cell-scoped delivery-p99 gate, then accepted for production on 2026-12-29
+under the throughput-priority tradeoff. All eight Instabox cells improved or
+held throughput and had zero integrity failures; two high-fanout 32-KiB QoS0
+cells retain documented p99 regressions (`QoS0 / f16 / 32 KiB` `1.27x` and
+`QoS0 / f500 / 32 KiB` `1.13x`).
 
-`master` remains unchanged.
+The tradeoff is recorded explicitly: throughput and the p99 geometric mean
+improve across the measured matrix, while the named cells keep a tail-latency
+regression. The single-core confirmation is in
+`tencent-topology-write-policy-single-core-r10-20261229.md`; the acceptance
+criterion is in `docs/performance/positioning.md`.
 
 ## Scope
 
@@ -43,9 +49,10 @@ deliveries and sequence regressions.
 ## Outcome
 
 The core-count policy improved throughput, including the high-fanout cells,
-but the p99 tail regression on `QoS0 / f16 / 32 KiB` and
-`QoS0 / f500 / 32 KiB` violates the production gate. The candidate does not
-proceed to Tencent single-core regression validation or production merge.
+and was accepted on 2026-12-29 under the throughput-priority tradeoff. The p99
+tail regression on `QoS0 / f16 / 32 KiB` and `QoS0 / f500 / 32 KiB` remains a
+documented exception rather than a gate pass; the single-core confirmation is
+recorded separately.
 
 ## Raw Results
 
