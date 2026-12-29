@@ -550,11 +550,7 @@ internal sealed partial class MqttZeroBroker
         EnsureSessionShard(
             sender,
             nameof(RoutePublishLeaseAsync));
-        if (!_sessionStore.IsEnabled &&
-            !_messageStore.IsEnabled &&
-            !_retainedMessageStore.IsEnabled &&
-            _enqueueInterceptors.Length == 0 &&
-            _deliveryObservers.Length == 0)
+        if (!HasEnabledStore && !HasDeliveryExtension)
         {
             return RoutePublishLeaseFastAsync(
                 sender,

@@ -685,18 +685,13 @@ internal sealed partial class MqttZeroBroker
         MqttZeroAcceptedConnectionContext context,
         MqttZeroMessageLease lease)
     {
-        bool anyStoreEnabled =
-            _sessionStore.IsEnabled ||
-            _messageStore.IsEnabled ||
-            _retainedMessageStore.IsEnabled;
         bool anyExtensionRegistered =
             _publishInterceptors.Length != 0 ||
-            _enqueueInterceptors.Length != 0 ||
-            _deliveryObservers.Length != 0;
+            HasDeliveryExtension;
         return MqttZeroQosZeroRoutingPolicy.CanRoute(
             context.PendingPublishCount,
             lease.RetainFlag,
-            anyStoreEnabled,
+            HasEnabledStore,
             anyExtensionRegistered);
     }
 

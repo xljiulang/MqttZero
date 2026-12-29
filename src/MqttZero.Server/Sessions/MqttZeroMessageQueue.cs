@@ -194,6 +194,30 @@ internal sealed class MqttZeroMessageQueue
     }
 
     /// <summary>
+    /// 按引用查找消息索引，不创建委托。
+    /// </summary>
+    /// <param name="message">消息。</param>
+    /// <returns>消息索引；不存在时为 -1。</returns>
+    internal int IndexOfReference(MqttZeroQueuedMessage message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        int index = 0;
+        for (MqttZeroQueuedMessage? current = _head;
+            current != null;
+            current = current.QueueNext)
+        {
+            if (ReferenceEquals(current, message))
+            {
+                return index;
+            }
+
+            index++;
+        }
+
+        return -1;
+    }
+
+    /// <summary>
     /// 移除 At。
     /// </summary>
     /// <param name="index">索引。</param>

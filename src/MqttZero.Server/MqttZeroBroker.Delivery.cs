@@ -24,17 +24,27 @@ namespace MqttZero.Server;
 internal sealed partial class MqttZeroBroker
 {
     /// <summary>
-    /// 获取或设置 UseFastFanoutDelivery。
+    /// 是否启用了任意一个持久化 Store。
     /// </summary>
-    private bool UseFastFanoutDelivery
+    private bool HasEnabledStore
     {
         get
         {
-            return !_sessionStore.IsEnabled &&
-                !_messageStore.IsEnabled &&
-                !_retainedMessageStore.IsEnabled &&
-                _enqueueInterceptors.Length == 0 &&
-                _deliveryObservers.Length == 0;
+            return _sessionStore.IsEnabled ||
+                _messageStore.IsEnabled ||
+                _retainedMessageStore.IsEnabled;
+        }
+    }
+
+    /// <summary>
+    /// 是否注册了入队拦截器或投递观察者。
+    /// </summary>
+    private bool HasDeliveryExtension
+    {
+        get
+        {
+            return _enqueueInterceptors.Length != 0 ||
+                _deliveryObservers.Length != 0;
         }
     }
 
@@ -68,18 +78,6 @@ internal sealed partial class MqttZeroBroker
             delivery.RetainAsPublished && lease.RetainFlag;
         ReadOnlyMemory<uint> subscriptionIdentifiers =
             delivery.SubscriptionIdentifiersMemory;
-        if (UseFastFanoutDelivery)
-        {
-            return DeliverLeaseFastAsync(
-                delivery.Session,
-                lease,
-                deliveryQos,
-                retain,
-                subscriptionIdentifiers,
-                cancellationToken,
-                copySubscriptionIdentifiers: true);
-        }
-
         return EnqueueLeaseAsync(
             delivery.Session,
             lease,
@@ -471,7 +469,7 @@ internal sealed partial class MqttZeroBroker
     /// <remarks>
     /// 必须在会话所属分片上调用。会话连接在每次 await 之后重新读取，因为连接可能在等待期间被接管或断开。
     /// </remarks>
-    private async ValueTask EnqueueLeaseAsync(
+    internal async ValueTask EnqueueLeaseAsync(
         MqttZeroSessionState session,
         MqttZeroMessageLease lease,
         MqttQualityOfServiceLevel qos,
@@ -484,6 +482,10 @@ internal sealed partial class MqttZeroBroker
         EnsureSessionShard(
             session,
             nameof(EnqueueLeaseAsync));
+        long diagnosticOrdinal = lease.DiagnosticOrdinal;
+        session.OrderingDiagnostics?.Observe(
+            MqttZeroOrderingBoundary.FanoutEnqueue,
+            diagnosticOrdinal);
         DateTimeOffset? expiresAt = lease.ExpiresAt;
         if (expiresAt.HasValue &&
             expiresAt.Value <= _timeProvider.GetUtcNow())
@@ -598,6 +600,9 @@ internal sealed partial class MqttZeroBroker
                     message.SetMessageId(GetNextMessageId());
                     evicted = EnqueueMessage(session, message);
                     messageHeld = true;
+                    session.OrderingDiagnostics?.Observe(
+                        MqttZeroOrderingBoundary.SessionEnqueue,
+                        diagnosticOrdinal);
                 }
             }
 
@@ -654,8 +659,8 @@ internal sealed partial class MqttZeroBroker
                 }
                 catch
                 {
-                    int index = session.PendingMessages.FindIndex(
-                        item => ReferenceEquals(item, message));
+                    int index =
+                        session.PendingMessages.IndexOfReference(message);
                     if (index >= 0)
                     {
                         session.PendingMessages.RemoveAt(index);
@@ -1171,6 +1176,11 @@ internal sealed partial class MqttZeroBroker
         MqttZeroQueuedMessage evicted,
         CancellationToken cancellationToken)
     {
+        if (_deliveryObservers.Length == 0)
+        {
+            return;
+        }
+
         MqttZeroQueueMessageOverwrittenContext context = new()
         {
             ReceiverInfo = receiver,

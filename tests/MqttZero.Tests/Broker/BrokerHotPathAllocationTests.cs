@@ -356,12 +356,13 @@ namespace MqttZero.Tests.Broker
             MqttZeroMessageLease lease,
             CancellationToken cancellationToken)
         {
-            ValueTask route = broker.DeliverLeaseFastAsync(
+            ValueTask route = broker.EnqueueLeaseAsync(
                 receiver,
                 lease,
                 MqttQualityOfServiceLevel.AtLeastOnce,
                 retain: false,
                 ReadOnlyMemory<uint>.Empty,
+                senderConnection: null,
                 cancellationToken);
             if (!route.IsCompletedSuccessfully)
             {
