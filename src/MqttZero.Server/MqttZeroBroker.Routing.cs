@@ -109,11 +109,9 @@ internal sealed partial class MqttZeroBroker
         MqttZeroMessageLease storedLease = prepared.Lease;
         bool inserted =
             session.InboundQos2Messages.Count < _options.MaxAwaitingPubRel &&
-            session.InboundQos2Messages.TryAdd(packetIdentifier, storedLease);
-        if (inserted)
-        {
-            session.RoutedInboundQos2Messages.Remove(packetIdentifier);
-        }
+            session.InboundQos2Messages.TryAdd(
+                packetIdentifier,
+                new MqttZeroInboundQos2(storedLease));
 
         if (!inserted)
         {
@@ -144,8 +142,8 @@ internal sealed partial class MqttZeroBroker
             {
                 if (session.InboundQos2Messages.TryGetValue(
                         packetIdentifier,
-                        out MqttZeroMessageLease? stored) &&
-                    ReferenceEquals(stored, storedLease))
+                        out MqttZeroInboundQos2 stored) &&
+                    ReferenceEquals(stored.Lease, storedLease))
                 {
                     session.InboundQos2Messages.Remove(packetIdentifier);
                 }
@@ -172,18 +170,23 @@ internal sealed partial class MqttZeroBroker
                     connection,
                     storedLease,
                     cancellationToken).ConfigureAwait(false);
-                session.RoutedInboundQos2Messages[packetIdentifier] =
-                    MqttReasonCode.Success;
+                if (session.InboundQos2Messages.TryGetValue(
+                        packetIdentifier,
+                        out MqttZeroInboundQos2 stored) &&
+                    ReferenceEquals(stored.Lease, storedLease))
+                {
+                    session.InboundQos2Messages[packetIdentifier] =
+                        stored.MarkRouted();
+                }
             }
             catch
             {
                 if (session.InboundQos2Messages.TryGetValue(
                         packetIdentifier,
-                        out MqttZeroMessageLease? stored) &&
-                    ReferenceEquals(stored, storedLease))
+                        out MqttZeroInboundQos2 stored) &&
+                    ReferenceEquals(stored.Lease, storedLease))
                 {
                     session.InboundQos2Messages.Remove(packetIdentifier);
-                    session.RoutedInboundQos2Messages.Remove(packetIdentifier);
                 }
 
                 if (releaseSourceLease &&

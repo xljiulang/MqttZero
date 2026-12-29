@@ -112,12 +112,7 @@ internal sealed class MqttZeroSessionState
     /// <summary>
     /// 入站Qos2消息。
     /// </summary>
-    public MqttZeroPacketMap<MqttZeroMessageLease> InboundQos2Messages { get; } = new();
-
-    /// <summary>
-    /// Routed入站Qos2消息。
-    /// </summary>
-    public MqttZeroPacketMap<MqttReasonCode> RoutedInboundQos2Messages { get; } = new();
+    public MqttZeroPacketMap<MqttZeroInboundQos2> InboundQos2Messages { get; } = new();
 
     /// <summary>
     /// 获取或设置 Connection。

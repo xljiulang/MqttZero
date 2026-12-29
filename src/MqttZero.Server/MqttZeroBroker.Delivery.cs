@@ -1085,18 +1085,10 @@ internal sealed partial class MqttZeroBroker
         EnsureSessionShard(
             session,
             nameof(ProcessInboundPubRelAsync));
-        MqttZeroMessageLease? lease;
-        MqttReasonCode completionReason = MqttReasonCode.Success;
-        bool routeCompleted;
         bool stateRemoved = false;
-        session.InboundQos2Messages.TryGetValue(
-            packetIdentifier,
-            out lease);
-        routeCompleted = session.RoutedInboundQos2Messages.TryGetValue(
-            packetIdentifier,
-            out completionReason);
-
-        if (lease == null)
+        if (!session.InboundQos2Messages.TryGetValue(
+                packetIdentifier,
+                out MqttZeroInboundQos2 entry))
         {
             await connection.SendPubCompAsync(
                 packetIdentifier,
@@ -1105,6 +1097,8 @@ internal sealed partial class MqttZeroBroker
             return;
         }
 
+        MqttZeroMessageLease lease = entry.Lease;
+        bool routeCompleted = entry.Routed;
         if (!routeCompleted && CanDispatchInboundQos2)
         {
             // 快路径已经在会话分片上：直接路由可以让订阅端先收到消息再写 PUBCOMP，
@@ -1116,7 +1110,6 @@ internal sealed partial class MqttZeroBroker
                 lease,
                 cancellationToken).ConfigureAwait(false);
             session.InboundQos2Messages.Remove(packetIdentifier);
-            session.RoutedInboundQos2Messages.Remove(packetIdentifier);
 
             lease.Release();
             await connection.SendPubCompAsync(
@@ -1135,9 +1128,8 @@ internal sealed partial class MqttZeroBroker
                     connection,
                     lease,
                     cancellationToken).ConfigureAwait(false);
-                completionReason = MqttReasonCode.Success;
-                session.RoutedInboundQos2Messages[packetIdentifier] =
-                    completionReason;
+                entry = entry.MarkRouted();
+                session.InboundQos2Messages[packetIdentifier] = entry;
             }
 
             await DeleteInboundQos2Async(
@@ -1145,12 +1137,11 @@ internal sealed partial class MqttZeroBroker
                 packetIdentifier,
                 cancellationToken).ConfigureAwait(false);
             session.InboundQos2Messages.Remove(packetIdentifier);
-            session.RoutedInboundQos2Messages.Remove(packetIdentifier);
             stateRemoved = true;
 
             await connection.SendPubCompAsync(
                 packetIdentifier,
-                completionReason,
+                MqttReasonCode.Success,
                 cancellationToken).ConfigureAwait(false);
         }
         finally
@@ -1384,14 +1375,13 @@ internal sealed partial class MqttZeroBroker
         }
 
         session.InflightMessages.Clear();
-        foreach (MqttZeroMessageLease inbound in
+        foreach (MqttZeroInboundQos2 inbound in
             session.InboundQos2Messages.Values)
         {
-            inbound.Release();
+            inbound.Lease.Release();
         }
 
         session.InboundQos2Messages.Clear();
-        session.RoutedInboundQos2Messages.Clear();
     }
 
     /// <summary>

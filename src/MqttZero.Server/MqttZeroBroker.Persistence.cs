@@ -316,7 +316,9 @@ internal sealed partial class MqttZeroBroker
         lease.PacketIdentifier = persisted.PacketIdentifier;
         try
         {
-            session.InboundQos2Messages.Add(persisted.PacketIdentifier, lease);
+            session.InboundQos2Messages.Add(
+                persisted.PacketIdentifier,
+                new MqttZeroInboundQos2(lease));
         }
         catch
         {
@@ -1599,7 +1601,7 @@ internal sealed partial class MqttZeroBroker
             [.. session.PendingMessages];
         MqttZeroQueuedMessage[] inflight =
             [.. session.InflightMessages.Values];
-        KeyValuePair<ushort, MqttZeroMessageLease>[] inboundQos2 =
+        KeyValuePair<ushort, MqttZeroInboundQos2>[] inboundQos2 =
             [.. session.InboundQos2Messages];
 
         foreach (MqttZeroQueuedMessage message in pending)
@@ -1614,12 +1616,12 @@ internal sealed partial class MqttZeroBroker
                 .ConfigureAwait(false);
         }
 
-        foreach (KeyValuePair<ushort, MqttZeroMessageLease> inbound in inboundQos2)
+        foreach (KeyValuePair<ushort, MqttZeroInboundQos2> inbound in inboundQos2)
         {
             if (_messageStore.IsEnabled)
             {
                 await SaveInboundQos2Async(
-                    inbound.Value,
+                    inbound.Value.Lease,
                     session.ClientId,
                     inbound.Key,
                     cancellationToken).ConfigureAwait(false);
