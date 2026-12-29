@@ -473,6 +473,155 @@ namespace MqttZero.Tests
             Assert.Contains("Forward", violations[0], StringComparison.Ordinal);
         }
 
+        [Fact]
+        public void CancellationTokenParametersComeLast()
+        {
+            string repositoryRoot = FindRepositoryRoot();
+            List<string> violations = [];
+            string[] roots = ["src", "tests", "benchmarks", "samples"];
+            foreach (string root in roots)
+            {
+                string directory = Path.Combine(repositoryRoot, root);
+                if (!Directory.Exists(directory))
+                {
+                    continue;
+                }
+
+                foreach (string path in Directory.EnumerateFiles(
+                    directory,
+                    "*.cs",
+                    SearchOption.AllDirectories))
+                {
+                    if (IsGeneratedPath(path))
+                    {
+                        continue;
+                    }
+
+                    CompilationUnitSyntax rootNode = CSharpSyntaxTree.ParseText(
+                        File.ReadAllText(path),
+                        path: path,
+                        cancellationToken: TestContext.Current.CancellationToken)
+                        .GetCompilationUnitRoot(
+                            TestContext.Current.CancellationToken);
+                    violations.AddRange(CreateCancellationTokenOrderViolations(
+                        rootNode,
+                        path));
+                }
+            }
+
+            Assert.True(
+                violations.Count == 0,
+                "CancellationToken parameters must be last: " +
+                Environment.NewLine +
+                string.Join(Environment.NewLine, violations.Take(20)));
+        }
+
+        [Fact]
+        public void CancellationTokenOrderRuleDetectsInlineViolation()
+        {
+            const string source = """
+                internal sealed class Sample
+                {
+                    public void Run(
+                        CancellationToken cancellationToken,
+                        bool flag)
+                    {
+                    }
+                }
+                """;
+            CompilationUnitSyntax root = CSharpSyntaxTree.ParseText(
+                source,
+                cancellationToken: TestContext.Current.CancellationToken)
+                .GetCompilationUnitRoot(
+                    TestContext.Current.CancellationToken);
+
+            List<string> violations =
+                CreateCancellationTokenOrderViolations(root, "inline.cs");
+
+            Assert.Single(violations);
+            Assert.Contains("Run", violations[0], StringComparison.Ordinal);
+        }
+
+        private static List<string> CreateCancellationTokenOrderViolations(
+            CompilationUnitSyntax root,
+            string path)
+        {
+            List<string> violations = [];
+            foreach (BaseMethodDeclarationSyntax declaration in root
+                .DescendantNodes()
+                .OfType<BaseMethodDeclarationSyntax>())
+            {
+                string name = declaration switch
+                {
+                    MethodDeclarationSyntax method =>
+                        method.Identifier.ValueText,
+                    ConstructorDeclarationSyntax constructor =>
+                        constructor.Identifier.ValueText,
+                    OperatorDeclarationSyntax @operator =>
+                        @operator.OperatorToken.Text,
+                    ConversionOperatorDeclarationSyntax conversion =>
+                        conversion.Type.ToString(),
+                    DestructorDeclarationSyntax destructor =>
+                        "~" + destructor.Identifier.ValueText,
+                    _ => "member"
+                };
+                CheckCancellationTokenOrder(
+                    path,
+                    name,
+                    declaration.ParameterList,
+                    violations);
+            }
+
+            foreach (LocalFunctionStatementSyntax localFunction in root
+                .DescendantNodes()
+                .OfType<LocalFunctionStatementSyntax>())
+            {
+                CheckCancellationTokenOrder(
+                    path,
+                    localFunction.Identifier.ValueText,
+                    localFunction.ParameterList,
+                    violations);
+            }
+
+            return violations;
+        }
+
+        private static void CheckCancellationTokenOrder(
+            string path,
+            string name,
+            ParameterListSyntax parameterList,
+            List<string> violations)
+        {
+            bool seenCancellationToken = false;
+            foreach (ParameterSyntax parameter in parameterList.Parameters)
+            {
+                bool isCancellationToken = IsCancellationTokenParameter(parameter);
+                if (seenCancellationToken && !isCancellationToken)
+                {
+                    int line = parameter.GetLocation()
+                        .GetLineSpan()
+                        .StartLinePosition.Line + 1;
+                    violations.Add(
+                        $"{path}:{line}: method '{name}' has parameter " +
+                        $"'{parameter.Identifier.ValueText}' after " +
+                        "CancellationToken.");
+                    break;
+                }
+
+                seenCancellationToken |= isCancellationToken;
+            }
+        }
+
+        private static bool IsCancellationTokenParameter(
+            ParameterSyntax parameter)
+        {
+            string type = parameter.Type?.ToString() ?? string.Empty;
+            return type is
+                "CancellationToken" or
+                "System.Threading.CancellationToken" or
+                "global::System.Threading.CancellationToken";
+        }
+
         private static List<string> FindWireHelperForwards(
             string path,
             CompilationUnitSyntax root)
