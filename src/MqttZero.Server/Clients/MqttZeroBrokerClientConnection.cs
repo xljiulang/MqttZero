@@ -1240,34 +1240,10 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
                 "The outbound MQTT packet exceeds the client maximum packet size.");
         }
 
-        MqttZeroEgressControlFrame? frame =
-            TryRentEgressControlFrame(encodedLength);
-        if (frame != null)
-        {
-            MqttPacketCodec.Encode(
-                packet, ProtocolVersion,
-                frame.Writer);
-            await PostControlFrameAsync(
-                frame,
-                cancellationToken: cancellationToken)
-                .ConfigureAwait(false);
-            return;
-        }
-
-        using (await EnterWriteAsync(cancellationToken).ConfigureAwait(false))
-        {
-            BeginControlWrite();
-            try
-            {
-                MqttPacketCodec.Encode(packet, ProtocolVersion, _writer);
-                _ = await _writer.FlushAsync(cancellationToken).ConfigureAwait(false);
-                MarkPacketSent(encodedLength, false);
-            }
-            finally
-            {
-                EndControlWrite();
-            }
-        }
+        await SendControlPacketAsync(
+            packet,
+            encodedLength,
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -1309,34 +1285,10 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
                 "The outbound MQTT packet exceeds the client maximum packet size.");
         }
 
-        MqttZeroEgressControlFrame? frame =
-            TryRentEgressControlFrame(encodedLength);
-        if (frame != null)
-        {
-            MqttPacketCodec.Encode(
-                packet, ProtocolVersion,
-                frame.Writer);
-            await PostControlFrameAsync(
-                frame,
-                cancellationToken: cancellationToken)
-                .ConfigureAwait(false);
-            return;
-        }
-
-        using (await EnterWriteAsync(cancellationToken).ConfigureAwait(false))
-        {
-            BeginControlWrite();
-            try
-            {
-                MqttPacketCodec.Encode(packet, ProtocolVersion, _writer);
-                _ = await _writer.FlushAsync(cancellationToken).ConfigureAwait(false);
-                MarkPacketSent(encodedLength, false);
-            }
-            finally
-            {
-                EndControlWrite();
-            }
-        }
+        await SendControlPacketAsync(
+            packet,
+            encodedLength,
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
