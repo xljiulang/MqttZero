@@ -38,11 +38,6 @@ internal sealed class MqttZeroQueuedMessage
     internal MqttZeroQueuedMessage? Qos0Previous { get; set; }
 
     /// <summary>
-    /// 队列版本。
-    /// </summary>
-    internal long QueueVersion { get; set; }
-
-    /// <summary>
     /// 判断是否Queued。
     /// </summary>
     internal bool IsQueued { get; set; }
@@ -462,7 +457,6 @@ internal sealed class MqttZeroQueuedMessage
         Qos0Previous = null;
         IsQueued = false;
         IsQos0Queued = false;
-        QueueVersion++;
         State = MqttZeroPublishAcknowledgementStage.AwaitPubAck;
         _ = MessagePool.Return(this);
     }

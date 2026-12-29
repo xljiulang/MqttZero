@@ -8,7 +8,6 @@ namespace MqttZero.Server.Sessions;
 internal sealed class MqttZeroMessageQueue
 {
     private int _count;
-    private int _qos0CandidateCount;
     private MqttZeroQueuedMessage? _head;
     private MqttZeroQueuedMessage? _qos0Head;
     private MqttZeroQueuedMessage? _qos0Tail;
@@ -37,17 +36,6 @@ internal sealed class MqttZeroMessageQueue
         get
         {
             return Volatile.Read(ref _count);
-        }
-    }
-
-    /// <summary>
-    /// 获取或设置 ExpiryIndexCountForTest。
-    /// </summary>
-    internal int ExpiryIndexCountForTest
-    {
-        get
-        {
-            return _head?.ExpiresAt.HasValue == true ? 1 : 0;
         }
     }
 
@@ -246,7 +234,6 @@ internal sealed class MqttZeroMessageQueue
             current.QueueNext = null;
             current.QueuePrevious = null;
             current.IsQueued = false;
-            current.QueueVersion++;
             RemoveQos0Candidate(current);
             current = next;
         }
@@ -254,7 +241,6 @@ internal sealed class MqttZeroMessageQueue
         _head = null;
         _tail = null;
         _count = 0;
-        _qos0CandidateCount = 0;
         _qos0Head = null;
         _qos0Tail = null;
     }
@@ -347,7 +333,6 @@ internal sealed class MqttZeroMessageQueue
                 "The message is already linked to a queue.");
         }
 
-        message.QueueVersion++;
         message.IsQueued = true;
     }
 
@@ -408,7 +393,6 @@ internal sealed class MqttZeroMessageQueue
             _qos0Tail = message;
         }
 
-        _qos0CandidateCount++;
     }
 
     /// <summary>
@@ -445,7 +429,6 @@ internal sealed class MqttZeroMessageQueue
         message.Qos0Next = null;
         message.Qos0Previous = null;
         message.IsQos0Queued = false;
-        _qos0CandidateCount--;
     }
 
     /// <summary>
@@ -478,7 +461,6 @@ internal sealed class MqttZeroMessageQueue
         message.QueueNext = null;
         message.QueuePrevious = null;
         message.IsQueued = false;
-        message.QueueVersion++;
         _count--;
     }
 

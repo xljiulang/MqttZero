@@ -393,7 +393,7 @@ namespace MqttZero.Tests.Sessions
         }
 
         [Fact]
-        public void ExpiryIndexTracksOnlyThePendingHead()
+        public void RemoveExpiredAfterQueueDrainedReturnsNothing()
         {
             DateTimeOffset now = DateTimeOffset.UtcNow;
             MqttZeroMessageQueue queue = new(5_000);
@@ -418,7 +418,6 @@ namespace MqttZero.Tests.Sessions
             queue.RemoveExpired(now, removed);
 
             Assert.Empty(removed);
-            Assert.Equal(0, queue.ExpiryIndexCountForTest);
             foreach (MqttZeroQueuedMessage message in messages)
             {
                 message.Release();
