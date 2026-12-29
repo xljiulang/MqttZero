@@ -286,7 +286,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
         diagnostics?.RecordControlFrame(direct: false);
         if (_scheduler.Shard.IsCurrent)
         {
-            frame.MarkForActorRelease();
+            frame.MarkForEgressRelease();
             EnqueueControl(frame);
             return true;
         }
@@ -304,7 +304,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
             return false;
         }
 
-        frame.MarkForActorRelease();
+        frame.MarkForEgressRelease();
         MqttZeroControlPostWork work =
             MqttZeroControlPostWork.Rent(this, frame);
         try
@@ -320,7 +320,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
         {
             work.Release();
             frame.Fail(exception);
-            frame.ReleaseIfActorOwned();
+            frame.ReleaseIfEgressOwned();
             return false;
         }
 
@@ -494,7 +494,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     }
 
     /// <summary>
-    /// 记录 Actor 进入就绪队列的时间。
+    /// 记录 Egress 进入就绪队列的时间。
     /// </summary>
     /// <param name="timestampTicks">时间戳时钟滴答。</param>
     internal void MarkReady(long timestampTicks)
@@ -503,7 +503,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     }
 
     /// <summary>
-    /// 读取并清理 Actor 的就绪时间。
+    /// 读取并清理 Egress 的就绪时间。
     /// </summary>
     /// <returns>就绪时间；尚无可读取值时返回零。</returns>
     internal long ConsumeReadyTimestampTicks()
@@ -1029,7 +1029,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
             {
                 MqttZeroEgressControlFrame frame = _controlBatch[index];
                 frame.Complete();
-                frame.ReleaseIfActorOwned();
+                frame.ReleaseIfEgressOwned();
             }
         }
         catch (Exception exception)
@@ -1038,7 +1038,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
             {
                 MqttZeroEgressControlFrame frame = _controlBatch[index];
                 frame.Fail(exception);
-                frame.ReleaseIfActorOwned();
+                frame.ReleaseIfEgressOwned();
             }
 
             throw;
@@ -1118,14 +1118,14 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
         {
             MqttZeroEgressControlFrame frame = _controlQueue.Dequeue();
             frame.Fail(exception);
-            frame.ReleaseIfActorOwned();
+            frame.ReleaseIfEgressOwned();
         }
 
         for (int index = 0; index < _controlBatch.Count; index++)
         {
             MqttZeroEgressControlFrame frame = _controlBatch[index];
             frame.Fail(exception);
-            frame.ReleaseIfActorOwned();
+            frame.ReleaseIfEgressOwned();
         }
 
         _controlBatch.Clear();

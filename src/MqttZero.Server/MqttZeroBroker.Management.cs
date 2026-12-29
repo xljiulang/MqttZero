@@ -297,8 +297,8 @@ internal sealed partial class MqttZeroBroker
             return false;
         }
 
-        MqttZeroSessionEgress? pump = session.TakeEgress();
-        await StopEgressAsync(pump).ConfigureAwait(false);
+        MqttZeroSessionEgress? egress = session.TakeEgress();
+        await StopEgressAsync(egress).ConfigureAwait(false);
         await connection.CloseAsync(reasonCode, cancellationToken).ConfigureAwait(false);
         return true;
     }

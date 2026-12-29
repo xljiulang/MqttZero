@@ -72,7 +72,7 @@ internal static partial class MqttZeroBrokerLogging
     [LoggerMessage(
         EventId = 1004,
         Level = LogLevel.Error,
-        Message = "MQTTZero outbound pump failed for client {ClientId}.")]
+        Message = "MQTTZero session egress failed for client {ClientId}.")]
     public static partial void LogEgressFailure(
         ILogger<MqttZeroBroker> logger,
         string clientId,

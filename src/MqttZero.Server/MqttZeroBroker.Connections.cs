@@ -1756,8 +1756,8 @@ internal sealed partial class MqttZeroBroker
             MqttZeroSessionLifecycleSnapshot lifecycle =
                 existing.Lifecycle;
             transaction.OldConnection = lifecycle.Connection;
-            transaction.PreviousPumpSession = existing;
-            transaction.PreviousPump = existing.TakeEgress();
+            transaction.PreviousEgressSession = existing;
+            transaction.PreviousEgress = existing.TakeEgress();
             if (transaction.OldConnection != null &&
                 lifecycle.WillMessage != null &&
                 lifecycle.WillMessage.DelayInterval == 0)
@@ -1797,8 +1797,8 @@ internal sealed partial class MqttZeroBroker
             restoreLifecycle.WillMessage;
         transaction.PreviousWillDueAt =
             restoreLifecycle.WillDueAt;
-        transaction.PreviousPumpSession = existing;
-        transaction.PreviousPump = existing.TakeEgress();
+        transaction.PreviousEgressSession = existing;
+        transaction.PreviousEgress = existing.TakeEgress();
         existing.UpdateLifecycle(
             lifecycle => lifecycle with
             {
@@ -1880,8 +1880,8 @@ internal sealed partial class MqttZeroBroker
         MqttZeroConnectTransaction transaction,
         CancellationToken cancellationToken)
     {
-        await StopEgressAsync(transaction.PreviousPump).ConfigureAwait(false);
-        transaction.PreviousPumpStopped = transaction.PreviousPump != null;
+        await StopEgressAsync(transaction.PreviousEgress).ConfigureAwait(false);
+        transaction.PreviousEgressStopped = transaction.PreviousEgress != null;
         await PublishTakeoverWillAsync(transaction).ConfigureAwait(false);
         await SendSuccessfulConnAckAsync(transaction).ConfigureAwait(false);
         transaction.NewConnection.IsConnectedClientCounted = true;
@@ -2050,9 +2050,9 @@ internal sealed partial class MqttZeroBroker
             CreateRestoreState(
                 transaction.ReplacedSession,
                 transaction.OldConnection,
-                transaction.PreviousPumpSession,
-                transaction.PreviousPump,
-                transaction.PreviousPumpStopped,
+                transaction.PreviousEgressSession,
+                transaction.PreviousEgress,
+                transaction.PreviousEgressStopped,
                 transaction.PreviousCleanStart,
                 transaction.PreviousExpiryInterval,
                 transaction.PreviousDisconnectedAt,
@@ -2080,9 +2080,9 @@ internal sealed partial class MqttZeroBroker
     /// </summary>
     /// <param name="replacedSession">replaced会话。</param>
     /// <param name="oldConnection">old连接。</param>
-    /// <param name="previousPumpSession">前一个Pump会话。</param>
-    /// <param name="previousPump">前一个Pump。</param>
-    /// <param name="previousPumpStopped">前一个PumpStopped。</param>
+    /// <param name="previousEgressSession">前一个 Egress 会话。</param>
+    /// <param name="previousEgress">前一个 Egress。</param>
+    /// <param name="previousEgressStopped">前一个 Egress 是否已停止。</param>
     /// <param name="previousCleanStart">前一个CleanStart。</param>
     /// <param name="previousExpiryInterval">前一个Expiry间隔。</param>
     /// <param name="previousDisconnectedAt">前一个DisconnectedAt。</param>
@@ -2092,9 +2092,9 @@ internal sealed partial class MqttZeroBroker
     private static MqttZeroSessionRestoreState CreateRestoreState(
         MqttZeroSessionState? replacedSession,
         MqttZeroBrokerClientConnection? oldConnection,
-        MqttZeroSessionState? previousPumpSession,
-        MqttZeroSessionEgress? previousPump,
-        bool previousPumpStopped,
+        MqttZeroSessionState? previousEgressSession,
+        MqttZeroSessionEgress? previousEgress,
+        bool previousEgressStopped,
         bool previousCleanStart,
         uint previousExpiryInterval,
         DateTimeOffset? previousDisconnectedAt,
@@ -2104,9 +2104,9 @@ internal sealed partial class MqttZeroBroker
         return new MqttZeroSessionRestoreState(
             replacedSession,
             oldConnection,
-            previousPumpSession,
-            previousPump,
-            previousPumpStopped,
+            previousEgressSession,
+            previousEgress,
+            previousEgressStopped,
             previousCleanStart,
             previousExpiryInterval,
             previousDisconnectedAt,
@@ -2208,10 +2208,10 @@ internal sealed partial class MqttZeroBroker
         }
 
         RestoreSessionEgress(
-            restore.PreviousPumpSession,
+            restore.PreviousEgressSession,
             restore.OldConnection,
-            restore.PreviousPump,
-            restore.PreviousPumpStopped);
+            restore.PreviousEgress,
+            restore.PreviousEgressStopped);
         if (!existingPersistenceDeleted)
         {
             return;
@@ -2305,10 +2305,10 @@ internal sealed partial class MqttZeroBroker
             });
 
         RestoreSessionEgress(
-            restore.PreviousPumpSession,
+            restore.PreviousEgressSession,
             restore.OldConnection,
-            restore.PreviousPump,
-            restore.PreviousPumpStopped);
+            restore.PreviousEgress,
+            restore.PreviousEgressStopped);
         if (!persistRestoredSession)
         {
             return;
@@ -2333,27 +2333,27 @@ internal sealed partial class MqttZeroBroker
     /// </summary>
     /// <param name="session">会话。</param>
     /// <param name="connection">连接。</param>
-    /// <param name="pump">对应的 pump。</param>
-    /// <param name="pumpStopped">对应的 pumpStopped。</param>
+    /// <param name="egress">会话出站所有者。</param>
+    /// <param name="egressStopped">出站是否已停止。</param>
     private void RestoreSessionEgress(
         MqttZeroSessionState? session,
         MqttZeroBrokerClientConnection? connection,
-        MqttZeroSessionEgress? pump,
-        bool pumpStopped)
+        MqttZeroSessionEgress? egress,
+        bool egressStopped)
     {
         if (session == null || connection == null)
         {
             return;
         }
 
-        if (!pumpStopped && pump != null)
+        if (!egressStopped && egress != null)
         {
-            if (!session.TryAttachEgress(connection, pump))
+            if (!session.TryAttachEgress(connection, egress))
             {
                 return;
             }
 
-            pump.Signal();
+            egress.Signal();
             return;
         }
 

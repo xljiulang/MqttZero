@@ -1230,7 +1230,7 @@ internal sealed partial class MqttZeroBroker
         if (!session.TryAttachEgress(connection, egress))
         {
             throw new InvalidOperationException(
-                "The MQTT session already has an outbound pump.");
+                "The MQTT session already has a session egress.");
         }
 
         connection.AttachEgress(egress);

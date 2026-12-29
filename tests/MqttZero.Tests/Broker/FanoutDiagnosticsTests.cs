@@ -335,8 +335,8 @@ public sealed class FanoutDiagnosticsTests
     {
         MqttZeroFanoutDiagnostics diagnostics = new(enabled: true);
 
-        diagnostics.RecordEgressScheduledActor();
-        diagnostics.RecordEgressSchedulerPass(actorCount: 3, 20);
+        diagnostics.RecordEgressScheduled();
+        diagnostics.RecordEgressSchedulerPass(egressCount: 3, 20);
         diagnostics.RecordEgressDrain();
         diagnostics.RecordEgressDrainTiming(15);
         diagnostics.RecordEgressDataBatch(messageCount: 8, encodedBytes: 4096);
@@ -345,9 +345,9 @@ public sealed class FanoutDiagnosticsTests
         MqttZeroFanoutDiagnosticsSnapshot snapshot =
             diagnostics.GetSnapshot();
 
-        Assert.Equal(1, snapshot.EgressScheduledActorCount);
+        Assert.Equal(1, snapshot.EgressScheduledCount);
         Assert.Equal(1, snapshot.EgressSchedulerPassCount);
-        Assert.Equal(3, snapshot.EgressScheduledActorPassCount);
+        Assert.Equal(3, snapshot.EgressScheduledPassCount);
         Assert.Equal(20, snapshot.TotalEgressSchedulerTicks);
         Assert.Equal(1, snapshot.EgressDrainCount);
         Assert.Equal(15, snapshot.TotalEgressDrainTicks);
@@ -423,7 +423,7 @@ public sealed class FanoutDiagnosticsTests
         diagnostics.RecordEgressEmptyDataDrain();
         diagnostics.RecordEgressSynchronousFlush(
             ToStopwatchTicks(1));
-        diagnostics.RecordEgressScheduledActor();
+        diagnostics.RecordEgressScheduled();
         diagnostics.RecordEgressSchedulerPass(1, 2);
         diagnostics.RecordEgressDrain();
         diagnostics.RecordEgressDrainTiming(3);
@@ -466,7 +466,7 @@ public sealed class FanoutDiagnosticsTests
         Assert.Equal(0, snapshot.TotalAcknowledgementCoreTicks);
         Assert.Equal(0, snapshot.MaxAcknowledgementCoreTicks);
         Assert.Equal(0, snapshot.MessageStoreFastPathCount);
-        Assert.Equal(0, snapshot.EgressScheduledActorCount);
+        Assert.Equal(0, snapshot.EgressScheduledCount);
         Assert.Equal(0, snapshot.EgressDrainCount);
         Assert.Equal(0, snapshot.EgressDataBatchCount);
         Assert.Equal(0, snapshot.EgressFlushStartCount);

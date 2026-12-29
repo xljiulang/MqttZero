@@ -494,8 +494,8 @@ internal sealed partial class MqttZeroBroker
             return;
         }
 
-        MqttZeroSessionEgress? pump = session.TakeEgress();
-        await StopEgressAsync(pump).ConfigureAwait(false);
+        MqttZeroSessionEgress? egress = session.TakeEgress();
+        await StopEgressAsync(egress).ConfigureAwait(false);
         _ = CloseKeepAliveTimeoutConnectionAsync(
             connection,
             cancellationToken);
@@ -756,8 +756,8 @@ internal sealed partial class MqttZeroBroker
         RemoveSessionDeadlines(session);
         await RemoveSessionSubscriptionsFromRouteAsync(session)
             .ConfigureAwait(false);
-        MqttZeroSessionEgress? pump = session.TakeEgress();
-        await StopEgressAsync(pump).ConfigureAwait(false);
+        MqttZeroSessionEgress? egress = session.TakeEgress();
+        await StopEgressAsync(egress).ConfigureAwait(false);
         try
         {
             await DeleteClientPersistenceAsync(

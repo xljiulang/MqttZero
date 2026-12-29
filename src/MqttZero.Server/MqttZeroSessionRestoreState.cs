@@ -14,9 +14,9 @@ internal readonly struct MqttZeroSessionRestoreState
     /// </summary>
     /// <param name="replacedSession">replaced会话。</param>
     /// <param name="oldConnection">old连接。</param>
-    /// <param name="previousPumpSession">前一个Pump会话。</param>
-    /// <param name="previousPump">前一个Pump。</param>
-    /// <param name="previousPumpStopped">前一个PumpStopped。</param>
+    /// <param name="previousEgressSession">前一个 Egress 会话。</param>
+    /// <param name="previousEgress">前一个 Egress。</param>
+    /// <param name="previousEgressStopped">前一个 Egress 是否已停止。</param>
     /// <param name="previousCleanStart">前一个CleanStart。</param>
     /// <param name="previousExpiryInterval">前一个Expiry间隔。</param>
     /// <param name="previousDisconnectedAt">前一个DisconnectedAt。</param>
@@ -25,9 +25,9 @@ internal readonly struct MqttZeroSessionRestoreState
     public MqttZeroSessionRestoreState(
         MqttZeroSessionState? replacedSession,
         MqttZeroBrokerClientConnection? oldConnection,
-        MqttZeroSessionState? previousPumpSession,
-        MqttZeroSessionEgress? previousPump,
-        bool previousPumpStopped,
+        MqttZeroSessionState? previousEgressSession,
+        MqttZeroSessionEgress? previousEgress,
+        bool previousEgressStopped,
         bool previousCleanStart,
         uint previousExpiryInterval,
         DateTimeOffset? previousDisconnectedAt,
@@ -36,9 +36,9 @@ internal readonly struct MqttZeroSessionRestoreState
     {
         ReplacedSession = replacedSession;
         OldConnection = oldConnection;
-        PreviousPumpSession = previousPumpSession;
-        PreviousPump = previousPump;
-        PreviousPumpStopped = previousPumpStopped;
+        PreviousEgressSession = previousEgressSession;
+        PreviousEgress = previousEgress;
+        PreviousEgressStopped = previousEgressStopped;
         PreviousCleanStart = previousCleanStart;
         PreviousExpiryInterval = previousExpiryInterval;
         PreviousDisconnectedAt = previousDisconnectedAt;
@@ -57,19 +57,19 @@ internal readonly struct MqttZeroSessionRestoreState
     public MqttZeroBrokerClientConnection? OldConnection { get; }
 
     /// <summary>
-    /// 前一个Pump会话。
+    /// 前一个 Egress 会话。
     /// </summary>
-    public MqttZeroSessionState? PreviousPumpSession { get; }
+    public MqttZeroSessionState? PreviousEgressSession { get; }
 
     /// <summary>
-    /// 前一个Pump。
+    /// 前一个 Egress。
     /// </summary>
-    public MqttZeroSessionEgress? PreviousPump { get; }
+    public MqttZeroSessionEgress? PreviousEgress { get; }
 
     /// <summary>
-    /// 前一个PumpStopped。
+    /// 前一个 Egress 是否已停止。
     /// </summary>
-    public bool PreviousPumpStopped { get; }
+    public bool PreviousEgressStopped { get; }
 
     /// <summary>
     /// 前一个CleanStart。

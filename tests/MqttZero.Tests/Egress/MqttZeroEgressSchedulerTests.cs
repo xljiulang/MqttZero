@@ -44,9 +44,9 @@ public sealed class MqttZeroEgressSchedulerTests
             TestContext.Current.CancellationToken);
         MqttZeroFanoutDiagnosticsSnapshot snapshot =
             diagnostics.GetSnapshot();
-        Assert.Equal(1, snapshot.EgressScheduledActorCount);
+        Assert.Equal(1, snapshot.EgressScheduledCount);
         Assert.Equal(1, snapshot.EgressSchedulerPassCount);
-        Assert.Equal(1, snapshot.EgressScheduledActorPassCount);
+        Assert.Equal(1, snapshot.EgressScheduledPassCount);
         Assert.Equal(1, snapshot.EgressDrainCount);
         Assert.Equal(1, snapshot.EgressReadyToExecuteCount);
         Assert.True(snapshot.TotalEgressReadyToExecuteTicks > 0);
@@ -105,9 +105,9 @@ public sealed class MqttZeroEgressSchedulerTests
                 TestContext.Current.CancellationToken);
             MqttZeroFanoutDiagnosticsSnapshot snapshot =
                 diagnostics.GetSnapshot();
-            Assert.Equal(3, snapshot.EgressScheduledActorCount);
+            Assert.Equal(3, snapshot.EgressScheduledCount);
             Assert.True(snapshot.EgressSchedulerPassCount >= 1);
-            Assert.Equal(3, snapshot.EgressScheduledActorPassCount);
+            Assert.Equal(3, snapshot.EgressScheduledPassCount);
         }
         finally
         {
@@ -144,7 +144,7 @@ public sealed class MqttZeroEgressSchedulerTests
                 async cancellationToken =>
                 {
                     actor.Signal();
-                    _ = await scheduler.DrainReadyActorsCurrentShardAsync(
+                    _ = await scheduler.DrainReadyEgressCurrentShardAsync(
                         Stopwatch.Frequency / 1000,
                         cancellationToken);
                     directDrainCompleted.TrySetResult();

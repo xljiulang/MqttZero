@@ -9,7 +9,7 @@ namespace MqttZero.Server.Egress;
 /// </summary>
 internal sealed class MqttZeroEgressScheduler : IAsyncDisposable
 {
-    private const int MaximumActorExecutionsPerPass = 64;
+    private const int MaximumEgressExecutionsPerPass = 64;
     private static readonly long PassBudgetTimestampTicks = Math.Max(1, Stopwatch.Frequency / 4000);
 
     private readonly MqttZeroFanoutDiagnostics? _diagnostics;
@@ -68,7 +68,7 @@ internal sealed class MqttZeroEgressScheduler : IAsyncDisposable
             }
 
             egress.MarkReady(Stopwatch.GetTimestamp());
-            _diagnostics?.RecordEgressScheduledActor();
+            _diagnostics?.RecordEgressScheduled();
             _ready.Enqueue(egress);
             Schedule();
         }
@@ -148,19 +148,19 @@ internal sealed class MqttZeroEgressScheduler : IAsyncDisposable
     {
         long deadlineTimestamp =
             Stopwatch.GetTimestamp() + PassBudgetTimestampTicks;
-        _ = await DrainReadyActorsAsync(
+        _ = await DrainReadyEgressAsync(
             deadlineTimestamp,
-            MaximumActorExecutionsPerPass,
+            MaximumEgressExecutionsPerPass,
             cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// 在所属分片上立即执行当前就绪 Actor。
+    /// 在所属分片上立即执行当前就绪 Egress。
     /// </summary>
     /// <param name="budgetTicks">本次续排的时间预算。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    /// <returns>预算耗尽后仍有就绪 Actor 时为 <see langword="true"/>。</returns>
-    internal async ValueTask<bool> DrainReadyActorsCurrentShardAsync(
+    /// <returns>预算耗尽后仍有就绪 Egress 时为 <see langword="true"/>。</returns>
+    internal async ValueTask<bool> DrainReadyEgressCurrentShardAsync(
         long budgetTicks,
         CancellationToken cancellationToken)
     {
@@ -172,9 +172,9 @@ internal sealed class MqttZeroEgressScheduler : IAsyncDisposable
 
         long deadlineTimestamp =
             Stopwatch.GetTimestamp() + Math.Max(0, budgetTicks);
-        bool hasMore = await DrainReadyActorsAsync(
+        bool hasMore = await DrainReadyEgressAsync(
             deadlineTimestamp,
-            MaximumActorExecutionsPerPass,
+            MaximumEgressExecutionsPerPass,
             cancellationToken).ConfigureAwait(false);
         if (hasMore)
         {
@@ -185,22 +185,22 @@ internal sealed class MqttZeroEgressScheduler : IAsyncDisposable
     }
 
     /// <summary>
-    /// 排空当前就绪 Actor。
+    /// 排空当前就绪 Egress。
     /// </summary>
     /// <param name="deadlineTimestamp">截止时间戳。</param>
-    /// <param name="maximumActors">最大 Actor 数量。</param>
+    /// <param name="maximumEgress">最大 Egress 数量。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    /// <returns>仍有就绪 Actor 时为 <see langword="true"/>。</returns>
-    private async ValueTask<bool> DrainReadyActorsAsync(
+    /// <returns>仍有就绪 Egress 时为 <see langword="true"/>。</returns>
+    private async ValueTask<bool> DrainReadyEgressAsync(
         long deadlineTimestamp,
-        int maximumActors,
+        int maximumEgress,
         CancellationToken cancellationToken)
     {
         long started = Stopwatch.GetTimestamp();
-        int actorCount = 0;
+        int egressCount = 0;
         try
         {
-            while (actorCount < maximumActors &&
+            while (egressCount < maximumEgress &&
                 Stopwatch.GetTimestamp() < deadlineTimestamp &&
                 _ready.TryDequeue(out MqttZeroSessionEgress? egress))
             {
@@ -225,7 +225,7 @@ internal sealed class MqttZeroEgressScheduler : IAsyncDisposable
                     egress.OnExecutionReleased();
                 }
 
-                actorCount++;
+                egressCount++;
             }
 
             return !_ready.IsEmpty;
@@ -233,7 +233,7 @@ internal sealed class MqttZeroEgressScheduler : IAsyncDisposable
         finally
         {
             _diagnostics?.RecordEgressSchedulerPass(
-                actorCount,
+                egressCount,
                 Stopwatch.GetTimestamp() - started);
         }
     }

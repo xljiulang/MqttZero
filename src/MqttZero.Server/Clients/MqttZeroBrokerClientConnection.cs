@@ -1950,7 +1950,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="waitForWrite">wait写入。</param>
     /// <param name="coalesceOnShard">coalesceOn分片。</param>
-    /// <returns>控制帧由 Egress Actor 接管时为 <see langword="true"/>。</returns>
+    /// <returns>控制帧由 Egress 接管时为 <see langword="true"/>。</returns>
     private async ValueTask<bool> PostControlFrameAsync(
         MqttZeroEgressControlFrame frame,
         CancellationToken cancellationToken,

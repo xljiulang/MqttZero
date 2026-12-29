@@ -91,7 +91,7 @@ internal sealed partial class MqttZeroBroker
             return;
         }
 
-        MqttZeroSessionEgress? pump = session.TakeEgress();
+        MqttZeroSessionEgress? egress = session.TakeEgress();
         uint expiryInterval = lifecycle.ExpiryInterval;
         (MqttZeroWillMessage? willMessage, DateTimeOffset? willDueAt) =
             ResolveDetachedWill(
@@ -111,10 +111,10 @@ internal sealed partial class MqttZeroBroker
         await RegisterSessionDeadlinesOnShardAsync(
             session,
             CancellationToken.None).ConfigureAwait(false);
-        if (pump != null)
+        if (egress != null)
         {
             connection.Abort();
-            await StopEgressAsync(pump).ConfigureAwait(false);
+            await StopEgressAsync(egress).ConfigureAwait(false);
         }
 
         if (!removeSession && _sessionStore.IsEnabled)
@@ -265,14 +265,14 @@ internal sealed partial class MqttZeroBroker
     /// <summary>
     /// 停止出站。
     /// </summary>
-    /// <param name="pump">对应的 pump。</param>
+    /// <param name="egress">会话出站所有者。</param>
     /// <returns>表示异步操作的任务。</returns>
     private static async ValueTask StopEgressAsync(
-        MqttZeroSessionEgress? pump)
+        MqttZeroSessionEgress? egress)
     {
-        if (pump != null)
+        if (egress != null)
         {
-            await pump.StopAsync().ConfigureAwait(false);
+            await egress.StopAsync().ConfigureAwait(false);
         }
     }
 

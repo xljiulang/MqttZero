@@ -176,11 +176,11 @@ internal sealed partial class MqttZeroBroker
         foreach (MqttZeroSessionState session in _sessions.Values)
         {
             MqttZeroBrokerClientConnection? connection = session.Connection;
-            MqttZeroSessionEgress? pump = session.TakeEgress();
-            if (pump != null)
+            MqttZeroSessionEgress? egress = session.TakeEgress();
+            if (egress != null)
             {
                 connection?.Abort();
-                await StopEgressAsync(pump).ConfigureAwait(false);
+                await StopEgressAsync(egress).ConfigureAwait(false);
             }
 
             if (connection == null || connection.IsClosed)
@@ -235,8 +235,8 @@ internal sealed partial class MqttZeroBroker
         {
             foreach (MqttZeroSessionState session in _sessions.Values)
             {
-                MqttZeroSessionEgress? pump = session.TakeEgress();
-                await StopEgressAsync(pump).ConfigureAwait(false);
+                MqttZeroSessionEgress? egress = session.TakeEgress();
+                await StopEgressAsync(egress).ConfigureAwait(false);
             }
 
             await shardSet.DisposeAsync().ConfigureAwait(false);

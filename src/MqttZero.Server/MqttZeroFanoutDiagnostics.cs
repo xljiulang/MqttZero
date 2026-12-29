@@ -48,8 +48,8 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     private long _maxFanoutTicks;
     private long _publishCount;
     private long _remoteBatchCount;
-    private long _scheduledActorCount;
-    private long _scheduledActorPassCount;
+    private long _scheduledEgressCount;
+    private long _scheduledEgressPassCount;
     private long _schedulerPassCount;
     private long _totalEgressDrainTicks;
     private long _maxEgressDrainTicks;
@@ -438,9 +438,9 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
             Interlocked.Read(ref _encodedPublishCount),
             Interlocked.Read(ref _flushWaitCount),
             Volatile.Read(ref _maxPendingQueueDepth),
-            Interlocked.Read(ref _scheduledActorCount),
+            Interlocked.Read(ref _scheduledEgressCount),
             Interlocked.Read(ref _schedulerPassCount),
-            Interlocked.Read(ref _scheduledActorPassCount),
+            Interlocked.Read(ref _scheduledEgressPassCount),
             Interlocked.Read(ref _totalEgressSchedulerTicks),
             Interlocked.Read(ref _totalEgressDrainTicks),
             Interlocked.Read(ref _maxEgressDrainTicks),
@@ -610,7 +610,7 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     }
 
     /// <summary>
-    /// 记录出站 Actor 从就绪到执行前的等待时间。
+    /// 记录出站 Egress 从就绪到执行前的等待时间。
     /// </summary>
     /// <param name="elapsedTicks">等待时钟滴答。</param>
     public void RecordEgressReadyToExecute(long elapsedTicks)
@@ -927,23 +927,23 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
     }
 
     /// <summary>
-    /// 记录出站ScheduledActor。
+    /// 记录出站 Scheduled 次数。
     /// </summary>
-    public void RecordEgressScheduledActor()
+    public void RecordEgressScheduled()
     {
         if (_enabled)
         {
-            Interlocked.Increment(ref _scheduledActorCount);
+            Interlocked.Increment(ref _scheduledEgressCount);
         }
     }
 
     /// <summary>
     /// 记录出站调度器轮次。
     /// </summary>
-    /// <param name="actorCount">actor数量。</param>
+    /// <param name="egressCount">Egress 数量。</param>
     /// <param name="elapsedTicks">elapsed时钟滴答。</param>
     public void RecordEgressSchedulerPass(
-        int actorCount,
+        int egressCount,
         long elapsedTicks)
     {
         if (!_enabled)
@@ -952,7 +952,7 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
         }
 
         Interlocked.Increment(ref _schedulerPassCount);
-        Interlocked.Add(ref _scheduledActorPassCount, actorCount);
+        Interlocked.Add(ref _scheduledEgressPassCount, egressCount);
         Interlocked.Add(ref _totalEgressSchedulerTicks, elapsedTicks);
     }
 
@@ -1481,9 +1481,9 @@ internal sealed class MqttZeroFanoutDiagnostics : IDisposable
         Interlocked.Exchange(ref _encodedPublishCount, 0);
         Interlocked.Exchange(ref _flushWaitCount, 0);
         Interlocked.Exchange(ref _maxPendingQueueDepth, 0);
-        Interlocked.Exchange(ref _scheduledActorCount, 0);
+        Interlocked.Exchange(ref _scheduledEgressCount, 0);
         Interlocked.Exchange(ref _schedulerPassCount, 0);
-        Interlocked.Exchange(ref _scheduledActorPassCount, 0);
+        Interlocked.Exchange(ref _scheduledEgressPassCount, 0);
         Interlocked.Exchange(ref _totalEgressSchedulerTicks, 0);
         Interlocked.Exchange(ref _totalEgressDrainTicks, 0);
         Interlocked.Exchange(ref _maxEgressDrainTicks, 0);

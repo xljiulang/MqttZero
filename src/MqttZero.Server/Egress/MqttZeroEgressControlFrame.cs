@@ -149,9 +149,9 @@ internal sealed class MqttZeroEgressControlFrame : IValueTaskSource, IDisposable
     }
 
     /// <summary>
-    /// 标记为由 Egress Actor 释放。
+    /// 标记为由 Egress 释放。
     /// </summary>
-    internal void MarkForActorRelease()
+    internal void MarkForEgressRelease()
     {
         Volatile.Write(ref _releaseOnCompletion, 1);
     }
@@ -185,9 +185,9 @@ internal sealed class MqttZeroEgressControlFrame : IValueTaskSource, IDisposable
     }
 
     /// <summary>
-    /// 释放IfActorOwned。
+    /// 释放IfEgressOwned。
     /// </summary>
-    internal void ReleaseIfActorOwned()
+    internal void ReleaseIfEgressOwned()
     {
         if (Volatile.Read(ref _releaseOnCompletion) != 0)
         {

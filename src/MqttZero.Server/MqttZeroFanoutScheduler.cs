@@ -194,7 +194,7 @@ internal sealed class MqttZeroFanoutScheduler : IAsyncDisposable
                     !cancellationToken.IsCancellationRequested)
                 {
                     _ = await _egressScheduler
-                        .DrainReadyActorsCurrentShardAsync(
+                        .DrainReadyEgressCurrentShardAsync(
                             LocalEgressFollowUpBudgetTimestampTicks,
                             cancellationToken)
                         .ConfigureAwait(false);

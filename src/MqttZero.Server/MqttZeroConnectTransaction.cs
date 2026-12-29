@@ -181,19 +181,19 @@ internal sealed class MqttZeroConnectTransaction
     public DateTimeOffset? PreviousWillDueAt { get; set; }
 
     /// <summary>
-    /// 前一个Pump会话。
+    /// 前一个 Egress 会话。
     /// </summary>
-    public MqttZeroSessionState? PreviousPumpSession { get; set; }
+    public MqttZeroSessionState? PreviousEgressSession { get; set; }
 
     /// <summary>
-    /// 前一个Pump。
+    /// 前一个 Egress。
     /// </summary>
-    public MqttZeroSessionEgress? PreviousPump { get; set; }
+    public MqttZeroSessionEgress? PreviousEgress { get; set; }
 
     /// <summary>
-    /// 前一个PumpStopped。
+    /// 前一个 Egress 是否已停止。
     /// </summary>
-    public bool PreviousPumpStopped { get; set; }
+    public bool PreviousEgressStopped { get; set; }
 
     /// <summary>
     /// Old连接。

@@ -22,7 +22,7 @@ public sealed class ControlPostWorkPoolTests
             new();
         await using MqttZeroSessionEgress egress = CreateEgress(scheduler);
         MqttZeroEgressControlFrame frame = framePool.Rent(4);
-        frame.MarkForActorRelease();
+        frame.MarkForEgressRelease();
         Assert.Equal(0, framePool.RetainedCount);
         MqttZeroControlPostWork work =
             MqttZeroControlPostWork.Rent(egress, frame);
@@ -89,7 +89,7 @@ public sealed class ControlPostWorkPoolTests
         MqttZeroEgressControlFramePool framePool)
     {
         MqttZeroEgressControlFrame frame = framePool.Rent(4);
-        frame.MarkForActorRelease();
+        frame.MarkForEgressRelease();
         MqttZeroControlPostWork.Rent(egress, frame).Release();
     }
 

@@ -1050,9 +1050,9 @@ static async Task RunOutboundAsync(Dictionary<string, string> arguments)
         diagnosticsSnapshot.EncodedPublishCount,
         diagnosticsSnapshot.FlushWaitCount,
         diagnosticsSnapshot.MaxPendingQueueDepth,
-        diagnosticsSnapshot.EgressScheduledActorCount,
+        diagnosticsSnapshot.EgressScheduledCount,
         diagnosticsSnapshot.EgressSchedulerPassCount,
-        diagnosticsSnapshot.EgressScheduledActorPassCount,
+        diagnosticsSnapshot.EgressScheduledPassCount,
         averageEgressSchedulerMicroseconds,
         averageEgressDrainMicroseconds,
         diagnosticsSnapshot.MaxEgressDrainTicks *
