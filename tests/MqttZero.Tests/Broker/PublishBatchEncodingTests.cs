@@ -426,8 +426,7 @@ public sealed class PublishBatchEncodingTests
             receiveMaximum: 32,
             maximumPacketSize: 1024 * 1024,
             timeProvider: TimeProvider.System,
-            protocolVersion: version,
-            availableProcessorCount: 2);
+            protocolVersion: version);
     }
 
     private static List<byte[]> ReadPayloads(

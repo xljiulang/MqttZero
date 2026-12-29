@@ -2278,8 +2278,6 @@ static Process StartServerProcess(
     startInfo.ArgumentList.Add(
         egressOptions.OutboundBatchMessages.ToString(
             CultureInfo.InvariantCulture));
-    startInfo.ArgumentList.Add("--publish-write-layout");
-    startInfo.ArgumentList.Add(egressOptions.PublishWriteLayout);
 
 
     if (memoryProbeMilliseconds > 0)

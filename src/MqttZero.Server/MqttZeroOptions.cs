@@ -93,11 +93,6 @@ public sealed class MqttZeroOptions
     internal int OutboundBatchMessages { get; set; } = 128;
 
     /// <summary>
-    /// 实验专用：强制指定 PUBLISH 写入模式；为空时使用正常策略。
-    /// </summary>
-    internal MqttZeroPublishWriteMode? PublishWriteModeOverride { get; set; }
-
-    /// <summary>
     /// 获取或设置入站 QoS 2 中等待 PUBREL 的消息上限。
     /// </summary>
     internal int MaxAwaitingPubRel { get; set; } = 100;

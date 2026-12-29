@@ -63,8 +63,7 @@ internal sealed class MqttZeroConnectTransaction
             connectPacket.ProtocolVersion,
             connectPacket.RequestProblemInformation,
             connectPacket.RequestResponseInformation,
-            sessionShardId,
-            broker.Options.PublishWriteModeOverride);
+            sessionShardId);
         ClientInfo = new MqttZeroClientConnectionInfo
         {
             ClientId = clientId,
