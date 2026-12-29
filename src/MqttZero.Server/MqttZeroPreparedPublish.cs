@@ -19,18 +19,21 @@ internal readonly struct MqttZeroPreparedPublish
     /// <param name="reasonCode">原因代码。</param>
     /// <param name="usesSourceLease">uses来源租约。</param>
     /// <param name="reasonString">可选原因字符串。</param>
+    /// <param name="expired">发布是否已过期。</param>
     public MqttZeroPreparedPublish(
         MqttZeroMessageLease? lease,
         MqttZeroInterceptionResult result,
         MqttReasonCode reasonCode,
         bool usesSourceLease,
-        string? reasonString = null)
+        string? reasonString = null,
+        bool expired = false)
     {
         Lease = lease;
         Result = result;
         ReasonCode = reasonCode;
         UsesSourceLease = usesSourceLease;
         ReasonString = reasonString;
+        Expired = expired;
     }
 
     /// <summary>
@@ -57,4 +60,9 @@ internal readonly struct MqttZeroPreparedPublish
     /// Uses来源租约。
     /// </summary>
     public bool UsesSourceLease { get; }
+
+    /// <summary>
+    /// 发布是否已过期。
+    /// </summary>
+    public bool Expired { get; }
 }

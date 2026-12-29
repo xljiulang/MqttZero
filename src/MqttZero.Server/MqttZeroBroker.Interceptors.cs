@@ -61,30 +61,40 @@ internal sealed partial class MqttZeroBroker
     }
 
     /// <summary>
-    /// 拒绝发布。
+    /// 拒绝已准备发布的请求。
     /// </summary>
     /// <param name="senderConnection">sender连接。</param>
     /// <param name="lease">租约。</param>
-    /// <param name="interception">interception。</param>
-    /// <param name="context">上下文。</param>
+    /// <param name="prepared">已准备发布。</param>
     /// <param name="suppressPublisherAck">suppressPublisher确认。</param>
     /// <param name="cancellationToken">取消令牌。</param>
-    /// <returns>异步操作的结果。</returns>
-    private static async ValueTask<MqttReasonCode> RejectPublishAsync(
+    /// <returns>拒绝时使用的原因代码。</returns>
+    private static async ValueTask<MqttReasonCode> RejectPreparedPublishAsync(
         MqttZeroBrokerClientConnection senderConnection,
         MqttZeroMessageLease lease,
-        MqttZeroInterceptionResult interception,
-        MqttZeroPublishContext context,
+        MqttZeroPreparedPublish prepared,
         bool suppressPublisherAck,
         CancellationToken cancellationToken)
     {
-        if (interception == MqttZeroInterceptionResult.CloseConnection)
+        if (prepared.Expired)
+        {
+            if (!suppressPublisherAck &&
+                lease.QualityOfServiceLevel ==
+                    MqttQualityOfServiceLevel.AtLeastOnce)
+            {
+                await senderConnection.SendPubAckAsync(
+                    lease.PacketIdentifier,
+                    MqttReasonCode.Success,
+                    cancellationToken).ConfigureAwait(false);
+            }
+        }
+        else if (prepared.Result == MqttZeroInterceptionResult.CloseConnection)
         {
             await senderConnection.CloseAsync(
-                context.ResultReasonCode == MqttReasonCode.Success
+                prepared.ReasonCode == MqttReasonCode.Success
                     ? MqttReasonCode.NotAuthorized
-                    : context.ResultReasonCode,
-                context.ReasonString,
+                    : prepared.ReasonCode,
+                prepared.ReasonString,
                 cancellationToken).ConfigureAwait(false);
         }
         else if (!suppressPublisherAck &&
@@ -92,11 +102,11 @@ internal sealed partial class MqttZeroBroker
         {
             await senderConnection.SendPubAckWithReasonAsync(
                 lease.PacketIdentifier,
-                context.ResultReasonCode,
-                context.ReasonString,
+                prepared.ReasonCode,
+                prepared.ReasonString,
                 cancellationToken).ConfigureAwait(false);
         }
 
-        return context.ResultReasonCode;
+        return prepared.ReasonCode;
     }
 }

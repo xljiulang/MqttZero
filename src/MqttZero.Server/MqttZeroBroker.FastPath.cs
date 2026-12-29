@@ -37,86 +37,27 @@ internal sealed partial class MqttZeroBroker
         CancellationToken cancellationToken,
         bool scheduleQosZeroWithoutWaiting = false)
     {
-        MqttZeroMessageLease effectiveLease = lease;
-        bool ownsEffectiveLease = false;
-        if (lease.ExpiresAt.HasValue &&
-            lease.ExpiresAt.Value <= _timeProvider.GetUtcNow())
+        MqttZeroPreparedPublish prepared =
+            await PreparePublishForDispatchAsync(
+                sender,
+                senderConnection,
+                lease,
+                cancellationToken,
+                ensureOwned: false).ConfigureAwait(false);
+        if (prepared.Result != MqttZeroInterceptionResult.Continue ||
+            prepared.Lease == null)
         {
-            if (!suppressPublisherAck &&
-                lease.QualityOfServiceLevel == MqttQualityOfServiceLevel.AtLeastOnce)
-            {
-                await senderConnection.SendPubAckAsync(
-                    lease.PacketIdentifier,
-                    MqttReasonCode.Success,
-                    cancellationToken).ConfigureAwait(false);
-            }
-
+            await RejectPreparedPublishAsync(
+                senderConnection,
+                lease,
+                prepared,
+                suppressPublisherAck,
+                cancellationToken).ConfigureAwait(false);
             return;
         }
 
-        if (_publishInterceptors.Length > 0)
-        {
-            MqttZeroPublishContext context = MqttZeroPublishContext.Rent();
-            context.Topic = new ReadOnlySequence<byte>(lease.Topic);
-            context.Payload = new ReadOnlySequence<byte>(lease.Payload);
-            if (!MqttPublishPropertiesCodec.TryDecode(
-                    lease.Properties.Length == 0
-                        ? ReadOnlySequence<byte>.Empty
-                        : new ReadOnlySequence<byte>(lease.Properties),
-                    out MqttPublishProperties properties,
-                    out _,
-                    out _))
-            {
-                context.Release();
-                throw new InvalidOperationException(
-                    "The MQTT PUBLISH properties are invalid.");
-            }
-
-            context.Properties = properties;
-            context.QualityOfServiceLevel = lease.QualityOfServiceLevel;
-            context.Retain = lease.RetainFlag;
-            context.Sender = senderConnection.ConnectedClient;
-            try
-            {
-                MqttZeroInterceptionResult interception =
-                    await RunPublishInterceptorsAsync(context, cancellationToken)
-                        .ConfigureAwait(false);
-                if (interception != MqttZeroInterceptionResult.Continue)
-                {
-                    await RejectPublishAsync(
-                        senderConnection,
-                        lease,
-                        interception,
-                        context,
-                        suppressPublisherAck,
-                        cancellationToken)
-                        .ConfigureAwait(false);
-                    return;
-                }
-
-                effectiveLease = MqttZeroMessageLease.CopyFrom(
-                    context.Topic,
-                    context.Properties,
-                    context.Payload,
-                    context.QualityOfServiceLevel,
-                    context.Retain,
-                    context.Properties.MessageExpiryInterval,
-                    lease.SubscriptionIdentifier,
-                    _arrayPool);
-                effectiveLease.SetExpiresAt(
-                    context.Properties.MessageExpiryInterval ==
-                        lease.MessageExpiryInterval
-                        ? lease.ExpiresAt
-                        : CalculateMessageExpiresAt(
-                            context.Properties.MessageExpiryInterval));
-                effectiveLease.PacketIdentifier = lease.PacketIdentifier;
-                ownsEffectiveLease = true;
-            }
-            finally
-            {
-                context.Release();
-            }
-        }
+        MqttZeroMessageLease effectiveLease = prepared.Lease;
+        bool ownsEffectiveLease = !prepared.UsesSourceLease;
 
         try
         {
