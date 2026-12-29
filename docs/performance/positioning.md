@@ -37,6 +37,20 @@ The strict gate remains cell-scoped. The measured `QoS 1 / 500 / 64 KiB` and
 full matrix has not been rerun. Passing cells do not imply a universal
 zero-allocation or cross-matrix performance claim.
 
+### Throughput-Priority Exceptions
+
+A candidate may be accepted despite a named delivery-p99 regression only when
+the report records the affected cells and absolute values, throughput improves
+for the target workload, the p99 geometric mean does not worsen, and a
+same-assembly A/A control shows the host can resolve the gate. Such an
+acceptance is an explicit exception, not a new no-regression claim.
+
+The 2026-12-29 topology-aware PUBLISH write policy is the first accepted
+throughput-priority exception: all eight Instabox cells improved throughput,
+single-core throughput stayed within `-3%`, and the two-host p99 geometric
+mean was about `0.94x`; `QoS0/f16,f500/32 KiB` and `QoS1/1/8-16 KiB` retain
+the documented p99 regressions.
+
 ## Shard-Owned Egress Status
 
 The design described above is now part of `master`. The

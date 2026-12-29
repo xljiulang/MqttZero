@@ -1211,7 +1211,6 @@ internal sealed partial class MqttZeroBroker
             _timeProvider,
             _fanoutDiagnostics,
             _messageStore.IsEnabled,
-            () => ActiveConnectionCount,
             DeleteMessageAsync,
             (targetSession, lease, reason, token) =>
                 NotifyDroppedAsync(

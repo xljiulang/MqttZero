@@ -27,7 +27,6 @@ namespace MqttZero.Tests.Broker
                 Task batch = Task.Run(
                     async () => await connection.SendPublishBatchAsync(
                         messages,
-                        activeConnectionCount: 100,
                         cancellation.Token),
                     cancellation.Token);
                 await writer.FlushStarted.WaitAsync(
@@ -91,7 +90,6 @@ namespace MqttZero.Tests.Broker
                             int encodedBytes =
                                 await connection.EncodePublishBatchAsync(
                                     messages,
-                                    activeConnectionCount: 100,
                                     cancellation.Token);
                             Assert.True(encodedBytes > 0);
                             await connection.FlushOutputAsync(
@@ -145,7 +143,6 @@ namespace MqttZero.Tests.Broker
                             int encodedBytes =
                                 await connection.EncodePublishBatchAsync(
                                     messages,
-                                    activeConnectionCount: 100,
                                     cancellation.Token);
                             Assert.True(encodedBytes > 0);
                             await connection.FlushOutputAsync(

@@ -101,6 +101,29 @@ was not reproduced as fixed and remains under review.
   by `1.35x-1.52x`; the empty-property fallback did not recover either cell.
   The full matrix was not run and the accepted uniform batch budget was
   retained. See `tencent-egress-write-layout-uniform-20261225.md`.
+- Removing only the `activeConnectionCount <= 2` write-policy condition was
+  also rejected and reverted. `QoS0/1/8-KiB` and `16-KiB` improved, but
+  `QoS0/1/32-KiB` regressed throughput by `10.4%` and delivery p99 by
+  `14.9%`; the remaining cells were not run. See
+  `tencent-remove-active-connection-write-policy-20261226.md`.
+- The topology-aware write-policy candidate improved throughput in all eight
+  Instabox cells and was accepted on 2026-12-29 under the throughput-priority
+  tradeoff, with `QoS0/f16/32-KiB` (`1.27x`) and `QoS0/f500/32-KiB` (`1.13x`)
+  retained as documented p99 exceptions. See
+  `instabox-topology-aware-write-policy-20261228.md`.
+- The single-core Tencent validation did not reproduce the prior
+  `QoS0/1/32-KiB` regression (`-1.8%` throughput, `1.000x` p99, pass).
+  Six of eight cells passed; `QoS1/1/8-KiB` (`-5.0%` throughput) and
+  `QoS1/1/16-KiB` (`1.091x` p99) were confirmed by the ten-round run and
+  accepted under the same tradeoff. See
+  `tencent-topology-write-policy-single-core-20261229.md`.
+- The ten-round single-core confirmation found reproducible p99 regressions
+  on the topology-aware candidate:
+  `QoS1/1/8-KiB` reached `1.116x` p99 and `QoS1/1/16-KiB` `1.105x`, while both
+  same-assembly A/A controls passed (`0.991x`, `0.957x`). On 2026-12-29 the
+  policy was accepted for production under the throughput-priority tradeoff;
+  these cells remain documented exceptions. See
+  `tencent-topology-write-policy-single-core-r10-20261229.md`.
 `0.3.0-alpha.1`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1` 均使用 BenchmarkDotNet 采集，不作为跨硬件容量承诺。0.4 仅进行目录和 namespace 重构，保留 0.3 结果用于对照。
 
 ## 环境

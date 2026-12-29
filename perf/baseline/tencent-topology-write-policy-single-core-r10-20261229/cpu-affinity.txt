@@ -1,0 +1,4 @@
+qos1-subs1-payload8192-r10 pid=722872 Cpus_allowed_list:	0
+qos1-subs1-payload16384-r10 pid=733081 Cpus_allowed_list:	0
+qos1-subs1-payload8192-r10-aa pid=743315 Cpus_allowed_list:	0
+qos1-subs1-payload16384-r10-aa pid=753544 Cpus_allowed_list:	0

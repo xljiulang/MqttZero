@@ -72,6 +72,8 @@ internal static class BenchmarkLoadRunner
             options.MessageExpirySeconds);
         ArgumentOutOfRangeException.ThrowIfNegative(
             options.SubscriberDelayMicroseconds);
+        ArgumentOutOfRangeException.ThrowIfNegative(
+            options.IdleConnections);
         TimeSpan effectiveDrainTimeout =
             drainTimeout ?? TimeSpan.FromSeconds(30);
         uint? messageExpiryInterval =
@@ -82,6 +84,7 @@ internal static class BenchmarkLoadRunner
         MqttQualityOfServiceLevel qualityOfServiceLevel = GetQos(options.Qos);
         List<IBenchmarkMqttClient> subscriberClients = [];
         List<IBenchmarkMqttClient> publisherClients = [];
+        List<IBenchmarkMqttClient> idleClients = [];
         List<BenchmarkDeliveryTracker> subscriberTrackers = [];
         long receivedMessages = 0;
         long failedOperations = 0;
@@ -132,6 +135,15 @@ internal static class BenchmarkLoadRunner
                 publisherClients.Add(publisher);
                 await publisher.ConnectAsync(
                     $"publisher-{index}",
+                    cancellationToken).ConfigureAwait(false);
+            }
+
+            for (int index = 0; index < options.IdleConnections; index++)
+            {
+                IBenchmarkMqttClient idle = clientFactory.Create();
+                idleClients.Add(idle);
+                await idle.ConnectAsync(
+                    $"idle-{index}",
                     cancellationToken).ConfigureAwait(false);
             }
 
@@ -526,6 +538,7 @@ internal static class BenchmarkLoadRunner
                     options.ProtocolVersion),
                 PublishedMessages = measuredPublishes,
                 Publishers = options.Publishers,
+                IdleConnections = options.IdleConnections,
                 ReceivedMessages = measurementReceived,
                 MeasurementReceivedMessages =
                     measurementReceivedCompleted,
@@ -611,7 +624,8 @@ internal static class BenchmarkLoadRunner
         {
             await DisposeClientsAsync(
                 publisherClients,
-                subscriberClients).ConfigureAwait(false);
+                subscriberClients,
+                idleClients).ConfigureAwait(false);
         }
     }
 
@@ -782,9 +796,11 @@ internal static class BenchmarkLoadRunner
 
     private static async ValueTask DisposeClientsAsync(
         IReadOnlyList<IBenchmarkMqttClient> publishers,
-        IReadOnlyList<IBenchmarkMqttClient> subscribers)
+        IReadOnlyList<IBenchmarkMqttClient> subscribers,
+        IReadOnlyList<IBenchmarkMqttClient> idleClients)
     {
-        foreach (IBenchmarkMqttClient client in publishers.Concat(subscribers))
+        foreach (IBenchmarkMqttClient client in
+            publishers.Concat(subscribers).Concat(idleClients))
         {
             try
             {

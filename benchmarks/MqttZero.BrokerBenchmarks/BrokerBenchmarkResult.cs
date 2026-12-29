@@ -10,6 +10,8 @@ internal sealed class BrokerBenchmarkResult
 
     public int Publishers { get; init; } = 1;
 
+    public int IdleConnections { get; init; }
+
     public long ReceivedMessages { get; init; }
 
     public long FailedOperations { get; init; }
