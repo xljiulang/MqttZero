@@ -68,31 +68,12 @@ internal sealed class MqttZeroFanoutDispatcher
         ArgumentNullException.ThrowIfNull(lease);
         long started = Stopwatch.GetTimestamp();
         cancellationToken.ThrowIfCancellationRequested();
-        if (plan.Batches.Length != _shards.Count)
-        {
-            throw new InvalidOperationException(
-                "The route plan shard count does not match the shard set.");
-        }
-
-        if (buffer.ShardCount != _shards.Count)
-        {
-            throw new InvalidOperationException(
-                "The route plan buffer shard count does not match the shard set.");
-        }
-
-        if ((uint)publisherShardId >= (uint)_shards.Count)
-        {
-            throw new ArgumentOutOfRangeException(nameof(publisherShardId));
-        }
-
-        MqttZeroFanoutOperation operation = MqttZeroFanoutOperation.Rent(
+        ValidateDispatch(plan, buffer, publisherShardId);
+        MqttZeroFanoutOperation operation = RentOperation(
             plan,
             buffer,
             lease,
-            senderConnection,
-            plan.NonEmptyBatchCount,
-            _deliver,
-            _faulted);
+            senderConnection);
         await ScheduleAndExecuteAsync(
             operation,
             plan,
@@ -100,13 +81,7 @@ internal sealed class MqttZeroFanoutDispatcher
             cancellationToken).ConfigureAwait(false);
         operation.Seal();
         await operation.Completion.ConfigureAwait(false);
-        int localBatchCount =
-            plan.Batches[publisherShardId].Count > 0 ? 1 : 0;
-        _diagnostics?.RecordPublish(
-            localBatchCount,
-            plan.NonEmptyBatchCount - localBatchCount,
-            plan.TotalDeliveryCount,
-            Stopwatch.GetTimestamp() - started);
+        RecordPublish(plan, publisherShardId, started);
     }
 
     /// <summary>
@@ -134,14 +109,11 @@ internal sealed class MqttZeroFanoutDispatcher
         ArgumentNullException.ThrowIfNull(returnBuffer);
         cancellationToken.ThrowIfCancellationRequested();
         ValidateDispatch(plan, buffer, publisherShardId);
-        MqttZeroFanoutOperation operation = MqttZeroFanoutOperation.Rent(
+        MqttZeroFanoutOperation operation = RentOperation(
             plan,
             buffer,
             lease,
             senderConnection,
-            plan.NonEmptyBatchCount,
-            _deliver,
-            _faulted,
             returnBuffer,
             autoRelease: true);
         await ScheduleAndExecuteAsync(
@@ -177,14 +149,11 @@ internal sealed class MqttZeroFanoutDispatcher
         cancellationToken.ThrowIfCancellationRequested();
         ValidateDispatch(plan, buffer, publisherShardId);
         long started = Stopwatch.GetTimestamp();
-        MqttZeroFanoutOperation operation = MqttZeroFanoutOperation.Rent(
+        MqttZeroFanoutOperation operation = RentOperation(
             plan,
             buffer,
             lease,
             senderConnection,
-            plan.NonEmptyBatchCount,
-            _deliver,
-            _faulted,
             returnBuffer,
             autoRelease: true);
         Exception? schedulingFailure = null;
@@ -214,6 +183,54 @@ internal sealed class MqttZeroFanoutDispatcher
         }
 
         operation.Seal();
+        RecordPublish(plan, publisherShardId, started);
+        if (schedulingFailure != null)
+        {
+            ExceptionDispatchInfo.Capture(schedulingFailure).Throw();
+        }
+    }
+
+    /// <summary>
+    /// 租用一次扇出操作。
+    /// </summary>
+    /// <param name="plan">计划。</param>
+    /// <param name="buffer">缓冲区。</param>
+    /// <param name="lease">租约。</param>
+    /// <param name="senderConnection">sender连接。</param>
+    /// <param name="returnBuffer">归还缓冲区。</param>
+    /// <param name="autoRelease">是否自动释放。</param>
+    /// <returns>池化的扇出操作。</returns>
+    private MqttZeroFanoutOperation RentOperation(
+        MqttZeroRoutePlan plan,
+        MqttZeroRoutePlanBuffer buffer,
+        MqttZeroMessageLease lease,
+        MqttZeroBrokerClientConnection? senderConnection,
+        Action<MqttZeroRoutePlanBuffer>? returnBuffer = null,
+        bool autoRelease = false)
+    {
+        return MqttZeroFanoutOperation.Rent(
+            plan,
+            buffer,
+            lease,
+            senderConnection,
+            plan.NonEmptyBatchCount,
+            _deliver,
+            _faulted,
+            returnBuffer,
+            autoRelease);
+    }
+
+    /// <summary>
+    /// 记录一次扇出发布的诊断信息。
+    /// </summary>
+    /// <param name="plan">计划。</param>
+    /// <param name="publisherShardId">publisher分片Id。</param>
+    /// <param name="started">开始时间。</param>
+    private void RecordPublish(
+        MqttZeroRoutePlan plan,
+        int publisherShardId,
+        long started)
+    {
         int localBatchCount =
             plan.Batches[publisherShardId].Count > 0 ? 1 : 0;
         _diagnostics?.RecordPublish(
@@ -221,10 +238,6 @@ internal sealed class MqttZeroFanoutDispatcher
             plan.NonEmptyBatchCount - localBatchCount,
             plan.TotalDeliveryCount,
             Stopwatch.GetTimestamp() - started);
-        if (schedulingFailure != null)
-        {
-            ExceptionDispatchInfo.Capture(schedulingFailure).Throw();
-        }
     }
 
     /// <summary>
