@@ -182,11 +182,11 @@ public class CodecBenchmarks
     /// <returns>The encoded packet length.</returns>
     [Benchmark]
     [BenchmarkCategory("Encode")]
-    public int EncodeToWriterFast()
+    public int EncodeHeaderThenPayloadFast()
     {
         _mqttZeroWriter.Reset();
         MqttZeroPublishView view = _queuedMessage.CreateView(false);
-        MqttPublishPacketCodec.EncodeToWriter(
+        MqttPublishPacketCodec.EncodeHeaderThenPayload(
             view,
             MqttProtocolVersion.V500,
             MqttPublishPacketCodec.CreateWritePlan(
@@ -235,7 +235,7 @@ public class CodecBenchmarks
     /// <returns>The complete encoded length.</returns>
     [Benchmark]
     [BenchmarkCategory("Encode")]
-    public int EncodeToWriterMqttNet()
+    public int EncodeHeaderThenPayloadMqttNet()
     {
         _mqttZeroWriter.Reset();
         _mqttNetWriter.Reset(0);

@@ -1160,7 +1160,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                     message,
                     packetIdentifier,
                     duplicate);
-                MqttPublishPacketCodec.Encode(
+                MqttPublishPacketCodec.EncodeStreaming(
                     view,
                     _protocolVersion,
                     _pipe.Output,

@@ -44,7 +44,7 @@ Kestrel 的 WS transport 对每次 `ReadAsync` 结果调用一次
 `WebSocket.SendAsync(ReadOnlySequence)`，因此逐包 Flush 才能让一条报文对应一条
 WS 消息。
 
-如果内存池无法提供连续块（异常配置或超大报文），该包退回通用 `Encode` 分块写，
+如果内存池无法提供连续块（异常配置或超大报文），该包退回 `EncodeStreaming` 分块写，
 允许多帧但不丢数据。控制包（PUBACK/PUBREC 等）远小于 4 KiB pipe 段，天然单帧；
 带超长 ReasonString 的报文属于已知例外。
 
@@ -57,20 +57,20 @@ WS 消息。
 ## 单发路径
 
 托管客户端单发与 WebSocket 批量回退走 `WritePublishPacketAsync`：长度同样
-来自 `CreateWritePlan`；WebSocket 使用 `SingleSpan`，TCP 使用通用
-`Encode`。
+来自 `CreateWritePlan`；WebSocket 使用 `SingleSpan`，TCP 使用
+`EncodeStreaming`。
 
 ## Client
 
 Client 不采用 Server 的写模式：它没有低扇出与批量投递，WebSocket 也不要求
-单帧，因此固定走通用 `Encode` 逐段写入。
+单帧，因此固定走 `EncodeStreaming` 逐段写入。
 
 两端的长度与属性处理已经同构：
 
 - Client 先写一次属性块，用写出长度与属性对象直接推出 `MqttPublishPropertyLayout`
   （`MqttPublishPropertiesCodec.GetMessagePropertyLayout`），不再解析编码后的字节；
 - `CreateWritePlan` 只算一次，`MaxPacketSize` 检查与编码共用同一份计划
-  （`MqttPublishPacketCodec.Encode(view, version, writer, in plan)`）；
+  （`MqttPublishPacketCodec.EncodeStreaming(view, version, writer, in plan)`）；
 - 控制包先编码进连接自持的 `MqttZeroScratchWriter`，编码长度同时用于上限检查与
   一次 `GetSpan` 拷贝；写出超过 4 KiB 后 `Trim` 回 256 字节，避免长生命周期大缓冲。
 

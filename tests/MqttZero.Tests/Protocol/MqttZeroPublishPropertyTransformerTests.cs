@@ -182,8 +182,8 @@ namespace MqttZero.Tests.Protocol
 
             ArrayBufferWriter<byte> singleWriter = new();
             ArrayBufferWriter<byte> segmentedWriter = new();
-            MqttPublishPacketCodec.Encode(singleView, MqttProtocolVersion.V500, singleWriter);
-            MqttPublishPacketCodec.Encode(segmentedView, MqttProtocolVersion.V500, segmentedWriter);
+            MqttPublishPacketCodec.EncodeStreaming(singleView, MqttProtocolVersion.V500, singleWriter);
+            MqttPublishPacketCodec.EncodeStreaming(segmentedView, MqttProtocolVersion.V500, segmentedWriter);
 
             Assert.Equal(singleWriter.WrittenSpan.ToArray(), segmentedWriter.WrittenSpan.ToArray());
         }

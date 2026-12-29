@@ -115,14 +115,14 @@ internal static class MqttPublishPacketCodec
     /// <param name="view">PUBLISH 视图。</param>
     /// <param name="version">协议版本。</param>
     /// <param name="writer">写入器。</param>
-    public static int Encode(
+    public static int EncodeStreaming(
         in MqttZeroPublishView view,
         MqttProtocolVersion version,
         IBufferWriter<byte> writer)
     {
         ThrowIfUnknown(version);
         bool supportsProperties = version.SupportsProperties();
-        return Encode(
+        return EncodeStreaming(
             view,
             version,
             writer,
@@ -137,7 +137,7 @@ internal static class MqttPublishPacketCodec
     /// <param name="writer">写入器。</param>
     /// <param name="propertyLength">已计算好的属性段编码长度；协议不支持属性时应为 0。</param>
     /// <returns>编码后的总字节数。</returns>
-    public static int Encode(
+    public static int EncodeStreaming(
         in MqttZeroPublishView view,
         MqttProtocolVersion version,
         IBufferWriter<byte> writer,
@@ -171,7 +171,7 @@ internal static class MqttPublishPacketCodec
     /// <param name="writer">写入器。</param>
     /// <param name="plan">编码计划。</param>
     /// <returns>编码后的总字节数。</returns>
-    public static int Encode(
+    public static int EncodeStreaming(
         in MqttZeroPublishView view,
         MqttProtocolVersion version,
         IBufferWriter<byte> writer,
@@ -384,14 +384,14 @@ internal static class MqttPublishPacketCodec
     /// <param name="headerWriter">头部写入器。</param>
     /// <param name="writer">目标写入器。</param>
     /// <returns>编码后的总字节数。</returns>
-    public static int EncodeWholePacketToWriter(
+    public static int EncodeSingleSpan(
         in MqttZeroPublishView view,
         MqttProtocolVersion version,
         in MqttZeroPublishWritePlan plan,
         MqttZeroScratchWriter headerWriter,
         IBufferWriter<byte> writer)
     {
-        if (!TryEncodeWholePacketToWriter(
+        if (!TryEncodeSingleSpan(
                 view,
                 version,
                 plan,
@@ -414,7 +414,7 @@ internal static class MqttPublishPacketCodec
     /// <param name="headerWriter">头部写入器。</param>
     /// <param name="writer">目标写入器。</param>
     /// <returns>写入成功时为 <see langword="true"/>；目标无法提供连续 Span 时为 <see langword="false"/>。</returns>
-    public static bool TryEncodeWholePacketToWriter(
+    public static bool TryEncodeSingleSpan(
         in MqttZeroPublishView view,
         MqttProtocolVersion version,
         in MqttZeroPublishWritePlan plan,
@@ -447,7 +447,7 @@ internal static class MqttPublishPacketCodec
     /// <param name="headerWriter">头部写入器。</param>
     /// <param name="writer">写入器。</param>
     /// <returns>计算得到的数值。</returns>
-    public static int EncodeToWriter(
+    public static int EncodeHeaderThenPayload(
         in MqttZeroPublishView view,
         MqttProtocolVersion version,
         in MqttZeroPublishWritePlan plan,

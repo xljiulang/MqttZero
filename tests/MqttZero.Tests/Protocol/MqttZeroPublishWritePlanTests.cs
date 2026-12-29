@@ -43,11 +43,11 @@ public sealed class MqttZeroPublishWritePlanTests
         MqttZeroPublishWritePlan plan =
             MqttPublishPacketCodec.CreateWritePlan(view, version);
         ArrayBufferWriter<byte> expected = new(plan.EncodedLength);
-        _ = MqttPublishPacketCodec.Encode(view, version, expected);
+        _ = MqttPublishPacketCodec.EncodeStreaming(view, version, expected);
         RecordingBufferWriter actual = new(plan.EncodedLength);
 
         int encodedLength =
-            MqttPublishPacketCodec.EncodeWholePacketToWriter(
+            MqttPublishPacketCodec.EncodeSingleSpan(
                 view,
                 version,
                 plan,
@@ -180,7 +180,7 @@ public sealed class MqttZeroPublishWritePlanTests
                 MqttPublishPacketCodec.CreateWritePlan(
                     view,
                     MqttProtocolVersion.V500);
-            _ = MqttPublishPacketCodec.EncodeWholePacketToWriter(
+            _ = MqttPublishPacketCodec.EncodeSingleSpan(
                 view,
                 MqttProtocolVersion.V500,
                 plan,
@@ -196,7 +196,7 @@ public sealed class MqttZeroPublishWritePlanTests
                 MqttPublishPacketCodec.CreateWritePlan(
                     view,
                     MqttProtocolVersion.V500);
-            _ = MqttPublishPacketCodec.EncodeWholePacketToWriter(
+            _ = MqttPublishPacketCodec.EncodeSingleSpan(
                 view,
                 MqttProtocolVersion.V500,
                 plan,

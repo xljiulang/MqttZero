@@ -23,7 +23,7 @@ internal static class MqttZeroPublishWritePolicy
     /// <param name="payloadLength">负载字节数。</param>
     /// <param name="propertiesIsEmpty">属性是否为空。</param>
     /// <returns>写入模式。</returns>
-    internal static MqttZeroPublishWriteMode Resolve(
+    internal static MqttZeroPublishWriteMode SelectMode(
         bool isWebSocket,
         int availableProcessorCount,
         int payloadLength,
@@ -55,7 +55,7 @@ internal static class MqttZeroPublishWritePolicy
     /// </summary>
     /// <param name="isWebSocket">是否为 WebSocket 传输。</param>
     /// <returns>写入模式。</returns>
-    internal static MqttZeroPublishWriteMode ResolveSingle(
+    internal static MqttZeroPublishWriteMode SelectSingleMode(
         bool isWebSocket)
     {
         return isWebSocket

@@ -13,7 +13,7 @@ public sealed class MqttZeroPublishWritePolicyTests
     {
         Assert.Equal(
             (MqttZeroPublishWriteMode)expectedMode,
-            MqttZeroPublishWritePolicy.ResolveSingle(
+            MqttZeroPublishWritePolicy.SelectSingleMode(
                 isWebSocket));
     }
 
@@ -39,7 +39,7 @@ public sealed class MqttZeroPublishWritePolicyTests
     {
         Assert.Equal(
             (MqttZeroPublishWriteMode)expectedMode,
-            MqttZeroPublishWritePolicy.Resolve(
+            MqttZeroPublishWritePolicy.SelectMode(
                 isWebSocket,
                 availableProcessorCount,
                 payloadLength,

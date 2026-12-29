@@ -605,7 +605,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
                 message.Retain,
                 GetRemainingMessageExpiry(message.ExpiresAt, now),
                 message.SubscriptionIdentifiers);
-            MqttZeroPublishWriteMode mode = MqttZeroPublishWritePolicy.Resolve(
+            MqttZeroPublishWriteMode mode = MqttZeroPublishWritePolicy.SelectMode(
                 isWebSocket: false,
                 _availableProcessorCount,
                 (int)message.Lease.Payload.Length,
@@ -623,14 +623,14 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
 
             if (mode == MqttZeroPublishWriteMode.SingleSpan)
             {
-                if (!MqttPublishPacketCodec.TryEncodeWholePacketToWriter(
+                if (!MqttPublishPacketCodec.TryEncodeSingleSpan(
                         view,
                         ProtocolVersion,
                         plan,
                         _bufferWriter,
                         _writer))
                 {
-                    MqttPublishPacketCodec.Encode(
+                    MqttPublishPacketCodec.EncodeStreaming(
                         view, ProtocolVersion,
                         _writer,
                         plan.PropertyLength);
@@ -638,7 +638,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
             }
             else if (mode == MqttZeroPublishWriteMode.HeaderThenPayload)
             {
-                _ = MqttPublishPacketCodec.EncodeToWriter(
+                _ = MqttPublishPacketCodec.EncodeHeaderThenPayload(
                     view, ProtocolVersion,
                     plan,
                     _bufferWriter,
@@ -646,7 +646,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
             }
             else
             {
-                MqttPublishPacketCodec.Encode(
+                MqttPublishPacketCodec.EncodeStreaming(
                     view, ProtocolVersion,
                     _writer,
                     plan.PropertyLength);
@@ -1403,7 +1403,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     {
         uint? remainingExpiry = GetRemainingMessageExpiry(expiresAt);
         MqttZeroPublishWriteMode mode =
-            MqttZeroPublishWritePolicy.ResolveSingle(
+            MqttZeroPublishWritePolicy.SelectSingleMode(
                 IsWebSocketTransport);
         mode = _publishWriteModeOverride ?? mode;
         MqttZeroPublishWritePlan plan;
@@ -1437,21 +1437,21 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
                 subscriptionIdentifiers);
             if (mode == MqttZeroPublishWriteMode.StreamingEncode)
             {
-                MqttPublishPacketCodec.Encode(
+                MqttPublishPacketCodec.EncodeStreaming(
                     view, ProtocolVersion,
                     _writer,
                     plan.PropertyLength);
             }
             else if (mode == MqttZeroPublishWriteMode.HeaderThenPayload)
             {
-                _ = MqttPublishPacketCodec.EncodeToWriter(
+                _ = MqttPublishPacketCodec.EncodeHeaderThenPayload(
                     view,
                     ProtocolVersion,
                     plan,
                     _bufferWriter,
                     _writer);
             }
-            else if (!MqttPublishPacketCodec.TryEncodeWholePacketToWriter(
+            else if (!MqttPublishPacketCodec.TryEncodeSingleSpan(
                 view,
                 ProtocolVersion,
                 plan,
@@ -1459,7 +1459,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
                 _writer))
             {
                 // 池无法提供连续块时退回分块写，保证报文仍然正确。
-                MqttPublishPacketCodec.Encode(
+                MqttPublishPacketCodec.EncodeStreaming(
                     view, ProtocolVersion,
                     _writer,
                     plan.PropertyLength);

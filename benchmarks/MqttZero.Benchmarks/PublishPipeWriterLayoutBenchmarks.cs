@@ -300,7 +300,7 @@ public class PublishPipeWriterLayoutBenchmarks : IDisposable
         switch (layout)
         {
             case Layout.SingleSpan:
-                if (!MqttPublishPacketCodec.TryEncodeWholePacketToWriter(
+                if (!MqttPublishPacketCodec.TryEncodeSingleSpan(
                     view,
                     MqttProtocolVersion.V500,
                     _plan,
@@ -314,7 +314,7 @@ public class PublishPipeWriterLayoutBenchmarks : IDisposable
                 return _plan.EncodedLength;
 
             case Layout.HeaderThenPayload:
-                return MqttPublishPacketCodec.EncodeToWriter(
+                return MqttPublishPacketCodec.EncodeHeaderThenPayload(
                     view,
                     MqttProtocolVersion.V500,
                     _plan,
@@ -322,7 +322,7 @@ public class PublishPipeWriterLayoutBenchmarks : IDisposable
                     writer);
 
             case Layout.StreamingEncode:
-                return MqttPublishPacketCodec.Encode(
+                return MqttPublishPacketCodec.EncodeStreaming(
                     view,
                     MqttProtocolVersion.V500,
                     writer,

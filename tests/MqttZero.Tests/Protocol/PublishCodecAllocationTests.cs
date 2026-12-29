@@ -34,7 +34,7 @@ namespace MqttZero.Tests.Protocol
             {
                 _ = MqttPublishPacketCodec.TryDecode(source, MqttProtocolVersion.V500, out MqttZeroPublishView warmup, out _);
                 writer.Reset();
-                MqttPublishPacketCodec.Encode(warmup, MqttProtocolVersion.V500, writer);
+                MqttPublishPacketCodec.EncodeStreaming(warmup, MqttProtocolVersion.V500, writer);
             }
 
             int totalPayload = 0;
@@ -52,7 +52,7 @@ namespace MqttZero.Tests.Protocol
 
                 totalPayload += (int)view.Payload.Length;
                 writer.Reset();
-                MqttPublishPacketCodec.Encode(view, MqttProtocolVersion.V500, writer);
+                MqttPublishPacketCodec.EncodeStreaming(view, MqttProtocolVersion.V500, writer);
             }
 
             long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
@@ -86,7 +86,7 @@ namespace MqttZero.Tests.Protocol
             {
                 _ = MqttPublishPacketCodec.TryDecode(source, MqttProtocolVersion.V500, out MqttZeroPublishView warmup, out _);
                 writer.Reset();
-                MqttPublishPacketCodec.Encode(warmup, MqttProtocolVersion.V500, writer);
+                MqttPublishPacketCodec.EncodeStreaming(warmup, MqttProtocolVersion.V500, writer);
             }
 
             int totalPayload = 0;
@@ -104,7 +104,7 @@ namespace MqttZero.Tests.Protocol
 
                 totalPayload += (int)view.Payload.Length;
                 writer.Reset();
-                MqttPublishPacketCodec.Encode(view, MqttProtocolVersion.V500, writer);
+                MqttPublishPacketCodec.EncodeStreaming(view, MqttProtocolVersion.V500, writer);
             }
 
             long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
@@ -214,7 +214,7 @@ namespace MqttZero.Tests.Protocol
                 null);
             ArrayBufferWriter<byte> writer = new();
 
-            MqttPublishPacketCodec.Encode(view, MqttProtocolVersion.V500, writer);
+            MqttPublishPacketCodec.EncodeStreaming(view, MqttProtocolVersion.V500, writer);
 
             Assert.True(writer.WrittenCount > properties.Length);
         }
