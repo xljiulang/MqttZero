@@ -9,17 +9,17 @@ namespace MqttZero.Server;
 /// <summary>
 /// 入站发布工作项。
 /// </summary>
-internal sealed class MqttZeroInboundWork
+internal sealed class MqttZeroInboundPublishOperation
 {
-    private static readonly MqttZeroBoundedObjectPool<MqttZeroInboundWork> Pool = new(MqttZeroBoundedObjectPool<MqttZeroInboundWork>.DefaultCapacity);
+    private static readonly MqttZeroBoundedObjectPool<MqttZeroInboundPublishOperation> Pool = new(MqttZeroBoundedObjectPool<MqttZeroInboundPublishOperation>.DefaultCapacity);
     private Action<TaskCompletionSource>? _completed;
     private MqttZeroMessageLease? _lease;
     private MqttZeroSessionState? _sender;
 
     /// <summary>
-    /// 初始化 MqttZeroInboundWork 的新实例。
+    /// 初始化 MqttZeroInboundPublishOperation 的新实例。
     /// </summary>
-    private MqttZeroInboundWork()
+    private MqttZeroInboundPublishOperation()
     {
     }
 
@@ -88,7 +88,7 @@ internal sealed class MqttZeroInboundWork
     /// <param name="completed">对应的 completed。</param>
     /// <param name="completion">对应的 completion。</param>
     /// <returns>对应的结果。</returns>
-    public static MqttZeroInboundWork Rent(
+    public static MqttZeroInboundPublishOperation Rent(
         MqttZeroMessageLease lease,
         MqttZeroSessionState sender,
         MqttZeroBrokerClientConnection? senderConnection,
@@ -96,10 +96,10 @@ internal sealed class MqttZeroInboundWork
         Action<TaskCompletionSource>? completed = null,
         TaskCompletionSource? completion = null)
     {
-        if (!Pool.TryRent(out MqttZeroInboundWork? work) ||
+        if (!Pool.TryRent(out MqttZeroInboundPublishOperation? work) ||
             work is null)
         {
-            work = new MqttZeroInboundWork();
+            work = new MqttZeroInboundPublishOperation();
         }
 
         lease.Retain();

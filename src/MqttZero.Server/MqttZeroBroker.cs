@@ -405,12 +405,12 @@ internal sealed partial class MqttZeroBroker : IMqttZeroBroker, IAsyncDisposable
             MqttZeroMessageLease.PoolCountForTest,
             MqttZeroQueuedMessage.PoolCountForTest,
             MqttZeroPublishContext.PoolCountForTest,
-            MqttZeroInboundWork.PoolCountForTest,
+            MqttZeroInboundPublishOperation.PoolCountForTest,
             MqttZeroInboundShardWork.PoolCountForTest,
             MqttZeroFanoutOperation.PoolCountForTest,
             MqttZeroFanoutBatchWork.PoolCountForTest,
             MqttZeroFanoutScheduledBatch.PoolCountForTest,
-            MqttZeroAcknowledgementWork.PoolCountForTest,
+            MqttZeroAcknowledgementOperation.PoolCountForTest,
             MqttZeroAcknowledgementShardWork.PoolCountForTest,
             MqttZero.Server.Egress.MqttZeroControlPostWork.PoolCountForTest);
         return new MqttZeroBrokerMemorySnapshot(

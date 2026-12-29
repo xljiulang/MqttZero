@@ -12,7 +12,7 @@ internal sealed class MqttZeroClientPacketIdentifierAllocator
     /// <summary>
     /// 租用一个未使用的报文标识符。
     /// </summary>
-    public ushort Rent()
+    public ushort Allocate()
     {
         lock (_gate)
         {
@@ -36,7 +36,7 @@ internal sealed class MqttZeroClientPacketIdentifierAllocator
     /// <summary>
     /// 归还报文标识符。
     /// </summary>
-    public void Return(ushort packetIdentifier)
+    public void Release(ushort packetIdentifier)
     {
         lock (_gate)
         {

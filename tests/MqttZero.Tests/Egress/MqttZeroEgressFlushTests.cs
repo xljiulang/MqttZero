@@ -24,7 +24,7 @@ public sealed class MqttZeroEgressFlushTests
             (_, _) => ValueTask.CompletedTask,
             _ =>
             {
-                Assert.True(actorReference!.BeginFlush(
+                Assert.False(actorReference!.StartFlush(
                     ValueTask.FromResult(
                         new FlushResult(
                             isCanceled: false,
@@ -69,10 +69,10 @@ public sealed class MqttZeroEgressFlushTests
             (_, _) => ValueTask.CompletedTask,
             _ =>
             {
-                bool synchronous = firstActor!.BeginFlush(
+                bool pending = firstActor!.StartFlush(
                     new ValueTask<FlushResult>(flushCompletion.Task),
                     encodedBytes: 4096);
-                Assert.False(synchronous);
+                Assert.True(pending);
                 firstFlushStarted.TrySetResult();
                 return ValueTask.FromResult(false);
             },
@@ -139,7 +139,7 @@ public sealed class MqttZeroEgressFlushTests
             {
                 if (Interlocked.Increment(ref drainCount) == 1)
                 {
-                    Assert.False(actorReference!.BeginFlush(
+                    Assert.True(actorReference!.StartFlush(
                         new ValueTask<FlushResult>(flushCompletion.Task)));
                 }
                 else
@@ -191,7 +191,7 @@ public sealed class MqttZeroEgressFlushTests
                 if (Interlocked.Increment(ref drainCount) == 1)
                 {
                     actorReference!.Signal();
-                    Assert.False(actorReference.BeginFlush(
+                    Assert.True(actorReference.StartFlush(
                         new ValueTask<FlushResult>(flushCompletion.Task)));
                     flushStarted.TrySetResult();
                 }
@@ -251,7 +251,7 @@ public sealed class MqttZeroEgressFlushTests
                 if (actorReference!.State !=
                     MqttZeroSessionEgressState.FlushPending)
                 {
-                    Assert.False(actorReference.BeginFlush(
+                    Assert.True(actorReference.StartFlush(
                         new ValueTask<FlushResult>(flushCompletion.Task)));
                     flushStarted.TrySetResult();
                 }
@@ -271,7 +271,7 @@ public sealed class MqttZeroEgressFlushTests
                 async cancellationToken =>
                 {
                     controlRequestStarted.TrySetResult();
-                    await actor.PostControlAsync(
+                    await actor.SubmitControlAsync(
                         control,
                         cancellationToken).ConfigureAwait(false);
                     return true;
@@ -321,7 +321,7 @@ public sealed class MqttZeroEgressFlushTests
             {
                 if (Interlocked.Increment(ref drainCount) == 1)
                 {
-                    Assert.False(actorReference!.BeginFlush(
+                    Assert.True(actorReference!.StartFlush(
                         new ValueTask<FlushResult>(flushCompletion.Task)));
                     flushStarted.TrySetResult();
                 }
@@ -371,7 +371,7 @@ public sealed class MqttZeroEgressFlushTests
             (_, _) => ValueTask.CompletedTask,
             _ =>
             {
-                Assert.False(actorReference!.BeginFlush(
+                Assert.True(actorReference!.StartFlush(
                     new ValueTask<FlushResult>(flushCompletion.Task)));
                 return ValueTask.FromResult(false);
             },
@@ -424,7 +424,7 @@ public sealed class MqttZeroEgressFlushTests
             (_, _) => ValueTask.CompletedTask,
             _ =>
             {
-                Assert.False(actorReference!.BeginFlush(
+                Assert.True(actorReference!.StartFlush(
                     new ValueTask<FlushResult>(flushCompletion.Task)));
                 flushStarted.TrySetResult();
                 return ValueTask.FromResult(false);
@@ -439,7 +439,7 @@ public sealed class MqttZeroEgressFlushTests
         await shard.InvokeAsync(
             async cancellationToken =>
             {
-                bool actorOwnsFrame = await actor.PostControlAsync(
+                bool actorOwnsFrame = await actor.SubmitControlAsync(
                     control,
                     cancellationToken).ConfigureAwait(false);
                 Assert.True(actorOwnsFrame);
@@ -500,7 +500,7 @@ public sealed class MqttZeroEgressFlushTests
             (_, _) => ValueTask.CompletedTask,
             _ =>
             {
-                Assert.False(actorReference!.BeginFlush(
+                Assert.True(actorReference!.StartFlush(
                     new ValueTask<FlushResult>(flushCompletion.Task)));
                 flushStarted.TrySetResult();
                 return ValueTask.FromResult(false);

@@ -381,59 +381,6 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     }
 
     /// <summary>
-    /// 发送。
-    /// </summary>
-    /// <param name="packet">报文。</param>
-    /// <param name="cancellationToken">取消令牌。</param>
-    /// <returns>表示异步操作的任务。</returns>
-    public async ValueTask SendAsync(MqttPacket packet, CancellationToken cancellationToken)
-    {
-        MqttZeroEgressControlFrame? frame;
-        using (await EnterWriteAsync(cancellationToken).ConfigureAwait(false))
-        {
-            _bufferWriter.Clear();
-            MqttPacketCodec.Encode(packet, ProtocolVersion, _bufferWriter);
-            if (_bufferWriter.WrittenCount > MaximumPacketSize)
-            {
-                throw new InvalidOperationException(
-                    "The outbound MQTT packet exceeds the client maximum packet size.");
-            }
-
-            frame = TryRentEgressControlFrame(_bufferWriter.WrittenCount);
-            if (frame != null)
-            {
-                Span<byte> destination = frame.Writer.GetSpan(
-                    _bufferWriter.WrittenCount);
-                _bufferWriter.WrittenMemory.Span.CopyTo(destination);
-                frame.Writer.Advance(_bufferWriter.WrittenCount);
-            }
-            else
-            {
-                BeginControlWrite();
-                try
-                {
-                    _ = await _writer.WriteAsync(
-                        _bufferWriter.WrittenMemory,
-                        cancellationToken).ConfigureAwait(false);
-                    _ = await _writer.FlushAsync(cancellationToken).ConfigureAwait(false);
-                    MarkPacketSent(
-                        _bufferWriter.WrittenCount,
-                        packet is MqttPublishPacket);
-                }
-                finally
-                {
-                    EndControlWrite();
-                }
-
-                return;
-            }
-        }
-
-        await PostControlFrameAsync(frame, cancellationToken)
-            .ConfigureAwait(false);
-    }
-
-    /// <summary>
     /// 写入Encoded控制批次。
     /// </summary>
     /// <param name="frames">帧。</param>
@@ -481,7 +428,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
         bool duplicate,
         CancellationToken cancellationToken)
     {
-        await WritePublishPacketAsync(
+        await SendPublishPacketAsync(
             message.Lease,
             message.QualityOfServiceLevel,
             message.PacketIdentifier,
@@ -512,12 +459,12 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     }
 
     /// <summary>
-    /// 编码发布批次。
+    /// 把发布批次写入 Pipe；WebSocket 不写入并返回 0，由调用方走逐条发送路径。
     /// </summary>
     /// <param name="messages">消息。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
-    internal async ValueTask<int> EncodePublishBatchAsync(
+    internal async ValueTask<int> WritePublishBatchToPipeAsync(
         IReadOnlyList<MqttZeroQueuedMessage> messages,
         CancellationToken cancellationToken)
     {
@@ -783,7 +730,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
         bool duplicate,
         CancellationToken cancellationToken)
     {
-        await WritePublishPacketAsync(
+        await SendPublishPacketAsync(
             lease,
             qualityOfServiceLevel,
             packetIdentifier,
@@ -1391,7 +1338,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
     /// <param name="subscriptionIdentifiers">订阅标识符。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
-    private async ValueTask WritePublishPacketAsync(
+    private async ValueTask SendPublishPacketAsync(
         MqttZeroMessageLease lease,
         MqttQualityOfServiceLevel qualityOfServiceLevel,
         ushort packetIdentifier,
@@ -1962,7 +1909,7 @@ internal sealed class MqttZeroBrokerClientConnection : IAsyncDisposable
         {
             MqttZeroSessionEgress egress = _egress ??
                 throw new ObjectDisposedException(nameof(MqttZeroSessionEgress));
-            ownsFrame = !await egress.PostControlAsync(
+            ownsFrame = !await egress.SubmitControlAsync(
                 frame,
                 cancellationToken,
                 waitForWrite,

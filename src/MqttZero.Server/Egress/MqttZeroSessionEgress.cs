@@ -96,7 +96,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
         _faulted = faulted ?? throw new ArgumentNullException(nameof(faulted));
         _resumePending = 1;
         _writeControls = connection.WriteEncodedControlBatchAsync;
-        _drainData = DrainOwnedAsync;
+        _drainData = DrainTurnAsync;
         _flushOperation = new MqttZeroEgressFlushOperation(
             OnFlushCompleted);
     }
@@ -167,14 +167,14 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     }
 
     /// <summary>
-    /// 执行 BeginFlush 对应的处理。
+    /// 启动 Flush；异步等待完成时返回 true，同步完成时返回 false。
     /// </summary>
     /// <param name="flush">对应的 flush。</param>
     /// <param name="encodedBytes">本次 Flush 的编码字节数。</param>
     /// <param name="flushStartedTimestampTicks">Flush 开始时间戳。</param>
     /// <param name="outputStartedTimestampTicks">输出路径开始时间戳。</param>
-    /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
-    internal bool BeginFlush(
+    /// <returns>存在未完成的异步 Flush 时为 <see langword="true"/>；同步完成时为 <see langword="false"/>。</returns>
+    internal bool StartFlush(
         ValueTask<FlushResult> flush,
         long encodedBytes = 0,
         long flushStartedTimestampTicks = 0,
@@ -211,7 +211,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
             diagnostics?.RecordEgressOutput(
                 Stopwatch.GetTimestamp() -
                 outputStartedTimestampTicks);
-            return true;
+            return false;
         }
 
         if (Interlocked.Exchange(ref _flushPending, 1) != 0)
@@ -251,18 +251,18 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
             throw;
         }
 
-        return false;
+        return true;
     }
 
     /// <summary>
-    /// 投递控制。
+    /// 提交控制帧；入队并转移所有权时返回 true，同步写出并仍由调用方释放时返回 false。
     /// </summary>
     /// <param name="frame">帧。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <param name="waitForWrite">wait写入。</param>
     /// <param name="coalesceOnShard">coalesceOn分片。</param>
-    /// <returns>异步操作的结果。</returns>
-    internal async ValueTask<bool> PostControlAsync(
+    /// <returns>控制帧已入队并转移给 Egress 时为 <see langword="true"/>。</returns>
+    internal async ValueTask<bool> SubmitControlAsync(
         MqttZeroEgressControlFrame frame,
         CancellationToken cancellationToken,
         bool waitForWrite = true,
@@ -549,7 +549,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     /// </summary>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
-    private async ValueTask<bool> DrainOwnedAsync(
+    private async ValueTask<bool> DrainTurnAsync(
         CancellationToken cancellationToken)
     {
         MqttZeroSessionEgressServices services = _services ??
@@ -580,7 +580,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
                     cancellationToken).ConfigureAwait(false);
             }
 
-            return await DrainQueuedMessagesAsync(
+            return await DrainPendingMessagesAsync(
                 session,
                 connection,
                 services,
@@ -641,7 +641,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     }
 
     /// <summary>
-    /// 排空Queued消息。
+    /// 排空 Pending 消息。
     /// </summary>
     /// <param name="session">会话。</param>
     /// <param name="connection">连接。</param>
@@ -649,9 +649,9 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>异步操作的结果。</returns>
     /// <remarks>
-    /// 必须在会话所属分片上调用，方法内的所有权断言会拒绝跨分片执行；批次循环留在本方法内以复用时间预算计算。
+    /// 必须在会话所属分片上调用，方法内的所有权断言会拒绝跨分片执行；返回 true 表示 Pending 中仍有剩余消息。
     /// </remarks>
-    private async ValueTask<bool> DrainQueuedMessagesAsync(
+    private async ValueTask<bool> DrainPendingMessagesAsync(
         MqttZeroSessionState session,
         MqttZeroBrokerClientConnection connection,
         MqttZeroSessionEgressServices services,
@@ -659,7 +659,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
     {
         MqttZeroShardOwnership.EnsureCurrent(
             session.ShardId,
-            nameof(DrainQueuedMessagesAsync),
+            nameof(DrainPendingMessagesAsync),
             services.Diagnostics);
         while (true)
         {
@@ -812,7 +812,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
                         ? Stopwatch.GetTimestamp()
                         : 0;
                     int encodedBytes =
-                        await connection.EncodePublishBatchAsync(
+                        await connection.WritePublishBatchToPipeAsync(
                             batch,
                             cancellationToken).ConfigureAwait(false);
                     bool encoded = encodedBytes > 0;
@@ -847,7 +847,7 @@ internal sealed class MqttZeroSessionEgress : IAsyncDisposable
                         long flushStarted = diagnosticsEnabled
                             ? Stopwatch.GetTimestamp()
                             : 0;
-                        flushPending = !BeginFlush(
+                        flushPending = StartFlush(
                             connection.FlushOutputAsync(
                                 cancellationToken),
                             encodedBytes,

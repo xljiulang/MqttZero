@@ -414,7 +414,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttZeroClientSubscriptionOptions[] subscriptions,
         CancellationToken cancellationToken)
     {
-        ushort packetIdentifier = _session.RentPacketIdentifier();
+        ushort packetIdentifier = _session.AllocatePacketIdentifier();
         TaskCompletionSource<MqttPacket>? pending = null;
         try
         {
@@ -465,7 +465,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         finally
         {
             ReturnControlPending(ref pending, packetIdentifier);
-            _session.ReturnPacketIdentifier(packetIdentifier);
+            _session.ReleasePacketIdentifier(packetIdentifier);
         }
     }
 
@@ -562,7 +562,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             return [];
         }
 
-        ushort packetIdentifier = _session.RentPacketIdentifier();
+        ushort packetIdentifier = _session.AllocatePacketIdentifier();
         TaskCompletionSource<MqttPacket>? pending = null;
         try
         {
@@ -602,7 +602,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         finally
         {
             ReturnControlPending(ref pending, packetIdentifier);
-            _session.ReturnPacketIdentifier(packetIdentifier);
+            _session.ReleasePacketIdentifier(packetIdentifier);
         }
     }
 
@@ -991,7 +991,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttZeroPublishMessage message,
         CancellationToken cancellationToken)
     {
-        ushort packetIdentifier = _session.RentPacketIdentifier();
+        ushort packetIdentifier = _session.AllocatePacketIdentifier();
         MqttZeroClientAcknowledgementWaiter? waiter = _session.RentWaiter();
         try
         {
@@ -1031,7 +1031,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         MqttZeroPublishMessage message,
         CancellationToken cancellationToken)
     {
-        ushort packetIdentifier = _session.RentPacketIdentifier();
+        ushort packetIdentifier = _session.AllocatePacketIdentifier();
         MqttZeroClientAcknowledgementWaiter? first = _session.RentWaiter();
         MqttZeroClientAcknowledgementWaiter? second = _session.RentWaiter();
         try

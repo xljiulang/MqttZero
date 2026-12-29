@@ -1293,7 +1293,8 @@ internal sealed partial class MqttZeroBroker
         MqttZeroShardSet shards = _shardSet ??
             throw new InvalidOperationException(
                 "The event loop shards are not running.");
-        MqttZeroInboundWork work = MqttZeroInboundWork.Rent(
+        MqttZeroInboundPublishOperation work =
+            MqttZeroInboundPublishOperation.Rent(
             lease,
             sender,
             senderConnection,
@@ -1330,7 +1331,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     private async ValueTask DispatchInboundWorkAsync(
-        MqttZeroInboundWork work,
+        MqttZeroInboundPublishOperation work,
         CancellationToken cancellationToken)
     {
         await RoutePreparedLeaseAsync(

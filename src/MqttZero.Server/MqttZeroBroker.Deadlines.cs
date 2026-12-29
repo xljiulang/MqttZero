@@ -84,13 +84,13 @@ internal sealed partial class MqttZeroBroker
             nameof(RemoveSessionDeadlines),
             _fanoutDiagnostics);
         MqttZeroShardTimerWheel wheel = GetSessionTimerWheel(session);
-        wheel.Cancel(session.GetTimerNode(
+        wheel.Cancel(session.GetOrCreateTimerNode(
             MqttZeroDeadlineKind.KeepAlive));
-        wheel.Cancel(session.GetTimerNode(
+        wheel.Cancel(session.GetOrCreateTimerNode(
             MqttZeroDeadlineKind.Will));
-        wheel.Cancel(session.GetTimerNode(
+        wheel.Cancel(session.GetOrCreateTimerNode(
             MqttZeroDeadlineKind.SessionExpiry));
-        wheel.Cancel(session.GetTimerNode(
+        wheel.Cancel(session.GetOrCreateTimerNode(
             MqttZeroDeadlineKind.MessageExpiry));
     }
 
@@ -126,7 +126,7 @@ internal sealed partial class MqttZeroBroker
             nameof(ScheduleSessionTimer),
             _fanoutDiagnostics);
         MqttZeroShardTimerWheel wheel = GetSessionTimerWheel(session);
-        MqttZeroTimerNode node = session.GetTimerNode(kind);
+        MqttZeroTimerNode node = session.GetOrCreateTimerNode(kind);
         if (dueAt.HasValue)
         {
             wheel.ScheduleOrRemove(node, dueAt.Value.UtcTicks);
@@ -173,7 +173,7 @@ internal sealed partial class MqttZeroBroker
         MqttZeroSessionState session)
     {
         MqttZeroShardTimerWheel wheel = GetSessionTimerWheel(session);
-        MqttZeroTimerNode node = session.GetTimerNode(
+        MqttZeroTimerNode node = session.GetOrCreateTimerNode(
             MqttZeroDeadlineKind.MessageExpiry);
         MqttZeroQueuedMessage? head =
             session.PendingMessages.Count == 0

@@ -21,7 +21,7 @@ public sealed class PublishBatchEncodingTests
             await using MqttZeroBrokerClientConnection encodeConnection =
                 CreateConnection(encodeWriter);
             int encodedBytes =
-                await encodeConnection.EncodePublishBatchAsync(
+                await encodeConnection.WritePublishBatchToPipeAsync(
                 messages,
                 TestContext.Current.CancellationToken);
             bool encoded = encodedBytes > 0;
@@ -332,7 +332,7 @@ public sealed class PublishBatchEncodingTests
                     writer,
                     isWebSocket: true);
 
-            int encodedBytes = await connection.EncodePublishBatchAsync(
+            int encodedBytes = await connection.WritePublishBatchToPipeAsync(
                 messages,
                 TestContext.Current.CancellationToken);
 

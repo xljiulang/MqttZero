@@ -8,7 +8,7 @@ namespace MqttZero.Tests.Egress;
 public sealed class MqttZeroEgressFlushAllocationTests
 {
     [Fact(Timeout = 5_000)]
-    public async Task AsynchronousBeginFlushAvoidsManagedTaskAllocation()
+    public async Task AsynchronousStartFlushAvoidsManagedTaskAllocation()
     {
         await using MqttZeroEventLoop shard = new(0, 32);
         await using MqttZeroEgressScheduler scheduler = new(
@@ -22,7 +22,7 @@ public sealed class MqttZeroEgressFlushAllocationTests
         ManualFlushSource source = new();
         for (int index = 0; index < 32; index++)
         {
-            Assert.False(actor.BeginFlush(source.CreateValueTask()));
+            Assert.True(actor.StartFlush(source.CreateValueTask()));
             source.Complete();
         }
 
@@ -31,7 +31,7 @@ public sealed class MqttZeroEgressFlushAllocationTests
         for (int index = 0; index < 1_000; index++)
         {
             long before = GC.GetAllocatedBytesForCurrentThread();
-            Assert.False(actor.BeginFlush(source.CreateValueTask()));
+            Assert.True(actor.StartFlush(source.CreateValueTask()));
             beginAllocated +=
                 GC.GetAllocatedBytesForCurrentThread() - before;
 

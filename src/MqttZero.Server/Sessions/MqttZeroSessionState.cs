@@ -310,7 +310,7 @@ internal sealed class MqttZeroSessionState
     /// 获取下一个报文标识符。
     /// </summary>
     /// <returns>对应的结果。</returns>
-    public ushort GetNextPacketIdentifier()
+    public ushort AllocatePacketIdentifier()
     {
         for (int attempt = 0; attempt < ushort.MaxValue; attempt++)
         {
@@ -329,7 +329,7 @@ internal sealed class MqttZeroSessionState
     /// </summary>
     /// <param name="kind">种类。</param>
     /// <returns>对应的结果。</returns>
-    internal MqttZeroTimerNode GetTimerNode(MqttZeroDeadlineKind kind)
+    internal MqttZeroTimerNode GetOrCreateTimerNode(MqttZeroDeadlineKind kind)
     {
         ref MqttZeroTimerNode? node = ref _keepAliveTimer;
         switch (kind)

@@ -159,7 +159,7 @@ internal sealed class MqttZeroSessionEgressBufferState
         long inflightStarted = diagnosticsEnabled
             ? Stopwatch.GetTimestamp()
             : 0;
-        message.PacketIdentifier = session.GetNextPacketIdentifier();
+        message.PacketIdentifier = session.AllocatePacketIdentifier();
         session.InflightMessages[message.PacketIdentifier] = message;
         if (diagnosticsEnabled)
         {

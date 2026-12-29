@@ -218,7 +218,7 @@ internal sealed class MqttZeroAcceptedConnectionContext : IDisposable
     /// <summary>
     /// 缓存的延迟发布工作项处理回调。
     /// </summary>
-    public Func<MqttZeroInboundWork, CancellationToken, ValueTask> CachedPendingPublishInvocation { get; }
+    public Func<MqttZeroInboundPublishOperation, CancellationToken, ValueTask> CachedPendingPublishInvocation { get; }
 
     /// <summary>
     /// Cached入站分片失败。
@@ -233,7 +233,7 @@ internal sealed class MqttZeroAcceptedConnectionContext : IDisposable
     /// <summary>
     /// 缓存的确认工作项处理回调。
     /// </summary>
-    public Func<MqttZeroAcknowledgementWork, CancellationToken, ValueTask> CachedAcknowledgementInvocation { get; }
+    public Func<MqttZeroAcknowledgementOperation, CancellationToken, ValueTask> CachedAcknowledgementInvocation { get; }
 
     /// <summary>
     /// 缓存的同步确认处理回调，用于不经过工作项的快速路径。

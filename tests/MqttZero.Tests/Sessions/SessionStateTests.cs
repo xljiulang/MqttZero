@@ -30,7 +30,7 @@ namespace MqttZero.Tests.Sessions
             session.InflightMessages.Add(1, null!);
             session.InflightMessages.Add(2, null!);
 
-            Assert.Equal((ushort)3, session.GetNextPacketIdentifier());
+            Assert.Equal((ushort)3, session.AllocatePacketIdentifier());
         }
 
         [Fact]

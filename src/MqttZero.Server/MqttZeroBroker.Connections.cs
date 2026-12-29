@@ -379,7 +379,7 @@ internal sealed partial class MqttZeroBroker
 
                     _fanoutDiagnostics.RecordQosZeroRoute(direct: false);
                     MqttZeroEventLoop shard =
-                        TryPrepareFastPublish(
+                        PrepareFastPublish(
                         context,
                         context.Session,
                         connection,
@@ -643,7 +643,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="packetIdentifier">报文标识符。</param>
     /// <param name="shardWork">分片工作项。</param>
     /// <returns>对应的结果。</returns>
-    private MqttZeroEventLoop TryPrepareFastPublish(
+    private MqttZeroEventLoop PrepareFastPublish(
         MqttZeroAcceptedConnectionContext context,
         MqttZeroSessionState session,
         MqttZeroBrokerClientConnection connection,
@@ -652,7 +652,8 @@ internal sealed partial class MqttZeroBroker
         out MqttZeroInboundShardWork shardWork)
     {
         TaskCompletionSource completion = context.BeginPendingPublish();
-        MqttZeroInboundWork work = MqttZeroInboundWork.Rent(
+        MqttZeroInboundPublishOperation work =
+            MqttZeroInboundPublishOperation.Rent(
             lease,
             session,
             connection,
@@ -707,7 +708,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     internal async ValueTask ProcessQueuedFastPublishAsync(
-        MqttZeroInboundWork work,
+        MqttZeroInboundPublishOperation work,
         CancellationToken cancellationToken)
     {
         MqttZeroBrokerClientConnection? connection = work.SenderConnection;
@@ -768,11 +769,11 @@ internal sealed partial class MqttZeroBroker
         CancellationToken cancellationToken)
     {
         TaskCompletionSource completion = context.BeginAcknowledgement();
-        MqttZeroAcknowledgementWork? work = null;
+        MqttZeroAcknowledgementOperation? work = null;
         MqttZeroAcknowledgementShardWork? shardWork = null;
         try
         {
-            work = MqttZeroAcknowledgementWork.Rent(
+            work = MqttZeroAcknowledgementOperation.Rent(
                 session,
                 connection,
                 acknowledgement,
@@ -818,7 +819,7 @@ internal sealed partial class MqttZeroBroker
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>表示异步操作的任务。</returns>
     internal async ValueTask ProcessQueuedAcknowledgementAsync(
-        MqttZeroAcknowledgementWork work,
+        MqttZeroAcknowledgementOperation work,
         CancellationToken cancellationToken)
     {
         if (work.EnqueuedTimestampTicks != 0)

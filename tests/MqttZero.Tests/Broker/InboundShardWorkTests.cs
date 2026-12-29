@@ -26,7 +26,7 @@ public sealed class InboundShardWorkTests
 
         for (int index = 1; index <= 3; index++)
         {
-            MqttZeroInboundWork inner = CreateWork(index);
+            MqttZeroInboundPublishOperation inner = CreateWork(index);
             MqttZeroInboundShardWork work = MqttZeroInboundShardWork.Rent(
                 inner,
                 (current, _) =>
@@ -95,7 +95,8 @@ public sealed class InboundShardWorkTests
             null,
             null,
             pool);
-        MqttZeroInboundWork work = MqttZeroInboundWork.Rent(
+        MqttZeroInboundPublishOperation work =
+            MqttZeroInboundPublishOperation.Rent(
             lease,
             new MqttZeroSessionState("sender"),
             null);
@@ -107,7 +108,7 @@ public sealed class InboundShardWorkTests
         Assert.Equal(0, pool.OutstandingBytes);
     }
 
-    private static MqttZeroInboundWork CreateWork(int packetIdentifier)
+    private static MqttZeroInboundPublishOperation CreateWork(int packetIdentifier)
     {
         MqttZeroMessageLease lease = MqttZeroMessageLease.CopyFrom(
             new ReadOnlySequence<byte>("order/topic"u8.ToArray()),
@@ -118,7 +119,7 @@ public sealed class InboundShardWorkTests
             null,
             null);
         lease.PacketIdentifier = (ushort)packetIdentifier;
-        return MqttZeroInboundWork.Rent(
+        return MqttZeroInboundPublishOperation.Rent(
             lease,
             new MqttZeroSessionState("sender"),
             null);

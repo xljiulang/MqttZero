@@ -8,17 +8,17 @@ namespace MqttZero.Server;
 /// <summary>
 /// 在会话分片外提交、携带确认报文的池化工作项。
 /// </summary>
-internal sealed class MqttZeroAcknowledgementWork
+internal sealed class MqttZeroAcknowledgementOperation
 {
-    private static readonly MqttZeroBoundedObjectPool<MqttZeroAcknowledgementWork> Pool = new(MqttZeroBoundedObjectPool<MqttZeroAcknowledgementWork>.DefaultCapacity);
+    private static readonly MqttZeroBoundedObjectPool<MqttZeroAcknowledgementOperation> Pool = new(MqttZeroBoundedObjectPool<MqttZeroAcknowledgementOperation>.DefaultCapacity);
     private Action<TaskCompletionSource>? _completed;
     private MqttZeroBrokerClientConnection? _connection;
     private MqttZeroSessionState? _session;
 
     /// <summary>
-    /// 初始化 MqttZeroAcknowledgementWork 的新实例。
+    /// 初始化 MqttZeroAcknowledgementOperation 的新实例。
     /// </summary>
-    private MqttZeroAcknowledgementWork()
+    private MqttZeroAcknowledgementOperation()
     {
     }
 
@@ -81,7 +81,7 @@ internal sealed class MqttZeroAcknowledgementWork
     /// <param name="completed">对应的 completed。</param>
     /// <param name="completion">对应的 completion。</param>
     /// <returns>对应的结果。</returns>
-    public static MqttZeroAcknowledgementWork Rent(
+    public static MqttZeroAcknowledgementOperation Rent(
         MqttZeroSessionState session,
         MqttZeroBrokerClientConnection connection,
         MqttZeroAcknowledgementView acknowledgement,
@@ -89,10 +89,10 @@ internal sealed class MqttZeroAcknowledgementWork
         TaskCompletionSource completion)
     {
         ArgumentNullException.ThrowIfNull(completed);
-        if (!Pool.TryRent(out MqttZeroAcknowledgementWork? work) ||
+        if (!Pool.TryRent(out MqttZeroAcknowledgementOperation? work) ||
             work is null)
         {
-            work = new MqttZeroAcknowledgementWork();
+            work = new MqttZeroAcknowledgementOperation();
         }
 
         work._session = session;

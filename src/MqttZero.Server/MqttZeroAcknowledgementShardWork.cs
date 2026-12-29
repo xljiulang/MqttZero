@@ -9,9 +9,9 @@ namespace MqttZero.Server;
 internal sealed class MqttZeroAcknowledgementShardWork : MqttZeroShardWork
 {
     private static readonly MqttZeroBoundedObjectPool<MqttZeroAcknowledgementShardWork> Pool = new(MqttZeroBoundedObjectPool<MqttZeroAcknowledgementShardWork>.DefaultCapacity);
-    private MqttZeroAcknowledgementWork? _acknowledgementWork;
+    private MqttZeroAcknowledgementOperation? _acknowledgementWork;
     private Action<Exception>? _faulted;
-    private Func<MqttZeroAcknowledgementWork, CancellationToken, ValueTask>? _process;
+    private Func<MqttZeroAcknowledgementOperation, CancellationToken, ValueTask>? _process;
 
     /// <summary>
     /// 初始化 MqttZeroAcknowledgementShardWork 的新实例。
@@ -39,9 +39,9 @@ internal sealed class MqttZeroAcknowledgementShardWork : MqttZeroShardWork
     /// <param name="faulted">故障回调。</param>
     /// <returns>对应的结果。</returns>
     public static MqttZeroAcknowledgementShardWork Rent(
-        MqttZeroAcknowledgementWork work,
+        MqttZeroAcknowledgementOperation work,
         Func<
-            MqttZeroAcknowledgementWork,
+            MqttZeroAcknowledgementOperation,
             CancellationToken,
             ValueTask> process,
         Action<Exception> faulted)
@@ -72,12 +72,12 @@ internal sealed class MqttZeroAcknowledgementShardWork : MqttZeroShardWork
         MqttZeroEventLoop shard,
         CancellationToken cancellationToken)
     {
-        MqttZeroAcknowledgementWork work =
+        MqttZeroAcknowledgementOperation work =
             _acknowledgementWork ??
                 throw new InvalidOperationException(
                     "The acknowledgement work was not initialized.");
         Func<
-            MqttZeroAcknowledgementWork,
+            MqttZeroAcknowledgementOperation,
             CancellationToken,
             ValueTask> process =
             _process ??

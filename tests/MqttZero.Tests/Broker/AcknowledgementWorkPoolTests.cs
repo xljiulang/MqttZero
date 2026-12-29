@@ -27,7 +27,7 @@ public sealed class AcknowledgementWorkPoolTests
                     cancellationToken);
             }
 
-            int steadyWork = MqttZeroAcknowledgementWork.PoolCountForTest;
+            int steadyWork = MqttZeroAcknowledgementOperation.PoolCountForTest;
             int steadyShardWork =
                 MqttZeroAcknowledgementShardWork.PoolCountForTest;
             for (int iteration = 0; iteration < 1_000; iteration++)
@@ -41,7 +41,7 @@ public sealed class AcknowledgementWorkPoolTests
 
             Assert.Equal(
                 steadyWork,
-                MqttZeroAcknowledgementWork.PoolCountForTest);
+                MqttZeroAcknowledgementOperation.PoolCountForTest);
             Assert.Equal(
                 steadyShardWork,
                 MqttZeroAcknowledgementShardWork.PoolCountForTest);
@@ -49,7 +49,7 @@ public sealed class AcknowledgementWorkPoolTests
                 steadyWork,
                 1,
                 MqttZero.Memory.MqttZeroBoundedObjectPool<
-                    MqttZeroAcknowledgementWork>.DefaultCapacity);
+                    MqttZeroAcknowledgementOperation>.DefaultCapacity);
             Assert.InRange(
                 steadyShardWork,
                 1,
@@ -82,7 +82,7 @@ public sealed class AcknowledgementWorkPoolTests
                     cancellationToken);
             }
 
-            int steadyWork = MqttZeroAcknowledgementWork.PoolCountForTest;
+            int steadyWork = MqttZeroAcknowledgementOperation.PoolCountForTest;
             int steadyShardWork =
                 MqttZeroAcknowledgementShardWork.PoolCountForTest;
             for (int iteration = 0; iteration < 100; iteration++)
@@ -97,7 +97,7 @@ public sealed class AcknowledgementWorkPoolTests
             Assert.Equal(200, faults);
             Assert.Equal(
                 steadyWork,
-                MqttZeroAcknowledgementWork.PoolCountForTest);
+                MqttZeroAcknowledgementOperation.PoolCountForTest);
             Assert.Equal(
                 steadyShardWork,
                 MqttZeroAcknowledgementShardWork.PoolCountForTest);
@@ -120,7 +120,7 @@ public sealed class AcknowledgementWorkPoolTests
             broker.GetMemorySnapshotForTest();
 
         Assert.Equal(
-            MqttZeroAcknowledgementWork.PoolCountForTest,
+            MqttZeroAcknowledgementOperation.PoolCountForTest,
             snapshot.ObjectPools.AcknowledgementWorkCount);
         Assert.Equal(
             MqttZeroAcknowledgementShardWork.PoolCountForTest,
@@ -134,8 +134,8 @@ public sealed class AcknowledgementWorkPoolTests
         CancellationToken cancellationToken)
     {
         int faults = 0;
-        MqttZeroAcknowledgementWork work =
-            MqttZeroAcknowledgementWork.Rent(
+        MqttZeroAcknowledgementOperation work =
+            MqttZeroAcknowledgementOperation.Rent(
                 session,
                 connection,
                 new MqttZeroAcknowledgementView(

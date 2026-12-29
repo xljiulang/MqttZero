@@ -35,7 +35,7 @@ public sealed class BrokerMemorySnapshotTests
             snapshot.ObjectPools.AcknowledgementWorkCount,
             0,
             MqttZero.Memory.MqttZeroBoundedObjectPool<
-                MqttZero.Server.MqttZeroAcknowledgementWork>.
+                MqttZero.Server.MqttZeroAcknowledgementOperation>.
                 DefaultCapacity);
         Assert.InRange(
             snapshot.ObjectPools.AcknowledgementShardWorkCount,

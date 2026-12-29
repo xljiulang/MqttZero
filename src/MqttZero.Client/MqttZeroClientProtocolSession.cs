@@ -97,18 +97,18 @@ internal sealed class MqttZeroClientProtocolSession
     /// 租用一个报文标识符。
     /// </summary>
     /// <returns>报文标识符。</returns>
-    public ushort RentPacketIdentifier()
+    public ushort AllocatePacketIdentifier()
     {
-        return _packetIdentifiers.Rent();
+        return _packetIdentifiers.Allocate();
     }
 
     /// <summary>
     /// 归还报文标识符。
     /// </summary>
     /// <param name="packetIdentifier">报文标识符。</param>
-    public void ReturnPacketIdentifier(ushort packetIdentifier)
+    public void ReleasePacketIdentifier(ushort packetIdentifier)
     {
-        _packetIdentifiers.Return(packetIdentifier);
+        _packetIdentifiers.Release(packetIdentifier);
     }
 
     /// <summary>
@@ -157,7 +157,7 @@ internal sealed class MqttZeroClientProtocolSession
             }
         }
 
-        _packetIdentifiers.Return(packetIdentifier);
+        _packetIdentifiers.Release(packetIdentifier);
         return true;
     }
 
@@ -220,7 +220,7 @@ internal sealed class MqttZeroClientProtocolSession
             }
         }
 
-        _packetIdentifiers.Return(packetIdentifier);
+        _packetIdentifiers.Release(packetIdentifier);
         bool failed = expectedWaiter.TrySetException(version, exception);
         ReturnPublish(removedEntry);
 
@@ -258,7 +258,7 @@ internal sealed class MqttZeroClientProtocolSession
         foreach (MqttZeroClientInflightPublishEntry entry in entries)
         {
             entry.Waiter.TrySetException(entry.Waiter.Version, exception);
-            _packetIdentifiers.Return(entry.PacketIdentifier);
+            _packetIdentifiers.Release(entry.PacketIdentifier);
             ReturnPublish(entry);
         }
     }

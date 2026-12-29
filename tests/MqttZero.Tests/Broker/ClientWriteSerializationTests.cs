@@ -76,8 +76,7 @@ namespace MqttZero.Tests.Broker
                     {
                         for (int index = 0; index < 20; index++)
                         {
-                            await connection.SendAsync(
-                                new MqttPingRespPacket(),
+                            await connection.SendPingRespAsync(
                                 cancellation.Token);
                         }
                     },
@@ -88,7 +87,7 @@ namespace MqttZero.Tests.Broker
                         for (int index = 0; index < 20; index++)
                         {
                             int encodedBytes =
-                                await connection.EncodePublishBatchAsync(
+                                await connection.WritePublishBatchToPipeAsync(
                                     messages,
                                     cancellation.Token);
                             Assert.True(encodedBytes > 0);
@@ -141,7 +140,7 @@ namespace MqttZero.Tests.Broker
                         for (int index = 0; index < 20; index++)
                         {
                             int encodedBytes =
-                                await connection.EncodePublishBatchAsync(
+                                await connection.WritePublishBatchToPipeAsync(
                                     messages,
                                     cancellation.Token);
                             Assert.True(encodedBytes > 0);

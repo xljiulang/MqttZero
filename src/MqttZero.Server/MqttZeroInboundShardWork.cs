@@ -10,8 +10,8 @@ internal sealed class MqttZeroInboundShardWork : MqttZeroShardWork
 {
     private static readonly MqttZeroBoundedObjectPool<MqttZeroInboundShardWork> Pool = new(MqttZeroBoundedObjectPool<MqttZeroInboundShardWork>.DefaultCapacity);
     private Action<Exception>? _faulted;
-    private Func<MqttZeroInboundWork, CancellationToken, ValueTask>? _route;
-    private MqttZeroInboundWork? _work;
+    private Func<MqttZeroInboundPublishOperation, CancellationToken, ValueTask>? _route;
+    private MqttZeroInboundPublishOperation? _work;
 
     /// <summary>
     /// 初始化 MqttZeroInboundShardWork 的新实例。
@@ -39,8 +39,8 @@ internal sealed class MqttZeroInboundShardWork : MqttZeroShardWork
     /// <param name="faulted">故障回调。</param>
     /// <returns>对应的结果。</returns>
     public static MqttZeroInboundShardWork Rent(
-        MqttZeroInboundWork work,
-        Func<MqttZeroInboundWork, CancellationToken, ValueTask> route,
+        MqttZeroInboundPublishOperation work,
+        Func<MqttZeroInboundPublishOperation, CancellationToken, ValueTask> route,
         Action<Exception> faulted)
     {
         ArgumentNullException.ThrowIfNull(work);
@@ -68,10 +68,10 @@ internal sealed class MqttZeroInboundShardWork : MqttZeroShardWork
         MqttZeroEventLoop shard,
         CancellationToken cancellationToken)
     {
-        MqttZeroInboundWork work = _work ??
+        MqttZeroInboundPublishOperation work = _work ??
             throw new InvalidOperationException(
                 "The inbound shard work was not initialized.");
-        Func<MqttZeroInboundWork, CancellationToken, ValueTask> route =
+        Func<MqttZeroInboundPublishOperation, CancellationToken, ValueTask> route =
             _route ??
                 throw new InvalidOperationException(
                     "The inbound shard route was not initialized.");
