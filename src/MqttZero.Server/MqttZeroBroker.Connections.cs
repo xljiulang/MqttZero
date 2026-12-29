@@ -828,19 +828,27 @@ internal sealed partial class MqttZeroBroker
                 work.Session,
                 work.Connection,
                 work.Acknowledgement,
+                queuedTimestampTicks: work.EnqueuedTimestampTicks,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
         }
         catch
         {
             if (!cancellationToken.IsCancellationRequested)
             {
-                try
+                if (work.Acknowledgement.PacketType == MqttPacketType.PubAck)
                 {
-                    await work.Connection.CloseAsync(
-                        MqttReasonCode.UnspecifiedError,
-                        CancellationToken.None).ConfigureAwait(false);
+                    try
+                    {
+                        await work.Connection.CloseAsync(
+                            MqttReasonCode.UnspecifiedError,
+                            CancellationToken.None).ConfigureAwait(false);
+                    }
+                    catch (Exception)
+                    {
+                        work.Connection.Abort();
+                    }
                 }
-                catch (Exception)
+                else
                 {
                     work.Connection.Abort();
                 }
@@ -1035,34 +1043,14 @@ internal sealed partial class MqttZeroBroker
                             connection.ProtocolVersion));
                 }
 
-                await EnqueueAcknowledgementAsync(
-                    context,
-                    session,
-                    connection,
-                    acknowledgement,
-                    context.ConnectionLifetime.Token).ConfigureAwait(false);
-            }
-            else
-            {
-                context.CurrentAcknowledgement = acknowledgement;
-                context.CurrentAcknowledgementQueuedTicks =
-                    _fanoutDiagnostics.Enabled
-                        ? System.Diagnostics.Stopwatch.GetTimestamp()
-                        : 0;
-                try
-                {
-                    await context.InvokeShardCommandAsync(
-                        ShardSet[session.ShardId],
-                        context.CachedSynchronousAcknowledgementInvocation,
-                        context.ConnectionLifetime.Token).ConfigureAwait(false);
-                }
-                finally
-                {
-                    context.CurrentAcknowledgement = default;
-                    context.CurrentAcknowledgementQueuedTicks = 0;
-                }
             }
 
+            await EnqueueAcknowledgementAsync(
+                context,
+                session,
+                connection,
+                acknowledgement,
+                context.ConnectionLifetime.Token).ConfigureAwait(false);
             context.Buffer = context.Buffer.Slice(acknowledgementConsumed);
             return MqttZeroInboundReadAction.Handled;
         }
