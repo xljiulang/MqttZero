@@ -116,6 +116,11 @@ was not reproduced as fixed and remains under review.
   `QoS1/1/16-KiB` (`1.091x` p99) remain boundary findings that need
   ten-round confirmation before merging. See
   `tencent-topology-write-policy-single-core-20261229.md`.
+- The ten-round single-core confirmation rejected the topology-aware candidate:
+  `QoS1/1/8-KiB` reached `1.116x` p99 and `QoS1/1/16-KiB` `1.105x`, while both
+  same-assembly A/A controls passed (`0.991x`, `0.957x`). The failures are
+  reproducible on the Tencent single-core host and the branch was not merged.
+  See `tencent-topology-write-policy-single-core-r10-20261229.md`.
 `0.3.0-alpha.1`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1` 均使用 BenchmarkDotNet 采集，不作为跨硬件容量承诺。0.4 仅进行目录和 namespace 重构，保留 0.3 结果用于对照。
 
 ## 环境
