@@ -1,6 +1,6 @@
 using System.Threading.Tasks.Sources;
 
-using MqttZero.Server.Memory;
+using MqttZero.Protocol;
 
 namespace MqttZero.Server.Egress;
 
@@ -10,7 +10,7 @@ namespace MqttZero.Server.Egress;
 internal sealed class MqttZeroEgressControlFrame : IValueTaskSource, IDisposable
 {
     private readonly MqttZeroEgressControlFramePool _owner;
-    private readonly MqttZeroFrameBufferWriter _writer;
+    private readonly MqttZeroScratchWriter _writer;
     private ManualResetValueTaskSourceCore<bool> _completion = new()
     {
         RunContinuationsAsynchronously = true
@@ -33,13 +33,14 @@ internal sealed class MqttZeroEgressControlFrame : IValueTaskSource, IDisposable
     {
         _owner = owner ??
             throw new ArgumentNullException(nameof(owner));
-        _writer = new MqttZeroFrameBufferWriter(encodedLength);
+        _writer = new MqttZeroScratchWriter();
+        _ = _writer.GetSpan(encodedLength);
     }
 
     /// <summary>
     /// 获取或设置 Writer。
     /// </summary>
-    public MqttZeroFrameBufferWriter Writer
+    public MqttZeroScratchWriter Writer
     {
         get
         {
@@ -240,7 +241,8 @@ internal sealed class MqttZeroEgressControlFrame : IValueTaskSource, IDisposable
     /// <returns>成功时为 <see langword="true"/>；否则为 <see langword="false"/>。</returns>
     internal bool TryReset(int minimumLength)
     {
-        _writer.Reset(minimumLength);
+        _writer.Reset();
+        _ = _writer.GetSpan(minimumLength);
         _completion.Reset();
         Volatile.Write(ref _completed, 0);
         Volatile.Write(ref _releaseOnCompletion, 0);
@@ -264,6 +266,6 @@ internal sealed class MqttZeroEgressControlFrame : IValueTaskSource, IDisposable
     /// </summary>
     internal void DisposeWriter()
     {
-        _writer.Dispose();
+        _writer.Trim(1);
     }
 }

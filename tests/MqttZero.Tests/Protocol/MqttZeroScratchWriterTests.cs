@@ -73,5 +73,20 @@ namespace MqttZero.Tests.Protocol
             Assert.Equal(0, writer.WrittenCount);
             Assert.Equal(256, writer.GetMemory().Length);
         }
+
+        [Fact]
+        public void ResetReusesGrownCapacityForGetSpan()
+        {
+            MqttZeroScratchWriter writer = new();
+            Span<byte> first = writer.GetSpan(4096);
+            first[0] = 7;
+            writer.Advance(4);
+
+            writer.Reset();
+            Span<byte> reused = writer.GetSpan(4096);
+
+            Assert.Equal(0, writer.WrittenCount);
+            Assert.True(reused.Length >= 4096);
+        }
     }
 }

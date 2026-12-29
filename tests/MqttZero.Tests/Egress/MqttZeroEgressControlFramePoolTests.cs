@@ -38,6 +38,26 @@ public sealed class MqttZeroEgressControlFramePoolTests
         Assert.Equal(0, reused.Qos1PubAckQueuedTimestampTicks);
     }
 
+    [Fact]
+    public void ReusedFrameResetsWriterAndKeepsCapacity()
+    {
+        using MqttZeroEgressControlFramePool pool = new();
+        MqttZeroEgressControlFrame frame = pool.Rent(4096);
+        Span<byte> span = frame.Writer.GetSpan(4096);
+        span[0] = 7;
+        frame.Writer.Advance(4);
+        pool.Return(frame);
+
+        MqttZeroEgressControlFrame reused = pool.Rent(4);
+
+        Assert.Equal(0, reused.EncodedLength);
+        Span<byte> reusedSpan = reused.Writer.GetSpan(4096);
+        Assert.True(reusedSpan.Length >= 4096);
+        reusedSpan[0] = 9;
+        reused.Writer.Advance(1);
+        Assert.Equal(9, reused.EncodedMemory.Span[0]);
+    }
+
     [Fact(Timeout = 10_000)]
     public void ConcurrentReleaseAndDisposeLeaveNoRetainedFrames()
     {

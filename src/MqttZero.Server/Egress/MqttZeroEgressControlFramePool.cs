@@ -1,7 +1,5 @@
 using System.Collections.Concurrent;
 
-using MqttZero.Server.Memory;
-
 namespace MqttZero.Server.Egress;
 
 /// <summary>
