@@ -92,7 +92,7 @@ namespace MqttZero.Tests.Interceptors
                 MqttZeroEnqueueContext context,
                 CancellationToken cancellationToken)
             {
-                return ValueTask.FromResult(MqttZeroEnqueueInterceptionResult.Enqueue);
+                return ValueTask.FromResult(MqttZeroEnqueueInterceptionResult.Continue);
             }
         }
 
@@ -102,7 +102,7 @@ namespace MqttZero.Tests.Interceptors
                 MqttZeroEnqueueContext context,
                 CancellationToken cancellationToken)
             {
-                return ValueTask.FromResult(MqttZeroEnqueueInterceptionResult.Enqueue);
+                return ValueTask.FromResult(MqttZeroEnqueueInterceptionResult.Continue);
             }
         }
 

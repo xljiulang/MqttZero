@@ -53,7 +53,7 @@ internal readonly struct MqttZeroSubscriptionDecision
     {
         get
         {
-            return Outcome == MqttZeroOperationOutcome.Close;
+            return Outcome == MqttZeroOperationOutcome.CloseConnection;
         }
     }
 
@@ -113,7 +113,7 @@ internal readonly struct MqttZeroSubscriptionDecision
         string? reasonString = null)
     {
         return new MqttZeroSubscriptionDecision(
-            MqttZeroOperationOutcome.Close,
+            MqttZeroOperationOutcome.CloseConnection,
             reasonCode,
             false,
             reasonString);

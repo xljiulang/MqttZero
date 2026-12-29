@@ -204,7 +204,7 @@ internal sealed partial class MqttZeroBroker
 
             MqttZeroInboundReadAction publishAction =
                 await ProcessFastPublishAsync(context).ConfigureAwait(false);
-            if (publishAction == MqttZeroInboundReadAction.Stop)
+            if (publishAction == MqttZeroInboundReadAction.StopReading)
             {
                 return false;
             }
@@ -216,7 +216,7 @@ internal sealed partial class MqttZeroBroker
 
             MqttZeroInboundReadAction acknowledgementAction =
                 await ProcessAcknowledgementAsync(context).ConfigureAwait(false);
-            if (acknowledgementAction == MqttZeroInboundReadAction.Stop)
+            if (acknowledgementAction == MqttZeroInboundReadAction.StopReading)
             {
                 return false;
             }
@@ -345,7 +345,7 @@ internal sealed partial class MqttZeroBroker
                     context.ConnectionLifetime.Token).ConfigureAwait(false);
                 context.Buffer = context.Buffer.Slice(publishConsumed);
                 return stop
-                    ? MqttZeroInboundReadAction.Stop
+                    ? MqttZeroInboundReadAction.StopReading
                     : MqttZeroInboundReadAction.Handled;
             }
 
@@ -429,9 +429,9 @@ internal sealed partial class MqttZeroBroker
                         context.ConnectionLifetime.Token)
                         .ConfigureAwait(false);
                 context.CurrentOwnedPublishLease = null;
-                if (qosOneAction == MqttZeroInboundReadAction.Stop)
+                if (qosOneAction == MqttZeroInboundReadAction.StopReading)
                 {
-                    return MqttZeroInboundReadAction.Stop;
+                    return MqttZeroInboundReadAction.StopReading;
                 }
 
                 context.Buffer = context.Buffer.Slice(publishConsumed);
@@ -450,9 +450,9 @@ internal sealed partial class MqttZeroBroker
             {
                 context.CurrentOwnedPublishLease = null;
             }
-            if (action == MqttZeroInboundReadAction.Stop)
+            if (action == MqttZeroInboundReadAction.StopReading)
             {
-                return MqttZeroInboundReadAction.Stop;
+                return MqttZeroInboundReadAction.StopReading;
             }
 
             context.Buffer = context.Buffer.Slice(publishConsumed);
@@ -555,9 +555,9 @@ internal sealed partial class MqttZeroBroker
                     publishReceivedTimestampTicks,
                     publishDecodedTimestampTicks,
                     cancellationToken).ConfigureAwait(false);
-            transferred = result == MqttZeroPublishDispatchResult.Transferred;
-            return result == MqttZeroPublishDispatchResult.Stop
-                ? MqttZeroInboundReadAction.Stop
+            transferred = result == MqttZeroPublishDispatchResult.LeaseTransferred;
+            return result == MqttZeroPublishDispatchResult.StopProcessing
+                ? MqttZeroInboundReadAction.StopReading
                 : MqttZeroInboundReadAction.Handled;
         }
         finally
@@ -607,10 +607,10 @@ internal sealed partial class MqttZeroBroker
                     0,
                     0,
                     cancellationToken).ConfigureAwait(false);
-                transferred = result == MqttZeroPublishDispatchResult.Transferred;
-                if (result == MqttZeroPublishDispatchResult.Stop)
+                transferred = result == MqttZeroPublishDispatchResult.LeaseTransferred;
+                if (result == MqttZeroPublishDispatchResult.StopProcessing)
                 {
-                    return MqttZeroInboundReadAction.Stop;
+                    return MqttZeroInboundReadAction.StopReading;
                 }
             }
             else
@@ -724,7 +724,7 @@ internal sealed partial class MqttZeroBroker
                     checked((ushort)work.MessageId),
                     releaseLease: false,
                     cancellationToken: cancellationToken).ConfigureAwait(false);
-            if (action == MqttZeroInboundReadAction.Stop)
+            if (action == MqttZeroInboundReadAction.StopReading)
             {
                 await connection.CloseAsync(
                     MqttReasonCode.UnspecifiedError,
@@ -891,7 +891,7 @@ internal sealed partial class MqttZeroBroker
                     : prepared.ReasonCode,
                 prepared.ReasonString,
                 cancellationToken).ConfigureAwait(false);
-            return MqttZeroPublishDispatchResult.Stop;
+            return MqttZeroPublishDispatchResult.StopProcessing;
         }
 
         if (prepared.Result != MqttZeroInterceptionResult.Continue ||
@@ -902,7 +902,7 @@ internal sealed partial class MqttZeroBroker
                 prepared.ReasonCode,
                 prepared.ReasonString,
                 cancellationToken).ConfigureAwait(false);
-            return MqttZeroPublishDispatchResult.NotTransferred;
+            return MqttZeroPublishDispatchResult.LeaseNotTransferred;
         }
 
         long messageId = _messageStore.IsEnabled
@@ -999,7 +999,7 @@ internal sealed partial class MqttZeroBroker
                 cancellationToken).ConfigureAwait(false);
         }
 
-        return MqttZeroPublishDispatchResult.Transferred;
+        return MqttZeroPublishDispatchResult.LeaseTransferred;
     }
 
     /// <summary>
@@ -1082,7 +1082,7 @@ internal sealed partial class MqttZeroBroker
             await connection.CloseAsync(
                 MqttReasonCode.ProtocolError,
                 context.ConnectionLifetime.Token).ConfigureAwait(false);
-            return MqttZeroInboundReadAction.Stop;
+            return MqttZeroInboundReadAction.StopReading;
         }
 
         return MqttZeroInboundReadAction.NotHandled;

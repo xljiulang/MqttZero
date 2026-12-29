@@ -525,7 +525,7 @@ namespace MqttZero.Tests.Broker
                 return ValueTask.FromResult(
                     allowed
                         ? MqttZeroInterceptionResult.Continue
-                        : MqttZeroInterceptionResult.Consume);
+                        : MqttZeroInterceptionResult.Handled);
             }
         }
 
@@ -539,7 +539,7 @@ namespace MqttZero.Tests.Broker
                 return ValueTask.FromResult(
                     context.ReceiverInfo.ClientId == "drop"
                         ? MqttZeroEnqueueInterceptionResult.Drop
-                        : MqttZeroEnqueueInterceptionResult.Enqueue);
+                        : MqttZeroEnqueueInterceptionResult.Continue);
             }
         }
 

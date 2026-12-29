@@ -22,7 +22,7 @@ namespace MqttZero.Server;
 /// </summary>
 internal enum MqttZeroPublishDispatchResult
 {
-    NotTransferred,
-    Transferred,
-    Stop
+    LeaseNotTransferred,
+    LeaseTransferred,
+    StopProcessing
 }

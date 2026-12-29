@@ -128,7 +128,7 @@ namespace MqttZero.Tests.Broker
                 }
 
                 return ValueTask.FromResult(
-                    MqttZeroEnqueueInterceptionResult.Enqueue);
+                    MqttZeroEnqueueInterceptionResult.Continue);
             }
         }
     }

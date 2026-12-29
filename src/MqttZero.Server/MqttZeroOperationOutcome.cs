@@ -15,5 +15,5 @@ internal enum MqttZeroOperationOutcome
     Rejected,
 
     /// <summary>操作要求关闭连接。</summary>
-    Close
+    CloseConnection
 }

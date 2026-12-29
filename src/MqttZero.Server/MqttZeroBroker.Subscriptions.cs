@@ -67,7 +67,7 @@ internal sealed partial class MqttZeroBroker
                 context.ReasonString);
         }
 
-        if (interception == MqttZeroInterceptionResult.Consume)
+        if (interception == MqttZeroInterceptionResult.Handled)
         {
             return MqttZeroSubscriptionDecision.Handled(
                 context.ReasonCode,

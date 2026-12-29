@@ -68,7 +68,8 @@ internal readonly struct MqttZeroUnsubscriptionDecision
     /// </summary>
     /// <param name="reasonCode">原因代码。</param>
     /// <returns>对应的结果。</returns>
-    public static MqttZeroUnsubscriptionDecision Close(MqttReasonCode reasonCode)
+    public static MqttZeroUnsubscriptionDecision Close(
+        MqttReasonCode reasonCode)
     {
         return new MqttZeroUnsubscriptionDecision(reasonCode, false, true);
     }

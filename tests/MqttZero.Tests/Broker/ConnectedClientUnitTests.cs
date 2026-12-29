@@ -406,7 +406,7 @@ namespace MqttZero.Tests.Broker
                 CancellationToken cancellationToken)
             {
                 context.ReasonCode = MqttReasonCode.NotAuthorized;
-                return ValueTask.FromResult(MqttZeroInterceptionResult.Consume);
+                return ValueTask.FromResult(MqttZeroInterceptionResult.Handled);
             }
         }
 

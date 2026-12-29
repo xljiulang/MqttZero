@@ -733,7 +733,7 @@ namespace MqttZero.Tests.Broker
                 CancellationToken cancellationToken)
             {
                 return ValueTask.FromResult(
-                    MqttZeroInterceptionResult.Consume);
+                    MqttZeroInterceptionResult.Handled);
             }
         }
 
@@ -891,7 +891,7 @@ namespace MqttZero.Tests.Broker
                 context.ResultReasonCode = MqttReasonCode.NotAuthorized;
                 context.ReasonString = "blocked";
                 return ValueTask.FromResult(
-                    MqttZeroInterceptionResult.Consume);
+                    MqttZeroInterceptionResult.Handled);
             }
         }
 
@@ -934,7 +934,7 @@ namespace MqttZero.Tests.Broker
                         ? "second"
                         : "blocked";
                 return ValueTask.FromResult(
-                    MqttZeroInterceptionResult.Consume);
+                    MqttZeroInterceptionResult.Handled);
             }
         }
 

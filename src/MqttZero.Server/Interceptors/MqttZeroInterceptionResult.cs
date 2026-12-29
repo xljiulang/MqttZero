@@ -9,8 +9,8 @@ public enum MqttZeroInterceptionResult
     /// <summary>继续处理。</summary>
     Continue,
 
-    /// <summary>消费当前操作，不再进入 Broker 流程。</summary>
-    Consume,
+    /// <summary>拦截器已处理当前操作，不再进入 Broker 流程。</summary>
+    Handled,
 
     /// <summary>关闭当前客户端连接。</summary>
     CloseConnection

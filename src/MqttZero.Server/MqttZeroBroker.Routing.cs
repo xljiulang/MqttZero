@@ -624,7 +624,7 @@ internal sealed partial class MqttZeroBroker
         {
             return new MqttZeroPreparedPublish(
                 null,
-                MqttZeroInterceptionResult.Consume,
+                MqttZeroInterceptionResult.Handled,
                 MqttReasonCode.Success,
                 false);
         }

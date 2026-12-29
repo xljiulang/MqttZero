@@ -7,5 +7,5 @@ internal enum MqttZeroInboundReadAction
 {
     NotHandled,
     Handled,
-    Stop
+    StopReading
 }
