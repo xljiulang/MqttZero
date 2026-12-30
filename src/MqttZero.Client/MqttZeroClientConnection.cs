@@ -39,7 +39,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     private readonly SemaphoreSlim _writeLock = new(1, 1);
     private readonly SemaphoreSlim _pingLock = new(1, 1);
     private readonly CancellationTokenSource _lifetime = new();
-    private readonly ConcurrentDictionary<ushort, TaskCompletionSource<MqttPacket>> _controlPending = new();
+    private readonly ConcurrentDictionary<ushort, MqttZeroClientOperationWaiter<MqttPacket>> _controlPending = new();
     private readonly TaskCompletionSource<MqttConnAckPacket> _connAck = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Task _readLoop;
@@ -57,7 +57,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     private TimeSpan _effectiveKeepAlive;
     private long _lastWriteTimestamp;
     private long _pingTimestamp;
-    private TaskCompletionSource? _pingResponse;
+    private MqttZeroClientOperationWaiter<object?>? _pingResponse;
     private bool _disposed;
 
     /// <summary>
@@ -415,7 +415,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         CancellationToken cancellationToken)
     {
         ushort packetIdentifier = _session.AllocatePacketIdentifier();
-        TaskCompletionSource<MqttPacket>? pending = null;
+        MqttZeroClientOperationWaiter<MqttPacket>? pending = null;
         try
         {
             pending = AddControlPending(packetIdentifier);
@@ -563,7 +563,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         }
 
         ushort packetIdentifier = _session.AllocatePacketIdentifier();
-        TaskCompletionSource<MqttPacket>? pending = null;
+        MqttZeroClientOperationWaiter<MqttPacket>? pending = null;
         try
         {
             pending = AddControlPending(packetIdentifier);
@@ -612,8 +612,8 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     public async ValueTask PingAsync(CancellationToken cancellationToken)
     {
         await _pingLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-        TaskCompletionSource response = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        MqttZeroClientOperationWaiter<object?> response =
+            MqttZeroClientOperationWaiter<object?>.Rent();
         try
         {
             if (Interlocked.CompareExchange(
@@ -630,7 +630,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             {
                 await WriteAsync(new MqttPingReqPacket(), cancellationToken)
                     .ConfigureAwait(false);
-                await response.Task
+                await response.AsValueTask().AsTask()
                     .WaitAsync(_options.ResponseTimeout, cancellationToken)
                     .ConfigureAwait(false);
             }
@@ -646,6 +646,10 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         {
             Interlocked.CompareExchange(ref _pingResponse, null, response);
             Interlocked.Exchange(ref _pingTimestamp, 0);
+            if (response.IsCompleted)
+            {
+                response.Return();
+            }
             _pingLock.Release();
         }
     }
@@ -899,10 +903,9 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// <summary>
     /// 登记一个等待控制确认的报文标识符。
     /// </summary>
-    private TaskCompletionSource<MqttPacket> AddControlPending(ushort packetIdentifier)
+    private MqttZeroClientOperationWaiter<MqttPacket> AddControlPending(ushort packetIdentifier)
     {
-        TaskCompletionSource<MqttPacket> pending = new(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        MqttZeroClientOperationWaiter<MqttPacket> pending = MqttZeroClientOperationWaiter<MqttPacket>.Rent();
         if (!_controlPending.TryAdd(packetIdentifier, pending))
         {
             throw new InvalidOperationException(
@@ -916,12 +919,12 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// 等待指定类型的控制确认报文。
     /// </summary>
     private static async ValueTask<T> WaitForControlAsync<T>(
-        TaskCompletionSource<MqttPacket> pending,
+        MqttZeroClientOperationWaiter<MqttPacket> pending,
         TimeSpan timeout,
         CancellationToken cancellationToken)
         where T : MqttPacket
     {
-        MqttPacket packet = await pending.Task
+        MqttPacket packet = await pending.AsValueTask().AsTask()
             .WaitAsync(timeout, cancellationToken)
             .ConfigureAwait(false);
         return (T)packet;
@@ -931,7 +934,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     /// 归还控制确认等待。
     /// </summary>
     private void ReturnControlPending(
-        ref TaskCompletionSource<MqttPacket>? pending,
+        ref MqttZeroClientOperationWaiter<MqttPacket>? pending,
         ushort packetIdentifier)
     {
         if (pending == null)
@@ -940,6 +943,11 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
         }
 
         _controlPending.TryRemove(packetIdentifier, out _);
+        if (pending.IsCompleted)
+        {
+            pending.Return();
+        }
+
         pending = null;
     }
 
@@ -1303,7 +1311,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
                 break;
             case MqttPingRespPacket:
                 Interlocked.Exchange(ref _pingTimestamp, 0);
-                Volatile.Read(ref _pingResponse)?.TrySetResult();
+                Volatile.Read(ref _pingResponse)?.TrySetResult(null);
                 break;
             case MqttPublishPacket publish:
                 await HandlePublishAsync(publish).ConfigureAwait(false);
@@ -1377,7 +1385,7 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
     {
         if (_controlPending.TryGetValue(
             packetIdentifier,
-            out TaskCompletionSource<MqttPacket>? pending))
+            out MqttZeroClientOperationWaiter<MqttPacket>? pending))
         {
             pending.TrySetResult(packet);
         }
@@ -1753,7 +1761,9 @@ internal sealed class MqttZeroClientConnection : IAsyncDisposable
             $"The MQTT connection to '{_clientName}' closed: {reason}.");
         CloseException = failure;
         _connAck.TrySetException(failure);
-        foreach (KeyValuePair<ushort, TaskCompletionSource<MqttPacket>> pair in _controlPending)
+        foreach (KeyValuePair<
+            ushort,
+            MqttZeroClientOperationWaiter<MqttPacket>> pair in _controlPending)
         {
             pair.Value.TrySetException(new MqttZeroClientSessionLostException(
                 $"The MQTT connection to '{_clientName}' was lost before the acknowledgement arrived."));
