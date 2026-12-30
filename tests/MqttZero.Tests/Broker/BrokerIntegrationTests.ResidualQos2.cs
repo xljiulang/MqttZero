@@ -3,6 +3,7 @@ using MqttZero.AspNetCore;
 using MqttZero.Server;
 using MqttZero.Server.Observers;
 using MqttZero.Server.Sessions;
+using MqttZero.Server.Storage;
 using Microsoft.AspNetCore.Hosting;
 using MQTTnet;
 using Microsoft.AspNetCore.Builder;
@@ -532,6 +533,241 @@ namespace MqttZero.Tests.Broker
                 },
                 TestContext.Current.CancellationToken);
 
+            await app.StopAsync(TestContext.Current.CancellationToken);
+        }
+
+        [Fact(Timeout = 30_000)]
+        public async Task PipelinedPubRecAcknowledgementsPreservePacketOrder()
+        {
+            int port = GetFreePort();
+            await using WebApplication app = await StartTcpBrokerAsync(port);
+            MqttZeroBroker broker = app.Services.GetRequiredService<MqttZeroBroker>();
+            using TcpClient client = new();
+            await client.ConnectAsync(
+                IPAddress.Loopback,
+                port,
+                TestContext.Current.CancellationToken);
+            NetworkStream stream = client.GetStream();
+            await SendPacketAsync(
+                stream,
+                new MqttConnectPacket
+                {
+                    ClientId = new ReadOnlySequence<byte>(
+                        "pipelined-pubrec"u8.ToArray())
+                },
+                TestContext.Current.CancellationToken);
+            _ = Assert.IsType<MqttConnAckPacket>(
+                await ReadPacketAsync(
+                    stream,
+                    TestContext.Current.CancellationToken));
+            await SendPacketAsync(
+                stream,
+                new MqttSubscribePacket
+                {
+                    PacketIdentifier = 1,
+                    Subscriptions =
+                    [
+                        new MqttSubscriptionRequest
+                        {
+                            TopicFilter = new ReadOnlySequence<byte>(
+                                "pipelined-pubrec/#"u8.ToArray()),
+                            QualityOfServiceLevel =
+                                MqttQualityOfServiceLevel.ExactlyOnce
+                        }
+                    ]
+                },
+                TestContext.Current.CancellationToken);
+            _ = Assert.IsType<MqttSubAckPacket>(
+                await ReadPacketAsync(
+                    stream,
+                    TestContext.Current.CancellationToken));
+
+            await broker.PublishAsync(
+                "pipelined-pubrec/one",
+                new ReadOnlySequence<byte>("one"u8.ToArray()),
+                MqttQualityOfServiceLevel.ExactlyOnce,
+                false,
+                TestContext.Current.CancellationToken);
+            await broker.PublishAsync(
+                "pipelined-pubrec/two",
+                new ReadOnlySequence<byte>("two"u8.ToArray()),
+                MqttQualityOfServiceLevel.ExactlyOnce,
+                false,
+                TestContext.Current.CancellationToken);
+            MqttPublishPacket first = Assert.IsType<MqttPublishPacket>(
+                await ReadPacketAsync(
+                    stream,
+                    TestContext.Current.CancellationToken));
+            MqttPublishPacket second = Assert.IsType<MqttPublishPacket>(
+                await ReadPacketAsync(
+                    stream,
+                    TestContext.Current.CancellationToken));
+
+            await SendPacketsAsync(
+                stream,
+                new MqttPacket[]
+                {
+                    new MqttPubRecPacket
+                    {
+                        PacketIdentifier = second.PacketIdentifier,
+                        ReasonCode = MqttReasonCode.Success
+                    },
+                    new MqttPubRecPacket
+                    {
+                        PacketIdentifier = first.PacketIdentifier,
+                        ReasonCode = MqttReasonCode.Success
+                    }
+                },
+                TestContext.Current.CancellationToken);
+
+            MqttPubRelPacket firstCompletion = Assert.IsType<MqttPubRelPacket>(
+                await ReadPacketAsync(
+                    stream,
+                    TestContext.Current.CancellationToken));
+            MqttPubRelPacket secondCompletion = Assert.IsType<MqttPubRelPacket>(
+                await ReadPacketAsync(
+                    stream,
+                    TestContext.Current.CancellationToken));
+            Assert.Equal(second.PacketIdentifier, firstCompletion.PacketIdentifier);
+            Assert.Equal(first.PacketIdentifier, secondCompletion.PacketIdentifier);
+
+            await SendPacketsAsync(
+                stream,
+                new MqttPacket[]
+                {
+                    new MqttPubCompPacket
+                    {
+                        PacketIdentifier = second.PacketIdentifier
+                    },
+                    new MqttPubCompPacket
+                    {
+                        PacketIdentifier = first.PacketIdentifier
+                    }
+                },
+                TestContext.Current.CancellationToken);
+            await app.StopAsync(TestContext.Current.CancellationToken);
+        }
+
+        [Fact(Timeout = 30_000)]
+        public async Task ConnectionCleanupWaitsForQueuedQos2Acknowledgements()
+        {
+            const string clientId = "cleanup-pipelined-pubrec";
+            int port = GetFreePort();
+            ControllableMessageStore messageStore = new();
+            WebApplicationBuilder builder = WebApplication.CreateBuilder();
+            builder.Logging.ClearProviders();
+            builder.WebHost.ConfigureKestrel(kestrel =>
+                kestrel.Listen(
+                    IPAddress.Loopback,
+                    port,
+                    listen => listen.UseMqttZero()));
+            builder.Services.AddSingleton<IMqttZeroMessageStore>(messageStore);
+            builder.Services.AddMqttZero();
+            await using WebApplication app = builder.Build();
+            await app.StartAsync(TestContext.Current.CancellationToken);
+            MqttZeroBroker broker = app.Services.GetRequiredService<MqttZeroBroker>();
+            using TcpClient client = new();
+            await client.ConnectAsync(
+                IPAddress.Loopback,
+                port,
+                TestContext.Current.CancellationToken);
+            NetworkStream stream = client.GetStream();
+            await SendPacketAsync(
+                stream,
+                new MqttConnectPacket
+                {
+                    ClientId = new ReadOnlySequence<byte>(
+                        "cleanup-pipelined-pubrec"u8.ToArray()),
+                    CleanStart = false,
+                    SessionExpiryInterval = 60
+                },
+                TestContext.Current.CancellationToken);
+            _ = Assert.IsType<MqttConnAckPacket>(
+                await ReadPacketAsync(
+                    stream,
+                    TestContext.Current.CancellationToken));
+            await SendPacketAsync(
+                stream,
+                new MqttSubscribePacket
+                {
+                    PacketIdentifier = 1,
+                    Subscriptions =
+                    [
+                        new MqttSubscriptionRequest
+                        {
+                            TopicFilter = new ReadOnlySequence<byte>(
+                                "cleanup-pubrec/#"u8.ToArray()),
+                            QualityOfServiceLevel =
+                                MqttQualityOfServiceLevel.ExactlyOnce
+                        }
+                    ]
+                },
+                TestContext.Current.CancellationToken);
+            _ = Assert.IsType<MqttSubAckPacket>(
+                await ReadPacketAsync(
+                    stream,
+                    TestContext.Current.CancellationToken));
+            await broker.PublishAsync(
+                "cleanup-pubrec/one",
+                new ReadOnlySequence<byte>("one"u8.ToArray()),
+                MqttQualityOfServiceLevel.ExactlyOnce,
+                false,
+                TestContext.Current.CancellationToken);
+            await broker.PublishAsync(
+                "cleanup-pubrec/two",
+                new ReadOnlySequence<byte>("two"u8.ToArray()),
+                MqttQualityOfServiceLevel.ExactlyOnce,
+                false,
+                TestContext.Current.CancellationToken);
+            MqttPublishPacket first = Assert.IsType<MqttPublishPacket>(
+                await ReadPacketAsync(
+                    stream,
+                    TestContext.Current.CancellationToken));
+            MqttPublishPacket second = Assert.IsType<MqttPublishPacket>(
+                await ReadPacketAsync(
+                    stream,
+                    TestContext.Current.CancellationToken));
+
+            await SendPacketsAsync(
+                stream,
+                new MqttPacket[]
+                {
+                    new MqttPubRecPacket
+                    {
+                        PacketIdentifier = first.PacketIdentifier,
+                        ReasonCode = MqttReasonCode.Success
+                    },
+                    new MqttPubRecPacket
+                    {
+                        PacketIdentifier = second.PacketIdentifier,
+                        ReasonCode = MqttReasonCode.Success
+                    }
+                },
+                TestContext.Current.CancellationToken);
+            client.Dispose();
+
+            using (CancellationTokenSource timeout =
+                CancellationTokenSource.CreateLinkedTokenSource(
+                    TestContext.Current.CancellationToken))
+            {
+                timeout.CancelAfter(TimeSpan.FromSeconds(2));
+                while (broker.ConnectedClientCount != 0)
+                {
+                    await Task.Delay(
+                        TimeSpan.FromMilliseconds(10),
+                        timeout.Token);
+                }
+            }
+
+            MqttZeroPersistedMessage[] persisted = messageStore.Messages
+                .Where(message => message.ClientId == clientId)
+                .ToArray();
+            Assert.Equal(2, persisted.Length);
+            Assert.All(
+                persisted,
+                message => Assert.Equal(
+                    MqttZeroPersistedDeliveryState.AwaitPubComp,
+                    message.State));
             await app.StopAsync(TestContext.Current.CancellationToken);
         }
 

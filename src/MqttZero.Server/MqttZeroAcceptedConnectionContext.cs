@@ -71,8 +71,6 @@ internal sealed class MqttZeroAcceptedConnectionContext : IDisposable
             CompleteAcknowledgement;
         CachedAcknowledgementInvocation =
             broker.ProcessQueuedAcknowledgementAsync;
-        CachedSynchronousAcknowledgementInvocation =
-            InvokeAcknowledgementOnShardAsync;
     }
 
     /// <summary>
@@ -236,11 +234,6 @@ internal sealed class MqttZeroAcceptedConnectionContext : IDisposable
     public Func<MqttZeroAcknowledgementOperation, CancellationToken, ValueTask> CachedAcknowledgementInvocation { get; }
 
     /// <summary>
-    /// 缓存的同步确认处理回调，用于不经过工作项的快速路径。
-    /// </summary>
-    public Func<CancellationToken, ValueTask<MqttZeroInboundReadAction>> CachedSynchronousAcknowledgementInvocation { get; }
-
-    /// <summary>
     /// 获取或设置 CurrentOwnedPublishLease。
     /// </summary>
     public MqttZeroMessageLease? CurrentOwnedPublishLease { get; set; }
@@ -249,16 +242,6 @@ internal sealed class MqttZeroAcceptedConnectionContext : IDisposable
     /// 获取或设置 CurrentOwnedPublishPacketIdentifier。
     /// </summary>
     public ushort CurrentOwnedPublishPacketIdentifier { get; set; }
-
-    /// <summary>
-    /// 获取或设置 CurrentAcknowledgement。
-    /// </summary>
-    public MqttZeroAcknowledgementView CurrentAcknowledgement { get; set; }
-
-    /// <summary>
-    /// 收到当前确认时的时钟滴答，0 表示未启用诊断。
-    /// </summary>
-    public long CurrentAcknowledgementQueuedTicks { get; set; }
 
     /// <summary>
     /// 获取或设置 PendingPublishCount。
@@ -425,45 +408,6 @@ internal sealed class MqttZeroAcceptedConnectionContext : IDisposable
             lease,
             CurrentOwnedPublishPacketIdentifier,
             cancellationToken);
-    }
-
-    /// <summary>
-    /// 调用确认On分片。
-    /// </summary>
-    private ValueTask<MqttZeroInboundReadAction>
-        InvokeAcknowledgementOnShardAsync(
-        CancellationToken cancellationToken)
-    {
-        MqttZeroBrokerClientConnection connection = Connection ??
-            throw new InvalidOperationException(
-                "The MQTT connection is not available.");
-        MqttZeroSessionState session = Session ??
-            throw new InvalidOperationException(
-                "The MQTT session is not available.");
-        return InvokeAcknowledgementCoreAsync(
-            session,
-            connection,
-            CurrentAcknowledgement,
-            cancellationToken);
-    }
-
-    /// <summary>
-    /// 调用确认。
-    /// </summary>
-    private async ValueTask<MqttZeroInboundReadAction>
-        InvokeAcknowledgementCoreAsync(
-        MqttZeroSessionState session,
-        MqttZeroBrokerClientConnection connection,
-        MqttZeroAcknowledgementView acknowledgement,
-        CancellationToken cancellationToken)
-    {
-        await _broker.ProcessAcknowledgementCoreAsync(
-            session,
-            connection,
-            acknowledgement,
-            CurrentAcknowledgementQueuedTicks,
-            cancellationToken).ConfigureAwait(false);
-        return MqttZeroInboundReadAction.Handled;
     }
 
 }

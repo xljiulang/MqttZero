@@ -139,6 +139,23 @@ namespace MqttZero.Tests.Broker
             await stream.WriteAsync(writer.WrittenMemory, cancellationToken);
         }
 
+        private static async Task SendPacketsAsync(
+            NetworkStream stream,
+            ReadOnlyMemory<MqttPacket> packets,
+            CancellationToken cancellationToken)
+        {
+            ArrayBufferWriter<byte> writer = new();
+            foreach (MqttPacket packet in packets.Span)
+            {
+                MqttPacketCodec.Encode(
+                    packet,
+                    MqttProtocolVersion.V500,
+                    writer);
+            }
+
+            await stream.WriteAsync(writer.WrittenMemory, cancellationToken);
+        }
+
         private static async Task<MqttPacket> ReadPacketAsync(
             NetworkStream stream,
             CancellationToken cancellationToken)
