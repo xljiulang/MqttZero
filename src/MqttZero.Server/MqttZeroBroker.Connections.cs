@@ -654,15 +654,14 @@ internal sealed partial class MqttZeroBroker
         ushort packetIdentifier,
         out MqttZeroInboundShardWork shardWork)
     {
-        TaskCompletionSource completion = context.BeginPendingPublish();
+        context.BeginPendingPublish();
         MqttZeroInboundPublishOperation work =
             MqttZeroInboundPublishOperation.Rent(
             lease,
             session,
             connection,
             packetIdentifier,
-            context.CachedPendingPublishCompleted,
-            completion);
+            context.CachedPendingPublishCompleted);
         try
         {
             shardWork = MqttZeroInboundShardWork.Rent(
@@ -766,7 +765,7 @@ internal sealed partial class MqttZeroBroker
         MqttZeroAcknowledgementView acknowledgement,
         CancellationToken cancellationToken)
     {
-        TaskCompletionSource completion = context.BeginAcknowledgement();
+        context.BeginAcknowledgement();
         MqttZeroAcknowledgementOperation? work = null;
         MqttZeroAcknowledgementShardWork? shardWork = null;
         try
@@ -775,8 +774,7 @@ internal sealed partial class MqttZeroBroker
                 session,
                 connection,
                 acknowledgement,
-                context.CachedAcknowledgementCompleted,
-                completion);
+                context.CachedAcknowledgementCompleted);
             if (_fanoutDiagnostics.Enabled)
             {
                 work.EnqueuedTimestampTicks =
