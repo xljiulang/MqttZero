@@ -211,7 +211,7 @@ internal sealed class MqttZeroAcceptedConnectionContext : IDisposable
     /// <summary>
     /// Cached待处理发布Completed。
     /// </summary>
-    public Action<TaskCompletionSource> CachedPendingPublishCompleted { get; }
+    public Action CachedPendingPublishCompleted { get; }
 
     /// <summary>
     /// 缓存的延迟发布工作项处理回调。
@@ -226,7 +226,7 @@ internal sealed class MqttZeroAcceptedConnectionContext : IDisposable
     /// <summary>
     /// Cached确认Completed。
     /// </summary>
-    public Action<TaskCompletionSource> CachedAcknowledgementCompleted { get; }
+    public Action CachedAcknowledgementCompleted { get; }
 
     /// <summary>
     /// 缓存的确认工作项处理回调。
@@ -257,18 +257,17 @@ internal sealed class MqttZeroAcceptedConnectionContext : IDisposable
     /// <summary>
     /// Begin待处理发布。
     /// </summary>
-    public TaskCompletionSource BeginPendingPublish()
+    public void BeginPendingPublish()
     {
-        return _pendingPublishDrain.Begin();
+        _pendingPublishDrain.Begin();
     }
 
     /// <summary>
     /// 完成待处理发布。
     /// </summary>
-    /// <param name="token">令牌。</param>
-    public void CompletePendingPublish(TaskCompletionSource token)
+    public void CompletePendingPublish()
     {
-        _pendingPublishDrain.Complete(token);
+        _pendingPublishDrain.Complete();
     }
 
     /// <summary>
@@ -283,18 +282,17 @@ internal sealed class MqttZeroAcceptedConnectionContext : IDisposable
     /// <summary>
     /// Begin确认。
     /// </summary>
-    public TaskCompletionSource BeginAcknowledgement()
+    public void BeginAcknowledgement()
     {
-        return _acknowledgementDrain.Begin();
+        _acknowledgementDrain.Begin();
     }
 
     /// <summary>
     /// 完成确认。
     /// </summary>
-    /// <param name="token">令牌。</param>
-    public void CompleteAcknowledgement(TaskCompletionSource token)
+    public void CompleteAcknowledgement()
     {
-        _acknowledgementDrain.Complete(token);
+        _acknowledgementDrain.Complete();
     }
 
     /// <summary>

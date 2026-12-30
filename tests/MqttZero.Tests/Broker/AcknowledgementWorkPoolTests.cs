@@ -142,9 +142,7 @@ public sealed class AcknowledgementWorkPoolTests
                     MqttPacketType.PubAck,
                     1,
                     MqttReasonCode.Success),
-                _ => { },
-                new TaskCompletionSource(
-                    TaskCreationOptions.RunContinuationsAsynchronously));
+                static () => { });
         MqttZeroAcknowledgementShardWork shardWork =
             MqttZeroAcknowledgementShardWork.Rent(
                 work,

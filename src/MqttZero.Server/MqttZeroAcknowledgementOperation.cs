@@ -11,7 +11,7 @@ namespace MqttZero.Server;
 internal sealed class MqttZeroAcknowledgementOperation
 {
     private static readonly MqttZeroBoundedObjectPool<MqttZeroAcknowledgementOperation> Pool = new(MqttZeroBoundedObjectPool<MqttZeroAcknowledgementOperation>.DefaultCapacity);
-    private Action<TaskCompletionSource>? _completed;
+    private Action? _completed;
     private MqttZeroBrokerClientConnection? _connection;
     private MqttZeroSessionState? _session;
 
@@ -63,11 +63,6 @@ internal sealed class MqttZeroAcknowledgementOperation
     }
 
     /// <summary>
-    /// 获取或设置 Completion。
-    /// </summary>
-    public TaskCompletionSource? Completion { get; private set; }
-
-    /// <summary>
     /// Enqueued时间戳时钟滴答。
     /// </summary>
     public long EnqueuedTimestampTicks { get; set; }
@@ -79,13 +74,11 @@ internal sealed class MqttZeroAcknowledgementOperation
     /// <param name="connection">连接。</param>
     /// <param name="acknowledgement">确认。</param>
     /// <param name="completed">completed。</param>
-    /// <param name="completion">completion。</param>
     public static MqttZeroAcknowledgementOperation Rent(
         MqttZeroSessionState session,
         MqttZeroBrokerClientConnection connection,
         MqttZeroAcknowledgementView acknowledgement,
-        Action<TaskCompletionSource> completed,
-        TaskCompletionSource completion)
+        Action completed)
     {
         ArgumentNullException.ThrowIfNull(completed);
         if (!Pool.TryRent(out MqttZeroAcknowledgementOperation? work) ||
@@ -98,7 +91,6 @@ internal sealed class MqttZeroAcknowledgementOperation
         work._connection = connection;
         work.Acknowledgement = acknowledgement;
         work._completed = completed;
-        work.Completion = completion;
         return work;
     }
 
@@ -107,17 +99,15 @@ internal sealed class MqttZeroAcknowledgementOperation
     /// </summary>
     public void Release()
     {
-        Action<TaskCompletionSource>? completed = _completed;
-        TaskCompletionSource? completion = Completion;
+        Action? completed = _completed;
         _completed = null;
-        Completion = null;
         _session = null;
         _connection = null;
         Acknowledgement = default;
         EnqueuedTimestampTicks = 0;
-        if (completed != null && completion != null)
+        if (completed != null)
         {
-            completed(completion);
+            completed();
         }
 
         _ = Pool.Return(this);

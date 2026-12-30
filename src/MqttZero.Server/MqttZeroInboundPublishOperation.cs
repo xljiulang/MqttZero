@@ -12,7 +12,7 @@ namespace MqttZero.Server;
 internal sealed class MqttZeroInboundPublishOperation
 {
     private static readonly MqttZeroBoundedObjectPool<MqttZeroInboundPublishOperation> Pool = new(MqttZeroBoundedObjectPool<MqttZeroInboundPublishOperation>.DefaultCapacity);
-    private Action<TaskCompletionSource>? _completed;
+    private Action? _completed;
     private MqttZeroMessageLease? _lease;
     private MqttZeroSessionState? _sender;
 
@@ -74,11 +74,6 @@ internal sealed class MqttZeroInboundPublishOperation
     public long CreatedTimestamp { get; private set; }
 
     /// <summary>
-    /// 获取或设置 Completion。
-    /// </summary>
-    public TaskCompletionSource? Completion { get; private set; }
-
-    /// <summary>
     /// 租用。
     /// </summary>
     /// <param name="lease">租约。</param>
@@ -86,14 +81,12 @@ internal sealed class MqttZeroInboundPublishOperation
     /// <param name="senderConnection">sender连接。</param>
     /// <param name="messageId">消息Id。</param>
     /// <param name="completed">completed。</param>
-    /// <param name="completion">completion。</param>
     public static MqttZeroInboundPublishOperation Rent(
         MqttZeroMessageLease lease,
         MqttZeroSessionState sender,
         MqttZeroBrokerClientConnection? senderConnection,
         long messageId = 0,
-        Action<TaskCompletionSource>? completed = null,
-        TaskCompletionSource? completion = null)
+        Action? completed = null)
     {
         if (!Pool.TryRent(out MqttZeroInboundPublishOperation? work) ||
             work is null)
@@ -107,7 +100,6 @@ internal sealed class MqttZeroInboundPublishOperation
         work.SenderConnection = senderConnection;
         work.MessageId = messageId;
         work._completed = completed;
-        work.Completion = completion;
         work.CreatedTimestamp = System.Diagnostics.Stopwatch.GetTimestamp();
         return work;
     }
@@ -117,18 +109,16 @@ internal sealed class MqttZeroInboundPublishOperation
     /// </summary>
     public void Release()
     {
-        Action<TaskCompletionSource>? completed = _completed;
-        TaskCompletionSource? completion = Completion;
+        Action? completed = _completed;
         _completed = null;
-        Completion = null;
         _lease?.Release();
         _lease = null;
         _sender = null;
         SenderConnection = null;
         MessageId = 0;
-        if (completed != null && completion != null)
+        if (completed != null)
         {
-            completed(completion);
+            completed();
         }
 
         _ = Pool.Return(this);

@@ -5,41 +5,20 @@ namespace MqttZero.Tests.Broker;
 public sealed class PendingDrainTests
 {
     [Fact]
-    public async Task CompletingTheOnlyWorkItemCompletesTheEpisode()
+    public async Task CompletingTheOnlyWorkItemCompletesTheWaiter()
     {
         MqttZeroPendingDrain drain = new();
-        TaskCompletionSource token = drain.Begin();
-        Assert.Equal(1, drain.Count);
-        Assert.False(token.Task.IsCompleted);
-
-        drain.Complete(token);
-
-        Assert.Equal(0, drain.Count);
-        await token.Task.WaitAsync(
-            TimeSpan.FromSeconds(5),
-            TestContext.Current.CancellationToken);
-    }
-
-    [Fact]
-    public async Task StaleTokenCannotCompleteTheNextEpisode()
-    {
-        MqttZeroPendingDrain drain = new();
-        TaskCompletionSource first = drain.Begin();
-        drain.Complete(first);
-
-        TaskCompletionSource second = drain.Begin();
-        Assert.NotSame(first, second);
-
-        drain.Complete(first);
+        drain.Begin();
+        ValueTask wait = drain.WaitAsync();
 
         Assert.Equal(1, drain.Count);
-        Assert.False(second.Task.IsCompleted);
+        Assert.False(wait.IsCompletedSuccessfully);
 
-        drain.Complete(second);
-        Assert.Equal(0, drain.Count);
-        await second.Task.WaitAsync(
+        drain.Complete();
+        await wait.AsTask().WaitAsync(
             TimeSpan.FromSeconds(5),
             TestContext.Current.CancellationToken);
+        Assert.Equal(0, drain.Count);
     }
 
     [Fact]
@@ -48,40 +27,44 @@ public sealed class PendingDrainTests
         CancellationToken cancellationToken =
             TestContext.Current.CancellationToken;
         MqttZeroPendingDrain drain = new();
-        TaskCompletionSource first = drain.Begin();
-        TaskCompletionSource second = drain.Begin();
-        Assert.Same(first, second);
+        drain.Begin();
+        drain.Begin();
         Assert.Equal(2, drain.Count);
 
         Task wait = drain.WaitAsync().AsTask();
+        drain.Complete();
+        await Task.Delay(
+            TimeSpan.FromMilliseconds(50),
+            cancellationToken);
         Assert.False(wait.IsCompleted);
 
-        drain.Complete(first);
-        await Task.Delay(TimeSpan.FromMilliseconds(50), cancellationToken);
-        Assert.False(wait.IsCompleted);
-
-        drain.Complete(second);
-        await wait.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+        drain.Complete();
+        await wait.WaitAsync(
+            TimeSpan.FromSeconds(5),
+            cancellationToken);
         Assert.Equal(0, drain.Count);
     }
 
     [Fact]
-    public void CountIsVisibleToTheCallerThatRegisteredTheWork()
+    public async Task WorkAddedWhileWaitingPreventsEarlyCompletion()
     {
+        CancellationToken cancellationToken =
+            TestContext.Current.CancellationToken;
         MqttZeroPendingDrain drain = new();
-        Assert.Equal(0, drain.Count);
+        drain.Begin();
+        Task wait = drain.WaitAsync().AsTask();
 
-        TaskCompletionSource first = drain.Begin();
-        Assert.Equal(1, drain.Count);
+        drain.Begin();
+        drain.Complete();
+        await Task.Delay(
+            TimeSpan.FromMilliseconds(50),
+            cancellationToken);
+        Assert.False(wait.IsCompleted);
 
-        TaskCompletionSource second = drain.Begin();
-        Assert.Equal(2, drain.Count);
-
-        drain.Complete(first);
-        Assert.Equal(1, drain.Count);
-
-        drain.Complete(second);
-        Assert.Equal(0, drain.Count);
+        drain.Complete();
+        await wait.WaitAsync(
+            TimeSpan.FromSeconds(5),
+            cancellationToken);
     }
 
     [Fact]
@@ -95,30 +78,20 @@ public sealed class PendingDrainTests
     }
 
     [Fact]
-    public async Task RepeatedEpisodesDrainIndependently()
+    public async Task WaiterCanBeReusedAcrossEpisodes()
     {
         CancellationToken cancellationToken =
             TestContext.Current.CancellationToken;
         MqttZeroPendingDrain drain = new();
-        TaskCompletionSource? previous = null;
         for (int iteration = 0; iteration < 1000; iteration++)
         {
-            TaskCompletionSource token = drain.Begin();
-            Assert.NotSame(previous, token);
-            Assert.Equal(1, drain.Count);
-
-            if (previous != null)
-            {
-                drain.Complete(previous);
-                Assert.Equal(1, drain.Count);
-            }
-
-            drain.Complete(token);
-            Assert.Equal(0, drain.Count);
-            await drain.WaitAsync().AsTask().WaitAsync(
+            drain.Begin();
+            ValueTask wait = drain.WaitAsync();
+            drain.Complete();
+            await wait.AsTask().WaitAsync(
                 TimeSpan.FromSeconds(5),
                 cancellationToken);
-            previous = token;
+            Assert.Equal(0, drain.Count);
         }
     }
 
@@ -136,10 +109,12 @@ public sealed class PendingDrainTests
             tasks[worker] = Task.Run(
                 () =>
                 {
-                    for (int iteration = 0; iteration < iterations; iteration++)
+                    for (int iteration = 0;
+                        iteration < iterations;
+                        iteration++)
                     {
-                        TaskCompletionSource token = drain.Begin();
-                        drain.Complete(token);
+                        drain.Begin();
+                        drain.Complete();
                     }
                 },
                 cancellationToken);
@@ -152,5 +127,48 @@ public sealed class PendingDrainTests
         await drain.WaitAsync().AsTask().WaitAsync(
             TimeSpan.FromSeconds(5),
             cancellationToken);
+    }
+
+    [Fact]
+    public void CompletingWhenIdleThrows()
+    {
+        MqttZeroPendingDrain drain = new();
+
+        Assert.Throws<InvalidOperationException>(drain.Complete);
+    }
+
+    [Fact]
+    public void OnlyOneDrainWaiterCanBeActive()
+    {
+        MqttZeroPendingDrain drain = new();
+        drain.Begin();
+#pragma warning disable CA2012 // The first waiter intentionally remains unconsumed.
+        _ = drain.WaitAsync();
+#pragma warning restore CA2012
+
+        Assert.Throws<InvalidOperationException>(
+            () =>
+            {
+#pragma warning disable CA2012 // The duplicate waiter is expected to throw.
+                _ = drain.WaitAsync();
+#pragma warning restore CA2012
+            });
+    }
+
+    [Fact]
+    public void BeginAndCompleteDoNotAllocateOnTheHotPath()
+    {
+        MqttZeroPendingDrain drain = new();
+        drain.Begin();
+        drain.Complete();
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int index = 0; index < 1000; index++)
+        {
+            drain.Begin();
+            drain.Complete();
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 }
