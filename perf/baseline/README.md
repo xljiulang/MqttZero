@@ -124,6 +124,35 @@ was not reproduced as fixed and remains under review.
   policy was accepted for production under the throughput-priority tradeoff;
   these cells remain documented exceptions. See
   `tencent-topology-write-policy-single-core-r10-20261229.md`.
+- The current-master raw cross-Broker matrix completed all 18 QoS 0/1/2 cells
+  with zero integrity failures. MQTTZero led all six QoS 0 cells by
+  `1.09x-1.23x` throughput with lower CPU per delivery; QoS 1 remained
+  competitive on larger payloads but lagged by `0.88x` on
+  `QoS1/1/32-B`, while QoS 2 ranged from `0.87x-1.07x`. These are directional
+  results from the two-vCPU development host, not capacity figures. See
+  `tencent-current-master-vs-mqttnet-20261229.md`.
+- QoS 2 diagnostic timing attributes the gap to work repeated around both
+  acknowledgement exchanges rather than payload encoding or multi-message
+  batching. Every egress batch averaged one message; the second half
+  (`PUBREC -> PUBCOMP`) was nearly as large as the first, and high-fanout ACK
+  shard waits reached hundreds of microseconds at P95. A CPU trace found no
+  single dominant Broker method, consistent with distributed per-frame and
+  async/socket costs. Performance still comes from the clean matrix because
+  diagnostics change throughput. See `tencent-qos2-attribution-20261229.md`.
+- Removing the no-op message-store calls from the disabled-store QoS 2
+  acknowledgement path was rejected. It produced `+1.3%` throughput on
+  `QoS2/1/32-B`, `-0.4%` and `+0.2%` CPU on the primary
+  `QoS2/100/8-KiB` target, and no regression beyond the five-percent gate.
+  All 36 runs were integrity-clean, but the primary target missed the
+  three-percent retention threshold. See
+  `tencent-qos2-memory-ack-fast-path-20261229.md`.
+- Routing PUBREC, PUBREL and PUBCOMP through the existing asynchronous
+  acknowledgement queue was retained by ten-round confirmation. The primary
+  `QoS2/100/8-KiB` cell improved throughput by `1.7%`, reduced CPU per 1,000
+  deliveries by `2.8%`, and reduced delivery p99 to `0.99x`; the paired
+  directions occurred in `7/10`, `9/10` and `6/10` rounds respectively.
+  `QoS2/100/64-KiB` also improved in all three metrics. All 40 runs were
+  integrity-clean. See `tencent-qos2-async-ack-r10-20261230.md`.
 `0.3.0-alpha.1`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1` 均使用 BenchmarkDotNet 采集，不作为跨硬件容量承诺。0.4 仅进行目录和 namespace 重构，保留 0.3 结果用于对照。
 
 ## 环境

@@ -1,0 +1,86 @@
+{
+  "campaign": "tencent-qos2-attribution-20261229",
+  "gitCommit": "12af722462fcef73bcffde88bb4c35d91eef3795",
+  "gitDirty": false,
+  "generatedAtUtc": "2026-12-29T08:06:22.6189252+00:00",
+  "qos": [
+    "2"
+  ],
+  "subscribers": [
+    "1",
+    "100"
+  ],
+  "payload": [
+    "32",
+    "8192",
+    "65536"
+  ],
+  "publishers": 1,
+  "repetitions": 3,
+  "warmupSeconds": 5,
+  "measurementSeconds": 20,
+  "brokers": [
+    "mqttzero",
+    "mqttnet"
+  ],
+  "mqttVersion": "5",
+  "maxPending": 1024,
+  "maxPendingBytes": 67108864,
+  "startPort": 25100,
+  "portStride": 100,
+  "cellTimeoutSeconds": 900,
+  "eventLoopShards": 0,
+  "ioQueueCount": 0,
+  "brokerCpuSet": "0",
+  "clientCpuSet": "1",
+  "cells": [
+    {
+      "index": 0,
+      "name": "qos2-subs1-payload32",
+      "qos": "2",
+      "subscribers": "1",
+      "payload": "32",
+      "port": 25100
+    },
+    {
+      "index": 1,
+      "name": "qos2-subs1-payload8192",
+      "qos": "2",
+      "subscribers": "1",
+      "payload": "8192",
+      "port": 25200
+    },
+    {
+      "index": 2,
+      "name": "qos2-subs1-payload65536",
+      "qos": "2",
+      "subscribers": "1",
+      "payload": "65536",
+      "port": 25300
+    },
+    {
+      "index": 3,
+      "name": "qos2-subs100-payload32",
+      "qos": "2",
+      "subscribers": "100",
+      "payload": "32",
+      "port": 25400
+    },
+    {
+      "index": 4,
+      "name": "qos2-subs100-payload8192",
+      "qos": "2",
+      "subscribers": "100",
+      "payload": "8192",
+      "port": 25500
+    },
+    {
+      "index": 5,
+      "name": "qos2-subs100-payload65536",
+      "qos": "2",
+      "subscribers": "100",
+      "payload": "65536",
+      "port": 25600
+    }
+  ]
+}

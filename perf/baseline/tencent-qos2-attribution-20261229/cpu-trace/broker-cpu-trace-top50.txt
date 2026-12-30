@@ -1,0 +1,51 @@
+Top 50 Functions (Exclusive)                                                  Inclusive           Exclusive           
+1.  LowLevelLifoSemaphore.WaitForSignal(int32)                                27.95%              23.63%              
+2.  WaitHandle.WaitOneNoCheck(int32,bool,class System.Object,value class W    15.93%              15.93%              
+3.  Monitor.Wait(class System.Object,int32)                                   15.93%              15.93%              
+4.  Missing Symbol                                                            12.21%              12.08%              
+5.  FileSystemWatcher+RunningInstance.TryReadEvent(value class NotifyEvent    7.96%               6.25%               
+6.  PortableThreadPool+WorkerThread.WorkerThreadStart()                       52.21%              5.68%               
+7.  LowLevelLifoSemaphore.Wait(int32,bool)                                    31.55%              5.52%               
+8.  LowLevelLifoSemaphore.WaitNative(class Microsoft.Win32.SafeHandles.Saf    4.32%               4.32%               
+9.  SocketPal.SysSend(class System.Net.Sockets.SafeSocketHandle,value clas    3.76%               2.99%               
+10. Watcher!Interop+Sys.Read(class System.Runtime.InteropServices.SafeHand    1.71%               1.71%               
+11. LowLevelSpinWaiter.Wait(int32,int32,bool)                                 1.44%               1.43%               
+12. Thread.<PollGC>g__PollGCWorker|67_0()                                     1.15%               1.15%               
+13. Monitor.Enter_Slowpath(class System.Object)                               1.08%               1.08%               
+14. Sockets!Interop+Sys.SendMessage(class System.Runtime.InteropServices.S    0.77%               0.77%               
+15. Buffer.MemmoveInternal(unsigned int8&,unsigned int8&,unsigned int)        0.15%               0.15%               
+16. ReadResult].GetStateMachineBox(!!0&,class System.Threading.Tasks.Task`    0.12%               0.06%               
+17. MqttZeroBroker+<RunConnectionAsync>d__16.MoveNext()                       1.05%               0.04%               
+18. SocketConnection+<DoSend>d__28.MoveNext()                                 7.26%               0.04%               
+19. MqttZeroInboundReadAction].GetStateMachineBox(!!0&,class System.Thread    0.11%               0.04%               
+20. AsyncMethodBuilderCore.Start(!!0&)                                        1.06%               0.03%               
+21. CastHelpers.IsInstanceOfClass(void*,class System.Object)                  0.03%               0.03%               
+22. ExecutionContext.RunInternal(class System.Threading.ExecutionContext,c    9.65%               0.03%               
+23. CoreLib!Interop+Kernel32.ReleaseSemaphore(class Microsoft.Win32.SafeHa    0.03%               0.03%               
+24. ThreadPoolWorkQueue.Dispatch()                                            11.58%              0.02%               
+25. MqttZeroInboundReadAction].GetStateMachineBox(!!0&,class StateMachineB    0.1%                0.02%               
+26. MqttZeroBrokerClientConnection+<WriteEncodedControlBatchAsync>d__99.Mo    0.18%               0.02%               
+27. Boolean].GetStateMachineBox(!!0&,class System.Threading.Tasks.Task`1<!    0.07%               0.02%               
+28. MqttPublishPacketCodec.WriteMemory(class System.Buffers.IBufferWriter`    0.28%               0.02%               
+29. MqttZeroBrokerClientConnection+<SendAckDirectAsync>d__145.MoveNext()      0.15%               0.02%               
+30. PinnedBlockMemoryPool.Rent(int32)                                         0.02%               0.02%               
+31. MqttZeroSessionEgress+<DrainPendingMessagesAsync>d__51.MoveNext()         0.49%               0.02%               
+32. SocketConnection+<DoReceive>d__27.MoveNext()                              1.14%               0.02%               
+33. MqttZeroBroker+<ReadConnectionBufferAsync>d__17.MoveNext()                0.96%               0.02%               
+34. MqttZeroInboundReadAction].MoveNext()                                     0.73%               0.02%               
+35. MqttZeroEventLoop+<DrainAsync>d__35.MoveNext()                            1.42%               0.02%               
+36. MqttZeroEgressScheduler+<DrainReadyEgressAsync>d__22.MoveNext()           0.79%               0.02%               
+37. SocketSender.SetBufferList(value class System.Buffers.ReadOnlySequence    0.02%               0.01%               
+38. MqttPacketCodec.TryDecodeAcknowledgement(value class System.Buffers.Re    0.02%               0.01%               
+39. Pipe.GetReadAsyncResult()                                                 0.13%               0.01%               
+40. IThreadPoolWorkItem.Execute()                                             7.28%               0.01%               
+41. IThreadPoolWorkItem.Execute()                                             1.3%                0.01%               
+42. AwaitTaskContinuation.RunOrScheduleAction(class System.Runtime.Compile    1.15%               0.01%               
+43. MqttZeroRoutePlanner.AddEndpoint(class MqttZero.Server.Routing.MqttZer    0.02%               0.01%               
+44. MqttZeroBrokerClientConnection.WritePublishBatch(class System.Collecti    0.33%               0.01%               
+45. MemoryPoolBlock.Dispose()                                                 0.01%               0.01%               
+46. Pipe.AllocateWriteHeadSynchronized(int32)                                 0.09%               0.01%               
+47. MqttZeroBroker+<EnqueueLeaseAsync>d__183.MoveNext()                       0.11%               0.01%               
+48. Pipe.AdvanceReader(class System.IO.Pipelines.BufferSegment,int32,class    0.27%               0.01%               
+49. CancellationTokenSource.Register(class System.Delegate,class System.Ob    0.01%               0.01%               
+50. SocketPal.TryCompleteSendTo(class System.Net.Sockets.SafeSocketHandle,    6.86%               0.01%               
