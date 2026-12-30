@@ -143,12 +143,22 @@ internal sealed class MqttZeroEventLoop :
             return await operation(cancellationToken).ConfigureAwait(false);
         }
 
-        MqttZeroShardInvocation<T> invocation = new(operation);
-        await EnqueueAsync(invocation, cancellationToken)
-            .ConfigureAwait(false);
-        return await invocation.Task
-            .WaitAsync(cancellationToken)
-            .ConfigureAwait(false);
+        MqttZeroShardInvocation<T> invocation =
+            MqttZeroShardInvocation<T>.Rent(operation);
+        ValueTask<T> completion = invocation
+            .WaitAsync(cancellationToken);
+        try
+        {
+            await EnqueueAsync(invocation, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch
+        {
+            invocation.Discard();
+            throw;
+        }
+
+        return await completion.ConfigureAwait(false);
     }
 
     /// <summary>
@@ -171,10 +181,21 @@ internal sealed class MqttZeroEventLoop :
             return await operation(cancellationToken).ConfigureAwait(false);
         }
 
-        MqttZeroShardInvocation<T> invocation = new(operation);
-        await EnqueueAsync(invocation, cancellationToken)
-            .ConfigureAwait(false);
-        return await invocation.Task.ConfigureAwait(false);
+        MqttZeroShardInvocation<T> invocation =
+            MqttZeroShardInvocation<T>.Rent(operation);
+        ValueTask<T> completion = invocation.Completion;
+        try
+        {
+            await EnqueueAsync(invocation, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch
+        {
+            invocation.Discard();
+            throw;
+        }
+
+        return await completion.ConfigureAwait(false);
     }
 
     /// <summary>

@@ -87,6 +87,25 @@ public sealed class MqttZeroShardInvocationTests
         await shard.StopAsync();
     }
 
+    [Fact(Timeout = 5_000)]
+    public async Task CrossShardInvocationReturnsStateToPool()
+    {
+        await using MqttZeroEventLoop shard = new(0, 8);
+        PoolMarker result = await shard.InvokeAsync(
+            _ => ValueTask.FromResult(new PoolMarker()),
+            TestContext.Current.CancellationToken);
+
+        Assert.NotNull(result);
+        Assert.Equal(
+            1,
+            MqttZeroShardInvocation<PoolMarker>.PoolCountForTest);
+        await shard.StopAsync();
+    }
+
+    private sealed class PoolMarker
+    {
+    }
+
     private sealed class DelegateShardWork : MqttZeroShardWork
     {
         private readonly Func<CancellationToken, ValueTask> _execute;
