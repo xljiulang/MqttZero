@@ -35,8 +35,8 @@ internal static partial class MqttPacketCodec
             return false;
         }
 
-        MqttPacketType packetType = (MqttPacketType)(firstByte >> 4);
-        if (!IsAcknowledgementPacketType(packetType) ||
+        if (!TryGetPacketType(sequence, out MqttPacketType packetType) ||
+            !IsAcknowledgementPacketType(packetType) ||
             !MqttZeroWireFormat.TryReadVariableByteInteger(ref reader, out int remainingLength) ||
             remainingLength < 0 ||
             reader.Remaining < remainingLength)

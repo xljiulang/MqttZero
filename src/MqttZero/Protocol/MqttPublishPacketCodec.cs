@@ -33,7 +33,8 @@ internal static class MqttPublishPacketCodec
         }
 
         SequenceReader<byte> reader = new(sequence);
-        if (!reader.TryRead(out byte firstByte) || (firstByte >> 4) != (byte)MqttPacketType.Publish)
+        if (!reader.TryRead(out byte firstByte) ||
+            MqttPacketCodec.GetPacketType(firstByte) != MqttPacketType.Publish)
         {
             return false;
         }

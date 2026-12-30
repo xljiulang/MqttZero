@@ -9,6 +9,36 @@ namespace MqttZero.Protocol;
 internal static partial class MqttPacketCodec
 {
     /// <summary>
+    /// 从首个固定头字节尝试读取 MQTT 报文类型。
+    /// </summary>
+    /// <param name="sequence">至少需要包含固定头首字节。</param>
+    /// <param name="packetType">成功时的报文类型。</param>
+    /// <returns>序列非空时为 <see langword="true"/>。</returns>
+    internal static bool TryGetPacketType(
+        in ReadOnlySequence<byte> sequence,
+        out MqttPacketType packetType)
+    {
+        packetType = default;
+        if (sequence.IsEmpty)
+        {
+            return false;
+        }
+
+        packetType = GetPacketType(sequence.Slice(0, 1).FirstSpan[0]);
+        return true;
+    }
+
+    /// <summary>
+    /// 从 MQTT 固定头的首字节读取报文类型。
+    /// </summary>
+    /// <param name="firstByte">MQTT 固定头的首字节。</param>
+    /// <returns>报文类型。</returns>
+    internal static MqttPacketType GetPacketType(byte firstByte)
+    {
+        return (MqttPacketType)(firstByte >> 4);
+    }
+
+    /// <summary>
     /// 尝试按指定协议版本从序列中解码一个 MQTT 报文。
     /// </summary>
     /// <param name="sequence">The input byte sequence.</param>
@@ -48,7 +78,10 @@ internal static partial class MqttPacketCodec
 
         ReadOnlySequence<byte> body = sequence.Slice(reader.Position, remainingLength);
         SequenceReader<byte> bodyReader = new(body);
-        MqttPacketType packetType = (MqttPacketType)(firstByte >> 4);
+        if (!TryGetPacketType(sequence, out MqttPacketType packetType))
+        {
+            return false;
+        }
         if (version == MqttProtocolVersion.Unknown &&
             packetType != MqttPacketType.Connect)
         {

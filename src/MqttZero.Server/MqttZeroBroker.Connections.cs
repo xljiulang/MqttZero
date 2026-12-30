@@ -194,7 +194,10 @@ internal sealed partial class MqttZeroBroker
             MqttZeroSessionState? session = context.Session;
             if (session != null &&
                 connection != null &&
-                (context.Buffer.Slice(0, 1).FirstSpan[0] >> 4) == 0x0F)
+                MqttPacketCodec.TryGetPacketType(
+                    context.Buffer,
+                    out MqttPacketType packetType) &&
+                packetType == MqttPacketType.Auth)
             {
                 await connection.CloseAsync(
                     MqttReasonCode.ProtocolError,
@@ -274,7 +277,8 @@ internal sealed partial class MqttZeroBroker
             byte fixedHeader =
                 context.Buffer.Slice(0, 1).FirstSpan[0];
             bool isQosZeroPublish =
-                (fixedHeader >> 4) == 0x03 &&
+                MqttPacketCodec.GetPacketType(fixedHeader) ==
+                    MqttPacketType.Publish &&
                 (fixedHeader & 0x06) == 0;
             if (isQosZeroPublish &&
                 context.PendingPublishCount >=
@@ -1015,8 +1019,11 @@ internal sealed partial class MqttZeroBroker
         if (context.Session == null ||
             context.Connection == null ||
             context.Buffer.IsEmpty ||
+            !MqttPacketCodec.TryGetPacketType(
+                context.Buffer,
+                out MqttPacketType packetType) ||
             !MqttPacketCodec.IsAcknowledgementPacketType(
-                (MqttPacketType)(context.Buffer.Slice(0, 1).FirstSpan[0] >> 4)))
+                packetType))
         {
             return MqttZeroInboundReadAction.NotHandled;
         }
